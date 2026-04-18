@@ -25,6 +25,10 @@ export default async function middleware(request: NextRequest) {
   if (!isPublic) {
     const session = await auth();
     if (!session) {
+      // For API routes, return 401 instead of redirect
+      if (pathname.startsWith("/api/")) {
+        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      }
       // Preserve locale in redirect
       const locale = pathname.match(/^\/(de|en)/)?.[1] ?? "de";
       const loginUrl = new URL(`/${locale}/login`, request.url);

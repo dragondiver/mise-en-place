@@ -25,6 +25,90 @@ function isUnitKey(u: string): u is UnitKey {
   return (UNITS as readonly string[]).includes(u);
 }
 
+type AddItemFormProps = {
+  listId: string;
+  onAdded: () => void;
+};
+
+function AddItemForm({ listId, onAdded }: AddItemFormProps) {
+  const tCommon = useTranslations("common");
+  const tUnits = useTranslations("units");
+  const [name, setName] = useState("");
+  const [amount, setAmount] = useState("");
+  const [unit, setUnit] = useState<UnitKey>("stueck");
+  const [adding, setAdding] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!name.trim() || !amount) return;
+    setAdding(true);
+    setError(null);
+    const res = await fetch(`/api/shopping/${listId}/items`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ingredientName: name.trim(),
+        amount: Number(amount),
+        unit,
+      }),
+    });
+    setAdding(false);
+    if (res.ok) {
+      setName("");
+      setAmount("");
+      onAdded();
+    } else {
+      setError(tCommon("saveFailed"));
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="flex flex-wrap gap-2 mt-3 pt-3 border-t">
+      <input
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        placeholder="Zutat"
+        aria-label="Zutat"
+        className="flex-1 border rounded px-2 py-1 text-sm min-w-[120px]"
+        required
+      />
+      <input
+        value={amount}
+        onChange={(e) => setAmount(e.target.value)}
+        placeholder="Menge"
+        aria-label="Menge"
+        type="number"
+        min="0.01"
+        step="any"
+        className="w-20 border rounded px-2 py-1 text-sm"
+        required
+      />
+      <select
+        value={unit}
+        onChange={(e) => setUnit(e.target.value as UnitKey)}
+        aria-label="Einheit"
+        className="border rounded px-2 py-1 text-sm"
+      >
+        {UNITS.map((u) => (
+          <option key={u} value={u}>
+            {isUnitKey(u) ? tUnits(u) : u}
+          </option>
+        ))}
+      </select>
+      <button
+        type="submit"
+        disabled={adding}
+        aria-label={tCommon("add")}
+        className="bg-indigo-600 text-white px-3 py-1 rounded hover:bg-indigo-700 disabled:opacity-50 text-sm"
+      >
+        +
+      </button>
+      {error && <p className="w-full text-red-500 text-xs">{error}</p>}
+    </form>
+  );
+}
+
 export function ShoppingListView() {
   const t = useTranslations("shopping");
   const tUnits = useTranslations("units");
@@ -102,6 +186,26 @@ export function ShoppingListView() {
     [fetchLists]
   );
 
+  const deleteItem = useCallback(
+    async (listId: string, itemId: string) => {
+      // Optimistic update
+      setLists((prev) =>
+        prev.map((list) =>
+          list.id !== listId
+            ? list
+            : { ...list, items: list.items.filter((item) => item.id !== itemId) }
+        )
+      );
+      const res = await fetch(`/api/shopping/${listId}/items?itemId=${itemId}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        fetchLists();
+      }
+    },
+    [fetchLists]
+  );
+
   return (
     <div className="space-y-6">
       <form onSubmit={generate} className="flex flex-wrap gap-3 items-end">
@@ -173,24 +277,36 @@ export function ShoppingListView() {
               <div key={category} className="mb-3">
                 <h4 className="text-xs font-semibold text-gray-400 uppercase mb-1">{category}</h4>
                 {catItems.map((item) => (
-                  <label key={item.id} className="flex items-center gap-2 py-1 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={item.checked}
-                      onChange={() => toggleCheck(list.id, item.id, item.checked)}
-                      className="rounded"
-                    />
-                    <span className={item.checked ? "line-through text-gray-400" : ""}>
-                      {Number(item.amount) % 1 === 0
-                        ? Number(item.amount)
-                        : Number(item.amount).toFixed(1)}{" "}
-                      {isUnitKey(item.unit) ? tUnits(item.unit) : item.unit}{" "}
-                      {item.ingredient.name}
-                    </span>
-                  </label>
+                  <div key={item.id} className="flex items-center gap-2 py-1">
+                    <label className="flex items-center gap-2 flex-1 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={item.checked}
+                        onChange={() => toggleCheck(list.id, item.id, item.checked)}
+                        className="rounded"
+                      />
+                      <span className={item.checked ? "line-through text-gray-400" : ""}>
+                        {Number(item.amount) % 1 === 0
+                          ? Number(item.amount)
+                          : Number(item.amount).toFixed(1)}{" "}
+                        {isUnitKey(item.unit) ? tUnits(item.unit) : item.unit}{" "}
+                        {item.ingredient.name}
+                      </span>
+                    </label>
+                    {!item.checked && (
+                      <button
+                        onClick={() => deleteItem(list.id, item.id)}
+                        aria-label={`${item.ingredient.name} entfernen`}
+                        className="text-gray-300 hover:text-red-500 text-sm"
+                      >
+                        ✕
+                      </button>
+                    )}
+                  </div>
                 ))}
               </div>
             ))}
+            <AddItemForm listId={list.id} onAdded={fetchLists} />
           </div>
         );
       })}
