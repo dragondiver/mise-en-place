@@ -45,6 +45,13 @@
     "editRecipeTitle": "Rezept bearbeiten",
     "deleteConfirm": "Rezept wirklich löschen?",
     "imageLabel": "Bild",
+    "uploadImage": "Bild hochladen",
+    "imageHint": "JPG, PNG oder WebP, max. 5 MB",
+    "changeImage": "Ändern",
+    "uploading": "Wird hochgeladen...",
+    "invalidImageType": "Nur JPG, PNG oder WebP erlaubt",
+    "imageTooLarge": "Bild zu groß (max. 5 MB)",
+    "uploadFailed": "Hochladen fehlgeschlagen",
     "tagPlaceholder": "Tag eingeben...",
     "saveFailed": "Fehler beim Speichern",
     "allSources": "Alle"

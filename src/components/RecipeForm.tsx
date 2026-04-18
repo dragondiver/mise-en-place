@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { IngredientInput, type IngredientRow } from "./IngredientInput";
 import { InstructionEditor } from "./InstructionEditor";
+import { ImageUpload } from "./ImageUpload";
 
 type RecipeSource = "manual" | "ai_generated" | "scanned";
 
@@ -115,9 +116,10 @@ export function RecipeForm({
 
       <div>
         <label className="block text-sm font-medium mb-1">{t("imageLabel")}</label>
-        <div className="border-2 border-dashed border-gray-200 rounded-lg p-6 text-center text-gray-400 text-sm">
-          📷 Bildupload wird in Task 12 hinzugefügt
-        </div>
+        <ImageUpload
+          value={data.imageUrl}
+          onChange={(url) => update("imageUrl", url)}
+        />
       </div>
 
       <div>

@@ -45,6 +45,13 @@
     "editRecipeTitle": "Edit Recipe",
     "deleteConfirm": "Really delete this recipe?",
     "imageLabel": "Image",
+    "uploadImage": "Upload image",
+    "imageHint": "JPG, PNG, or WebP, max 5 MB",
+    "changeImage": "Change",
+    "uploading": "Uploading...",
+    "invalidImageType": "Only JPG, PNG, or WebP allowed",
+    "imageTooLarge": "Image too large (max 5 MB)",
+    "uploadFailed": "Upload failed",
     "tagPlaceholder": "Enter tag...",
     "saveFailed": "Failed to save",
     "allSources": "All"
