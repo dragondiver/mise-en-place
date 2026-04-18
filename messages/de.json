@@ -57,7 +57,8 @@
     "snack": "Snack",
     "addMeal": "Mahlzeit hinzufügen",
     "prevWeek": "Vorherige Woche",
-    "nextWeek": "Nächste Woche"
+    "nextWeek": "Nächste Woche",
+    "pickRecipe": "Rezept wählen"
   },
   "shopping": {
     "title": "Einkaufsliste",

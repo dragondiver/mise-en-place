@@ -19,19 +19,28 @@ export function RecipePicker({
   onClose: () => void;
 }) {
   const t = useTranslations("dashboard");
+  const tCal = useTranslations("calendar");
   const [recipes, setRecipes] = useState<RecipeOption[]>([]);
   const [search, setSearch] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const fetchRecipes = useCallback((query: string) => {
-    fetch(`/api/recipes?search=${encodeURIComponent(query)}`)
+  const fetchRecipes = useCallback((query: string, signal: AbortSignal) => {
+    setLoading(true);
+    fetch(`/api/recipes?search=${encodeURIComponent(query)}`, { signal })
       .then((r) => (r.ok ? r.json() : []))
-      .then(setRecipes)
-      .catch(() => setRecipes([]));
+      .then((data) => { setRecipes(data); setLoading(false); })
+      .catch((err) => {
+        if ((err as Error).name !== "AbortError") {
+          setRecipes([]);
+          setLoading(false);
+        }
+      });
   }, []);
 
   useEffect(() => {
-    const timer = setTimeout(() => fetchRecipes(search), 200);
-    return () => clearTimeout(timer);
+    const controller = new AbortController();
+    const timer = setTimeout(() => fetchRecipes(search, controller.signal), 200);
+    return () => { clearTimeout(timer); controller.abort(); };
   }, [search, fetchRecipes]);
 
   // Close on Escape key
@@ -50,7 +59,7 @@ export function RecipePicker({
     >
       <div className="bg-white rounded-xl shadow-xl w-full max-w-md max-h-[80vh] flex flex-col">
         <div className="p-4 border-b flex justify-between items-center">
-          <h3 className="font-semibold">Rezept wählen</h3>
+          <h3 className="font-semibold">{tCal("pickRecipe")}</h3>
           <button onClick={onClose} aria-label="Close" className="text-gray-400 hover:text-gray-600">✕</button>
         </div>
         <div className="p-4 border-b">
@@ -64,27 +73,33 @@ export function RecipePicker({
           />
         </div>
         <div className="overflow-y-auto flex-1 p-2">
-          {recipes.map((r) => (
-            <button
-              key={r.id}
-              onClick={() => onSelect(r.id)}
-              className="w-full text-left px-3 py-2 rounded-lg hover:bg-gray-100 flex items-center gap-3"
-            >
-              {r.imageUrl ? (
-                <div className="relative w-10 h-10 flex-shrink-0">
-                  <Image src={r.imageUrl} alt="" fill className="rounded object-cover" />
+          {loading ? (
+            <p className="text-center text-sm text-gray-400 py-4">...</p>
+          ) : recipes.length === 0 ? (
+            <p className="text-center text-sm text-gray-400 py-4">{t("noRecipes")}</p>
+          ) : (
+            recipes.map((r) => (
+              <button
+                key={r.id}
+                onClick={() => onSelect(r.id)}
+                className="w-full text-left px-3 py-2 rounded-lg hover:bg-gray-100 flex items-center gap-3"
+              >
+                {r.imageUrl ? (
+                  <div className="relative w-10 h-10 flex-shrink-0">
+                    <Image src={r.imageUrl} alt="" fill className="rounded object-cover" />
+                  </div>
+                ) : (
+                  <div className="w-10 h-10 rounded bg-indigo-50 flex items-center justify-center flex-shrink-0">🍽️</div>
+                )}
+                <div className="min-w-0">
+                  <p className="font-medium text-sm truncate">{r.title}</p>
+                  <p className="text-xs text-gray-400 truncate">
+                    {r.tags?.map((tagRel) => tagRel.tag.name).join(", ")}
+                  </p>
                 </div>
-              ) : (
-                <div className="w-10 h-10 rounded bg-indigo-50 flex items-center justify-center flex-shrink-0">🍽️</div>
-              )}
-              <div className="min-w-0">
-                <p className="font-medium text-sm truncate">{r.title}</p>
-                <p className="text-xs text-gray-400 truncate">
-                  {r.tags?.map((t) => t.tag.name).join(", ")}
-                </p>
-              </div>
-            </button>
-          ))}
+              </button>
+            ))
+          )}
         </div>
       </div>
     </div>

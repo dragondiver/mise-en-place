@@ -57,7 +57,8 @@
     "snack": "Snack",
     "addMeal": "Add Meal",
     "prevWeek": "Previous Week",
-    "nextWeek": "Next Week"
+    "nextWeek": "Next Week",
+    "pickRecipe": "Pick Recipe"
   },
   "shopping": {
     "title": "Shopping List",

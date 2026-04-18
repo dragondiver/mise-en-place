@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { useTranslations, useLocale } from "next-intl";
 import { MealSlot } from "./MealSlot";
 import { RecipePicker } from "./RecipePicker";
@@ -25,32 +25,40 @@ function getWeekStart(date: Date): Date {
 }
 
 function formatDate(d: Date): string {
-  return d.toISOString().split("T")[0];
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
 }
 
 export function WeekCalendar() {
   const t = useTranslations("calendar");
+  const tCommon = useTranslations("common");
   const locale = useLocale();
   const [weekStart, setWeekStart] = useState(() => getWeekStart(new Date()));
   const [meals, setMeals] = useState<Meal[]>([]);
-  const [picker, setPicker] = useState<{ date: string; mealType: string } | null>(null);
+  const [picker, setPicker] = useState<{ date: string; mealType: "breakfast" | "lunch" | "dinner" | "snack" } | null>(null);
+  const [error, setError] = useState(false);
 
-  const weekDays = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(weekStart);
-    d.setDate(d.getDate() + i);
-    return d;
-  });
+  const weekDays = useMemo(
+    () =>
+      Array.from({ length: 7 }, (_, i) => {
+        const d = new Date(weekStart);
+        d.setDate(d.getDate() + i);
+        return d;
+      }),
+    [weekStart]
+  );
 
   const fetchMeals = useCallback(async () => {
+    setError(false);
     const start = formatDate(weekDays[0]);
     const end = formatDate(weekDays[6]);
     fetch(`/api/calendar?start=${start}&end=${end}`)
-      .then((r) => (r.ok ? r.json() : []))
-      .then(setMeals)
-      .catch(() => setMeals([]));
-  // weekDays is derived from weekStart; listing weekStart as dep avoids stale closure
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [weekStart]);
+      .then((r) => (r.ok ? r.json() : Promise.reject(r)))
+      .then((data) => { setMeals(data); })
+      .catch(() => { setMeals([]); setError(true); });
+  }, [weekDays]);
 
   useEffect(() => {
     fetchMeals();
@@ -64,7 +72,7 @@ export function WeekCalendar() {
 
   const addMeal = useCallback(async (recipeId: string) => {
     if (!picker) return;
-    await fetch("/api/calendar", {
+    const res = await fetch("/api/calendar", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -73,8 +81,11 @@ export function WeekCalendar() {
         recipeId,
       }),
     });
-    setPicker(null);
-    fetchMeals();
+    if (res.ok) {
+      setPicker(null);
+      fetchMeals();
+    }
+    // If not ok, keep picker open (user can retry or close manually)
   }, [picker, fetchMeals]);
 
   const removeMeal = useCallback(async (id: string) => {
@@ -95,6 +106,10 @@ export function WeekCalendar() {
           {t("nextWeek")}
         </button>
       </div>
+
+      {error && (
+        <p className="text-sm text-red-500 mb-2">{tCommon("loadFailed")}</p>
+      )}
 
       <div className="grid grid-cols-7 gap-2">
         {weekDays.map((day) => {

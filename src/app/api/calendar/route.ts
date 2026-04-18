@@ -3,6 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { requireFamily, badRequest, unauthorized } from "@/lib/auth-helpers";
 import { createMealPlanSchema } from "@/lib/validators";
 
+const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+
 export async function GET(request: NextRequest) {
   const user = await requireFamily();
   if (!user) return unauthorized();
@@ -11,9 +13,9 @@ export async function GET(request: NextRequest) {
   const startDate = searchParams.get("start");
   const endDate = searchParams.get("end");
 
-  if (!startDate || !endDate) {
-    return badRequest("start and end dates required");
-  }
+  if (!startDate || !endDate) return badRequest("start and end dates required");
+  if (!DATE_REGEX.test(startDate) || !DATE_REGEX.test(endDate)) return badRequest("Invalid date format");
+  if (isNaN(Date.parse(startDate)) || isNaN(Date.parse(endDate))) return badRequest("Invalid date");
 
   const meals = await prisma.mealPlan.findMany({
     where: {
