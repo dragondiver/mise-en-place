@@ -1,0 +1,66 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useParams } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { RecipeForm } from "@/components/RecipeForm";
+
+type RecipeFormData = {
+  title: string;
+  description: string;
+  servings: number;
+  prepTime: number;
+  cookTime: number;
+  instructions: string[];
+  tags: string[];
+  ingredients: { name: string; amount: number; unit: string; category: string }[];
+  imageUrl?: string;
+};
+
+export default function EditRecipePage() {
+  const { id } = useParams<{ id: string }>();
+  const t = useTranslations("recipe");
+  const tCommon = useTranslations("common");
+  const [initial, setInitial] = useState<RecipeFormData | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch(`/api/recipes/${id}`)
+      .then(async (r) => {
+        if (!r.ok) { setError("Rezept nicht gefunden"); return; }
+        const data = await r.json();
+        setInitial({
+          title: data.title,
+          description: data.description || "",
+          servings: data.servings,
+          prepTime: data.prepTime || 0,
+          cookTime: data.cookTime || 0,
+          instructions: data.instructions as string[],
+          tags: data.tags.map((t: { tag: { name: string } }) => t.tag.name),
+          ingredients: data.ingredients.map(
+            (ri: { ingredient: { name: string; category: string }; amount: string; unit: string }) => ({
+              name: ri.ingredient.name,
+              amount: Number(ri.amount),
+              unit: ri.unit,
+              category: ri.ingredient.category,
+            })
+          ),
+          imageUrl: data.imageUrl || undefined,
+        });
+      })
+      .catch(() => setError("Fehler beim Laden"));
+  }, [id]);
+
+  if (error) {
+    return <p className="text-red-500">{error}</p>;
+  }
+
+  if (!initial) return <p className="text-gray-500">{tCommon("loading")}</p>;
+
+  return (
+    <div>
+      <h1 className="text-2xl font-bold mb-6">{t("editRecipeTitle")}</h1>
+      <RecipeForm initial={initial} recipeId={id} />
+    </div>
+  );
+}

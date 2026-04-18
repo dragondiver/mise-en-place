@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireFamily, badRequest, unauthorized } from "@/lib/auth-helpers";
 import { createRecipeSchema } from "@/lib/validators";
+import { RecipeSource } from "@prisma/client";
 
 export async function GET(request: NextRequest) {
   const user = await requireFamily();
@@ -11,6 +12,7 @@ export async function GET(request: NextRequest) {
   const search = searchParams.get("search") || "";
   const tag = searchParams.get("tag");
   const favoritesOnly = searchParams.get("favorites") === "true";
+  const source = searchParams.get("source");
 
   const recipes = await prisma.recipe.findMany({
     where: {
@@ -25,6 +27,7 @@ export async function GET(request: NextRequest) {
       ...(favoritesOnly && {
         favorites: { some: { userId: user.id } },
       }),
+      ...(source && { source: source as RecipeSource }),
     },
     include: {
       tags: { include: { tag: true } },

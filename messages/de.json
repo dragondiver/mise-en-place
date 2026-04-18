@@ -36,7 +36,14 @@
     "source": "Quelle",
     "manual": "Manuell",
     "ai_generated": "KI-generiert",
-    "scanned": "Gescannt"
+    "scanned": "Gescannt",
+    "ingredientName": "Zutat",
+    "ingredientAmount": "Menge",
+    "addIngredient": "Zutat hinzufügen",
+    "addStep": "Schritt hinzufügen",
+    "newRecipeTitle": "Neues Rezept",
+    "editRecipeTitle": "Rezept bearbeiten",
+    "deleteConfirm": "Rezept wirklich löschen?"
   },
   "calendar": {
     "title": "Wochenplan",

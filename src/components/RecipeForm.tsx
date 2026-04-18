@@ -1,0 +1,274 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { IngredientInput, type IngredientRow } from "./IngredientInput";
+import { InstructionEditor } from "./InstructionEditor";
+
+type RecipeData = {
+  title: string;
+  description: string;
+  servings: number;
+  prepTime: number;
+  cookTime: number;
+  instructions: string[];
+  tags: string[];
+  ingredients: IngredientRow[];
+  imageUrl?: string;
+};
+
+const defaultData: RecipeData = {
+  title: "",
+  description: "",
+  servings: 4,
+  prepTime: 0,
+  cookTime: 0,
+  instructions: [""],
+  tags: [],
+  ingredients: [{ name: "", amount: 0, unit: "g", category: "sonstiges" }],
+};
+
+export function RecipeForm({
+  initial,
+  recipeId,
+}: {
+  initial?: Partial<RecipeData>;
+  recipeId?: string;
+}) {
+  const t = useTranslations("recipe");
+  const router = useRouter();
+  const [data, setData] = useState<RecipeData>({ ...defaultData, ...initial });
+  const [tagInput, setTagInput] = useState("");
+  const [tagSuggestions, setTagSuggestions] = useState<string[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  function update<K extends keyof RecipeData>(key: K, value: RecipeData[K]) {
+    setData((d) => ({ ...d, [key]: value }));
+  }
+
+  async function fetchTagSuggestions(query: string) {
+    if (!query) { setTagSuggestions([]); return; }
+    const res = await fetch(`/api/tags`);
+    const tags = await res.json();
+    const names = tags.map((t: { name: string }) => t.name)
+      .filter((n: string) => n.toLowerCase().includes(query.toLowerCase()) && !data.tags.includes(n));
+    setTagSuggestions(names);
+  }
+
+  function addTag() {
+    const tag = tagInput.trim().toLowerCase();
+    if (tag && !data.tags.includes(tag)) {
+      update("tags", [...data.tags, tag]);
+    }
+    setTagInput("");
+    setTagSuggestions([]);
+  }
+
+  function addTagFromSuggestion(name: string) {
+    if (!data.tags.includes(name)) {
+      update("tags", [...data.tags, name]);
+    }
+    setTagInput("");
+    setTagSuggestions([]);
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setLoading(true);
+    setError("");
+
+    const url = recipeId ? `/api/recipes/${recipeId}` : "/api/recipes";
+    const method = recipeId ? "PUT" : "POST";
+
+    const res = await fetch(url, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...data,
+        prepTime: data.prepTime || undefined,
+        cookTime: data.cookTime || undefined,
+      }),
+    });
+
+    setLoading(false);
+    if (res.ok) {
+      const recipe = await res.json();
+      router.push(`/recipes/${recipe.id}`);
+      router.refresh();
+    } else {
+      const body = await res.json();
+      setError(typeof body.error === "string" ? body.error : "Fehler beim Speichern");
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="max-w-2xl space-y-6">
+      {error && (
+        <p className="text-red-500 text-sm bg-red-50 border border-red-200 rounded-lg px-4 py-2">
+          {error}
+        </p>
+      )}
+
+      <div>
+        <label className="block text-sm font-medium mb-1">Bild</label>
+        <div className="border-2 border-dashed border-gray-200 rounded-lg p-6 text-center text-gray-400 text-sm">
+          📷 Bildupload wird in Task 12 hinzugefügt
+        </div>
+      </div>
+
+      <div>
+        <label className="block text-sm font-medium mb-1">{t("title")} *</label>
+        <input
+          value={data.title}
+          onChange={(e) => update("title", e.target.value)}
+          required
+          className="w-full border rounded-lg px-4 py-2"
+        />
+      </div>
+
+      <div>
+        <label className="block text-sm font-medium mb-1">{t("description")}</label>
+        <textarea
+          value={data.description}
+          onChange={(e) => update("description", e.target.value)}
+          rows={3}
+          className="w-full border rounded-lg px-4 py-2"
+        />
+      </div>
+
+      <div className="grid grid-cols-3 gap-4">
+        <div>
+          <label className="block text-sm font-medium mb-1">{t("servings")}</label>
+          <input
+            type="number"
+            value={data.servings}
+            onChange={(e) => update("servings", Number(e.target.value))}
+            min={1}
+            className="w-full border rounded-lg px-4 py-2"
+          />
+        </div>
+        <div>
+          <label className="block text-sm font-medium mb-1">
+            {t("prepTime")} ({t("minutes")})
+          </label>
+          <input
+            type="number"
+            value={data.prepTime || ""}
+            onChange={(e) => update("prepTime", Number(e.target.value))}
+            min={0}
+            className="w-full border rounded-lg px-4 py-2"
+          />
+        </div>
+        <div>
+          <label className="block text-sm font-medium mb-1">
+            {t("cookTime")} ({t("minutes")})
+          </label>
+          <input
+            type="number"
+            value={data.cookTime || ""}
+            onChange={(e) => update("cookTime", Number(e.target.value))}
+            min={0}
+            className="w-full border rounded-lg px-4 py-2"
+          />
+        </div>
+      </div>
+
+      <div>
+        <label className="block text-sm font-medium mb-1">{t("tags")}</label>
+        <div className="flex flex-wrap gap-1 mb-2">
+          {data.tags.map((tag) => (
+            <span
+              key={tag}
+              className="px-2 py-0.5 bg-indigo-50 text-indigo-700 text-xs rounded-full flex items-center gap-1"
+            >
+              {tag}
+              <button
+                type="button"
+                onClick={() => update("tags", data.tags.filter((t) => t !== tag))}
+                className="text-indigo-400 hover:text-indigo-600"
+                aria-label={`Remove tag ${tag}`}
+              >
+                ✕
+              </button>
+            </span>
+          ))}
+        </div>
+        <div className="flex gap-2">
+          <div className="relative">
+            <input
+              value={tagInput}
+              onChange={(e) => {
+                setTagInput(e.target.value);
+                fetchTagSuggestions(e.target.value);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  addTag();
+                }
+              }}
+              placeholder="Tag eingeben..."
+              className="border rounded px-3 py-1.5 text-sm"
+            />
+            {tagSuggestions.length > 0 && (
+              <div className="absolute top-full left-0 mt-1 z-10 bg-white border rounded-lg shadow-md p-2 flex flex-wrap gap-1 min-w-max">
+                {tagSuggestions.map((name) => (
+                  <button
+                    key={name}
+                    type="button"
+                    onClick={() => addTagFromSuggestion(name)}
+                    className="px-2 py-0.5 bg-indigo-50 text-indigo-700 text-xs rounded-full hover:bg-indigo-100"
+                  >
+                    {name}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={addTag}
+            className="text-sm text-indigo-600 hover:underline px-2"
+          >
+            +
+          </button>
+        </div>
+      </div>
+
+      <div>
+        <label className="block text-sm font-medium mb-2">{t("ingredients")} *</label>
+        <IngredientInput
+          ingredients={data.ingredients}
+          onChange={(v) => update("ingredients", v)}
+        />
+      </div>
+
+      <div>
+        <label className="block text-sm font-medium mb-2">{t("instructions")} *</label>
+        <InstructionEditor
+          steps={data.instructions}
+          onChange={(v) => update("instructions", v)}
+        />
+      </div>
+
+      <div className="flex gap-3 pt-2">
+        <button
+          type="submit"
+          disabled={loading}
+          className="bg-indigo-600 text-white px-6 py-2 rounded-lg hover:bg-indigo-700 disabled:opacity-50"
+        >
+          {loading ? "..." : t("save")}
+        </button>
+        <button
+          type="button"
+          onClick={() => router.back()}
+          className="px-6 py-2 rounded-lg border hover:bg-gray-50"
+        >
+          {t("cancel")}
+        </button>
+      </div>
+    </form>
+  );
+}

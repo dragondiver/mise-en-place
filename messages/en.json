@@ -36,7 +36,14 @@
     "source": "Source",
     "manual": "Manual",
     "ai_generated": "AI Generated",
-    "scanned": "Scanned"
+    "scanned": "Scanned",
+    "ingredientName": "Ingredient",
+    "ingredientAmount": "Amount",
+    "addIngredient": "Add ingredient",
+    "addStep": "Add step",
+    "newRecipeTitle": "New Recipe",
+    "editRecipeTitle": "Edit Recipe",
+    "deleteConfirm": "Really delete this recipe?"
   },
   "calendar": {
     "title": "Meal Plan",
