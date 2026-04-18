@@ -72,7 +72,8 @@
   "pantry": {
     "title": "Vorrat",
     "addItem": "Zutat hinzufügen",
-    "empty": "Keine Vorräte eingetragen"
+    "empty": "Keine Vorräte eingetragen",
+    "removeItem": "{name} entfernen"
   },
   "suggestions": {
     "title": "Rezeptvorschläge",
@@ -111,7 +112,8 @@
     "delete": "Löschen",
     "confirm": "Bestätigen",
     "notFound": "Nicht gefunden",
-    "loadFailed": "Fehler beim Laden"
+    "loadFailed": "Fehler beim Laden",
+    "saveFailed": "Fehler beim Speichern"
   },
   "units": {
     "g": "g",

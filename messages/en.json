@@ -72,7 +72,8 @@
   "pantry": {
     "title": "Pantry",
     "addItem": "Add Ingredient",
-    "empty": "No pantry items yet"
+    "empty": "No pantry items yet",
+    "removeItem": "Remove {name}"
   },
   "suggestions": {
     "title": "Recipe Suggestions",
@@ -111,7 +112,8 @@
     "delete": "Delete",
     "confirm": "Confirm",
     "notFound": "Not found",
-    "loadFailed": "Failed to load"
+    "loadFailed": "Failed to load",
+    "saveFailed": "Failed to save"
   },
   "units": {
     "g": "g",

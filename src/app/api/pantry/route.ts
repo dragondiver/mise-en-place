@@ -26,11 +26,13 @@ export async function POST(request: NextRequest) {
     return badRequest(JSON.stringify(parsed.error.flatten().fieldErrors));
   }
 
+  const ingredientName = parsed.data.ingredientName.trim().toLowerCase();
+
   const [, item] = await prisma.$transaction(async (tx) => {
     const ing = await tx.ingredient.upsert({
-      where: { name: parsed.data.ingredientName },
+      where: { name: ingredientName },
       update: {},
-      create: { name: parsed.data.ingredientName, category: parsed.data.category },
+      create: { name: ingredientName, category: parsed.data.category },
     });
 
     const pantryItem = await tx.pantryItem.upsert({
@@ -64,9 +66,9 @@ export async function DELETE(request: NextRequest) {
   const id = searchParams.get("id");
   if (!id) return badRequest("id required");
 
-  await prisma.pantryItem.deleteMany({
+  const { count } = await prisma.pantryItem.deleteMany({
     where: { id, familyId: user.familyId },
   });
-
+  if (count === 0) return NextResponse.json({ error: "Not found" }, { status: 404 });
   return NextResponse.json({ ok: true });
 }

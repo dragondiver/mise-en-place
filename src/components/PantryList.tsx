@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useMemo } from "react";
 import { useTranslations } from "next-intl";
 
 type Ingredient = {
@@ -55,26 +55,36 @@ export function PantryList() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ingredientName: name.trim() }),
     });
-    setAdding(false);
     if (res.ok) {
       setName("");
       fetchItems();
+    } else {
+      setError(tCommon("saveFailed"));
     }
+    setAdding(false);
   }
 
   const removeItem = useCallback(
     async (id: string) => {
-      await fetch(`/api/pantry?id=${id}`, { method: "DELETE" });
-      fetchItems();
+      const res = await fetch(`/api/pantry?id=${id}`, { method: "DELETE" });
+      if (res.ok) {
+        fetchItems();
+      } else {
+        setError(tCommon("loadFailed"));
+      }
     },
-    [fetchItems],
+    [fetchItems, tCommon],
   );
 
-  const grouped = items.reduce<Record<string, PantryItem[]>>((acc, item) => {
-    const cat = item.ingredient.category;
-    (acc[cat] ??= []).push(item);
-    return acc;
-  }, {});
+  const grouped = useMemo(
+    () =>
+      items.reduce<Record<string, PantryItem[]>>((acc, item) => {
+        const cat = item.ingredient.category;
+        (acc[cat] ??= []).push(item);
+        return acc;
+      }, {}),
+    [items]
+  );
 
   return (
     <div className="space-y-6">
@@ -89,6 +99,7 @@ export function PantryList() {
         <button
           type="submit"
           disabled={adding}
+          aria-label={t("addItem")}
           className="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 disabled:opacity-50"
         >
           +
@@ -97,8 +108,8 @@ export function PantryList() {
 
       {error && <p className="text-red-500 text-sm">{error}</p>}
 
-      {items.length === 0 && !error ? (
-        <p className="text-gray-500 text-center py-8">{t("empty")}</p>
+      {items.length === 0 ? (
+        !error && <p className="text-gray-500 text-center py-8">{t("empty")}</p>
       ) : (
         Object.entries(grouped).map(([category, catItems]) => (
           <div key={category}>
@@ -119,7 +130,7 @@ export function PantryList() {
                     )}
                     <button
                       onClick={() => removeItem(item.id)}
-                      aria-label={`Remove ${item.ingredient.name}`}
+                      aria-label={t("removeItem", { name: item.ingredient.name })}
                       className="text-gray-300 hover:text-red-500"
                     >
                       ✕
