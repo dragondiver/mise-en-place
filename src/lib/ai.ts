@@ -18,14 +18,41 @@ export type GeneratedRecipe = {
   tags: string[];
 };
 
-// Validate that the parsed response matches the expected shape
-function validateGeneratedRecipe(data: unknown): GeneratedRecipe {
+// Strip markdown code block wrappers from AI responses
+export function stripMarkdownCodeBlock(text: string): string {
+  return text.replace(/^```[a-z]*\n?/i, "").replace(/\n?```$/i, "").trim();
+}
+
+// Validate that the parsed response matches the expected shape.
+// Required fields (title, instructions, ingredients) throw on failure.
+// Optional fields fall back to safe defaults.
+export function validateGeneratedRecipe(data: unknown): GeneratedRecipe {
   if (!data || typeof data !== "object") throw new Error("Invalid response: not an object");
   const d = data as Record<string, unknown>;
+
   if (typeof d.title !== "string") throw new Error("Invalid response: missing title");
   if (!Array.isArray(d.instructions)) throw new Error("Invalid response: missing instructions");
   if (!Array.isArray(d.ingredients)) throw new Error("Invalid response: missing ingredients");
-  return d as unknown as GeneratedRecipe;
+
+  const servings =
+    typeof d.servings === "number" && d.servings > 0 ? d.servings : 4;
+  const prepTime =
+    typeof d.prepTime === "number" && d.prepTime >= 0 ? d.prepTime : 0;
+  const cookTime =
+    typeof d.cookTime === "number" && d.cookTime >= 0 ? d.cookTime : 0;
+  const description = typeof d.description === "string" ? d.description : "";
+  const tags = Array.isArray(d.tags) ? (d.tags as string[]) : [];
+
+  return {
+    title: d.title,
+    description,
+    servings,
+    prepTime,
+    cookTime,
+    instructions: d.instructions as string[],
+    ingredients: d.ingredients as GeneratedRecipe["ingredients"],
+    tags,
+  };
 }
 
 export async function generateRecipe(params: {
@@ -65,8 +92,7 @@ Respond ONLY with a JSON object matching this exact schema (no markdown, no expl
   });
 
   const text = response.content[0].type === "text" ? response.content[0].text : "";
-  // Strip potential markdown code blocks from response
-  const cleaned = text.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+  const cleaned = stripMarkdownCodeBlock(text);
   const parsed = JSON.parse(cleaned);
   return validateGeneratedRecipe(parsed);
 }
@@ -109,7 +135,7 @@ Respond ONLY with a JSON object matching this exact schema (no markdown, no expl
   });
 
   const text = response.content[0].type === "text" ? response.content[0].text : "";
-  const cleaned = text.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+  const cleaned = stripMarkdownCodeBlock(text);
   const parsed = JSON.parse(cleaned);
   return validateGeneratedRecipe(parsed);
 }

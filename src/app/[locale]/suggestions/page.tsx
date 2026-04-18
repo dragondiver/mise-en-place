@@ -4,17 +4,7 @@ import { useEffect, useState, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { RecipeCard } from "@/components/RecipeCard";
-
-type GeneratedRecipePreview = {
-  title: string;
-  description: string;
-  servings: number;
-  prepTime: number;
-  cookTime: number;
-  instructions: string[];
-  ingredients: { name: string; amount: number; unit: string; category: string }[];
-  tags: string[];
-};
+import type { GeneratedRecipe } from "@/lib/ai";
 
 type SuggestedRecipe = {
   id: string;
@@ -33,7 +23,7 @@ export default function SuggestionsPage() {
   const tCommon = useTranslations("common");
   const router = useRouter();
   const [suggestions, setSuggestions] = useState<SuggestedRecipe[]>([]);
-  const [generated, setGenerated] = useState<GeneratedRecipePreview | null>(null);
+  const [generated, setGenerated] = useState<GeneratedRecipe | null>(null);
   const [cuisine, setCuisine] = useState("");
   const [preferences, setPreferences] = useState("");
   const [loading, setLoading] = useState(false);
@@ -48,44 +38,52 @@ export default function SuggestionsPage() {
       .catch(() => {});
   }, []);
 
-  async function generateRecipe() {
+  const generateRecipe = useCallback(async () => {
     if (loadingRef.current) return;
     loadingRef.current = true;
     setLoading(true);
     setError(null);
     setGenerated(null);
 
-    const res = await fetch("/api/ai/generate", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ cuisine, preferences }),
-    });
+    try {
+      const res = await fetch("/api/ai/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cuisine, preferences }),
+      });
 
-    loadingRef.current = false;
-    setLoading(false);
-
-    if (res.ok) {
-      const data = await res.json();
-      setGenerated(data);
-    } else if (res.status === 429) {
-      setError("Zu viele Anfragen. Bitte warte eine Minute.");
-    } else {
-      setError("Fehler beim Generieren. Bitte versuche es erneut.");
+      if (res.ok) {
+        const data = await res.json();
+        setGenerated(data);
+      } else if (res.status === 429) {
+        setError(t("rateLimitError"));
+      } else {
+        setError(t("generateError"));
+      }
+    } catch {
+      setError(t("generateError"));
+    } finally {
+      loadingRef.current = false;
+      setLoading(false);
     }
-  }
+  }, [cuisine, preferences, t]);
 
   const saveGenerated = useCallback(async () => {
     if (!generated) return;
     setSaveError(null);
-    const res = await fetch("/api/recipes", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...generated, source: "ai_generated" }),
-    });
-    if (res.ok) {
-      const recipe = await res.json();
-      router.push(`/recipes/${recipe.id}`);
-    } else {
+    try {
+      const res = await fetch("/api/recipes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...generated, source: "ai_generated" }),
+      });
+      if (res.ok) {
+        const recipe = await res.json();
+        router.push(`/recipes/${recipe.id}`);
+      } else {
+        setSaveError(tCommon("saveFailed"));
+      }
+    } catch {
       setSaveError(tCommon("saveFailed"));
     }
   }, [generated, router, tCommon]);

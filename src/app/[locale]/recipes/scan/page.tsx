@@ -3,21 +3,13 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { RecipeForm } from "@/components/RecipeForm";
-
-type GeneratedRecipePreview = {
-  title: string;
-  description: string;
-  servings: number;
-  prepTime: number;
-  cookTime: number;
-  instructions: string[];
-  ingredients: { name: string; amount: number; unit: string; category: string }[];
-  tags: string[];
-};
+import type { GeneratedRecipe } from "@/lib/ai";
 
 export default function ScanRecipePage() {
   const t = useTranslations("recipe");
-  const [scanned, setScanned] = useState<GeneratedRecipePreview | null>(null);
+  const tScan = useTranslations("scan");
+  const tCommon = useTranslations("common");
+  const [scanned, setScanned] = useState<GeneratedRecipe | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -27,11 +19,11 @@ export default function ScanRecipePage() {
 
     const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
     if (!allowedTypes.includes(file.type)) {
-      setError("Nur JPG, PNG oder WebP erlaubt");
+      setError(tScan("invalidType"));
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      setError("Bild zu groß (max. 5 MB)");
+      setError(tScan("fileTooLarge"));
       return;
     }
 
@@ -41,13 +33,13 @@ export default function ScanRecipePage() {
     const reader = new FileReader();
     reader.onerror = () => {
       setLoading(false);
-      setError("Fehler beim Lesen der Datei.");
+      setError(tScan("readError"));
     };
     reader.onload = async () => {
       const result = reader.result;
       if (typeof result !== "string") {
         setLoading(false);
-        setError("Fehler beim Lesen der Datei.");
+        setError(tScan("readError"));
         return;
       }
       const base64 = result.split(",")[1];
@@ -62,13 +54,13 @@ export default function ScanRecipePage() {
           const recipe = await res.json();
           setScanned(recipe);
         } else if (res.status === 429) {
-          setError("Zu viele Anfragen. Bitte warte eine Minute.");
+          setError(tScan("rateLimitError"));
         } else {
-          setError("Fehler beim Scannen. Bitte versuche es erneut.");
+          setError(tScan("scanError"));
         }
       } catch {
         setLoading(false);
-        setError("Netzwerkfehler. Bitte versuche es erneut.");
+        setError(tScan("networkError"));
       }
     };
     reader.readAsDataURL(file);
@@ -84,9 +76,7 @@ export default function ScanRecipePage() {
     return (
       <div>
         <h1 className="text-2xl font-bold mb-2">{t("editRecipeTitle")}</h1>
-        <p className="text-gray-500 mb-6">
-          Überprüfe die erkannten Daten und speichere das Rezept.
-        </p>
+        <p className="text-gray-500 mb-6">{tScan("editDescription")}</p>
         <RecipeForm
           initial={{
             ...scanned,
@@ -100,23 +90,20 @@ export default function ScanRecipePage() {
 
   return (
     <div className="max-w-md mx-auto text-center space-y-6 py-12">
-      <h1 className="text-2xl font-bold">Rezept scannen</h1>
-      <p className="text-gray-500">
-        Fotografiere ein Rezept aus einem Buch, Magazin oder handgeschrieben.
-        Claude erkennt die Zutaten und Schritte automatisch.
-      </p>
+      <h1 className="text-2xl font-bold">{tScan("title")}</h1>
+      <p className="text-gray-500">{tScan("description")}</p>
 
       {error && <p className="text-red-500 text-sm">{error}</p>}
 
       <label className="block cursor-pointer">
         <div className="border-2 border-dashed border-gray-300 rounded-xl p-12 hover:border-indigo-400 transition-colors">
           {loading ? (
-            <p className="text-gray-500">Wird gescannt...</p>
+            <p className="text-gray-500">{tScan("scanning")}</p>
           ) : (
             <>
               <p className="text-4xl mb-2">📷</p>
-              <p className="text-gray-500">Foto auswählen</p>
-              <p className="text-xs text-gray-400 mt-1">JPG, PNG oder WebP, max. 5 MB</p>
+              <p className="text-gray-500">{tScan("selectPhoto")}</p>
+              <p className="text-xs text-gray-400 mt-1">{tScan("fileHint")}</p>
             </>
           )}
         </div>
@@ -126,7 +113,7 @@ export default function ScanRecipePage() {
           onChange={handleFileSelect}
           className="hidden"
           disabled={loading}
-          aria-label="Upload recipe photo"
+          aria-label={tCommon("loading")}
         />
       </label>
     </div>

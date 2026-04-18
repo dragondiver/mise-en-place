@@ -84,7 +84,23 @@
     "preferences": "Preferences",
     "generate": "Generate",
     "save": "Save Recipe",
-    "discard": "Discard"
+    "discard": "Discard",
+    "rateLimitError": "Too many requests. Please wait a minute.",
+    "generateError": "Failed to generate. Please try again."
+  },
+  "scan": {
+    "title": "Scan Recipe",
+    "description": "Take a photo of a recipe from a book, magazine, or handwritten. Claude will automatically detect the ingredients and steps.",
+    "editDescription": "Review the detected data and save the recipe.",
+    "scanning": "Scanning...",
+    "selectPhoto": "Select photo",
+    "fileHint": "JPG, PNG or WebP, max. 5 MB",
+    "invalidType": "Only JPG, PNG or WebP allowed",
+    "fileTooLarge": "Image too large (max. 5 MB)",
+    "readError": "Error reading the file.",
+    "rateLimitError": "Too many requests. Please wait a minute.",
+    "scanError": "Failed to scan. Please try again.",
+    "networkError": "Network error. Please try again."
   },
   "auth": {
     "login": "Log in",
