@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { loginSchema, registerSchema } from "@/lib/validators";
+import { loginSchema, registerSchema, createRecipeSchema } from "@/lib/validators";
 
 describe("loginSchema", () => {
   it("rejects passwords shorter than 12 characters", () => {
@@ -42,6 +42,30 @@ describe("registerSchema", () => {
       password: "securepassword123",
       name: "Max",
       familyName: "Mustermann Familie",
+    });
+    expect(result.success).toBe(true);
+  });
+});
+
+describe("createRecipeSchema", () => {
+  it("requires at least one ingredient", () => {
+    const result = createRecipeSchema.safeParse({
+      title: "Test",
+      instructions: ["Step 1"],
+      ingredients: [],
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("accepts a valid recipe", () => {
+    const result = createRecipeSchema.safeParse({
+      title: "Pasta Carbonara",
+      servings: 2,
+      instructions: ["Nudeln kochen", "Sauce machen"],
+      ingredients: [
+        { name: "Spaghetti", amount: 200, unit: "g" },
+        { name: "Speck", amount: 100, unit: "g" },
+      ],
     });
     expect(result.success).toBe(true);
   });

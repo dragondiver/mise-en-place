@@ -9,3 +9,26 @@ export const registerSchema = loginSchema.extend({
   name: z.string().min(1).max(100),
   familyName: z.string().min(1).max(100),
 });
+
+export const recipeIngredientSchema = z.object({
+  name: z.string().min(1),
+  category: z.string().default("sonstiges"),
+  amount: z.number().positive(),
+  unit: z.enum(["g", "kg", "ml", "l", "stueck", "el", "tl", "prise", "bund", "dose", "packung"]),
+});
+
+export const createRecipeSchema = z.object({
+  title: z.string().min(1).max(200),
+  description: z.string().optional(),
+  servings: z.number().int().positive().default(4),
+  prepTime: z.number().int().nonnegative().optional(),
+  cookTime: z.number().int().nonnegative().optional(),
+  instructions: z.array(z.string().min(1)),
+  tags: z.array(z.string().min(1)).default([]),
+  ingredients: z.array(recipeIngredientSchema).min(1),
+  imageUrl: z.string().url().optional(),
+  source: z.enum(["manual", "ai_generated", "scanned"]).default("manual"),
+  language: z.enum(["de", "en"]).default("de"),
+});
+
+export const updateRecipeSchema = createRecipeSchema.partial();

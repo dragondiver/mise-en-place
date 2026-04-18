@@ -1,0 +1,96 @@
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { requireFamily, badRequest, unauthorized } from "@/lib/auth-helpers";
+import { createRecipeSchema } from "@/lib/validators";
+
+export async function GET(request: NextRequest) {
+  const user = await requireFamily();
+  if (!user) return unauthorized();
+
+  const { searchParams } = new URL(request.url);
+  const search = searchParams.get("search") || "";
+  const tag = searchParams.get("tag");
+  const favoritesOnly = searchParams.get("favorites") === "true";
+
+  const recipes = await prisma.recipe.findMany({
+    where: {
+      familyId: user.familyId,
+      ...(search && {
+        OR: [
+          { title: { contains: search, mode: "insensitive" } },
+          { description: { contains: search, mode: "insensitive" } },
+        ],
+      }),
+      ...(tag && { tags: { some: { tag: { name: tag } } } }),
+      ...(favoritesOnly && {
+        favorites: { some: { userId: user.id } },
+      }),
+    },
+    include: {
+      tags: { include: { tag: true } },
+      ingredients: { include: { ingredient: true } },
+      favorites: { where: { userId: user.id } },
+      createdBy: { select: { name: true } },
+    },
+    orderBy: { updatedAt: "desc" },
+  });
+
+  return NextResponse.json(recipes);
+}
+
+export async function POST(request: NextRequest) {
+  const user = await requireFamily();
+  if (!user) return unauthorized();
+
+  const body = await request.json();
+  const parsed = createRecipeSchema.safeParse(body);
+  if (!parsed.success) {
+    return badRequest(JSON.stringify(parsed.error.flatten().fieldErrors));
+  }
+
+  const { tags, ingredients, ...recipeData } = parsed.data;
+
+  // Upsert tags and ingredients, then create recipe
+  const tagRecords = await Promise.all(
+    tags.map(async (tagName) => {
+      const tag = await prisma.tag.upsert({
+        where: { name: tagName },
+        update: {},
+        create: { name: tagName },
+      });
+      return { tagId: tag.id };
+    })
+  );
+
+  const ingredientRecords = await Promise.all(
+    ingredients.map(async (ing) => {
+      const ingredient = await prisma.ingredient.upsert({
+        where: { name: ing.name },
+        update: {},
+        create: { name: ing.name, category: ing.category },
+      });
+      return {
+        amount: ing.amount,
+        unit: ing.unit,
+        ingredientId: ingredient.id,
+      };
+    })
+  );
+
+  const recipe = await prisma.recipe.create({
+    data: {
+      ...recipeData,
+      instructions: recipeData.instructions as string[],
+      createdById: user.id,
+      familyId: user.familyId,
+      tags: { create: tagRecords },
+      ingredients: { create: ingredientRecords },
+    },
+    include: {
+      tags: { include: { tag: true } },
+      ingredients: { include: { ingredient: true } },
+    },
+  });
+
+  return NextResponse.json(recipe, { status: 201 });
+}
