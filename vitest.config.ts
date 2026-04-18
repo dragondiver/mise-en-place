@@ -7,7 +7,7 @@ export default defineConfig({
   plugins: [react()],
   test: {
     environment: "jsdom",
-    setupFiles: [],
+    setupFiles: ["@testing-library/jest-dom/vitest"],
   },
   resolve: {
     alias: {
