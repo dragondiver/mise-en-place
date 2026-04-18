@@ -34,6 +34,8 @@ model User {
   favorites  UserFavorite[]
   accounts   Account[]
   sessions   Session[]
+
+  @@index([familyId])
 }
 
 model Account {
@@ -113,6 +115,9 @@ model Recipe {
   tags        RecipeTag[]
   mealPlans   MealPlan[]
   favorites   UserFavorite[]
+
+  @@index([familyId])
+  @@index([createdById])
 }
 
 model Tag {
@@ -177,6 +182,7 @@ model MealPlan {
   family   Family @relation(fields: [familyId], references: [id])
 
   @@unique([familyId, date, mealType])
+  @@index([userId])
 }
 
 model ShoppingList {
@@ -190,6 +196,8 @@ model ShoppingList {
   family   Family @relation(fields: [familyId], references: [id])
 
   items ShoppingItem[]
+
+  @@index([familyId])
 }
 
 model ShoppingItem {
