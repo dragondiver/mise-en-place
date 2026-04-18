@@ -1,12 +1,18 @@
-import "dotenv/config";
-import { PrismaClient } from "@prisma/client";
-import { PrismaPg } from "@prisma/adapter-pg";
+import "dotenv/config"; // For direct tsx execution outside Prisma CLI
+import { PrismaClient, RecipeSource, Unit } from "@prisma/client";
 import bcrypt from "bcryptjs";
 
-const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
-const prisma = new PrismaClient({ adapter });
+const prisma = new PrismaClient();
 
 async function main() {
+  const existing = await prisma.user.findUnique({
+    where: { email: "koch@example.com" },
+  });
+  if (existing) {
+    console.log("Seed already applied, skipping.");
+    return;
+  }
+
   // 1. Family
   const family = await prisma.family.create({
     data: { name: "Mustermann Familie" },
@@ -76,7 +82,7 @@ async function main() {
         "Die abgetropften Spaghetti direkt in die Pfanne mit Speck geben. Etwas Kochwasser aufbewahren.",
         "Die Ei-Käse-Mischung über die Pasta gießen, gut vermischen und bei Bedarf etwas Kochwasser hinzufügen, bis die Sauce cremig ist. Sofort servieren.",
       ],
-      source: "manual",
+      source: RecipeSource.manual,
       language: "de",
       createdById: user.id,
       familyId: family.id,
@@ -90,27 +96,27 @@ async function main() {
         create: [
           {
             amount: 400,
-            unit: "g",
+            unit: Unit.g,
             ingredient: { connect: { id: ingredients["Spaghetti"] } },
           },
           {
             amount: 200,
-            unit: "g",
+            unit: Unit.g,
             ingredient: { connect: { id: ingredients["Speck"] } },
           },
           {
             amount: 4,
-            unit: "stueck",
+            unit: Unit.stueck,
             ingredient: { connect: { id: ingredients["Eier"] } },
           },
           {
             amount: 100,
-            unit: "g",
+            unit: Unit.g,
             ingredient: { connect: { id: ingredients["Parmesan"] } },
           },
           {
             amount: 1,
-            unit: "prise",
+            unit: Unit.prise,
             ingredient: { connect: { id: ingredients["Pfeffer"] } },
           },
         ],
@@ -135,7 +141,7 @@ async function main() {
         "Die warme Milch nach und nach einrühren, bis das Püree die gewünschte Konsistenz hat.",
         "Mit Salz und Pfeffer abschmecken und sofort servieren.",
       ],
-      source: "manual",
+      source: RecipeSource.manual,
       language: "de",
       createdById: user.id,
       familyId: family.id,
@@ -149,27 +155,27 @@ async function main() {
         create: [
           {
             amount: 1,
-            unit: "kg",
+            unit: Unit.kg,
             ingredient: { connect: { id: ingredients["Kartoffeln"] } },
           },
           {
             amount: 50,
-            unit: "g",
+            unit: Unit.g,
             ingredient: { connect: { id: ingredients["Butter"] } },
           },
           {
             amount: 200,
-            unit: "ml",
+            unit: Unit.ml,
             ingredient: { connect: { id: ingredients["Milch"] } },
           },
           {
             amount: 1,
-            unit: "tl",
+            unit: Unit.tl,
             ingredient: { connect: { id: ingredients["Salz"] } },
           },
           {
             amount: 1,
-            unit: "prise",
+            unit: Unit.prise,
             ingredient: { connect: { id: ingredients["Pfeffer"] } },
           },
         ],
@@ -184,7 +190,7 @@ async function main() {
   console.log(`Created recipe: ${carbonara.title} (${carbonara.id})`);
   console.log(`Created recipe: ${puree.title} (${puree.id})`);
   console.log(
-    "✅ Seed complete: 2 recipes, user: koch@example.com / rezeptpasswort1"
+    "Seed complete: 2 recipes, user: koch@example.com / rezeptpasswort1"
   );
 }
 
