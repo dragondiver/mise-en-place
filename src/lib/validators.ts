@@ -39,3 +39,10 @@ export const createMealPlanSchema = z.object({
   recipeId: z.string().uuid(),
   servings: z.number().int().min(1).max(100).default(4),
 });
+
+export const createPantryItemSchema = z.object({
+  ingredientName: z.string().min(1).max(200),
+  category: z.string().max(100).default("sonstiges"),
+  amount: z.number().positive().max(100000).optional(),
+  unit: z.enum(["g", "kg", "ml", "l", "stueck", "el", "tl", "prise", "bund", "dose", "packung"]).optional(),
+});

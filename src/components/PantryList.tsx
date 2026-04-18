@@ -1,0 +1,136 @@
+"use client";
+
+import { useEffect, useState, useCallback } from "react";
+import { useTranslations } from "next-intl";
+
+type Ingredient = {
+  id: string;
+  name: string;
+  category: string;
+};
+
+type PantryItem = {
+  id: string;
+  amount: string | null;
+  unit: string | null;
+  ingredient: Ingredient;
+};
+
+const UNITS = ["g", "kg", "ml", "l", "stueck", "el", "tl", "prise", "bund", "dose", "packung"] as const;
+type UnitKey = typeof UNITS[number];
+
+function isUnitKey(u: string | null): u is UnitKey {
+  return u !== null && (UNITS as readonly string[]).includes(u);
+}
+
+export function PantryList() {
+  const t = useTranslations("pantry");
+  const tCommon = useTranslations("common");
+  const tUnits = useTranslations("units");
+  const [items, setItems] = useState<PantryItem[]>([]);
+  const [name, setName] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+
+  const fetchItems = useCallback(async () => {
+    fetch("/api/pantry")
+      .then((r) => (r.ok ? r.json() : Promise.reject(r)))
+      .then((data: PantryItem[]) => {
+        setItems(data);
+        setError(null);
+      })
+      .catch(() => setError(tCommon("loadFailed")));
+  }, [tCommon]);
+
+  useEffect(() => {
+    fetchItems();
+  }, [fetchItems]);
+
+  async function addItem(e: React.FormEvent) {
+    e.preventDefault();
+    if (!name.trim()) return;
+    setAdding(true);
+    const res = await fetch("/api/pantry", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ingredientName: name.trim() }),
+    });
+    setAdding(false);
+    if (res.ok) {
+      setName("");
+      fetchItems();
+    }
+  }
+
+  const removeItem = useCallback(
+    async (id: string) => {
+      await fetch(`/api/pantry?id=${id}`, { method: "DELETE" });
+      fetchItems();
+    },
+    [fetchItems],
+  );
+
+  const grouped = items.reduce<Record<string, PantryItem[]>>((acc, item) => {
+    const cat = item.ingredient.category;
+    (acc[cat] ??= []).push(item);
+    return acc;
+  }, {});
+
+  return (
+    <div className="space-y-6">
+      <form onSubmit={addItem} className="flex gap-2">
+        <input
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder={t("addItem")}
+          aria-label={t("addItem")}
+          className="flex-1 border rounded-lg px-4 py-2"
+        />
+        <button
+          type="submit"
+          disabled={adding}
+          className="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 disabled:opacity-50"
+        >
+          +
+        </button>
+      </form>
+
+      {error && <p className="text-red-500 text-sm">{error}</p>}
+
+      {items.length === 0 && !error ? (
+        <p className="text-gray-500 text-center py-8">{t("empty")}</p>
+      ) : (
+        Object.entries(grouped).map(([category, catItems]) => (
+          <div key={category}>
+            <h3 className="text-sm font-semibold text-gray-500 uppercase mb-2">{category}</h3>
+            <div className="space-y-1">
+              {catItems.map((item) => (
+                <div
+                  key={item.id}
+                  className="flex items-center justify-between bg-white rounded-lg px-4 py-2 border"
+                >
+                  <span>{item.ingredient.name}</span>
+                  <div className="flex items-center gap-2">
+                    {item.amount && (
+                      <span className="text-sm text-gray-400">
+                        {Number(item.amount)}{" "}
+                        {isUnitKey(item.unit) ? tUnits(item.unit) : item.unit}
+                      </span>
+                    )}
+                    <button
+                      onClick={() => removeItem(item.id)}
+                      aria-label={`Remove ${item.ingredient.name}`}
+                      className="text-gray-300 hover:text-red-500"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ))
+      )}
+    </div>
+  );
+}
