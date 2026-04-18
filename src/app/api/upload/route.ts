@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAuth, badRequest } from "@/lib/auth-helpers";
+import { requireAuth, badRequest, unauthorized } from "@/lib/auth-helpers";
 import { getUploadUrl } from "@/lib/r2";
 import { randomUUID } from "crypto";
 
@@ -8,13 +8,18 @@ type AllowedType = (typeof ALLOWED_TYPES)[number];
 
 export async function POST(request: NextRequest) {
   const user = await requireAuth();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!user) return unauthorized();
 
-  const body = await request.json() as { contentType?: unknown };
-  const { contentType } = body;
+  const body = await request.json() as { contentType?: unknown; fileSize?: unknown };
+  const { contentType, fileSize } = body;
 
   if (!contentType || !ALLOWED_TYPES.includes(contentType as AllowedType)) {
     return badRequest("Only JPG, PNG, WebP allowed");
+  }
+
+  const MAX_SIZE = 5 * 1024 * 1024; // 5MB
+  if (typeof fileSize !== "number" || fileSize > MAX_SIZE || fileSize <= 0) {
+    return badRequest("File size must be between 0 and 5MB");
   }
 
   const ext = (contentType as string).split("/")[1].replace("jpeg", "jpg");

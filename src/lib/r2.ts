@@ -14,13 +14,17 @@ export async function getUploadUrl(
   key: string,
   contentType: string
 ): Promise<{ signedUrl: string; publicUrl: string }> {
+  if (!process.env.R2_ACCOUNT_ID || !process.env.R2_BUCKET_NAME || !process.env.R2_PUBLIC_URL) {
+    throw new Error("R2 environment variables are not configured");
+  }
+
   const command = new PutObjectCommand({
     Bucket: process.env.R2_BUCKET_NAME!,
     Key: key,
     ContentType: contentType,
   });
 
-  const signedUrl = await getSignedUrl(r2, command, { expiresIn: 3600 });
+  const signedUrl = await getSignedUrl(r2, command, { expiresIn: 300 });
   const publicUrl = `${process.env.R2_PUBLIC_URL}/${key}`;
 
   return { signedUrl, publicUrl };

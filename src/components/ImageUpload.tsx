@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 
@@ -19,6 +19,10 @@ export function ImageUpload({
   const [preview, setPreview] = useState(value);
   const [error, setError] = useState("");
 
+  useEffect(() => {
+    setPreview(value);
+  }, [value]);
+
   const handleFile = useCallback(
     async (e: React.ChangeEvent<HTMLInputElement>) => {
       const file = e.target.files?.[0];
@@ -27,10 +31,12 @@ export function ImageUpload({
       setError("");
 
       if (!ALLOWED_TYPES.includes(file.type)) {
+        e.target.value = "";
         setError(t("invalidImageType"));
         return;
       }
       if (file.size > MAX_SIZE) {
+        e.target.value = "";
         setError(t("imageTooLarge"));
         return;
       }
@@ -42,7 +48,7 @@ export function ImageUpload({
         const res = await fetch("/api/upload", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ contentType: file.type }),
+          body: JSON.stringify({ contentType: file.type, fileSize: file.size }),
         });
 
         if (!res.ok) {
@@ -82,9 +88,15 @@ export function ImageUpload({
         {preview ? (
           <div className="relative w-full h-48">
             <Image src={preview} alt="" fill className="object-cover rounded-lg" />
-            <span className="absolute top-2 right-2 bg-white/80 px-2 py-1 rounded text-xs">
-              {t("changeImage")}
-            </span>
+            {uploading ? (
+              <div className="absolute inset-0 bg-white/70 flex items-center justify-center rounded-lg">
+                <p className="text-sm text-gray-600">{t("uploading")}</p>
+              </div>
+            ) : (
+              <span className="absolute top-2 right-2 bg-white/80 px-2 py-1 rounded text-xs">
+                {t("changeImage")}
+              </span>
+            )}
           </div>
         ) : (
           <div className="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center hover:border-indigo-400 transition-colors">
