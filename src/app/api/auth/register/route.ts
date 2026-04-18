@@ -25,21 +25,23 @@ export async function POST(request: NextRequest) {
 
   const passwordHash = await bcryptjs.hash(parsed.data.password, 12);
 
-  const family = await prisma.family.create({
-    data: { name: parsed.data.familyName },
-  });
-
-  const user = await prisma.user.create({
-    data: {
-      email: parsed.data.email,
-      name: parsed.data.name,
-      passwordHash,
-      familyId: family.id,
-    },
+  const { newUser } = await prisma.$transaction(async (tx) => {
+    const family = await tx.family.create({
+      data: { name: parsed.data.familyName },
+    });
+    const newUser = await tx.user.create({
+      data: {
+        email: parsed.data.email,
+        name: parsed.data.name,
+        passwordHash,
+        familyId: family.id,
+      },
+    });
+    return { newUser };
   });
 
   return NextResponse.json(
-    { id: user.id, email: user.email },
+    { id: newUser.id, email: newUser.email },
     { status: 201 }
   );
 }

@@ -5,6 +5,9 @@ import bcryptjs from "bcryptjs";
 import { prisma } from "./prisma";
 import { loginSchema } from "./validators";
 
+// Pre-computed bcrypt hash for dummy comparison (prevents timing attacks)
+const DUMMY_HASH = "$2a$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/LewdBPj4oH3dEL5Tu";
+
 export const { handlers, signIn, signOut, auth } = NextAuth({
   adapter: PrismaAdapter(prisma),
   session: { strategy: "jwt" },
@@ -24,7 +27,11 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         const user = await prisma.user.findUnique({
           where: { email: parsed.data.email },
         });
-        if (!user) return null;
+        if (!user) {
+          // Dummy compare to prevent timing-based email enumeration
+          await bcryptjs.compare(parsed.data.password, DUMMY_HASH);
+          return null;
+        }
 
         const valid = await bcryptjs.compare(
           parsed.data.password,

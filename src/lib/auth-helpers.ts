@@ -3,9 +3,7 @@ import { NextResponse } from "next/server";
 
 export async function requireAuth() {
   const session = await auth();
-  if (!session?.user?.id) {
-    throw new Error("Unauthorized");
-  }
+  if (!session?.user?.id) return null;
   return session.user as {
     id: string;
     email: string;
@@ -17,9 +15,7 @@ export async function requireAuth() {
 
 export async function requireFamily() {
   const user = await requireAuth();
-  if (!user.familyId) {
-    throw new Error("No family");
-  }
+  if (!user || !user.familyId) return null;
   return user;
 }
 

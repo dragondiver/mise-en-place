@@ -35,11 +35,17 @@ export default function RegisterPage() {
       return;
     }
 
-    await signIn("credentials", {
+    const signInResult = await signIn("credentials", {
       email: body.email,
       password: body.password,
       redirect: false,
     });
+    if (signInResult?.error) {
+      setError("Registrierung erfolgreich, aber Anmeldung fehlgeschlagen. Bitte melde dich manuell an.");
+      setLoading(false);
+      router.push("/login");
+      return;
+    }
     router.push("/");
     router.refresh();
   }
