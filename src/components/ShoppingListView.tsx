@@ -1,0 +1,193 @@
+"use client";
+
+import { useEffect, useState, useCallback } from "react";
+import { useTranslations } from "next-intl";
+
+type Ingredient = { id: string; name: string; category: string };
+
+type ShoppingItem = {
+  id: string;
+  amount: string;
+  unit: string;
+  checked: boolean;
+  ingredient: Ingredient;
+};
+
+type ShoppingList = {
+  id: string;
+  name: string;
+  items: ShoppingItem[];
+};
+
+const UNITS = ["g", "kg", "ml", "l", "stueck", "el", "tl", "prise", "bund", "dose", "packung"] as const;
+type UnitKey = typeof UNITS[number];
+function isUnitKey(u: string): u is UnitKey {
+  return (UNITS as readonly string[]).includes(u);
+}
+
+export function ShoppingListView() {
+  const t = useTranslations("shopping");
+  const tUnits = useTranslations("units");
+  const tCommon = useTranslations("common");
+  const [lists, setLists] = useState<ShoppingList[]>([]);
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
+  const [generating, setGenerating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [generateError, setGenerateError] = useState<string | null>(null);
+
+  const fetchLists = useCallback(() => {
+    fetch("/api/shopping")
+      .then((r) => (r.ok ? r.json() : Promise.reject(r)))
+      .then((data: ShoppingList[]) => {
+        setLists(data);
+        setError(null);
+      })
+      .catch(() => setError(tCommon("loadFailed")));
+  }, [tCommon]);
+
+  useEffect(() => {
+    fetchLists();
+  }, [fetchLists]);
+
+  async function generate(e: React.FormEvent) {
+    e.preventDefault();
+    if (!startDate || !endDate) return;
+    setGenerating(true);
+    setGenerateError(null);
+    const res = await fetch("/api/shopping", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        startDate,
+        endDate,
+        name: `${t("title")} ${startDate}`,
+      }),
+    });
+    setGenerating(false);
+    if (res.ok) {
+      fetchLists();
+    } else {
+      setGenerateError(tCommon("saveFailed"));
+    }
+  }
+
+  const toggleCheck = useCallback(
+    async (listId: string, itemId: string, checked: boolean) => {
+      // Optimistic update
+      setLists((prev) =>
+        prev.map((list) =>
+          list.id !== listId
+            ? list
+            : {
+                ...list,
+                items: list.items.map((item) =>
+                  item.id === itemId ? { ...item, checked: !checked } : item
+                ),
+              }
+        )
+      );
+      const res = await fetch(`/api/shopping/${listId}/items`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ itemId, checked: !checked }),
+      });
+      if (!res.ok) {
+        // Revert on failure
+        fetchLists();
+      }
+    },
+    [fetchLists]
+  );
+
+  return (
+    <div className="space-y-6">
+      <form onSubmit={generate} className="flex flex-wrap gap-3 items-end">
+        <div>
+          <label className="block text-sm text-gray-500 mb-1" htmlFor="startDate">
+            {t("from")}
+          </label>
+          <input
+            id="startDate"
+            type="date"
+            value={startDate}
+            onChange={(e) => setStartDate(e.target.value)}
+            className="border rounded-lg px-3 py-2"
+            required
+          />
+        </div>
+        <div>
+          <label className="block text-sm text-gray-500 mb-1" htmlFor="endDate">
+            {t("to")}
+          </label>
+          <input
+            id="endDate"
+            type="date"
+            value={endDate}
+            onChange={(e) => setEndDate(e.target.value)}
+            className="border rounded-lg px-3 py-2"
+            required
+          />
+        </div>
+        <button
+          type="submit"
+          disabled={generating}
+          className="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 disabled:opacity-50"
+        >
+          {generating ? "..." : t("generate")}
+        </button>
+      </form>
+
+      {generateError && <p className="text-red-500 text-sm">{generateError}</p>}
+      {error && <p className="text-red-500 text-sm">{error}</p>}
+
+      {lists.length === 0 && !error && (
+        <p className="text-gray-500 text-center py-8">{tCommon("loading")}</p>
+      )}
+
+      {lists.map((list) => {
+        const grouped = list.items.reduce<Record<string, ShoppingItem[]>>((acc, item) => {
+          const cat = item.ingredient.category;
+          (acc[cat] ??= []).push(item);
+          return acc;
+        }, {});
+
+        const remaining = list.items.filter((i) => !i.checked).length;
+        const total = list.items.length;
+
+        return (
+          <div key={list.id} className="bg-white rounded-xl border p-4">
+            <div className="flex justify-between items-center mb-3">
+              <h3 className="font-semibold">{list.name}</h3>
+              <span className="text-sm text-gray-400">
+                {remaining}/{total} {t("remaining")}
+              </span>
+            </div>
+            {Object.entries(grouped).map(([category, catItems]) => (
+              <div key={category} className="mb-3">
+                <h4 className="text-xs font-semibold text-gray-400 uppercase mb-1">{category}</h4>
+                {catItems.map((item) => (
+                  <label key={item.id} className="flex items-center gap-2 py-1 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={item.checked}
+                      onChange={() => toggleCheck(list.id, item.id, item.checked)}
+                      className="rounded"
+                    />
+                    <span className={item.checked ? "line-through text-gray-400" : ""}>
+                      {Number(item.amount) % 1 === 0
+                        ? Number(item.amount)
+                        : Number(item.amount).toFixed(1)}{" "}
+                      {isUnitKey(item.unit) ? tUnits(item.unit) : item.unit}{" "}
+                      {item.ingredient.name}
+                    </span>
+                  </label>
+                ))}
+              </div>
+            ))}
+          </div>
+        );
+      })}
+    </div>
+  );
+}

@@ -46,3 +46,16 @@ export const createPantryItemSchema = z.object({
   amount: z.number().positive().max(100000).optional(),
   unit: z.enum(["g", "kg", "ml", "l", "stueck", "el", "tl", "prise", "bund", "dose", "packung"]).optional(),
 });
+
+const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+
+export const generateShoppingListSchema = z.object({
+  name: z.string().min(1).max(200).default("Einkaufsliste"),
+  startDate: z.string().regex(DATE_REGEX).refine((s) => !isNaN(Date.parse(s)), "Invalid date"),
+  endDate: z.string().regex(DATE_REGEX).refine((s) => !isNaN(Date.parse(s)), "Invalid date"),
+});
+
+export const checkItemSchema = z.object({
+  itemId: z.string().uuid(),
+  checked: z.boolean(),
+});
