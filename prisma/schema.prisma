@@ -1,0 +1,218 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Family {
+  id        String   @id @default(uuid())
+  name      String
+  createdAt DateTime @default(now())
+
+  users         User[]
+  recipes       Recipe[]
+  mealPlans     MealPlan[]
+  shoppingLists ShoppingList[]
+  pantryItems   PantryItem[]
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  locale       String   @default("de")
+  createdAt    DateTime @default(now())
+
+  familyId String?
+  family   Family? @relation(fields: [familyId], references: [id])
+
+  recipes    Recipe[]
+  mealPlans  MealPlan[]
+  favorites  UserFavorite[]
+  accounts   Account[]
+  sessions   Session[]
+}
+
+model Account {
+  id                String  @id @default(uuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(uuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+enum RecipeSource {
+  manual
+  ai_generated
+  scanned
+}
+
+enum Unit {
+  g
+  kg
+  ml
+  l
+  stueck
+  el
+  tl
+  prise
+  bund
+  dose
+  packung
+}
+
+enum MealType {
+  breakfast
+  lunch
+  dinner
+  snack
+}
+
+model Recipe {
+  id           String       @id @default(uuid())
+  title        String
+  description  String?
+  servings     Int          @default(4)
+  prepTime     Int?
+  cookTime     Int?
+  instructions Json
+  imageUrl     String?
+  source       RecipeSource @default(manual)
+  language     String       @default("de")
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  createdById String
+  createdBy   User   @relation(fields: [createdById], references: [id])
+  familyId    String
+  family      Family @relation(fields: [familyId], references: [id])
+
+  ingredients RecipeIngredient[]
+  tags        RecipeTag[]
+  mealPlans   MealPlan[]
+  favorites   UserFavorite[]
+}
+
+model Tag {
+  id   String @id @default(uuid())
+  name String @unique
+
+  recipes RecipeTag[]
+}
+
+model RecipeTag {
+  recipeId String
+  tagId    String
+  recipe   Recipe @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  tag      Tag    @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([recipeId, tagId])
+}
+
+model Ingredient {
+  id       String @id @default(uuid())
+  name     String @unique
+  category String @default("sonstiges")
+
+  recipeIngredients RecipeIngredient[]
+  pantryItems       PantryItem[]
+  shoppingItems     ShoppingItem[]
+}
+
+model RecipeIngredient {
+  id     String  @id @default(uuid())
+  amount Decimal
+  unit   Unit
+
+  recipeId     String
+  recipe       Recipe     @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  ingredientId String
+  ingredient   Ingredient @relation(fields: [ingredientId], references: [id])
+
+  @@unique([recipeId, ingredientId])
+}
+
+model UserFavorite {
+  userId   String
+  recipeId String
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recipe   Recipe @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+
+  @@id([userId, recipeId])
+}
+
+model MealPlan {
+  id       String   @id @default(uuid())
+  date     DateTime @db.Date
+  mealType MealType
+  servings Int      @default(4)
+
+  recipeId String
+  recipe   Recipe @relation(fields: [recipeId], references: [id])
+  userId   String
+  user     User   @relation(fields: [userId], references: [id])
+  familyId String
+  family   Family @relation(fields: [familyId], references: [id])
+
+  @@unique([familyId, date, mealType])
+}
+
+model ShoppingList {
+  id        String   @id @default(uuid())
+  name      String
+  startDate DateTime @db.Date
+  endDate   DateTime @db.Date
+  createdAt DateTime @default(now())
+
+  familyId String
+  family   Family @relation(fields: [familyId], references: [id])
+
+  items ShoppingItem[]
+}
+
+model ShoppingItem {
+  id      String  @id @default(uuid())
+  amount  Decimal
+  unit    Unit
+  checked Boolean @default(false)
+
+  shoppingListId String
+  shoppingList   ShoppingList @relation(fields: [shoppingListId], references: [id], onDelete: Cascade)
+  ingredientId   String
+  ingredient     Ingredient   @relation(fields: [ingredientId], references: [id])
+}
+
+model PantryItem {
+  id     String   @id @default(uuid())
+  amount Decimal?
+  unit   Unit?
+
+  familyId     String
+  family       Family     @relation(fields: [familyId], references: [id])
+  ingredientId String
+  ingredient   Ingredient @relation(fields: [ingredientId], references: [id])
+
+  @@unique([familyId, ingredientId])
+}
