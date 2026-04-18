@@ -6,6 +6,8 @@ import { useTranslations } from "next-intl";
 import { IngredientInput, type IngredientRow } from "./IngredientInput";
 import { InstructionEditor } from "./InstructionEditor";
 
+type RecipeSource = "manual" | "ai_generated" | "scanned";
+
 type RecipeData = {
   title: string;
   description: string;
@@ -16,6 +18,7 @@ type RecipeData = {
   tags: string[];
   ingredients: IngredientRow[];
   imageUrl?: string;
+  source?: RecipeSource;
 };
 
 const defaultData: RecipeData = {

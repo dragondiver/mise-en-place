@@ -1,0 +1,183 @@
+"use client";
+
+import { useEffect, useState, useCallback, useRef } from "react";
+import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { RecipeCard } from "@/components/RecipeCard";
+
+type GeneratedRecipePreview = {
+  title: string;
+  description: string;
+  servings: number;
+  prepTime: number;
+  cookTime: number;
+  instructions: string[];
+  ingredients: { name: string; amount: number; unit: string; category: string }[];
+  tags: string[];
+};
+
+type SuggestedRecipe = {
+  id: string;
+  title: string;
+  description: string | null;
+  imageUrl: string | null;
+  prepTime: number | null;
+  cookTime: number | null;
+  tags: { tag: { name: string } }[];
+  favorites: { userId: string }[];
+};
+
+export default function SuggestionsPage() {
+  const t = useTranslations("suggestions");
+  const tRecipe = useTranslations("recipe");
+  const tCommon = useTranslations("common");
+  const router = useRouter();
+  const [suggestions, setSuggestions] = useState<SuggestedRecipe[]>([]);
+  const [generated, setGenerated] = useState<GeneratedRecipePreview | null>(null);
+  const [cuisine, setCuisine] = useState("");
+  const [preferences, setPreferences] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const loadingRef = useRef(false);
+
+  useEffect(() => {
+    fetch("/api/ai/suggest")
+      .then((r) => (r.ok ? r.json() : []))
+      .then(setSuggestions)
+      .catch(() => {});
+  }, []);
+
+  async function generateRecipe() {
+    if (loadingRef.current) return;
+    loadingRef.current = true;
+    setLoading(true);
+    setError(null);
+    setGenerated(null);
+
+    const res = await fetch("/api/ai/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ cuisine, preferences }),
+    });
+
+    loadingRef.current = false;
+    setLoading(false);
+
+    if (res.ok) {
+      const data = await res.json();
+      setGenerated(data);
+    } else if (res.status === 429) {
+      setError("Zu viele Anfragen. Bitte warte eine Minute.");
+    } else {
+      setError("Fehler beim Generieren. Bitte versuche es erneut.");
+    }
+  }
+
+  const saveGenerated = useCallback(async () => {
+    if (!generated) return;
+    setSaveError(null);
+    const res = await fetch("/api/recipes", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...generated, source: "ai_generated" }),
+    });
+    if (res.ok) {
+      const recipe = await res.json();
+      router.push(`/recipes/${recipe.id}`);
+    } else {
+      setSaveError(tCommon("saveFailed"));
+    }
+  }, [generated, router, tCommon]);
+
+  return (
+    <div className="space-y-8">
+      <h1 className="text-2xl font-bold">{t("title")}</h1>
+
+      {suggestions.length > 0 && (
+        <div>
+          <h2 className="text-lg font-semibold mb-3">{t("fromCollection")}</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {suggestions.map((r) => (
+              <RecipeCard
+                key={r.id}
+                recipe={r}
+                onToggleFavorite={() => {}}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="bg-white rounded-xl border p-6">
+        <h2 className="text-lg font-semibold mb-4">{t("generateNew")}</h2>
+        <div className="flex flex-wrap gap-4 mb-4">
+          <input
+            value={cuisine}
+            onChange={(e) => setCuisine(e.target.value)}
+            placeholder={t("cuisine")}
+            aria-label={t("cuisine")}
+            className="border rounded-lg px-4 py-2"
+          />
+          <input
+            value={preferences}
+            onChange={(e) => setPreferences(e.target.value)}
+            placeholder={t("preferences")}
+            aria-label={t("preferences")}
+            className="border rounded-lg px-4 py-2 flex-1"
+          />
+          <button
+            onClick={generateRecipe}
+            disabled={loading}
+            aria-busy={loading}
+            className="bg-indigo-600 text-white px-6 py-2 rounded-lg hover:bg-indigo-700 disabled:opacity-50"
+          >
+            {loading ? tCommon("loading") : t("generate")}
+          </button>
+        </div>
+
+        {error && <p className="text-red-500 text-sm mb-4">{error}</p>}
+
+        {generated && (
+          <div className="border-t pt-4 space-y-4">
+            <h3 className="text-xl font-bold">{generated.title}</h3>
+            <p className="text-gray-600">{generated.description}</p>
+            <div>
+              <h4 className="font-semibold mb-1">{tRecipe("ingredients")}</h4>
+              <ul className="space-y-1">
+                {generated.ingredients.map((ing, i) => (
+                  <li key={i}>
+                    {ing.amount} {ing.unit} {ing.name}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div>
+              <h4 className="font-semibold mb-1">{tRecipe("instructions")}</h4>
+              <ol className="space-y-1 list-decimal list-inside">
+                {generated.instructions.map((step, i) => (
+                  <li key={i}>{step}</li>
+                ))}
+              </ol>
+            </div>
+            {saveError && <p className="text-red-500 text-sm">{saveError}</p>}
+            <div className="flex gap-3">
+              <button
+                onClick={saveGenerated}
+                className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700"
+              >
+                {t("save")}
+              </button>
+              <button
+                onClick={() => setGenerated(null)}
+                className="px-4 py-2 border rounded-lg hover:bg-gray-50"
+              >
+                {t("discard")}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
