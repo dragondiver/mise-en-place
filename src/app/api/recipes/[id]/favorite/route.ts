@@ -34,6 +34,13 @@ export async function DELETE(
   if (!user) return unauthorized();
   const { id } = await params;
 
+  const recipe = await prisma.recipe.findFirst({
+    where: { id, familyId: user.familyId },
+  });
+  if (!recipe) {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
+
   await prisma.userFavorite.deleteMany({
     where: { userId: user.id, recipeId: id },
   });

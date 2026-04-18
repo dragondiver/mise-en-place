@@ -50,46 +50,47 @@ export async function POST(request: NextRequest) {
 
   const { tags, ingredients, ...recipeData } = parsed.data;
 
-  // Upsert tags and ingredients, then create recipe
-  const tagRecords = await Promise.all(
-    tags.map(async (tagName) => {
-      const tag = await prisma.tag.upsert({
-        where: { name: tagName },
-        update: {},
-        create: { name: tagName },
-      });
-      return { tagId: tag.id };
-    })
-  );
+  const recipe = await prisma.$transaction(async (tx) => {
+    const tagRecords = await Promise.all(
+      tags.map(async (tagName) => {
+        const tag = await tx.tag.upsert({
+          where: { name: tagName },
+          update: {},
+          create: { name: tagName },
+        });
+        return { tagId: tag.id };
+      })
+    );
 
-  const ingredientRecords = await Promise.all(
-    ingredients.map(async (ing) => {
-      const ingredient = await prisma.ingredient.upsert({
-        where: { name: ing.name },
-        update: {},
-        create: { name: ing.name, category: ing.category },
-      });
-      return {
-        amount: ing.amount,
-        unit: ing.unit,
-        ingredientId: ingredient.id,
-      };
-    })
-  );
+    const ingredientRecords = await Promise.all(
+      ingredients.map(async (ing) => {
+        const ingredient = await tx.ingredient.upsert({
+          where: { name: ing.name },
+          update: {},
+          create: { name: ing.name, category: ing.category },
+        });
+        return {
+          amount: ing.amount,
+          unit: ing.unit,
+          ingredientId: ingredient.id,
+        };
+      })
+    );
 
-  const recipe = await prisma.recipe.create({
-    data: {
-      ...recipeData,
-      instructions: recipeData.instructions as string[],
-      createdById: user.id,
-      familyId: user.familyId,
-      tags: { create: tagRecords },
-      ingredients: { create: ingredientRecords },
-    },
-    include: {
-      tags: { include: { tag: true } },
-      ingredients: { include: { ingredient: true } },
-    },
+    return tx.recipe.create({
+      data: {
+        ...recipeData,
+        instructions: recipeData.instructions as string[],
+        createdById: user.id,
+        familyId: user.familyId,
+        tags: { create: tagRecords },
+        ingredients: { create: ingredientRecords },
+      },
+      include: {
+        tags: { include: { tag: true } },
+        ingredients: { include: { ingredient: true } },
+      },
+    });
   });
 
   return NextResponse.json(recipe, { status: 201 });

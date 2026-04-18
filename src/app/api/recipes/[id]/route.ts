@@ -51,60 +51,61 @@ export async function PUT(
 
   const { tags, ingredients, ...recipeData } = parsed.data;
 
-  // Delete old relations if updating
-  if (tags !== undefined) {
-    await prisma.recipeTag.deleteMany({ where: { recipeId: id } });
-  }
-  if (ingredients !== undefined) {
-    await prisma.recipeIngredient.deleteMany({ where: { recipeId: id } });
-  }
+  const recipe = await prisma.$transaction(async (tx) => {
+    if (tags !== undefined) {
+      await tx.recipeTag.deleteMany({ where: { recipeId: id } });
+    }
+    if (ingredients !== undefined) {
+      await tx.recipeIngredient.deleteMany({ where: { recipeId: id } });
+    }
 
-  const newTagRecords =
-    tags !== undefined
-      ? await Promise.all(
-          tags.map(async (tagName) => {
-            const tag = await prisma.tag.upsert({
-              where: { name: tagName },
-              update: {},
-              create: { name: tagName },
-            });
-            return { tagId: tag.id };
-          })
-        )
-      : undefined;
+    const newTagRecords =
+      tags !== undefined
+        ? await Promise.all(
+            tags.map(async (tagName) => {
+              const tag = await tx.tag.upsert({
+                where: { name: tagName },
+                update: {},
+                create: { name: tagName },
+              });
+              return { tagId: tag.id };
+            })
+          )
+        : undefined;
 
-  const newIngredientRecords =
-    ingredients !== undefined
-      ? await Promise.all(
-          ingredients.map(async (ing) => {
-            const ingredient = await prisma.ingredient.upsert({
-              where: { name: ing.name },
-              update: {},
-              create: { name: ing.name, category: ing.category },
-            });
-            return {
-              amount: ing.amount,
-              unit: ing.unit,
-              ingredientId: ingredient.id,
-            };
-          })
-        )
-      : undefined;
+    const newIngredientRecords =
+      ingredients !== undefined
+        ? await Promise.all(
+            ingredients.map(async (ing) => {
+              const ingredient = await tx.ingredient.upsert({
+                where: { name: ing.name },
+                update: {},
+                create: { name: ing.name, category: ing.category },
+              });
+              return {
+                amount: ing.amount,
+                unit: ing.unit,
+                ingredientId: ingredient.id,
+              };
+            })
+          )
+        : undefined;
 
-  const recipe = await prisma.recipe.update({
-    where: { id },
-    data: {
-      ...recipeData,
-      ...(recipeData.instructions && {
-        instructions: recipeData.instructions as string[],
-      }),
-      ...(newTagRecords && { tags: { create: newTagRecords } }),
-      ...(newIngredientRecords && { ingredients: { create: newIngredientRecords } }),
-    },
-    include: {
-      tags: { include: { tag: true } },
-      ingredients: { include: { ingredient: true } },
-    },
+    return tx.recipe.update({
+      where: { id },
+      data: {
+        ...recipeData,
+        ...(recipeData.instructions && {
+          instructions: recipeData.instructions as string[],
+        }),
+        ...(newTagRecords && { tags: { create: newTagRecords } }),
+        ...(newIngredientRecords && { ingredients: { create: newIngredientRecords } }),
+      },
+      include: {
+        tags: { include: { tag: true } },
+        ingredients: { include: { ingredient: true } },
+      },
+    });
   });
 
   return NextResponse.json(recipe);
