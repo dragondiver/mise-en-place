@@ -126,7 +126,14 @@
     "profile": "Profil",
     "family": "Familie",
     "inviteMember": "Mitglied einladen",
-    "members": "Mitglieder"
+    "members": "Mitglieder",
+    "name": "Name",
+    "email": "E-Mail",
+    "invite": "Einladen",
+    "inviteEmailPlaceholder": "E-Mail-Adresse",
+    "inviteSuccess": "Einladung gesendet! Die Person ist jetzt Mitglied.",
+    "inviteError": "Einladung fehlgeschlagen",
+    "inviteHint": "Die Person muss sich zuerst registriert haben."
   },
   "common": {
     "loading": "Laden...",

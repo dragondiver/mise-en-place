@@ -1,0 +1,146 @@
+"use client";
+
+import { useSession } from "next-auth/react";
+import { useState, useEffect, useCallback } from "react";
+import { useTranslations } from "next-intl";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+
+type FamilyMember = {
+  id: string;
+  name: string;
+  email: string;
+};
+
+type FamilyData = {
+  id: string;
+  name: string;
+  members: FamilyMember[];
+};
+
+export default function SettingsPage() {
+  const t = useTranslations("settings");
+  const { data: session } = useSession();
+  const [family, setFamily] = useState<FamilyData | null>(null);
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteStatus, setInviteStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
+  const [inviteError, setInviteError] = useState("");
+
+  const fetchFamily = useCallback(async () => {
+    try {
+      const res = await fetch("/api/family");
+      if (res.ok) {
+        setFamily(await res.json());
+      }
+    } catch {
+      // Family data is non-critical; fail silently
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchFamily();
+  }, [fetchFamily]);
+
+  const handleInvite = useCallback(async (e: React.FormEvent) => {
+    e.preventDefault();
+    setInviteStatus("loading");
+    setInviteError("");
+
+    try {
+      const res = await fetch("/api/family/invite", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: inviteEmail }),
+      });
+      if (res.ok) {
+        setInviteStatus("success");
+        setInviteEmail("");
+        fetchFamily(); // Refresh member list
+      } else {
+        const data = await res.json() as { error?: string };
+        setInviteError(data.error ?? t("inviteError"));
+        setInviteStatus("error");
+      }
+    } catch {
+      setInviteError(t("inviteError"));
+      setInviteStatus("error");
+    }
+  }, [inviteEmail, fetchFamily, t]);
+
+  return (
+    <div className="max-w-lg space-y-6">
+      <h1 className="text-2xl font-bold">{t("title")}</h1>
+
+      {/* Profile */}
+      <div className="bg-white rounded-xl border p-6 space-y-3">
+        <h2 className="font-semibold">{t("profile")}</h2>
+        <div>
+          <p className="text-sm text-gray-500">{t("name")}</p>
+          <p className="font-medium">{session?.user?.name}</p>
+        </div>
+        <div>
+          <p className="text-sm text-gray-500">{t("email")}</p>
+          <p className="text-gray-700">{session?.user?.email}</p>
+        </div>
+      </div>
+
+      {/* Language */}
+      <div className="bg-white rounded-xl border p-6 space-y-3">
+        <h2 className="font-semibold">{t("language")}</h2>
+        <LanguageSwitcher />
+      </div>
+
+      {/* Family */}
+      <div className="bg-white rounded-xl border p-6 space-y-4">
+        <h2 className="font-semibold">{t("family")}</h2>
+        {family?.name && (
+          <p className="text-gray-600 text-sm">{family.name}</p>
+        )}
+
+        <div>
+          <h3 className="text-sm font-medium text-gray-500 mb-2">{t("members")}</h3>
+          <ul className="space-y-2">
+            {family?.members.map((member) => (
+              <li key={member.id} className="flex items-center gap-2">
+                <div className="w-7 h-7 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-700 text-xs font-bold flex-shrink-0">
+                  {member.name.charAt(0).toUpperCase()}
+                </div>
+                <div>
+                  <p className="text-sm font-medium">{member.name}</p>
+                  <p className="text-xs text-gray-400">{member.email}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <form onSubmit={handleInvite} className="space-y-2 pt-2 border-t">
+          <h3 className="text-sm font-medium">{t("inviteMember")}</h3>
+          <div className="flex gap-2">
+            <input
+              value={inviteEmail}
+              onChange={(e) => setInviteEmail(e.target.value)}
+              type="email"
+              placeholder={t("inviteEmailPlaceholder")}
+              required
+              className="flex-1 border rounded-lg px-3 py-2 text-sm"
+            />
+            <button
+              type="submit"
+              disabled={inviteStatus === "loading"}
+              className="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-indigo-700 disabled:opacity-50"
+            >
+              {inviteStatus === "loading" ? "..." : t("invite")}
+            </button>
+          </div>
+          {inviteStatus === "success" && (
+            <p className="text-green-600 text-sm">{t("inviteSuccess")}</p>
+          )}
+          {inviteStatus === "error" && (
+            <p className="text-red-500 text-sm">{inviteError}</p>
+          )}
+          <p className="text-xs text-gray-400">{t("inviteHint")}</p>
+        </form>
+      </div>
+    </div>
+  );
+}
