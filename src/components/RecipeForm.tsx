@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { IngredientInput, type IngredientRow } from "./IngredientInput";
@@ -26,7 +26,7 @@ const defaultData: RecipeData = {
   cookTime: 0,
   instructions: [""],
   tags: [],
-  ingredients: [{ name: "", amount: 0, unit: "g", category: "sonstiges" }],
+  ingredients: [{ clientId: crypto.randomUUID(), name: "", amount: 0, unit: "g", category: "sonstiges" }],
 };
 
 export function RecipeForm({
@@ -40,21 +40,20 @@ export function RecipeForm({
   const router = useRouter();
   const [data, setData] = useState<RecipeData>({ ...defaultData, ...initial });
   const [tagInput, setTagInput] = useState("");
+  const [allTagNames, setAllTagNames] = useState<string[]>([]);
   const [tagSuggestions, setTagSuggestions] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  useEffect(() => {
+    fetch("/api/tags")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((tags: { name: string }[]) => setAllTagNames(tags.map((t) => t.name)))
+      .catch(() => {});
+  }, []);
+
   function update<K extends keyof RecipeData>(key: K, value: RecipeData[K]) {
     setData((d) => ({ ...d, [key]: value }));
-  }
-
-  async function fetchTagSuggestions(query: string) {
-    if (!query) { setTagSuggestions([]); return; }
-    const res = await fetch(`/api/tags`);
-    const tags = await res.json();
-    const names = tags.map((t: { name: string }) => t.name)
-      .filter((n: string) => n.toLowerCase().includes(query.toLowerCase()) && !data.tags.includes(n));
-    setTagSuggestions(names);
   }
 
   function addTag() {
@@ -99,7 +98,7 @@ export function RecipeForm({
       router.refresh();
     } else {
       const body = await res.json();
-      setError(typeof body.error === "string" ? body.error : "Fehler beim Speichern");
+      setError(typeof body.error === "string" ? body.error : t("saveFailed"));
     }
   }
 
@@ -112,7 +111,7 @@ export function RecipeForm({
       )}
 
       <div>
-        <label className="block text-sm font-medium mb-1">Bild</label>
+        <label className="block text-sm font-medium mb-1">{t("imageLabel")}</label>
         <div className="border-2 border-dashed border-gray-200 rounded-lg p-6 text-center text-gray-400 text-sm">
           📷 Bildupload wird in Task 12 hinzugefügt
         </div>
@@ -200,8 +199,17 @@ export function RecipeForm({
             <input
               value={tagInput}
               onChange={(e) => {
-                setTagInput(e.target.value);
-                fetchTagSuggestions(e.target.value);
+                const v = e.target.value;
+                setTagInput(v);
+                if (v) {
+                  setTagSuggestions(
+                    allTagNames.filter(
+                      (n) => n.toLowerCase().includes(v.toLowerCase()) && !data.tags.includes(n)
+                    )
+                  );
+                } else {
+                  setTagSuggestions([]);
+                }
               }}
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
@@ -209,7 +217,7 @@ export function RecipeForm({
                   addTag();
                 }
               }}
-              placeholder="Tag eingeben..."
+              placeholder={t("tagPlaceholder")}
               className="border rounded px-3 py-1.5 text-sm"
             />
             {tagSuggestions.length > 0 && (

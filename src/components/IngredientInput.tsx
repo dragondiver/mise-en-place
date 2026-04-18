@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 
 export type IngredientRow = {
+  clientId: string;
   name: string;
   amount: number;
   unit: string;
@@ -28,7 +29,7 @@ export function IngredientInput({
   }
 
   function addRow() {
-    onChange([...ingredients, { name: "", amount: 0, unit: "g", category: "sonstiges" }]);
+    onChange([...ingredients, { clientId: crypto.randomUUID(), name: "", amount: 0, unit: "g", category: "sonstiges" }]);
   }
 
   function removeRow(index: number) {
@@ -38,7 +39,7 @@ export function IngredientInput({
   return (
     <div className="space-y-2">
       {ingredients.map((ing, i) => (
-        <div key={i} className="flex gap-2 items-center">
+        <div key={ing.clientId} className="flex gap-2 items-center">
           <input
             value={ing.name}
             onChange={(e) => updateRow(i, "name", e.target.value)}

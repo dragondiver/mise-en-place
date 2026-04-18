@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
+import Image from "next/image";
 import { ServingsAdjuster } from "@/components/ServingsAdjuster";
 
 type RecipeDetail = {
@@ -33,13 +34,19 @@ export default function RecipeDetailPage() {
   const tUnits = useTranslations("units");
   const [recipe, setRecipe] = useState<RecipeDetail | null>(null);
   const [multiplier, setMultiplier] = useState(1);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     fetch(`/api/recipes/${id}`)
-      .then((r) => r.json())
-      .then(setRecipe);
+      .then((r) => {
+        if (!r.ok) { setError("not_found"); return; }
+        return r.json();
+      })
+      .then((data) => { if (data) setRecipe(data); })
+      .catch(() => setError("load_failed"));
   }, [id]);
 
+  if (error) return <p className="text-red-500">{tCommon("error")}</p>;
   if (!recipe) {
     return <p className="text-gray-500">{tCommon("loading")}</p>;
   }
@@ -63,11 +70,14 @@ export default function RecipeDetailPage() {
   return (
     <div className="max-w-3xl space-y-6">
       {recipe.imageUrl && (
-        <img
-          src={recipe.imageUrl}
-          alt={recipe.title}
-          className="w-full h-64 object-cover rounded-xl"
-        />
+        <div className="relative w-full h-64 rounded-xl overflow-hidden">
+          <Image
+            src={recipe.imageUrl}
+            alt={recipe.title}
+            fill
+            className="object-cover"
+          />
+        </div>
       )}
 
       <div className="flex items-start justify-between gap-4">

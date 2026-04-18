@@ -36,7 +36,7 @@ export function InstructionEditor({
   return (
     <div className="space-y-2">
       {steps.map((step, i) => (
-        <div key={i} className="flex gap-2 items-start">
+        <div key={`${i}-${step.slice(0, 20)}`} className="flex gap-2 items-start">
           <span className="text-sm text-gray-400 pt-2 w-16 flex-shrink-0">
             {t("step")} {i + 1}
           </span>

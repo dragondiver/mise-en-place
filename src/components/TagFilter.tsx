@@ -10,7 +10,7 @@ export function TagFilter({
   onSelect: (tag: string | null) => void;
 }) {
   return (
-    <div className="flex flex-wrap gap-1">
+    <div role="group" aria-label="Filter by tag" className="flex flex-wrap gap-1">
       {tags.map((tag) => (
         <button
           key={tag}

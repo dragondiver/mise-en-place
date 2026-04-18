@@ -13,7 +13,7 @@ type RecipeFormData = {
   cookTime: number;
   instructions: string[];
   tags: string[];
-  ingredients: { name: string; amount: number; unit: string; category: string }[];
+  ingredients: { clientId: string; name: string; amount: number; unit: string; category: string }[];
   imageUrl?: string;
 };
 
@@ -27,7 +27,7 @@ export default function EditRecipePage() {
   useEffect(() => {
     fetch(`/api/recipes/${id}`)
       .then(async (r) => {
-        if (!r.ok) { setError("Rezept nicht gefunden"); return; }
+        if (!r.ok) { setError(tCommon("notFound")); return; }
         const data = await r.json();
         setInitial({
           title: data.title,
@@ -39,6 +39,7 @@ export default function EditRecipePage() {
           tags: data.tags.map((t: { tag: { name: string } }) => t.tag.name),
           ingredients: data.ingredients.map(
             (ri: { ingredient: { name: string; category: string }; amount: string; unit: string }) => ({
+              clientId: crypto.randomUUID(),
               name: ri.ingredient.name,
               amount: Number(ri.amount),
               unit: ri.unit,
@@ -48,7 +49,7 @@ export default function EditRecipePage() {
           imageUrl: data.imageUrl || undefined,
         });
       })
-      .catch(() => setError("Fehler beim Laden"));
+      .catch(() => setError(tCommon("loadFailed")));
   }, [id]);
 
   if (error) {

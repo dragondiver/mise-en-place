@@ -32,7 +32,8 @@ export default function DashboardPage() {
   useEffect(() => {
     fetch("/api/tags")
       .then((r) => (r.ok ? r.json() : []))
-      .then((tags: { name: string }[]) => setAllTags(tags.map((t) => t.name)));
+      .then((tags: { name: string }[]) => setAllTags(tags.map((t) => t.name)))
+      .catch(() => {});
   }, []);
 
   const fetchRecipes = useCallback(async () => {
@@ -51,15 +52,15 @@ export default function DashboardPage() {
     fetchRecipes();
   }, [fetchRecipes]);
 
-  async function toggleFavorite(recipeId: string, isFav: boolean) {
+  const toggleFavorite = useCallback(async (recipeId: string, isFav: boolean) => {
     await fetch(`/api/recipes/${recipeId}/favorite`, {
       method: isFav ? "DELETE" : "POST",
     });
     fetchRecipes();
-  }
+  }, [fetchRecipes]);
 
   const sourceOptions: { value: string | null; label: string }[] = [
-    { value: null, label: "Alle" },
+    { value: null, label: tRecipe("allSources") },
     { value: "manual", label: tRecipe("manual") },
     { value: "ai_generated", label: tRecipe("ai_generated") },
     { value: "scanned", label: tRecipe("scanned") },

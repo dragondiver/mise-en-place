@@ -43,7 +43,11 @@
     "addStep": "Schritt hinzufügen",
     "newRecipeTitle": "Neues Rezept",
     "editRecipeTitle": "Rezept bearbeiten",
-    "deleteConfirm": "Rezept wirklich löschen?"
+    "deleteConfirm": "Rezept wirklich löschen?",
+    "imageLabel": "Bild",
+    "tagPlaceholder": "Tag eingeben...",
+    "saveFailed": "Fehler beim Speichern",
+    "allSources": "Alle"
   },
   "calendar": {
     "title": "Wochenplan",
@@ -104,7 +108,9 @@
     "save": "Speichern",
     "cancel": "Abbrechen",
     "delete": "Löschen",
-    "confirm": "Bestätigen"
+    "confirm": "Bestätigen",
+    "notFound": "Nicht gefunden",
+    "loadFailed": "Fehler beim Laden"
   },
   "units": {
     "g": "g",

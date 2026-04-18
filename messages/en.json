@@ -43,7 +43,11 @@
     "addStep": "Add step",
     "newRecipeTitle": "New Recipe",
     "editRecipeTitle": "Edit Recipe",
-    "deleteConfirm": "Really delete this recipe?"
+    "deleteConfirm": "Really delete this recipe?",
+    "imageLabel": "Image",
+    "tagPlaceholder": "Enter tag...",
+    "saveFailed": "Failed to save",
+    "allSources": "All"
   },
   "calendar": {
     "title": "Meal Plan",
@@ -104,7 +108,9 @@
     "save": "Save",
     "cancel": "Cancel",
     "delete": "Delete",
-    "confirm": "Confirm"
+    "confirm": "Confirm",
+    "notFound": "Not found",
+    "loadFailed": "Failed to load"
   },
   "units": {
     "g": "g",

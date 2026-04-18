@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useTranslations } from "next-intl";
 
 type RecipeTag = { tag: { name: string } };
@@ -34,11 +35,9 @@ export function RecipeCard({
       className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden hover:shadow-md transition-shadow"
     >
       {recipe.imageUrl ? (
-        <img
-          src={recipe.imageUrl}
-          alt={recipe.title}
-          className="w-full h-40 object-cover"
-        />
+        <div className="relative w-full h-40">
+          <Image src={recipe.imageUrl} alt={recipe.title} fill className="object-cover" />
+        </div>
       ) : (
         <div className="w-full h-40 bg-gradient-to-br from-indigo-100 to-purple-100 flex items-center justify-center text-4xl">
           🍽️

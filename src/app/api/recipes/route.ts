@@ -2,7 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireFamily, badRequest, unauthorized } from "@/lib/auth-helpers";
 import { createRecipeSchema } from "@/lib/validators";
-import { RecipeSource } from "@prisma/client";
+
+const VALID_SOURCES = ["manual", "ai_generated", "scanned"] as const;
+type ValidSource = typeof VALID_SOURCES[number];
+const isValidSource = (s: string | null): s is ValidSource =>
+  s !== null && (VALID_SOURCES as readonly string[]).includes(s);
 
 export async function GET(request: NextRequest) {
   const user = await requireFamily();
@@ -27,7 +31,7 @@ export async function GET(request: NextRequest) {
       ...(favoritesOnly && {
         favorites: { some: { userId: user.id } },
       }),
-      ...(source && { source: source as RecipeSource }),
+      ...(isValidSource(source) && { source }),
     },
     include: {
       tags: { include: { tag: true } },

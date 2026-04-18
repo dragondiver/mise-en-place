@@ -17,6 +17,7 @@ export function SearchBar({
       value={value}
       onChange={(e) => onChange(e.target.value)}
       placeholder={t("search")}
+      aria-label={t("search")}
       className="w-full max-w-md border rounded-lg px-4 py-2 text-sm bg-white"
     />
   );
