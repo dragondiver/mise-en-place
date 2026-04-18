@@ -1,0 +1,115 @@
+{
+  "nav": {
+    "recipes": "Recipes",
+    "calendar": "Calendar",
+    "shopping": "Shopping List",
+    "pantry": "Pantry",
+    "suggestions": "Suggestions",
+    "settings": "Settings",
+    "logout": "Log out"
+  },
+  "dashboard": {
+    "title": "My Recipes",
+    "search": "Search recipes...",
+    "addRecipe": "New Recipe",
+    "scanRecipe": "Scan Recipe",
+    "aiSuggestion": "AI Suggestion",
+    "noRecipes": "No recipes yet",
+    "favorites": "Favorites"
+  },
+  "recipe": {
+    "servings": "Servings",
+    "prepTime": "Prep Time",
+    "cookTime": "Cook Time",
+    "minutes": "min",
+    "ingredients": "Ingredients",
+    "instructions": "Instructions",
+    "step": "Step",
+    "edit": "Edit",
+    "delete": "Delete",
+    "addToCalendar": "Add to Calendar",
+    "save": "Save",
+    "cancel": "Cancel",
+    "title": "Title",
+    "description": "Description",
+    "tags": "Tags",
+    "source": "Source",
+    "manual": "Manual",
+    "ai_generated": "AI Generated",
+    "scanned": "Scanned"
+  },
+  "calendar": {
+    "title": "Meal Plan",
+    "breakfast": "Breakfast",
+    "lunch": "Lunch",
+    "dinner": "Dinner",
+    "snack": "Snack",
+    "addMeal": "Add Meal",
+    "prevWeek": "Previous Week",
+    "nextWeek": "Next Week"
+  },
+  "shopping": {
+    "title": "Shopping List",
+    "generate": "Generate from Calendar",
+    "from": "From",
+    "to": "To",
+    "addItem": "Add Item",
+    "checked": "Done",
+    "remaining": "Remaining"
+  },
+  "pantry": {
+    "title": "Pantry",
+    "addItem": "Add Ingredient",
+    "empty": "No pantry items yet"
+  },
+  "suggestions": {
+    "title": "Recipe Suggestions",
+    "fromCollection": "From your collection",
+    "generateNew": "Generate new recipe",
+    "cuisine": "Cuisine",
+    "preferences": "Preferences",
+    "generate": "Generate",
+    "save": "Save Recipe",
+    "discard": "Discard"
+  },
+  "auth": {
+    "login": "Log in",
+    "register": "Register",
+    "email": "Email",
+    "password": "Password",
+    "name": "Name",
+    "familyName": "Family Name",
+    "invalidCredentials": "Invalid credentials",
+    "noAccount": "Don't have an account?",
+    "hasAccount": "Already have an account?"
+  },
+  "settings": {
+    "title": "Settings",
+    "language": "Language",
+    "profile": "Profile",
+    "family": "Family",
+    "inviteMember": "Invite Member",
+    "members": "Members"
+  },
+  "common": {
+    "loading": "Loading...",
+    "error": "Error",
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "confirm": "Confirm"
+  },
+  "units": {
+    "g": "g",
+    "kg": "kg",
+    "ml": "ml",
+    "l": "l",
+    "stueck": "piece(s)",
+    "el": "tbsp",
+    "tl": "tsp",
+    "prise": "pinch",
+    "bund": "bunch",
+    "dose": "can",
+    "packung": "package"
+  }
+}

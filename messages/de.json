@@ -1,0 +1,115 @@
+{
+  "nav": {
+    "recipes": "Rezepte",
+    "calendar": "Kalender",
+    "shopping": "Einkaufsliste",
+    "pantry": "Vorrat",
+    "suggestions": "Vorschläge",
+    "settings": "Einstellungen",
+    "logout": "Abmelden"
+  },
+  "dashboard": {
+    "title": "Meine Rezepte",
+    "search": "Rezepte suchen...",
+    "addRecipe": "Neues Rezept",
+    "scanRecipe": "Rezept scannen",
+    "aiSuggestion": "KI-Vorschlag",
+    "noRecipes": "Noch keine Rezepte vorhanden",
+    "favorites": "Favoriten"
+  },
+  "recipe": {
+    "servings": "Portionen",
+    "prepTime": "Vorbereitung",
+    "cookTime": "Kochzeit",
+    "minutes": "Min.",
+    "ingredients": "Zutaten",
+    "instructions": "Zubereitung",
+    "step": "Schritt",
+    "edit": "Bearbeiten",
+    "delete": "Löschen",
+    "addToCalendar": "Zum Kalender",
+    "save": "Speichern",
+    "cancel": "Abbrechen",
+    "title": "Titel",
+    "description": "Beschreibung",
+    "tags": "Tags",
+    "source": "Quelle",
+    "manual": "Manuell",
+    "ai_generated": "KI-generiert",
+    "scanned": "Gescannt"
+  },
+  "calendar": {
+    "title": "Wochenplan",
+    "breakfast": "Frühstück",
+    "lunch": "Mittagessen",
+    "dinner": "Abendessen",
+    "snack": "Snack",
+    "addMeal": "Mahlzeit hinzufügen",
+    "prevWeek": "Vorherige Woche",
+    "nextWeek": "Nächste Woche"
+  },
+  "shopping": {
+    "title": "Einkaufsliste",
+    "generate": "Aus Kalender generieren",
+    "from": "Von",
+    "to": "Bis",
+    "addItem": "Artikel hinzufügen",
+    "checked": "Erledigt",
+    "remaining": "Noch zu kaufen"
+  },
+  "pantry": {
+    "title": "Vorrat",
+    "addItem": "Zutat hinzufügen",
+    "empty": "Keine Vorräte eingetragen"
+  },
+  "suggestions": {
+    "title": "Rezeptvorschläge",
+    "fromCollection": "Aus deiner Sammlung",
+    "generateNew": "Neues Rezept generieren",
+    "cuisine": "Küche",
+    "preferences": "Vorlieben",
+    "generate": "Generieren",
+    "save": "Rezept speichern",
+    "discard": "Verwerfen"
+  },
+  "auth": {
+    "login": "Anmelden",
+    "register": "Registrieren",
+    "email": "Email",
+    "password": "Passwort",
+    "name": "Name",
+    "familyName": "Familien-Name",
+    "invalidCredentials": "Ungültige Anmeldedaten",
+    "noAccount": "Noch kein Konto?",
+    "hasAccount": "Schon ein Konto?"
+  },
+  "settings": {
+    "title": "Einstellungen",
+    "language": "Sprache",
+    "profile": "Profil",
+    "family": "Familie",
+    "inviteMember": "Mitglied einladen",
+    "members": "Mitglieder"
+  },
+  "common": {
+    "loading": "Laden...",
+    "error": "Fehler",
+    "save": "Speichern",
+    "cancel": "Abbrechen",
+    "delete": "Löschen",
+    "confirm": "Bestätigen"
+  },
+  "units": {
+    "g": "g",
+    "kg": "kg",
+    "ml": "ml",
+    "l": "l",
+    "stueck": "Stück",
+    "el": "EL",
+    "tl": "TL",
+    "prise": "Prise",
+    "bund": "Bund",
+    "dose": "Dose",
+    "packung": "Packung"
+  }
+}
