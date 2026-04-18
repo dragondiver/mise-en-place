@@ -53,6 +53,9 @@ export const generateShoppingListSchema = z.object({
   name: z.string().min(1).max(200).default("Einkaufsliste"),
   startDate: z.string().regex(DATE_REGEX).refine((s) => !isNaN(Date.parse(s)), "Invalid date"),
   endDate: z.string().regex(DATE_REGEX).refine((s) => !isNaN(Date.parse(s)), "Invalid date"),
+}).refine((data) => new Date(data.endDate) >= new Date(data.startDate), {
+  message: "endDate must be >= startDate",
+  path: ["endDate"],
 });
 
 export const checkItemSchema = z.object({

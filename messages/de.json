@@ -67,7 +67,8 @@
     "to": "Bis",
     "addItem": "Artikel hinzufügen",
     "checked": "Erledigt",
-    "remaining": "Noch zu kaufen"
+    "remaining": "Noch zu kaufen",
+    "noLists": "Noch keine Einkaufslisten vorhanden"
   },
   "pantry": {
     "title": "Vorrat",

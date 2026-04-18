@@ -67,7 +67,8 @@
     "to": "To",
     "addItem": "Add Item",
     "checked": "Done",
-    "remaining": "Remaining"
+    "remaining": "Remaining",
+    "noLists": "No shopping lists yet"
   },
   "pantry": {
     "title": "Pantry",

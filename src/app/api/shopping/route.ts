@@ -76,6 +76,11 @@ export async function POST(request: NextRequest) {
 
   const validItems = finalItems.filter((item) => isValidUnit(item.unit));
 
+  const droppedCount = finalItems.length - validItems.length;
+  if (droppedCount > 0) {
+    console.warn(`Shopping list generation: ${droppedCount} item(s) had unknown unit values and were skipped`);
+  }
+
   const list = await prisma.shoppingList.create({
     data: {
       name: parsed.data.name,

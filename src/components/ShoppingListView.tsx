@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { useTranslations } from "next-intl";
 
 type Ingredient = { id: string; name: string; category: string };
@@ -30,20 +30,20 @@ export function ShoppingListView() {
   const tUnits = useTranslations("units");
   const tCommon = useTranslations("common");
   const [lists, setLists] = useState<ShoppingList[]>([]);
+  const [loading, setLoading] = useState(true);
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [generateError, setGenerateError] = useState<string | null>(null);
+  const generatingRef = useRef(false);
 
   const fetchLists = useCallback(() => {
+    setLoading(true);
     fetch("/api/shopping")
       .then((r) => (r.ok ? r.json() : Promise.reject(r)))
-      .then((data: ShoppingList[]) => {
-        setLists(data);
-        setError(null);
-      })
-      .catch(() => setError(tCommon("loadFailed")));
+      .then((data: ShoppingList[]) => { setLists(data); setError(null); setLoading(false); })
+      .catch(() => { setError(tCommon("loadFailed")); setLoading(false); });
   }, [tCommon]);
 
   useEffect(() => {
@@ -52,7 +52,8 @@ export function ShoppingListView() {
 
   async function generate(e: React.FormEvent) {
     e.preventDefault();
-    if (!startDate || !endDate) return;
+    if (!startDate || !endDate || generatingRef.current) return;
+    generatingRef.current = true;
     setGenerating(true);
     setGenerateError(null);
     const res = await fetch("/api/shopping", {
@@ -64,6 +65,7 @@ export function ShoppingListView() {
         name: `${t("title")} ${startDate}`,
       }),
     });
+    generatingRef.current = false;
     setGenerating(false);
     if (res.ok) {
       fetchLists();
@@ -132,18 +134,22 @@ export function ShoppingListView() {
         <button
           type="submit"
           disabled={generating}
+          aria-busy={generating}
+          aria-label={generating ? tCommon("loading") : t("generate")}
           className="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 disabled:opacity-50"
         >
-          {generating ? "..." : t("generate")}
+          {generating ? tCommon("loading") : t("generate")}
         </button>
       </form>
 
       {generateError && <p className="text-red-500 text-sm">{generateError}</p>}
       {error && <p className="text-red-500 text-sm">{error}</p>}
 
-      {lists.length === 0 && !error && (
+      {loading ? (
         <p className="text-gray-500 text-center py-8">{tCommon("loading")}</p>
-      )}
+      ) : lists.length === 0 && !error ? (
+        <p className="text-gray-500 text-center py-8">{t("noLists")}</p>
+      ) : null}
 
       {lists.map((list) => {
         const grouped = list.items.reduce<Record<string, ShoppingItem[]>>((acc, item) => {

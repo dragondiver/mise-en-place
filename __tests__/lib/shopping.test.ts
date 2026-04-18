@@ -29,12 +29,37 @@ describe("aggregateIngredients", () => {
     const result = aggregateIngredients(ingredients);
     expect(result).toHaveLength(2);
   });
+
+  it("returns empty array for empty input", () => {
+    expect(aggregateIngredients([])).toHaveLength(0);
+  });
 });
 
 describe("subtractPantry", () => {
   it("removes items that are in the pantry", () => {
     const items = [
       { ingredientId: "1", name: "Mehl", amount: 500, unit: "g", category: "Mehl" },
+      { ingredientId: "2", name: "Zucker", amount: 100, unit: "g", category: "Zucker" },
+    ];
+    const pantry = [{ ingredientId: "1" }];
+    const result = subtractPantry(items, pantry);
+    expect(result).toHaveLength(1);
+    expect(result[0].name).toBe("Zucker");
+  });
+
+  it("returns all items when pantry is empty", () => {
+    const items = [
+      { ingredientId: "1", name: "Mehl", amount: 200, unit: "g", category: "Mehl" },
+    ];
+    expect(subtractPantry(items, [])).toHaveLength(1);
+  });
+
+  it("returns empty array when items is empty", () => {
+    expect(subtractPantry([], [{ ingredientId: "1" }])).toHaveLength(0);
+  });
+
+  it("preserves items whose id is not in pantry", () => {
+    const items = [
       { ingredientId: "2", name: "Zucker", amount: 100, unit: "g", category: "Zucker" },
     ];
     const pantry = [{ ingredientId: "1" }];
