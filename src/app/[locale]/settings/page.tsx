@@ -19,6 +19,7 @@ type FamilyData = {
 
 export default function SettingsPage() {
   const t = useTranslations("settings");
+  const tCommon = useTranslations("common");
   const { data: session } = useSession();
   const [family, setFamily] = useState<FamilyData | null>(null);
   const [inviteEmail, setInviteEmail] = useState("");
@@ -29,7 +30,9 @@ export default function SettingsPage() {
     try {
       const res = await fetch("/api/family");
       if (res.ok) {
-        setFamily(await res.json());
+        setFamily(await res.json() as FamilyData);
+      } else {
+        console.error("GET /api/family returned", res.status);
       }
     } catch {
       // Family data is non-critical; fail silently
@@ -39,6 +42,10 @@ export default function SettingsPage() {
   useEffect(() => {
     fetchFamily();
   }, [fetchFamily]);
+
+  const handleEmailChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    setInviteEmail(e.target.value);
+  }, []);
 
   const handleInvite = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
@@ -102,7 +109,7 @@ export default function SettingsPage() {
             {family?.members.map((member) => (
               <li key={member.id} className="flex items-center gap-2">
                 <div className="w-7 h-7 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-700 text-xs font-bold flex-shrink-0">
-                  {member.name.charAt(0).toUpperCase()}
+                  {(member.name ?? "?").charAt(0).toUpperCase()}
                 </div>
                 <div>
                   <p className="text-sm font-medium">{member.name}</p>
@@ -118,7 +125,7 @@ export default function SettingsPage() {
           <div className="flex gap-2">
             <input
               value={inviteEmail}
-              onChange={(e) => setInviteEmail(e.target.value)}
+              onChange={handleEmailChange}
               type="email"
               placeholder={t("inviteEmailPlaceholder")}
               required
@@ -129,7 +136,7 @@ export default function SettingsPage() {
               disabled={inviteStatus === "loading"}
               className="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-indigo-700 disabled:opacity-50"
             >
-              {inviteStatus === "loading" ? "..." : t("invite")}
+              {inviteStatus === "loading" ? tCommon("loading") : t("invite")}
             </button>
           </div>
           {inviteStatus === "success" && (

@@ -25,8 +25,12 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  if (invitee.familyId === user.familyId) {
-    return badRequest("User is already in your family");
+  if (invitee.id === user.id) {
+    return badRequest("You cannot invite yourself");
+  }
+
+  if (invitee.familyId !== null) {
+    return badRequest("User is already a member of a family");
   }
 
   // Add to family
