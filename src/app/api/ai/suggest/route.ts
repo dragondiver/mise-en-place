@@ -13,7 +13,7 @@ export async function GET() {
     take: 14,
     select: { recipeId: true },
   });
-  const recentRecipeIds = [...new Set(recentMeals.map((m) => m.recipeId))];
+  const recentRecipeIds = [...new Set(recentMeals.map((m: { recipeId: string }) => m.recipeId))];
 
   const suggestions = await prisma.recipe.findMany({
     where: {

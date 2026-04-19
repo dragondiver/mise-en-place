@@ -4,8 +4,9 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "prisma generate && next build",
     "start": "prisma migrate deploy && next start",
+    "postinstall": "prisma generate && mkdir -p node_modules/@prisma/client/.prisma && ln -sf ../../../../.prisma/client node_modules/@prisma/client/.prisma/client || true",
     "lint": "eslint",
     "test": "vitest run --passWithNoTests",
     "test:watch": "vitest"
