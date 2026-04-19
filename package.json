@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start",
+    "start": "prisma migrate deploy && next start",
     "lint": "eslint",
     "test": "vitest run --passWithNoTests",
     "test:watch": "vitest"
@@ -17,6 +17,7 @@
     "@aws-sdk/s3-request-presigner": "^3.1032.0",
     "@prisma/adapter-pg": "^7.7.0",
     "@prisma/client": "^7.7.0",
+    "@swc/helpers": "^0.5.21",
     "bcryptjs": "^3.0.3",
     "next": "16.2.4",
     "next-auth": "^5.0.0-beta.31",
