@@ -44,4 +44,7 @@ next-env.d.ts
 # superpowers
 .superpowers/
 
+# claude
+.claude/
+
 /src/generated/prisma
