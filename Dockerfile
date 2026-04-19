@@ -1,5 +1,6 @@
 # Dockerfile
 FROM node:22-alpine AS base
+RUN npm install -g npm@11
 
 FROM base AS deps
 WORKDIR /app
