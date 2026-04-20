@@ -1,8 +1,10 @@
 import "dotenv/config"; // For direct tsx execution outside Prisma CLI
 import { PrismaClient, RecipeSource, Unit } from "@prisma/client";
+import { PrismaPg } from "@prisma/adapter-pg";
 import bcrypt from "bcryptjs";
 
-const prisma = new PrismaClient();
+const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL! });
+const prisma = new PrismaClient({ adapter });
 
 async function main() {
   const existing = await prisma.user.findUnique({
@@ -19,7 +21,7 @@ async function main() {
   });
 
   // 2. User
-  const passwordHash = await bcrypt.hash("rezeptpasswort1", 12);
+  const passwordHash = await bcrypt.hash("Rezept123456!", 12);
   const user = await prisma.user.create({
     data: {
       email: "koch@example.com",
@@ -190,7 +192,7 @@ async function main() {
   console.log(`Created recipe: ${carbonara.title} (${carbonara.id})`);
   console.log(`Created recipe: ${puree.title} (${puree.id})`);
   console.log(
-    "Seed complete: 2 recipes, user: koch@example.com / rezeptpasswort1"
+    "Seed complete: 2 recipes, user: koch@example.com / Rezept123456!"
   );
 }
 

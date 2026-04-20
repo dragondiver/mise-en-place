@@ -21,25 +21,26 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         password: {},
       },
       async authorize(credentials) {
-        const parsed = loginSchema.safeParse(credentials);
-        if (!parsed.success) return null;
+        try {
+          const parsed = loginSchema.safeParse(credentials);
+          if (!parsed.success) return null;
 
-        const user = await prisma.user.findUnique({
-          where: { email: parsed.data.email },
-        });
-        if (!user) {
-          // Dummy compare to prevent timing-based email enumeration
-          await bcryptjs.compare(parsed.data.password, DUMMY_HASH);
+          const user = await prisma.user.findUnique({
+            where: { email: parsed.data.email },
+          });
+          if (!user) {
+            await bcryptjs.compare(parsed.data.password, DUMMY_HASH);
+            return null;
+          }
+
+          const valid = await bcryptjs.compare(parsed.data.password, user.passwordHash);
+          if (!valid) return null;
+
+          return { id: user.id, email: user.email, name: user.name };
+        } catch (e) {
+          console.error("[auth] authorize error:", e);
           return null;
         }
-
-        const valid = await bcryptjs.compare(
-          parsed.data.password,
-          user.passwordHash
-        );
-        if (!valid) return null;
-
-        return { id: user.id, email: user.email, name: user.name };
       },
     }),
   ],
