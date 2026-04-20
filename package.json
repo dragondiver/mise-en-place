@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "prisma generate && next build && cp -r public .next/standalone/ && cp -r .next/static .next/standalone/.next/",
-    "start": "prisma migrate deploy && node .next/standalone/server.js",
+    "start": "prisma migrate deploy && HOSTNAME=0.0.0.0 node .next/standalone/server.js",
     "postinstall": "prisma generate && mkdir -p node_modules/@prisma/client/.prisma && ln -sf ../../../../.prisma/client node_modules/@prisma/client/.prisma/client || true",
     "lint": "eslint",
     "test": "vitest run --passWithNoTests",
