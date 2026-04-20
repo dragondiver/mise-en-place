@@ -32,50 +32,62 @@ export function RecipeCard({
   return (
     <Link
       href={`/recipes/${recipe.id}`}
-      className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden hover:shadow-md transition-shadow"
+      className="group bg-white rounded-2xl border border-gray-100 overflow-hidden hover:shadow-md hover:border-gray-200 transition-all duration-200"
     >
       {recipe.imageUrl ? (
-        <div className="relative w-full h-40">
-          <Image src={recipe.imageUrl} alt={recipe.title} fill className="object-cover" />
+        <div className="relative w-full h-44 overflow-hidden">
+          <Image
+            src={recipe.imageUrl}
+            alt={recipe.title}
+            fill
+            className="object-cover group-hover:scale-105 transition-transform duration-300"
+          />
         </div>
       ) : (
-        <div className="w-full h-40 bg-gradient-to-br from-indigo-100 to-purple-100 flex items-center justify-center text-4xl">
+        <div className="w-full h-44 bg-gradient-to-br from-indigo-50 to-purple-50 flex items-center justify-center text-5xl">
           🍽️
         </div>
       )}
       <div className="p-4">
-        <div className="flex justify-between items-start">
-          <h3 className="font-semibold text-lg leading-tight">{recipe.title}</h3>
+        <div className="flex justify-between items-start gap-2">
+          <h3 className="font-semibold text-gray-900 leading-snug line-clamp-2">{recipe.title}</h3>
           <button
             onClick={(e) => {
               e.preventDefault();
               onToggleFavorite(recipe.id, isFavorite);
             }}
-            className="text-xl ml-2 flex-shrink-0"
+            className="text-lg flex-shrink-0 text-gray-400 hover:text-yellow-500 transition-colors"
             aria-label={isFavorite ? "Remove from favorites" : "Add to favorites"}
           >
             {isFavorite ? "⭐" : "☆"}
           </button>
         </div>
         {recipe.description && (
-          <p className="text-gray-500 text-sm mt-1 line-clamp-2">
+          <p className="text-gray-400 text-sm mt-1 line-clamp-2 leading-relaxed">
             {recipe.description}
           </p>
         )}
-        {totalTime > 0 && (
-          <p className="text-gray-400 text-xs mt-2">
-            {totalTime} {t("minutes")}
-          </p>
-        )}
-        <div className="flex flex-wrap gap-1 mt-2">
-          {recipe.tags.map(({ tag }) => (
-            <span
-              key={tag.name}
-              className="px-2 py-0.5 bg-indigo-50 text-indigo-700 text-xs rounded-full"
-            >
-              {tag.name}
+        <div className="flex items-center justify-between mt-3">
+          {totalTime > 0 ? (
+            <span className="text-gray-400 text-xs flex items-center gap-1">
+              <span>⏱</span> {totalTime} {t("minutes")}
             </span>
-          ))}
+          ) : <span />}
+          <div className="flex flex-wrap gap-1 justify-end">
+            {recipe.tags.slice(0, 2).map(({ tag }) => (
+              <span
+                key={tag.name}
+                className="px-2 py-0.5 bg-indigo-50 text-indigo-600 text-xs rounded-full font-medium"
+              >
+                {tag.name}
+              </span>
+            ))}
+            {recipe.tags.length > 2 && (
+              <span className="px-2 py-0.5 bg-gray-50 text-gray-400 text-xs rounded-full">
+                +{recipe.tags.length - 2}
+              </span>
+            )}
+          </div>
         </div>
       </div>
     </Link>

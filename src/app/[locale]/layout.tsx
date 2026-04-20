@@ -6,8 +6,8 @@ import { NavBar } from "@/components/NavBar";
 import "../globals.css";
 
 export const metadata: Metadata = {
-  title: "Rezept-App",
-  description: "Family recipe management",
+  title: "Mise en Place",
+  description: "Familienrezepte einfach verwalten",
 };
 
 export default async function LocaleLayout({
