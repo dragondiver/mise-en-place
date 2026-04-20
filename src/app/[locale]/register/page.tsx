@@ -41,7 +41,6 @@ export default function RegisterPage() {
       redirect: false,
     });
     if (signInResult?.error) {
-      setError("Registrierung erfolgreich, aber Anmeldung fehlgeschlagen. Bitte melde dich manuell an.");
       setLoading(false);
       router.push("/login");
       return;
@@ -51,58 +50,72 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50">
-      <form
-        onSubmit={handleSubmit}
-        className="bg-white p-8 rounded-xl shadow-md w-full max-w-md space-y-4"
-      >
-        <h1 className="text-2xl font-bold text-center">Registrieren</h1>
-        {error && (
-          <p className="text-red-500 text-sm text-center">{error}</p>
-        )}
-        <input
-          name="name"
-          type="text"
-          placeholder="Dein Name"
-          required
-          className="w-full border rounded-lg px-4 py-2"
-        />
-        <input
-          name="familyName"
-          type="text"
-          placeholder="Familien-Name"
-          required
-          className="w-full border rounded-lg px-4 py-2"
-        />
-        <input
-          name="email"
-          type="email"
-          placeholder="Email"
-          required
-          className="w-full border rounded-lg px-4 py-2"
-        />
-        <input
-          name="password"
-          type="password"
-          placeholder="Passwort (min. 12 Zeichen)"
-          required
-          minLength={12}
-          className="w-full border rounded-lg px-4 py-2"
-        />
-        <button
-          type="submit"
-          disabled={loading}
-          className="w-full bg-indigo-600 text-white py-2 rounded-lg hover:bg-indigo-700 disabled:opacity-50"
+    <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
+      <div className="w-full max-w-sm">
+        <div className="text-center mb-8">
+          <div className="text-5xl mb-3">👨‍🍳</div>
+          <h1 className="text-2xl font-bold text-gray-900">Mise en Place</h1>
+          <p className="text-gray-500 text-sm mt-1">Konto erstellen</p>
+        </div>
+
+        <form
+          onSubmit={handleSubmit}
+          className="bg-white rounded-2xl shadow-sm border border-gray-200 p-8 space-y-4"
         >
-          {loading ? "..." : "Registrieren"}
-        </button>
-        <p className="text-center text-sm text-gray-500">
-          Schon ein Konto?{" "}
-          <Link href="/login" className="text-indigo-600 hover:underline">
-            Anmelden
-          </Link>
-        </p>
-      </form>
+          {error && (
+            <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg px-4 py-3">
+              {error}
+            </div>
+          )}
+          <div className="space-y-3">
+            <input
+              name="name"
+              type="text"
+              placeholder="Dein Name"
+              required
+              autoComplete="given-name"
+              className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition"
+            />
+            <input
+              name="familyName"
+              type="text"
+              placeholder="Familien-Name"
+              required
+              className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition"
+            />
+            <input
+              name="email"
+              type="email"
+              placeholder="E-Mail"
+              required
+              autoComplete="email"
+              className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition"
+            />
+            <input
+              name="password"
+              type="password"
+              placeholder="Passwort (min. 12 Zeichen)"
+              required
+              minLength={12}
+              autoComplete="new-password"
+              className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full bg-indigo-600 text-white py-3 rounded-xl text-sm font-medium hover:bg-indigo-700 disabled:opacity-50 transition-colors"
+          >
+            {loading ? "Wird registriert…" : "Konto erstellen"}
+          </button>
+          <p className="text-center text-sm text-gray-500">
+            Schon ein Konto?{" "}
+            <Link href="/login" className="text-indigo-600 hover:underline font-medium">
+              Anmelden
+            </Link>
+          </p>
+        </form>
+      </div>
     </div>
   );
 }

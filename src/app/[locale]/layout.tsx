@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { NextIntlClientProvider } from "next-intl";
 import { getMessages } from "next-intl/server";
 import { SessionProvider } from "next-auth/react";
-import { NavBar } from "@/components/NavBar";
+import { NavWrapper } from "@/components/NavWrapper";
 import "../globals.css";
 
 export const metadata: Metadata = {
@@ -22,11 +22,20 @@ export default async function LocaleLayout({
 
   return (
     <html lang={locale}>
+      <head>
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+        <meta name="theme-color" content="#ffffff" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+      </head>
       <body className="bg-gray-50 min-h-screen">
         <SessionProvider>
           <NextIntlClientProvider messages={messages}>
-            <NavBar />
-            <main className="max-w-7xl mx-auto px-4 py-6">{children}</main>
+            <NavWrapper />
+            {/* pb-20 on mobile leaves room above the fixed bottom nav */}
+            <main className="max-w-7xl mx-auto px-4 py-6 pb-24 md:pb-8">
+              {children}
+            </main>
           </NextIntlClientProvider>
         </SessionProvider>
       </body>

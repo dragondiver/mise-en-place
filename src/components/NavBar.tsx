@@ -20,7 +20,7 @@ export function NavBar() {
   const path = pathname.replace(/^\/(de|en)/, "") || "/";
 
   return (
-    <nav className="bg-white border-b border-gray-100 px-4 py-0 sticky top-0 z-50 shadow-sm">
+    <nav className="hidden md:block bg-white border-b border-gray-100 px-4 py-0 sticky top-0 z-50 shadow-sm">
       <div className="max-w-7xl mx-auto flex items-center justify-between h-14">
         {/* Brand */}
         <Link href="/" className="flex items-center gap-2 mr-6 flex-shrink-0">
