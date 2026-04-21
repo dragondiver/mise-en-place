@@ -30,7 +30,7 @@ export default async function LocaleLayout({
         <meta name="apple-mobile-web-app-title" content="Mise en Place" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
       </head>
-      <body className="bg-gray-50 min-h-screen">
+      <body className="bg-stone-50 min-h-screen">
         <SessionProvider>
           <NextIntlClientProvider messages={messages}>
             <NavWrapper />
