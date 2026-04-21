@@ -66,7 +66,7 @@ export async function generateRecipe(params: {
     : "";
 
   const response = await client.messages.create({
-    model: "claude-sonnet-4-6-20250514",
+    model: "claude-sonnet-4-5",
     max_tokens: 2000,
     messages: [
       {
@@ -103,7 +103,7 @@ export async function scanRecipeFromImage(
   language: string
 ): Promise<GeneratedRecipe> {
   const response = await client.messages.create({
-    model: "claude-sonnet-4-6-20250514",
+    model: "claude-sonnet-4-5",
     max_tokens: 2000,
     messages: [
       {
