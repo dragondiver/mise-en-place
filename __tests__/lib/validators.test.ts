@@ -69,4 +69,104 @@ describe("createRecipeSchema", () => {
     });
     expect(result.success).toBe(true);
   });
+
+  // AI-generated recipe edge cases
+  it("accepts amount = 0 (Prise Salz)", () => {
+    const result = createRecipeSchema.safeParse({
+      title: "Test",
+      instructions: ["Step 1"],
+      ingredients: [{ name: "Salz", amount: 0, unit: "prise" }],
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it("rounds float servings to int", () => {
+    const result = createRecipeSchema.safeParse({
+      title: "Test",
+      instructions: ["Step 1"],
+      ingredients: [{ name: "Mehl", amount: 200, unit: "g" }],
+      servings: 3.7,
+    });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.servings).toBe(4);
+    }
+  });
+
+  it("rounds float prepTime/cookTime to int", () => {
+    const result = createRecipeSchema.safeParse({
+      title: "Test",
+      instructions: ["Step 1"],
+      ingredients: [{ name: "Mehl", amount: 200, unit: "g" }],
+      prepTime: 1.5,
+      cookTime: 30.7,
+    });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.prepTime).toBe(2);
+      expect(result.data.cookTime).toBe(31);
+    }
+  });
+
+  it("normalizes unit aliases (stück → stueck)", () => {
+    const result = createRecipeSchema.safeParse({
+      title: "Test",
+      instructions: ["Step 1"],
+      ingredients: [{ name: "Ei", amount: 2, unit: "stück" }],
+    });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.ingredients[0].unit).toBe("stueck");
+    }
+  });
+
+  it("normalizes unit aliases (tbsp → el)", () => {
+    const result = createRecipeSchema.safeParse({
+      title: "Test",
+      instructions: ["Step 1"],
+      ingredients: [{ name: "Öl", amount: 2, unit: "tbsp" }],
+    });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.ingredients[0].unit).toBe("el");
+    }
+  });
+
+  it("normalizes unit aliases (tsp → tl)", () => {
+    const result = createRecipeSchema.safeParse({
+      title: "Test",
+      instructions: ["Step 1"],
+      ingredients: [{ name: "Salz", amount: 1, unit: "tsp" }],
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it("rejects unknown units", () => {
+    const result = createRecipeSchema.safeParse({
+      title: "Test",
+      instructions: ["Step 1"],
+      ingredients: [{ name: "Wasser", amount: 1, unit: "gallon" }],
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("accepts a full AI-generated recipe payload", () => {
+    const result = createRecipeSchema.safeParse({
+      title: "Spaghetti Bolognese",
+      description: "Ein klassisches Pastagericht",
+      servings: 4,
+      prepTime: 15.0,
+      cookTime: 45.5,
+      source: "ai_generated",
+      instructions: ["Zwiebeln anbraten", "Hack hinzufügen", "Sauce köcheln lassen"],
+      tags: ["Pasta", "Klassiker"],
+      ingredients: [
+        { name: "Spaghetti", amount: 400, unit: "g", category: "Nudeln" },
+        { name: "Hackfleisch", amount: 500, unit: "g", category: "Fleisch" },
+        { name: "Salz", amount: 0, unit: "prise", category: "Gewürze" },
+        { name: "Olivenöl", amount: 2, unit: "el", category: "Öl" },
+      ],
+    });
+    expect(result.success).toBe(true);
+  });
 });
