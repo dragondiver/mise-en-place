@@ -3,8 +3,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
-import { RecipeCard } from "@/components/RecipeCard";
-import { SearchBar } from "@/components/SearchBar";
+import { RecipeRow } from "@/components/RecipeRow";
 import { TagFilter } from "@/components/TagFilter";
 
 type Recipe = {
@@ -18,6 +17,13 @@ type Recipe = {
   favorites: { userId: string }[];
 };
 
+const SOURCE_OPTIONS = [
+  { value: null, labelKey: "allSources" },
+  { value: "manual", labelKey: "manual" },
+  { value: "ai_generated", labelKey: "ai_generated" },
+  { value: "scanned", labelKey: "scanned" },
+] as const;
+
 export default function DashboardPage() {
   const t = useTranslations("dashboard");
   const tRecipe = useTranslations("recipe");
@@ -28,7 +34,6 @@ export default function DashboardPage() {
   const [sourceFilter, setSourceFilter] = useState<string | null>(null);
   const [allTags, setAllTags] = useState<string[]>([]);
 
-  // Fetch all tags independently so the tag list stays stable when filtering
   useEffect(() => {
     fetch("/api/tags")
       .then((r) => (r.ok ? r.json() : []))
@@ -59,83 +64,101 @@ export default function DashboardPage() {
     fetchRecipes();
   }, [fetchRecipes]);
 
-  const sourceOptions: { value: string | null; label: string }[] = [
-    { value: null, label: tRecipe("allSources") },
-    { value: "manual", label: tRecipe("manual") },
-    { value: "ai_generated", label: tRecipe("ai_generated") },
-    { value: "scanned", label: tRecipe("scanned") },
-  ];
+  // Cycle through source filter options on each click
+  const cycleSourceFilter = useCallback(() => {
+    const currentIndex = SOURCE_OPTIONS.findIndex((o) => o.value === sourceFilter);
+    const next = SOURCE_OPTIONS[(currentIndex + 1) % SOURCE_OPTIONS.length];
+    setSourceFilter(next.value);
+  }, [sourceFilter]);
+
+  const activeSourceLabel = SOURCE_OPTIONS.find((o) => o.value === sourceFilter);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold">{t("title")}</h1>
-        <div className="flex gap-2">
+    <div className="space-y-4">
+      {/* Heading */}
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h1 className="text-xl font-bold text-stone-900 tracking-tight">{t("title")}</h1>
+          {recipes.length > 0 && (
+            <p className="text-xs text-stone-400 mt-0.5">{recipes.length} Rezepte</p>
+          )}
+        </div>
+        {/* Desktop action buttons */}
+        <div className="hidden md:flex gap-2">
           <Link
             href="/recipes/new"
-            className="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-indigo-700"
+            className="bg-stone-900 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-stone-800 transition-colors"
           >
             + {t("addRecipe")}
           </Link>
           <Link
             href="/recipes/scan"
-            className="bg-white border px-4 py-2 rounded-lg text-sm hover:bg-gray-50"
+            className="bg-white border border-stone-200 px-4 py-2 rounded-lg text-sm text-stone-600 hover:bg-stone-50 transition-colors"
           >
             📷 {t("scanRecipe")}
           </Link>
           <Link
             href="/suggestions"
-            className="bg-white border px-4 py-2 rounded-lg text-sm hover:bg-gray-50"
+            className="bg-white border border-stone-200 px-4 py-2 rounded-lg text-sm text-stone-600 hover:bg-stone-50 transition-colors"
           >
             ✨ {t("aiSuggestion")}
           </Link>
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-4">
-        <SearchBar value={search} onChange={setSearch} />
+      {/* Toolbar */}
+      <div className="flex items-center gap-2">
+        {/* Search */}
+        <div className="flex-1 flex items-center gap-2 bg-white border border-stone-200 rounded-lg px-3 py-2">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 text-stone-400 flex-shrink-0">
+            <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
+          </svg>
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={t("search") ?? "Suchen…"}
+            className="flex-1 text-sm text-stone-900 placeholder:text-stone-400 outline-none bg-transparent"
+          />
+        </div>
+
+        {/* Favorites toggle */}
         <button
           onClick={() => setFavoritesOnly(!favoritesOnly)}
-          className={`px-3 py-1 text-sm rounded-full transition-colors ${
+          className={`px-3 py-2 text-sm font-medium rounded-lg whitespace-nowrap transition-colors ${
             favoritesOnly
-              ? "bg-yellow-100 text-yellow-800"
-              : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+              ? "bg-amber-100 text-amber-800"
+              : "bg-white border border-stone-200 text-stone-500 hover:bg-stone-50"
           }`}
         >
           ⭐ {t("favorites")}
         </button>
+
+        {/* Source filter (cycles) */}
+        <button
+          onClick={cycleSourceFilter}
+          className={`px-3 py-2 text-sm font-medium rounded-lg whitespace-nowrap transition-colors ${
+            sourceFilter !== null
+              ? "bg-amber-100 text-amber-800"
+              : "bg-white border border-stone-200 text-stone-500 hover:bg-stone-50"
+          }`}
+        >
+          {activeSourceLabel ? tRecipe(activeSourceLabel.labelKey) : "Filter"}
+        </button>
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        {sourceOptions.map((opt) => (
-          <button
-            key={opt.value ?? "all"}
-            onClick={() => setSourceFilter(opt.value)}
-            className={`px-3 py-1 text-sm rounded-full transition-colors ${
-              sourceFilter === opt.value
-                ? "bg-indigo-600 text-white"
-                : "bg-gray-100 text-gray-700 hover:bg-gray-200"
-            }`}
-          >
-            {opt.label}
-          </button>
-        ))}
-      </div>
-
+      {/* Tag filter */}
       {allTags.length > 0 && (
-        <TagFilter
-          tags={allTags}
-          selected={selectedTag}
-          onSelect={setSelectedTag}
-        />
+        <TagFilter tags={allTags} selected={selectedTag} onSelect={setSelectedTag} />
       )}
 
+      {/* Recipe list */}
       {recipes.length === 0 ? (
-        <p className="text-gray-500 text-center py-12">{t("noRecipes")}</p>
+        <p className="text-stone-400 text-center py-12">{t("noRecipes")}</p>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+        <div className="flex flex-col gap-1.5">
           {recipes.map((recipe) => (
-            <RecipeCard
+            <RecipeRow
               key={recipe.id}
               recipe={recipe}
               onToggleFavorite={toggleFavorite}
@@ -143,6 +166,15 @@ export default function DashboardPage() {
           ))}
         </div>
       )}
+
+      {/* Mobile FAB — "+ Rezept" */}
+      <Link
+        href="/recipes/new"
+        className="md:hidden fixed bottom-20 right-4 z-40 w-12 h-12 bg-stone-900 text-white rounded-full flex items-center justify-center shadow-lg hover:bg-stone-800 transition-colors text-xl"
+        aria-label={t("addRecipe")}
+      >
+        +
+      </Link>
     </div>
   );
 }
