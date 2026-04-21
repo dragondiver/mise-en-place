@@ -69,7 +69,7 @@ export default function RecipeDetailPage() {
 
   return (
     <div className="max-w-3xl space-y-6">
-      {recipe.imageUrl && (
+      {recipe.imageUrl ? (
         <div className="relative w-full h-64 rounded-xl overflow-hidden">
           <Image
             src={recipe.imageUrl}
@@ -77,6 +77,15 @@ export default function RecipeDetailPage() {
             fill
             className="object-cover"
           />
+        </div>
+      ) : (
+        <div className="w-full h-48 rounded-xl bg-gradient-to-br from-amber-50 to-stone-100 flex items-center justify-center">
+          <svg viewBox="0 0 64 64" fill="none" className="w-16 h-16 text-stone-300">
+            <circle cx="32" cy="34" r="18" stroke="currentColor" strokeWidth="2" />
+            <circle cx="32" cy="34" r="12" stroke="currentColor" strokeWidth="1.5" opacity="0.5" />
+            <path d="M16 14v20M16 14c2 0 4 2 4 5s-2 5-4 5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            <path d="M48 14v6m0 0v14m0-14h-3m3 0h3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+          </svg>
         </div>
       )}
 

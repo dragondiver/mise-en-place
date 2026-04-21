@@ -137,9 +137,19 @@ export default function SuggestionsPage() {
           </button>
         </div>
 
+        {loading && (
+          <div className="flex flex-col items-center justify-center py-12 gap-3">
+            <svg className="w-10 h-10 text-indigo-600 animate-spin" viewBox="0 0 24 24" fill="none">
+              <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" className="opacity-20" />
+              <path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+            </svg>
+            <p className="text-sm text-stone-500">{tCommon("loading")}</p>
+          </div>
+        )}
+
         {error && <p className="text-red-500 text-sm mb-4">{error}</p>}
 
-        {generated && (
+        {!loading && generated && (
           <div className="border-t pt-4 space-y-4">
             <h3 className="text-xl font-bold">{generated.title}</h3>
             <p className="text-gray-600">{generated.description}</p>
