@@ -10,19 +10,31 @@ export const registerSchema = loginSchema.extend({
   familyName: z.string().min(1).max(100),
 });
 
+const UNIT_ALIASES: Record<string, string> = {
+  stück: "stueck", stueck: "stueck", piece: "stueck", pieces: "stueck",
+  tablespoon: "el", tablespoons: "el", tbsp: "el",
+  teaspoon: "tl", teaspoons: "tl", tsp: "tl",
+  pinch: "prise", bunch: "bund", can: "dose", package: "packung", pack: "packung",
+};
+
+const unitEnum = z.enum(["g", "kg", "ml", "l", "stueck", "el", "tl", "prise", "bund", "dose", "packung"]);
+
 export const recipeIngredientSchema = z.object({
   name: z.string().min(1),
   category: z.string().default("sonstiges"),
-  amount: z.number().positive(),
-  unit: z.enum(["g", "kg", "ml", "l", "stueck", "el", "tl", "prise", "bund", "dose", "packung"]),
+  amount: z.number().nonnegative().default(1),
+  unit: z.string().transform((v) => {
+    const normalized = v.toLowerCase().trim();
+    return UNIT_ALIASES[normalized] ?? normalized;
+  }).pipe(unitEnum),
 });
 
 export const createRecipeSchema = z.object({
   title: z.string().min(1).max(200),
   description: z.string().optional(),
   servings: z.number().int().min(1).max(100).default(4),
-  prepTime: z.number().int().nonnegative().optional(),
-  cookTime: z.number().int().nonnegative().optional(),
+  prepTime: z.number().nonnegative().transform(Math.round).optional(),
+  cookTime: z.number().nonnegative().transform(Math.round).optional(),
   instructions: z.array(z.string().min(1)),
   tags: z.array(z.string().min(1)).default([]),
   ingredients: z.array(recipeIngredientSchema).min(1),

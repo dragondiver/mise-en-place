@@ -81,9 +81,12 @@ export default function SuggestionsPage() {
         const recipe = await res.json();
         router.push(`/recipes/${recipe.id}`);
       } else {
+        const errBody = await res.json().catch(() => null);
+        console.error("Save failed", res.status, errBody);
         setSaveError(tCommon("saveFailed"));
       }
-    } catch {
+    } catch (err) {
+      console.error("Save error", err);
       setSaveError(tCommon("saveFailed"));
     }
   }, [generated, router, tCommon]);
