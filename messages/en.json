@@ -15,7 +15,8 @@
     "scanRecipe": "Scan Recipe",
     "aiSuggestion": "AI Suggestion",
     "noRecipes": "No recipes yet",
-    "favorites": "Favorites"
+    "favorites": "Favorites",
+    "recipeCount": "Recipes"
   },
   "recipe": {
     "servings": "Servings",
