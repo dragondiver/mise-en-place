@@ -52,6 +52,8 @@ export async function POST(request: NextRequest) {
   const body = await request.json();
   const parsed = createRecipeSchema.safeParse(body);
   if (!parsed.success) {
+    console.error("[POST /api/recipes] Validation failed:", JSON.stringify(parsed.error.flatten().fieldErrors, null, 2));
+    console.error("[POST /api/recipes] Raw body:", JSON.stringify(body, null, 2));
     return badRequest(JSON.stringify(parsed.error.flatten().fieldErrors));
   }
 

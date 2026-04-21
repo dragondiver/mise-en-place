@@ -32,7 +32,7 @@ export const recipeIngredientSchema = z.object({
 export const createRecipeSchema = z.object({
   title: z.string().min(1).max(200),
   description: z.string().optional(),
-  servings: z.number().int().min(1).max(100).default(4),
+  servings: z.number().min(1).max(100).transform(Math.round).default(4),
   prepTime: z.number().nonnegative().transform(Math.round).optional(),
   cookTime: z.number().nonnegative().transform(Math.round).optional(),
   instructions: z.array(z.string().min(1)),
