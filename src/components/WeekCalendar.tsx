@@ -55,9 +55,9 @@ export function WeekCalendar() {
     const start = formatDate(weekDays[0]);
     const end = formatDate(weekDays[6]);
     fetch(`/api/calendar?start=${start}&end=${end}`)
-      .then((r) => (r.ok ? r.json() : Promise.reject(r)))
+      .then((r) => (r.ok ? r.json() : r.text().then((t) => Promise.reject(new Error(`${r.status}: ${t}`)))))
       .then((data) => { setMeals(data); })
-      .catch(() => { setMeals([]); setError(true); });
+      .catch((e) => { console.error("[calendar] fetch error:", e); setMeals([]); setError(true); });
   }, [weekDays]);
 
   useEffect(() => {
