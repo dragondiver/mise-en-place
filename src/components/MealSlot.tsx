@@ -23,19 +23,19 @@ export function MealSlot({
   const t = useTranslations("calendar");
 
   return (
-    <div className="border rounded-lg p-2 min-h-[60px]">
-      <p className="text-xs text-gray-400 mb-1">{t(mealType)}</p>
+    <div className="border rounded-lg p-1.5 min-h-[52px] overflow-hidden">
+      <p className="text-[10px] text-gray-400 mb-0.5 truncate">{t(mealType)}</p>
       {meal ? (
         <div className="flex items-center gap-1 justify-between">
           <div className="flex items-center gap-1 min-w-0">
             {meal.recipe.imageUrl ? (
-              <div className="relative w-6 h-6 flex-shrink-0">
+              <div className="relative w-5 h-5 flex-shrink-0">
                 <Image src={meal.recipe.imageUrl} alt="" fill className="rounded object-cover" />
               </div>
             ) : (
-              <span className="text-sm flex-shrink-0">🍽️</span>
+              <span className="text-xs flex-shrink-0">🍽️</span>
             )}
-            <span className="text-xs font-medium truncate">{meal.recipe.title}</span>
+            <span className="text-[10px] font-medium truncate">{meal.recipe.title}</span>
           </div>
           <button
             onClick={() => onRemove(meal.id)}

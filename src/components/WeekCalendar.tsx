@@ -111,16 +111,17 @@ export function WeekCalendar() {
         <p className="text-sm text-red-500 mb-2">{tCommon("loadFailed")}</p>
       )}
 
-      <div className="grid grid-cols-7 gap-2">
+      <div className="overflow-x-auto -mx-4 px-4 pb-2">
+        <div className="grid grid-cols-7 gap-1.5 min-w-[540px]">
         {weekDays.map((day) => {
           const dateStr = formatDate(day);
           const dayLabel = day.toLocaleDateString(locale, { weekday: "short" });
           return (
-            <div key={dateStr} className="space-y-1">
-              <p className="text-center text-sm font-medium">
+            <div key={dateStr} className="space-y-1 min-w-0">
+              <p className="text-center text-xs font-medium">
                 {dayLabel}
                 <br />
-                <span className="text-gray-400 text-xs">{day.getDate()}.{day.getMonth() + 1}</span>
+                <span className="text-gray-400 text-[10px]">{day.getDate()}.{day.getMonth() + 1}</span>
               </p>
               {MEAL_TYPES.map((mt) => {
                 const meal = meals.find(
@@ -139,6 +140,7 @@ export function WeekCalendar() {
             </div>
           );
         })}
+        </div>
       </div>
 
       {picker && (

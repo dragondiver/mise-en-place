@@ -15,7 +15,8 @@
     "scanRecipe": "Rezept scannen",
     "aiSuggestion": "KI-Vorschlag",
     "noRecipes": "Noch keine Rezepte vorhanden",
-    "favorites": "Favoriten"
+    "favorites": "Favoriten",
+    "recipeCount": "Rezepte"
   },
   "recipe": {
     "servings": "Portionen",

@@ -80,7 +80,7 @@ export default function DashboardPage() {
         <div>
           <h1 className="text-xl font-bold text-stone-900 tracking-tight">{t("title")}</h1>
           {recipes.length > 0 && (
-            <p className="text-xs text-stone-400 mt-0.5">{recipes.length} Rezepte</p>
+            <p className="text-xs text-stone-400 mt-0.5">{recipes.length} {t("recipeCount")}</p>
           )}
         </div>
         {/* Desktop action buttons */}
@@ -95,13 +95,19 @@ export default function DashboardPage() {
             href="/recipes/scan"
             className="bg-white border border-stone-200 px-4 py-2 rounded-lg text-sm text-stone-600 hover:bg-stone-50 transition-colors"
           >
-            📷 {t("scanRecipe")}
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 inline-block">
+              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" /><circle cx="12" cy="13" r="4" />
+            </svg>{" "}
+            {t("scanRecipe")}
           </Link>
           <Link
             href="/suggestions"
             className="bg-white border border-stone-200 px-4 py-2 rounded-lg text-sm text-stone-600 hover:bg-stone-50 transition-colors"
           >
-            ✨ {t("aiSuggestion")}
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 inline-block">
+              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+            </svg>{" "}
+            {t("aiSuggestion")}
           </Link>
         </div>
       </div>
@@ -143,7 +149,7 @@ export default function DashboardPage() {
               : "bg-white border border-stone-200 text-stone-500 hover:bg-stone-50"
           }`}
         >
-          {activeSourceLabel ? tRecipe(activeSourceLabel.labelKey) : "Filter"}
+          {activeSourceLabel ? tRecipe(activeSourceLabel.labelKey) : tRecipe("allSources")}
         </button>
       </div>
 

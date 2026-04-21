@@ -54,7 +54,12 @@ export function RecipeRow({
         <p className="text-sm font-semibold text-stone-900 truncate">{recipe.title}</p>
         <div className="flex items-center gap-1.5 mt-0.5">
           {totalTime > 0 && (
-            <span className="text-xs text-stone-400">⏱ {totalTime} {t("minutes")}</span>
+            <span className="text-xs text-stone-400 flex items-center gap-0.5">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-3 h-3">
+                <circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" />
+              </svg>
+              {totalTime} {t("minutes")}
+            </span>
           )}
           {firstTag && (
             <span className="text-[10px] font-semibold bg-amber-100 text-amber-800 rounded-full px-2 py-0.5">
