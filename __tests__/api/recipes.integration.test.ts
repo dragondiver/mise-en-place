@@ -16,7 +16,7 @@ vi.mock("@/lib/prisma", async () => {
   const adapter = new PrismaPg({ connectionString: url });
   const prisma = new PrismaClient({
     adapter,
-    transactionOptions: { timeout: 30000 },
+    transactionOptions: { maxWait: 10000, timeout: 30000 },
   });
   return { prisma };
 });

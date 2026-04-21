@@ -60,31 +60,31 @@ export async function POST(request: NextRequest) {
   const { tags, ingredients, ...recipeData } = parsed.data;
 
   const recipe = await prisma.$transaction(async (tx) => {
-    const tagRecords = await Promise.all(
-      tags.map(async (tagName) => {
-        const tag = await tx.tag.upsert({
-          where: { name: tagName },
-          update: {},
-          create: { name: tagName },
-        });
-        return { tagId: tag.id };
-      })
-    );
+    // Sequential upserts — concurrent queries on a single transaction
+    // connection cause serialization overhead and timeout with many items.
+    const tagRecords = [];
+    for (const tagName of tags) {
+      const tag = await tx.tag.upsert({
+        where: { name: tagName },
+        update: {},
+        create: { name: tagName },
+      });
+      tagRecords.push({ tagId: tag.id });
+    }
 
-    const ingredientRecords = await Promise.all(
-      ingredients.map(async (ing) => {
-        const ingredient = await tx.ingredient.upsert({
-          where: { name: ing.name },
-          update: {},
-          create: { name: ing.name, category: ing.category },
-        });
-        return {
-          amount: ing.amount,
-          unit: ing.unit,
-          ingredientId: ingredient.id,
-        };
-      })
-    );
+    const ingredientRecords = [];
+    for (const ing of ingredients) {
+      const ingredient = await tx.ingredient.upsert({
+        where: { name: ing.name },
+        update: {},
+        create: { name: ing.name, category: ing.category },
+      });
+      ingredientRecords.push({
+        amount: ing.amount,
+        unit: ing.unit,
+        ingredientId: ingredient.id,
+      });
+    }
 
     return tx.recipe.create({
       data: {
