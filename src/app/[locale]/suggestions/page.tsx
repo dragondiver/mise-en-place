@@ -102,23 +102,6 @@ export default function SuggestionsPage() {
     <div className="space-y-8">
       <h1 className="text-2xl font-bold">{t("title")}</h1>
 
-      {loadingSuggestions ? (
-        <Spinner label={tCommon("loading")} />
-      ) : suggestions.length > 0 ? (
-        <div>
-          <h2 className="text-lg font-semibold mb-3">{t("fromCollection")}</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {suggestions.map((r) => (
-              <RecipeCard
-                key={r.id}
-                recipe={r}
-                onToggleFavorite={() => {}}
-              />
-            ))}
-          </div>
-        </div>
-      ) : null}
-
       <div className="bg-white rounded-xl border p-6">
         <h2 className="text-lg font-semibold mb-4">{t("generateNew")}</h2>
         <div className="flex flex-wrap gap-4 mb-4">
@@ -197,6 +180,23 @@ export default function SuggestionsPage() {
           </div>
         )}
       </div>
+
+      {loadingSuggestions ? (
+        <Spinner label={tCommon("loading")} />
+      ) : suggestions.length > 0 ? (
+        <div>
+          <h2 className="text-lg font-semibold mb-3">{t("fromCollection")}</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {suggestions.map((r) => (
+              <RecipeCard
+                key={r.id}
+                recipe={r}
+                onToggleFavorite={() => {}}
+              />
+            ))}
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
