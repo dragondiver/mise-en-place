@@ -90,7 +90,7 @@ export function ImageUpload({
             <Image src={preview} alt="" fill className="object-cover rounded-lg" />
             {uploading ? (
               <div className="absolute inset-0 bg-white/70 flex items-center justify-center rounded-lg">
-                <p className="text-sm text-gray-600">{t("uploading")}</p>
+                <p className="text-sm text-stone-600">{t("uploading")}</p>
               </div>
             ) : (
               <span className="absolute top-2 right-2 bg-white/80 px-2 py-1 rounded text-xs">
@@ -99,14 +99,16 @@ export function ImageUpload({
             )}
           </div>
         ) : (
-          <div className="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center hover:border-indigo-400 transition-colors">
+          <div className="border-2 border-dashed border-stone-200 rounded-lg p-8 text-center hover:border-amber-400 transition-colors">
             {uploading ? (
-              <p className="text-gray-500">{t("uploading")}</p>
+              <p className="text-stone-500">{t("uploading")}</p>
             ) : (
               <>
-                <p className="text-2xl mb-1">📷</p>
-                <p className="text-sm text-gray-500">{t("uploadImage")}</p>
-                <p className="text-xs text-gray-400 mt-1">{t("imageHint")}</p>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-8 h-8 mx-auto mb-1 text-stone-400">
+                  <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" /><circle cx="12" cy="13" r="4" />
+                </svg>
+                <p className="text-sm text-stone-500">{t("uploadImage")}</p>
+                <p className="text-xs text-stone-400 mt-1">{t("imageHint")}</p>
               </>
             )}
           </div>

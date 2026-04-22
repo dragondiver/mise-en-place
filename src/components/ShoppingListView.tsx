@@ -211,7 +211,7 @@ export function ShoppingListView() {
     <div className="space-y-6">
       <form onSubmit={generate} className="flex flex-wrap gap-3 items-end">
         <div>
-          <label className="block text-sm text-gray-500 mb-1" htmlFor="startDate">
+          <label className="block text-sm text-stone-500 mb-1" htmlFor="startDate">
             {t("from")}
           </label>
           <input
@@ -224,7 +224,7 @@ export function ShoppingListView() {
           />
         </div>
         <div>
-          <label className="block text-sm text-gray-500 mb-1" htmlFor="endDate">
+          <label className="block text-sm text-stone-500 mb-1" htmlFor="endDate">
             {t("to")}
           </label>
           <input
@@ -259,7 +259,7 @@ export function ShoppingListView() {
       {loading ? (
         <Spinner label={tCommon("loading")} />
       ) : lists.length === 0 && !error ? (
-        <p className="text-gray-500 text-center py-8">{t("noLists")}</p>
+        <p className="text-stone-500 text-center py-8">{t("noLists")}</p>
       ) : null}
 
       {lists.map((list) => {
@@ -276,13 +276,13 @@ export function ShoppingListView() {
           <div key={list.id} className="bg-white rounded-xl border p-4">
             <div className="flex justify-between items-center mb-3">
               <h3 className="font-semibold">{list.name}</h3>
-              <span className="text-sm text-gray-400">
+              <span className="text-sm text-stone-400">
                 {remaining}/{total} {t("remaining")}
               </span>
             </div>
             {Object.entries(grouped).map(([category, catItems]) => (
               <div key={category} className="mb-3">
-                <h4 className="text-xs font-semibold text-gray-400 uppercase mb-1">{category}</h4>
+                <h4 className="text-xs font-semibold text-stone-400 uppercase mb-1">{category}</h4>
                 {catItems.map((item) => (
                   <div key={item.id} className="flex items-center gap-2 py-1">
                     <label className="flex items-center gap-2 flex-1 cursor-pointer">
@@ -292,7 +292,7 @@ export function ShoppingListView() {
                         onChange={() => toggleCheck(list.id, item.id, item.checked)}
                         className="rounded"
                       />
-                      <span className={item.checked ? "line-through text-gray-400" : ""}>
+                      <span className={item.checked ? "line-through text-stone-400" : ""}>
                         {Number(item.amount) % 1 === 0
                           ? Number(item.amount)
                           : Number(item.amount).toFixed(1)}{" "}
@@ -303,7 +303,7 @@ export function ShoppingListView() {
                     <button
                       onClick={() => deleteItem(list.id, item.id)}
                       aria-label={`${item.ingredient.name} entfernen`}
-                      className="text-gray-300 hover:text-red-500 text-sm flex-shrink-0"
+                      className="text-stone-300 hover:text-red-500 text-sm flex-shrink-0"
                     >
                       ✕
                     </button>

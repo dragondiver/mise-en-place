@@ -76,7 +76,7 @@ export default function ScanRecipePage() {
     return (
       <div>
         <h1 className="text-2xl font-bold mb-2">{t("editRecipeTitle")}</h1>
-        <p className="text-gray-500 mb-6">{tScan("editDescription")}</p>
+        <p className="text-stone-500 mb-6">{tScan("editDescription")}</p>
         <RecipeForm
           initial={{
             ...scanned,
@@ -91,19 +91,21 @@ export default function ScanRecipePage() {
   return (
     <div className="max-w-md mx-auto text-center space-y-6 py-12">
       <h1 className="text-2xl font-bold">{tScan("title")}</h1>
-      <p className="text-gray-500">{tScan("description")}</p>
+      <p className="text-stone-500">{tScan("description")}</p>
 
       {error && <p className="text-red-500 text-sm">{error}</p>}
 
       <label className="block cursor-pointer">
-        <div className="border-2 border-dashed border-gray-300 rounded-xl p-12 hover:border-indigo-400 transition-colors">
+        <div className="border-2 border-dashed border-stone-200 rounded-xl p-12 hover:border-indigo-400 transition-colors">
           {loading ? (
-            <p className="text-gray-500">{tScan("scanning")}</p>
+            <p className="text-stone-500">{tScan("scanning")}</p>
           ) : (
             <>
-              <p className="text-4xl mb-2">📷</p>
-              <p className="text-gray-500">{tScan("selectPhoto")}</p>
-              <p className="text-xs text-gray-400 mt-1">{tScan("fileHint")}</p>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-10 h-10 mx-auto mb-2 text-stone-400">
+                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" /><circle cx="12" cy="13" r="4" />
+              </svg>
+              <p className="text-stone-500">{tScan("selectPhoto")}</p>
+              <p className="text-xs text-stone-400 mt-1">{tScan("fileHint")}</p>
             </>
           )}
         </div>

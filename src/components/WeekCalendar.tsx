@@ -99,13 +99,13 @@ export function WeekCalendar() {
   return (
     <div>
       <div className="flex items-center justify-between mb-4">
-        <button onClick={() => navigate(-1)} className="px-3 py-1 border rounded hover:bg-gray-100 text-sm">
+        <button onClick={() => navigate(-1)} className="px-3 py-1 border rounded hover:bg-stone-50 text-sm">
           {t("prevWeek")}
         </button>
         <h2 className="font-semibold">
           {weekDays[0].toLocaleDateString(locale)} – {weekDays[6].toLocaleDateString(locale)}
         </h2>
-        <button onClick={() => navigate(1)} className="px-3 py-1 border rounded hover:bg-gray-100 text-sm">
+        <button onClick={() => navigate(1)} className="px-3 py-1 border rounded hover:bg-stone-50 text-sm">
           {t("nextWeek")}
         </button>
       </div>
@@ -127,7 +127,7 @@ export function WeekCalendar() {
               <p className="text-center text-xs font-medium">
                 {dayLabel}
                 <br />
-                <span className="text-gray-400 text-[10px]">{day.getDate()}.{day.getMonth() + 1}</span>
+                <span className="text-stone-400 text-[10px]">{day.getDate()}.{day.getMonth() + 1}</span>
               </p>
               {MEAL_TYPES.map((mt) => {
                 const meal = meals.find(

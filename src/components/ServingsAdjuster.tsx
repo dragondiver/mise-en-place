@@ -25,7 +25,7 @@ export function ServingsAdjuster({
       <button
         type="button"
         onClick={() => update(servings - 1)}
-        className="w-8 h-8 rounded-full border flex items-center justify-center hover:bg-gray-100"
+        className="w-8 h-8 rounded-full border flex items-center justify-center hover:bg-stone-50"
       >
         −
       </button>
@@ -33,7 +33,7 @@ export function ServingsAdjuster({
       <button
         type="button"
         onClick={() => update(servings + 1)}
-        className="w-8 h-8 rounded-full border flex items-center justify-center hover:bg-gray-100"
+        className="w-8 h-8 rounded-full border flex items-center justify-center hover:bg-stone-50"
       >
         +
       </button>

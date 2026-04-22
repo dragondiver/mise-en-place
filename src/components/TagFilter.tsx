@@ -18,7 +18,7 @@ export function TagFilter({
           className={`px-3 py-1 text-xs rounded-full transition-colors ${
             selected === tag
               ? "bg-indigo-600 text-white"
-              : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+              : "bg-stone-100 text-stone-700 hover:bg-stone-200"
           }`}
         >
           {tag}

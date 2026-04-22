@@ -81,12 +81,12 @@ export default function SettingsPage() {
       <div className="bg-white rounded-xl border p-6 space-y-3">
         <h2 className="font-semibold">{t("profile")}</h2>
         <div>
-          <p className="text-sm text-gray-500">{t("name")}</p>
+          <p className="text-sm text-stone-500">{t("name")}</p>
           <p className="font-medium">{session?.user?.name}</p>
         </div>
         <div>
-          <p className="text-sm text-gray-500">{t("email")}</p>
-          <p className="text-gray-700">{session?.user?.email}</p>
+          <p className="text-sm text-stone-500">{t("email")}</p>
+          <p className="text-stone-700">{session?.user?.email}</p>
         </div>
       </div>
 
@@ -100,11 +100,11 @@ export default function SettingsPage() {
       <div className="bg-white rounded-xl border p-6 space-y-4">
         <h2 className="font-semibold">{t("family")}</h2>
         {family?.name && (
-          <p className="text-gray-600 text-sm">{family.name}</p>
+          <p className="text-stone-600 text-sm">{family.name}</p>
         )}
 
         <div>
-          <h3 className="text-sm font-medium text-gray-500 mb-2">{t("members")}</h3>
+          <h3 className="text-sm font-medium text-stone-500 mb-2">{t("members")}</h3>
           <ul className="space-y-2">
             {family?.members.map((member) => (
               <li key={member.id} className="flex items-center gap-2">
@@ -113,7 +113,7 @@ export default function SettingsPage() {
                 </div>
                 <div>
                   <p className="text-sm font-medium">{member.name}</p>
-                  <p className="text-xs text-gray-400">{member.email}</p>
+                  <p className="text-xs text-stone-400">{member.email}</p>
                 </div>
               </li>
             ))}
@@ -145,7 +145,7 @@ export default function SettingsPage() {
           {inviteStatus === "error" && (
             <p className="text-red-500 text-sm">{inviteError}</p>
           )}
-          <p className="text-xs text-gray-400">{t("inviteHint")}</p>
+          <p className="text-xs text-stone-400">{t("inviteHint")}</p>
         </form>
       </div>
     </div>

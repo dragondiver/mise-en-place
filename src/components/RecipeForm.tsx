@@ -185,13 +185,13 @@ export function RecipeForm({
           {data.tags.map((tag) => (
             <span
               key={tag}
-              className="px-2 py-0.5 bg-indigo-50 text-indigo-700 text-xs rounded-full flex items-center gap-1"
+              className="px-2 py-0.5 bg-amber-100 text-amber-800 text-xs rounded-full flex items-center gap-1"
             >
               {tag}
               <button
                 type="button"
                 onClick={() => update("tags", data.tags.filter((t) => t !== tag))}
-                className="text-indigo-400 hover:text-indigo-600"
+                className="text-amber-400 hover:text-amber-600"
                 aria-label={`Remove tag ${tag}`}
               >
                 ✕
@@ -232,7 +232,7 @@ export function RecipeForm({
                     key={name}
                     type="button"
                     onClick={() => addTagFromSuggestion(name)}
-                    className="px-2 py-0.5 bg-indigo-50 text-indigo-700 text-xs rounded-full hover:bg-indigo-100"
+                    className="px-2 py-0.5 bg-amber-100 text-amber-800 text-xs rounded-full hover:bg-amber-200"
                   >
                     {name}
                   </button>
@@ -277,7 +277,7 @@ export function RecipeForm({
         <button
           type="button"
           onClick={() => router.back()}
-          className="px-6 py-2 rounded-lg border hover:bg-gray-50"
+          className="px-6 py-2 rounded-lg border hover:bg-stone-50"
         >
           {t("cancel")}
         </button>

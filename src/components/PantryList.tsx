@@ -115,11 +115,11 @@ export function PantryList() {
       {loadingItems ? (
         <Spinner label={tCommon("loading")} />
       ) : items.length === 0 ? (
-        !error && <p className="text-gray-500 text-center py-8">{t("empty")}</p>
+        !error && <p className="text-stone-500 text-center py-8">{t("empty")}</p>
       ) : (
         Object.entries(grouped).map(([category, catItems]) => (
           <div key={category}>
-            <h3 className="text-sm font-semibold text-gray-500 uppercase mb-2">{category}</h3>
+            <h3 className="text-sm font-semibold text-stone-500 uppercase mb-2">{category}</h3>
             <div className="space-y-1">
               {catItems.map((item) => (
                 <div
@@ -129,7 +129,7 @@ export function PantryList() {
                   <span>{item.ingredient.name}</span>
                   <div className="flex items-center gap-2">
                     {item.amount && (
-                      <span className="text-sm text-gray-400">
+                      <span className="text-sm text-stone-400">
                         {Number(item.amount)}{" "}
                         {isUnitKey(item.unit) ? tUnits(item.unit) : item.unit}
                       </span>
@@ -137,7 +137,7 @@ export function PantryList() {
                     <button
                       onClick={() => removeItem(item.id)}
                       aria-label={t("removeItem", { name: item.ingredient.name })}
-                      className="text-gray-300 hover:text-red-500"
+                      className="text-stone-300 hover:text-red-500"
                     >
                       ✕
                     </button>

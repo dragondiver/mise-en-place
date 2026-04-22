@@ -24,7 +24,7 @@ export function MealSlot({
 
   return (
     <div className="border rounded-lg p-1.5 min-h-[52px] overflow-hidden">
-      <p className="text-[10px] text-gray-400 mb-0.5 truncate">{t(mealType)}</p>
+      <p className="text-[10px] text-stone-400 mb-0.5 truncate">{t(mealType)}</p>
       {meal ? (
         <div className="flex items-center gap-1 justify-between">
           <div className="flex items-center gap-1 min-w-0">
@@ -40,7 +40,7 @@ export function MealSlot({
           <button
             onClick={() => onRemove(meal.id)}
             aria-label="Remove meal"
-            className="text-gray-300 hover:text-red-500 text-xs flex-shrink-0"
+            className="text-stone-300 hover:text-red-500 text-xs flex-shrink-0"
           >
             ✕
           </button>
@@ -49,7 +49,7 @@ export function MealSlot({
         <button
           onClick={onAdd}
           aria-label={`Add ${mealType}`}
-          className="text-xs text-gray-400 hover:text-indigo-600 w-full text-center"
+          className="text-xs text-stone-400 hover:text-indigo-600 w-full text-center"
         >
           +
         </button>

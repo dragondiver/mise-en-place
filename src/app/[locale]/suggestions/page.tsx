@@ -136,7 +136,7 @@ export default function SuggestionsPage() {
         {!loading && generated && (
           <div className="border-t pt-4 space-y-4">
             <h3 className="text-xl font-bold">{generated.title}</h3>
-            <p className="text-gray-600">{generated.description}</p>
+            <p className="text-stone-600">{generated.description}</p>
             <div>
               <h4 className="font-semibold mb-1">{tRecipe("ingredients")}</h4>
               <ul className="space-y-1">
@@ -172,7 +172,7 @@ export default function SuggestionsPage() {
               </button>
               <button
                 onClick={() => setGenerated(null)}
-                className="px-4 py-2 border rounded-lg hover:bg-gray-50"
+                className="px-4 py-2 border rounded-lg hover:bg-stone-50"
               >
                 {t("discard")}
               </button>

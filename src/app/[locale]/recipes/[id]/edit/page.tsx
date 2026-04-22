@@ -56,7 +56,7 @@ export default function EditRecipePage() {
     return <p className="text-red-500">{error}</p>;
   }
 
-  if (!initial) return <p className="text-gray-500">{tCommon("loading")}</p>;
+  if (!initial) return <p className="text-stone-400">{tCommon("loading")}</p>;
 
   return (
     <div>

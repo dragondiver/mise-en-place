@@ -48,7 +48,7 @@ export default function RecipeDetailPage() {
 
   if (error) return <p className="text-red-500">{tCommon("error")}</p>;
   if (!recipe) {
-    return <p className="text-gray-500">{tCommon("loading")}</p>;
+    return <p className="text-stone-400">{tCommon("loading")}</p>;
   }
 
   const isFav = recipe.favorites.length > 0;
@@ -93,18 +93,21 @@ export default function RecipeDetailPage() {
         <h1 className="text-3xl font-bold">{recipe.title}</h1>
         <button
           onClick={toggleFav}
-          className="text-2xl flex-shrink-0"
+          className={`flex-shrink-0 transition-colors ${isFav ? "text-amber-500" : "text-stone-300 hover:text-amber-400"}`}
           aria-label={isFav ? "Remove from favorites" : "Add to favorites"}
         >
-          {isFav ? "⭐" : "☆"}
+          <svg viewBox="0 0 24 24" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="w-6 h-6"
+            fill={isFav ? "currentColor" : "none"} stroke="currentColor">
+            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+          </svg>
         </button>
       </div>
 
       {recipe.description && (
-        <p className="text-gray-600">{recipe.description}</p>
+        <p className="text-stone-600">{recipe.description}</p>
       )}
 
-      <div className="flex flex-wrap gap-4 text-sm text-gray-500">
+      <div className="flex flex-wrap gap-4 text-sm text-stone-400">
         {recipe.prepTime && (
           <span>
             {t("prepTime")}: {recipe.prepTime} {t("minutes")}
@@ -121,7 +124,7 @@ export default function RecipeDetailPage() {
         {recipe.tags.map(({ tag }) => (
           <span
             key={tag.name}
-            className="px-2 py-0.5 bg-indigo-50 text-indigo-700 text-xs rounded-full"
+            className="px-2 py-0.5 bg-amber-100 text-amber-800 text-xs rounded-full"
           >
             {tag.name}
           </span>
@@ -143,7 +146,7 @@ export default function RecipeDetailPage() {
             return (
               <li key={ri.id} className="flex gap-2">
                 <span className="font-medium w-12 text-right">{display}</span>
-                <span className="text-gray-500 w-12">{tUnits(ri.unit as Parameters<typeof tUnits>[0])}</span>
+                <span className="text-stone-400 w-12">{tUnits(ri.unit as Parameters<typeof tUnits>[0])}</span>
                 <span>{ri.ingredient.name}</span>
               </li>
             );
@@ -156,7 +159,7 @@ export default function RecipeDetailPage() {
         <ol className="space-y-3">
           {recipe.instructions.map((step, i) => (
             <li key={i} className="flex gap-3">
-              <span className="flex-shrink-0 w-7 h-7 bg-indigo-100 text-indigo-700 rounded-full flex items-center justify-center text-sm font-medium">
+              <span className="flex-shrink-0 w-7 h-7 bg-amber-100 text-amber-800 rounded-full flex items-center justify-center text-sm font-medium">
                 {i + 1}
               </span>
               <p className="pt-0.5">{step}</p>
@@ -168,7 +171,7 @@ export default function RecipeDetailPage() {
       <div className="flex flex-wrap gap-3 pt-4 border-t">
         <Link
           href={`/recipes/${id}/edit`}
-          className="px-4 py-2 bg-white border rounded-lg text-sm hover:bg-gray-50"
+          className="px-4 py-2 bg-white border rounded-lg text-sm hover:bg-stone-50"
         >
           {t("edit")}
         </Link>

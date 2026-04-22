@@ -60,7 +60,7 @@ export function RecipePicker({
       <div className="bg-white rounded-xl shadow-xl w-full max-w-md max-h-[80vh] flex flex-col">
         <div className="p-4 border-b flex justify-between items-center">
           <h3 className="font-semibold">{tCal("pickRecipe")}</h3>
-          <button onClick={onClose} aria-label="Close" className="text-gray-400 hover:text-gray-600">✕</button>
+          <button onClick={onClose} aria-label="Close" className="text-stone-400 hover:text-stone-600">✕</button>
         </div>
         <div className="p-4 border-b">
           <input
@@ -74,26 +74,30 @@ export function RecipePicker({
         </div>
         <div className="overflow-y-auto flex-1 p-2">
           {loading ? (
-            <p className="text-center text-sm text-gray-400 py-4">...</p>
+            <p className="text-center text-sm text-stone-400 py-4">...</p>
           ) : recipes.length === 0 ? (
-            <p className="text-center text-sm text-gray-400 py-4">{t("noRecipes")}</p>
+            <p className="text-center text-sm text-stone-400 py-4">{t("noRecipes")}</p>
           ) : (
             recipes.map((r) => (
               <button
                 key={r.id}
                 onClick={() => onSelect(r.id)}
-                className="w-full text-left px-3 py-2 rounded-lg hover:bg-gray-100 flex items-center gap-3"
+                className="w-full text-left px-3 py-2 rounded-lg hover:bg-stone-50 flex items-center gap-3"
               >
                 {r.imageUrl ? (
                   <div className="relative w-10 h-10 flex-shrink-0">
                     <Image src={r.imageUrl} alt="" fill className="rounded object-cover" />
                   </div>
                 ) : (
-                  <div className="w-10 h-10 rounded bg-indigo-50 flex items-center justify-center flex-shrink-0">🍽️</div>
+                  <div className="w-10 h-10 rounded bg-amber-50 flex items-center justify-center flex-shrink-0">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="w-5 h-5 text-stone-300">
+                      <circle cx="12" cy="12" r="9" /><path d="M8 12h8M12 8v8" />
+                    </svg>
+                  </div>
                 )}
                 <div className="min-w-0">
                   <p className="font-medium text-sm truncate">{r.title}</p>
-                  <p className="text-xs text-gray-400 truncate">
+                  <p className="text-xs text-stone-400 truncate">
                     {r.tags?.map((tagRel) => tagRel.tag.name).join(", ")}
                   </p>
                 </div>
