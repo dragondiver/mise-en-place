@@ -117,37 +117,71 @@ export function WeekCalendar() {
       {loadingMeals ? (
         <Spinner label={tCommon("loading")} />
       ) : (
-      <div className="overflow-x-auto -mx-4 px-4 pb-2">
-        <div className="grid grid-cols-7 gap-1.5 min-w-[540px]">
-        {weekDays.map((day) => {
-          const dateStr = formatDate(day);
-          const dayLabel = day.toLocaleDateString(locale, { weekday: "short" });
-          return (
-            <div key={dateStr} className="space-y-1 min-w-0">
-              <p className="text-center text-xs font-medium">
-                {dayLabel}
-                <br />
-                <span className="text-stone-400 text-[10px]">{day.getDate()}.{day.getMonth() + 1}</span>
-              </p>
-              {MEAL_TYPES.map((mt) => {
-                const meal = meals.find(
-                  (m) => formatDate(new Date(m.date)) === dateStr && m.mealType === mt
-                );
-                return (
-                  <MealSlot
-                    key={mt}
-                    mealType={mt}
-                    meal={meal}
-                    onAdd={() => setPicker({ date: dateStr, mealType: mt })}
-                    onRemove={removeMeal}
-                  />
-                );
-              })}
-            </div>
-          );
-        })}
+      <>
+        {/* Mobile: days vertical, meals horizontal */}
+        <div className="md:hidden space-y-2">
+          {weekDays.map((day) => {
+            const dateStr = formatDate(day);
+            const dayLabel = day.toLocaleDateString(locale, { weekday: "short" });
+            return (
+              <div key={dateStr}>
+                <p className="text-xs font-medium text-stone-900 mb-1">
+                  {dayLabel} <span className="text-stone-400">{day.getDate()}.{day.getMonth() + 1}</span>
+                </p>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {MEAL_TYPES.map((mt) => {
+                    const meal = meals.find(
+                      (m) => formatDate(new Date(m.date)) === dateStr && m.mealType === mt
+                    );
+                    return (
+                      <MealSlot
+                        key={mt}
+                        mealType={mt}
+                        meal={meal}
+                        onAdd={() => setPicker({ date: dateStr, mealType: mt })}
+                        onRemove={removeMeal}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
         </div>
-      </div>
+
+        {/* Desktop: 7-column grid */}
+        <div className="hidden md:block overflow-x-auto -mx-4 px-4 pb-2">
+          <div className="grid grid-cols-7 gap-1.5">
+          {weekDays.map((day) => {
+            const dateStr = formatDate(day);
+            const dayLabel = day.toLocaleDateString(locale, { weekday: "short" });
+            return (
+              <div key={dateStr} className="space-y-1 min-w-0">
+                <p className="text-center text-xs font-medium">
+                  {dayLabel}
+                  <br />
+                  <span className="text-stone-400 text-[10px]">{day.getDate()}.{day.getMonth() + 1}</span>
+                </p>
+                {MEAL_TYPES.map((mt) => {
+                  const meal = meals.find(
+                    (m) => formatDate(new Date(m.date)) === dateStr && m.mealType === mt
+                  );
+                  return (
+                    <MealSlot
+                      key={mt}
+                      mealType={mt}
+                      meal={meal}
+                      onAdd={() => setPicker({ date: dateStr, mealType: mt })}
+                      onRemove={removeMeal}
+                    />
+                  );
+                })}
+              </div>
+            );
+          })}
+          </div>
+        </div>
+      </>
       )}
 
       {picker && (
