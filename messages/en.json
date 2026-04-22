@@ -134,7 +134,11 @@
     "inviteEmailPlaceholder": "Email address",
     "inviteSuccess": "Invitation sent! They are now a member.",
     "inviteError": "Invitation failed",
-    "inviteHint": "The person must have registered first."
+    "inviteHint": "The person must have registered first.",
+    "categoryOrder": "Category Order",
+    "categoryOrderHint": "Drag categories into your preferred order for shopping lists.",
+    "categoryOrderEmpty": "No categories yet. Create a shopping list first.",
+    "categoryOrderSaved": "Order saved!"
   },
   "common": {
     "loading": "Loading...",

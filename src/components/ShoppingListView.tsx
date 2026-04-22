@@ -122,6 +122,7 @@ export function ShoppingListView() {
   const [error, setError] = useState<string | null>(null);
   const [generateError, setGenerateError] = useState<string | null>(null);
   const generatingRef = useRef(false);
+  const [categorySortOrder, setCategorySortOrder] = useState<string[] | null>(null);
 
   const fetchLists = useCallback(() => {
     setLoading(true);
@@ -134,6 +135,15 @@ export function ShoppingListView() {
   useEffect(() => {
     fetchLists();
   }, [fetchLists]);
+
+  useEffect(() => {
+    fetch("/api/family")
+      .then((r) => (r.ok ? r.json() : Promise.reject(r)))
+      .then((data: { categorySortOrder?: string[] | null }) => {
+        if (data.categorySortOrder) setCategorySortOrder(data.categorySortOrder);
+      })
+      .catch(() => { /* non-critical */ });
+  }, []);
 
   async function generate(e: React.FormEvent) {
     e.preventDefault();
@@ -300,7 +310,18 @@ export function ShoppingListView() {
                 </button>
               </div>
             </div>
-            {Object.entries(grouped).map(([category, catItems]) => (
+            {Object.entries(grouped)
+              .sort(([a], [b]) => {
+                if (!categorySortOrder) return a.localeCompare(b);
+                const idxA = categorySortOrder.indexOf(a);
+                const idxB = categorySortOrder.indexOf(b);
+                // Unknown categories go to end, sorted alphabetically
+                if (idxA === -1 && idxB === -1) return a.localeCompare(b);
+                if (idxA === -1) return 1;
+                if (idxB === -1) return -1;
+                return idxA - idxB;
+              })
+              .map(([category, catItems]) => (
               <div key={category} className="mb-3">
                 <h4 className="text-xs font-semibold text-stone-400 uppercase mb-1">{category}</h4>
                 {catItems.map((item) => (

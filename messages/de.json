@@ -134,7 +134,11 @@
     "inviteEmailPlaceholder": "E-Mail-Adresse",
     "inviteSuccess": "Einladung gesendet! Die Person ist jetzt Mitglied.",
     "inviteError": "Einladung fehlgeschlagen",
-    "inviteHint": "Die Person muss sich zuerst registriert haben."
+    "inviteHint": "Die Person muss sich zuerst registriert haben.",
+    "categoryOrder": "Kategorien-Reihenfolge",
+    "categoryOrderHint": "Ziehe die Kategorien in die gewünschte Reihenfolge für deine Einkaufsliste.",
+    "categoryOrderEmpty": "Noch keine Kategorien vorhanden. Erstelle zuerst eine Einkaufsliste.",
+    "categoryOrderSaved": "Reihenfolge gespeichert!"
   },
   "common": {
     "loading": "Laden...",

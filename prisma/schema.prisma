@@ -7,9 +7,10 @@ datasource db {
 }
 
 model Family {
-  id        String   @id @default(uuid())
-  name      String
-  createdAt DateTime @default(now())
+  id                String   @id @default(uuid())
+  name              String
+  categorySortOrder Json?
+  createdAt         DateTime @default(now())
 
   users         User[]
   recipes       Recipe[]
