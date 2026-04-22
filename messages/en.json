@@ -138,7 +138,8 @@
     "categoryOrder": "Category Order",
     "categoryOrderHint": "Drag categories into your preferred order for shopping lists.",
     "categoryOrderEmpty": "No categories yet. Create a shopping list first.",
-    "categoryOrderSaved": "Order saved!"
+    "categoryOrderSaved": "Order saved!",
+    "logout": "Log out"
   },
   "common": {
     "loading": "Loading...",

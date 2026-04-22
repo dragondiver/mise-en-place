@@ -138,7 +138,8 @@
     "categoryOrder": "Kategorien-Reihenfolge",
     "categoryOrderHint": "Ziehe die Kategorien in die gewünschte Reihenfolge für deine Einkaufsliste.",
     "categoryOrderEmpty": "Noch keine Kategorien vorhanden. Erstelle zuerst eine Einkaufsliste.",
-    "categoryOrderSaved": "Reihenfolge gespeichert!"
+    "categoryOrderSaved": "Reihenfolge gespeichert!",
+    "logout": "Abmelden"
   },
   "common": {
     "loading": "Laden...",

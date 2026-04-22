@@ -1,6 +1,6 @@
 "use client";
 
-import { useSession } from "next-auth/react";
+import { useSession, signOut } from "next-auth/react";
 import { useState, useEffect, useCallback } from "react";
 import { useTranslations } from "next-intl";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
@@ -155,6 +155,14 @@ export default function SettingsPage() {
         <h2 className="font-semibold">{t("categoryOrder")}</h2>
         <CategorySortOrder initialOrder={family?.categorySortOrder ?? null} />
       </div>
+
+      {/* Logout */}
+      <button
+        onClick={() => signOut({ callbackUrl: "/login" })}
+        className="w-full py-3 text-sm text-stone-500 hover:text-red-600 transition-colors"
+      >
+        {t("logout")}
+      </button>
     </div>
   );
 }
