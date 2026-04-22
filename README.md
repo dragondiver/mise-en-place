@@ -1,36 +1,107 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Mise en Place
 
-## Getting Started
+Familienfreundliche Rezeptverwaltung mit KI-Funktionen. Plane deine Woche, generiere Einkaufslisten und lass dir Rezepte vorschlagen.
 
-First, run the development server:
+## Features
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+- **Rezeptverwaltung** -- Erstellen, bearbeiten, taggen, favorisieren
+- **Rezept-Scan** -- Foto eines Rezepts hochladen, KI extrahiert Zutaten und Anleitung
+- **KI-Vorschlaege** -- Rezepte generieren lassen basierend auf Kueche, Vorlieben und Vorrat
+- **Wochenkalender** -- Mahlzeiten planen (Fruehstueck, Mittag, Abend, Snack)
+- **Einkaufsliste** -- KI-aggregiert aus dem Kalender, intelligent zusammengefasst
+- **Vorratsverwaltung** -- Pantry-Tracking, wird bei Einkaufsliste beruecksichtigt
+- **Familien** -- Gemeinsame Rezepte, Kalender und Listen fuer die ganze Familie
+- **Mehrsprachig** -- Deutsch und Englisch (next-intl)
+- **Responsive** -- Mobile-first mit Desktop-Layout
+
+## Tech Stack
+
+| Schicht | Technologie |
+|---------|-------------|
+| Framework | Next.js 16 (App Router) |
+| Sprache | TypeScript |
+| Styling | Tailwind CSS |
+| Datenbank | PostgreSQL (Prisma ORM) |
+| Auth | NextAuth v5 (Credentials) |
+| KI | Anthropic Claude Sonnet 4.5 |
+| Bildspeicher | Cloudflare R2 (S3-kompatibel) |
+| i18n | next-intl (de/en) |
+| Validierung | Zod |
+| Tests | Vitest |
+| Hosting | Railway (Auto-Deploy von main) |
+
+## Projektstruktur
+
+```
+src/
+  app/
+    [locale]/           # Seiten (Rezepte, Kalender, Einkaufen, Vorrat, Vorschlaege, Settings)
+    api/                # API-Routen
+      ai/               #   KI: generate, scan, suggest
+      auth/             #   NextAuth + Registrierung
+      calendar/         #   Mahlzeitenplanung
+      family/           #   Familieneinstellungen
+      recipes/          #   CRUD Rezepte
+      shopping/         #   Einkaufslisten (AI-Aggregation)
+      pantry/           #   Vorrat
+      upload/           #   R2 Signed-URL Upload
+      tags/             #   Tag-Verwaltung
+  components/           # React-Komponenten
+  lib/                  # Shared: AI, Auth, Prisma, Shopping-Logik, Validierung
+  i18n/                 # next-intl Konfiguration
+messages/               # de.json, en.json
+prisma/
+  schema.prisma         # Datenbankschema
+  migrations/           # SQL-Migrationen
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Setup
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Voraussetzungen
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- Node.js >= 18
+- PostgreSQL-Datenbank
+- Anthropic API Key
+- Cloudflare R2 Bucket (fuer Bildupload)
 
-## Learn More
+### Umgebungsvariablen
 
-To learn more about Next.js, take a look at the following resources:
+```env
+DATABASE_URL=postgresql://user:pass@host:5432/dbname
+NEXTAUTH_SECRET=<random-secret>
+NEXTAUTH_URL=http://localhost:3000
+AUTH_TRUST_HOST=true
+ANTHROPIC_API_KEY=sk-ant-...
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+# Cloudflare R2 (optional, fuer Bildupload)
+R2_ACCOUNT_ID=...
+R2_ACCESS_KEY_ID=...
+R2_SECRET_ACCESS_KEY=...
+R2_BUCKET_NAME=...
+R2_PUBLIC_URL=https://pub-....r2.dev
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### Installation
 
-## Deploy on Vercel
+```bash
+npm install
+npx prisma migrate deploy
+npx prisma db seed
+npm run dev
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+### Tests
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+npm test              # Unit-Tests (Vitest)
+npm run test:int      # Integration-Tests (braucht DB)
+npx tsc --noEmit      # Type-Check
+```
+
+## Deployment
+
+Railway deployed automatisch bei `git push origin main`:
+
+1. Nixpacks erkennt Next.js und baut
+2. `prisma migrate deploy` laeuft vor `next start`
+3. Umgebungsvariablen sind im Railway Dashboard konfiguriert
