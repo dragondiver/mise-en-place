@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireFamily, badRequest, unauthorized } from "@/lib/auth-helpers";
 import { generateShoppingListSchema } from "@/lib/validators";
-import { aggregateIngredients, subtractPantry } from "@/lib/shopping";
+import { computeDynamicItems } from "@/lib/shopping";
 
 export async function GET() {
   const user = await requireFamily();
@@ -12,6 +12,7 @@ export async function GET() {
     where: { familyId: user.familyId },
     include: {
       items: {
+        where: { isManual: true },
         include: { ingredient: true },
         orderBy: { ingredient: { category: "asc" } },
       },
@@ -19,7 +20,66 @@ export async function GET() {
     orderBy: { createdAt: "desc" },
   });
 
-  return NextResponse.json(lists);
+  // For each list, compute dynamic items from calendar and merge with manual items
+  const result = await Promise.all(
+    lists.map(async (list) => {
+      const dynamicItems = await computeDynamicItems(
+        user.familyId,
+        list.startDate,
+        list.endDate
+      );
+
+      const checkedSet = new Set<string>(
+        Array.isArray(list.checkedIngredients)
+          ? (list.checkedIngredients as string[])
+          : []
+      );
+
+      // Build dynamic items in the same shape as ShoppingItem
+      const dynamicShaped = dynamicItems.map((item) => ({
+        id: `dyn-${item.ingredientId}`,
+        amount: String(item.amount),
+        unit: item.unit,
+        checked: checkedSet.has(item.ingredientId),
+        isDynamic: true,
+        ingredient: {
+          id: item.ingredientId,
+          name: item.name,
+          category: item.category,
+        },
+      }));
+
+      // Manual items keep their DB shape
+      const manualShaped = list.items.map((item) => ({
+        id: item.id,
+        amount: String(item.amount),
+        unit: item.unit,
+        checked: item.checked,
+        isDynamic: false,
+        ingredient: {
+          id: item.ingredient.id,
+          name: item.ingredient.name,
+          category: item.ingredient.category,
+        },
+      }));
+
+      // Merge: dynamic first, then manual (excluding manual items whose ingredient already appears dynamically)
+      const dynamicIngredientIds = new Set(dynamicItems.map((i) => i.ingredientId));
+      const uniqueManual = manualShaped.filter(
+        (m) => !dynamicIngredientIds.has(m.ingredient.id)
+      );
+
+      return {
+        id: list.id,
+        name: list.name,
+        startDate: list.startDate,
+        endDate: list.endDate,
+        items: [...dynamicShaped, ...uniqueManual],
+      };
+    })
+  );
+
+  return NextResponse.json(result);
 }
 
 export async function POST(request: NextRequest) {
@@ -32,71 +92,13 @@ export async function POST(request: NextRequest) {
     return badRequest(JSON.stringify(parsed.error.flatten().fieldErrors));
   }
 
-  // Get all meals in date range (family-scoped)
-  const meals = await prisma.mealPlan.findMany({
-    where: {
-      familyId: user.familyId,
-      date: {
-        gte: new Date(parsed.data.startDate),
-        lte: new Date(parsed.data.endDate),
-      },
-    },
-    include: {
-      recipe: {
-        include: {
-          ingredients: { include: { ingredient: true } },
-        },
-      },
-    },
-  });
-
-  // Flatten and scale ingredients by servings
-  const rawIngredients = meals.flatMap((meal) =>
-    meal.recipe.ingredients.map((ri) => ({
-      ingredientId: ri.ingredientId,
-      name: ri.ingredient.name,
-      amount: Number(ri.amount) * (meal.servings / meal.recipe.servings),
-      unit: ri.unit as string,
-      category: ri.ingredient.category,
-    }))
-  );
-
-  const aggregated = aggregateIngredients(rawIngredients);
-
-  const pantry = await prisma.pantryItem.findMany({
-    where: { familyId: user.familyId },
-    select: { ingredientId: true },
-  });
-  const finalItems = subtractPantry(aggregated, pantry);
-
-  // Validate unit values before creating — filter out any unexpected unit values
-  const VALID_UNITS = ["g", "kg", "ml", "l", "stueck", "el", "tl", "prise", "bund", "dose", "packung"] as const;
-  type ValidUnit = typeof VALID_UNITS[number];
-  const isValidUnit = (u: string): u is ValidUnit => (VALID_UNITS as readonly string[]).includes(u);
-
-  const validItems = finalItems.filter((item) => isValidUnit(item.unit));
-
-  const droppedCount = finalItems.length - validItems.length;
-  if (droppedCount > 0) {
-    console.warn(`Shopping list generation: ${droppedCount} item(s) had unknown unit values and were skipped`);
-  }
-
+  // Create just the list shell — items are computed dynamically on GET
   const list = await prisma.shoppingList.create({
     data: {
       name: parsed.data.name,
       startDate: new Date(parsed.data.startDate),
       endDate: new Date(parsed.data.endDate),
       familyId: user.familyId,
-      items: {
-        create: validItems.map((item) => ({
-          amount: item.amount,
-          unit: item.unit as ValidUnit,
-          ingredientId: item.ingredientId,
-        })),
-      },
-    },
-    include: {
-      items: { include: { ingredient: true } },
     },
   });
 

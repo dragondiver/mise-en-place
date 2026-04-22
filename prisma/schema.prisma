@@ -187,11 +187,12 @@ model MealPlan {
 }
 
 model ShoppingList {
-  id        String   @id @default(uuid())
-  name      String
-  startDate DateTime @db.Date
-  endDate   DateTime @db.Date
-  createdAt DateTime @default(now())
+  id                 String   @id @default(uuid())
+  name               String
+  startDate          DateTime @db.Date
+  endDate            DateTime @db.Date
+  checkedIngredients Json?
+  createdAt          DateTime @default(now())
 
   familyId String
   family   Family @relation(fields: [familyId], references: [id])
@@ -202,10 +203,11 @@ model ShoppingList {
 }
 
 model ShoppingItem {
-  id      String  @id @default(uuid())
-  amount  Decimal
-  unit    Unit
-  checked Boolean @default(false)
+  id       String  @id @default(uuid())
+  amount   Decimal
+  unit     Unit
+  checked  Boolean @default(false)
+  isManual Boolean @default(false)
 
   shoppingListId String
   shoppingList   ShoppingList @relation(fields: [shoppingListId], references: [id], onDelete: Cascade)

@@ -11,6 +11,7 @@ type ShoppingItem = {
   amount: string;
   unit: string;
   checked: boolean;
+  isDynamic: boolean;
   ingredient: Ingredient;
 };
 
@@ -341,13 +342,15 @@ export function ShoppingListView() {
                         {item.ingredient.name}
                       </span>
                     </label>
-                    <button
-                      onClick={() => deleteItem(list.id, item.id)}
-                      aria-label={`${item.ingredient.name} entfernen`}
-                      className="text-stone-300 hover:text-red-500 text-sm flex-shrink-0"
-                    >
-                      ✕
-                    </button>
+                    {!item.isDynamic && (
+                      <button
+                        onClick={() => deleteItem(list.id, item.id)}
+                        aria-label={`${item.ingredient.name} entfernen`}
+                        className="text-stone-300 hover:text-red-500 text-sm flex-shrink-0"
+                      >
+                        ✕
+                      </button>
+                    )}
                   </div>
                 ))}
               </div>
