@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { RecipeRow } from "@/components/RecipeRow";
 import { TagFilter } from "@/components/TagFilter";
+import { Spinner } from "@/components/Spinner";
 
 type Recipe = {
   id: string;
@@ -33,6 +34,7 @@ export default function DashboardPage() {
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [sourceFilter, setSourceFilter] = useState<string | null>(null);
   const [allTags, setAllTags] = useState<string[]>([]);
+  const [loadingRecipes, setLoadingRecipes] = useState(true);
 
   useEffect(() => {
     fetch("/api/tags")
@@ -42,15 +44,17 @@ export default function DashboardPage() {
   }, []);
 
   const fetchRecipes = useCallback(async () => {
+    setLoadingRecipes(true);
     const params = new URLSearchParams();
     if (search) params.set("search", search);
     if (selectedTag) params.set("tag", selectedTag);
     if (favoritesOnly) params.set("favorites", "true");
     if (sourceFilter) params.set("source", sourceFilter);
     const res = await fetch(`/api/recipes?${params}`);
-    if (!res.ok) return;
+    if (!res.ok) { setLoadingRecipes(false); return; }
     const data: Recipe[] = await res.json();
     setRecipes(data);
+    setLoadingRecipes(false);
   }, [search, selectedTag, favoritesOnly, sourceFilter]);
 
   useEffect(() => {
@@ -159,7 +163,9 @@ export default function DashboardPage() {
       )}
 
       {/* Recipe list */}
-      {recipes.length === 0 ? (
+      {loadingRecipes ? (
+        <Spinner label={t("search")} />
+      ) : recipes.length === 0 ? (
         <p className="text-stone-400 text-center py-12">{t("noRecipes")}</p>
       ) : (
         <div className="flex flex-col gap-1.5">

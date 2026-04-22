@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { RecipeCard } from "@/components/RecipeCard";
+import { Spinner } from "@/components/Spinner";
 import type { GeneratedRecipe } from "@/lib/ai";
 
 type SuggestedRecipe = {
@@ -29,13 +30,16 @@ export default function SuggestionsPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [loadingSuggestions, setLoadingSuggestions] = useState(true);
   const loadingRef = useRef(false);
 
   useEffect(() => {
     fetch("/api/ai/suggest")
       .then((r) => (r.ok ? r.json() : []))
       .then(setSuggestions)
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setLoadingSuggestions(false));
   }, []);
 
   const generateRecipe = useCallback(async () => {
@@ -71,6 +75,7 @@ export default function SuggestionsPage() {
   const saveGenerated = useCallback(async () => {
     if (!generated) return;
     setSaveError(null);
+    setSaving(true);
     try {
       const res = await fetch("/api/recipes", {
         method: "POST",
@@ -88,6 +93,8 @@ export default function SuggestionsPage() {
     } catch (err) {
       console.error("Save error", err);
       setSaveError(String(err));
+    } finally {
+      setSaving(false);
     }
   }, [generated, router, tCommon]);
 
@@ -95,7 +102,9 @@ export default function SuggestionsPage() {
     <div className="space-y-8">
       <h1 className="text-2xl font-bold">{t("title")}</h1>
 
-      {suggestions.length > 0 && (
+      {loadingSuggestions ? (
+        <Spinner label={tCommon("loading")} />
+      ) : suggestions.length > 0 ? (
         <div>
           <h2 className="text-lg font-semibold mb-3">{t("fromCollection")}</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -108,7 +117,7 @@ export default function SuggestionsPage() {
             ))}
           </div>
         </div>
-      )}
+      ) : null}
 
       <div className="bg-white rounded-xl border p-6">
         <h2 className="text-lg font-semibold mb-4">{t("generateNew")}</h2>
@@ -137,15 +146,7 @@ export default function SuggestionsPage() {
           </button>
         </div>
 
-        {loading && (
-          <div className="flex flex-col items-center justify-center py-12 gap-3">
-            <svg className="w-10 h-10 text-indigo-600 animate-spin" viewBox="0 0 24 24" fill="none">
-              <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" className="opacity-20" />
-              <path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
-            </svg>
-            <p className="text-sm text-stone-500">{tCommon("loading")}</p>
-          </div>
-        )}
+        {loading && <Spinner className="w-10 h-10" label={tCommon("loading")} />}
 
         {error && <p className="text-red-500 text-sm mb-4">{error}</p>}
 
@@ -175,8 +176,15 @@ export default function SuggestionsPage() {
             <div className="flex gap-3">
               <button
                 onClick={saveGenerated}
-                className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700"
+                disabled={saving}
+                className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 disabled:opacity-50 flex items-center gap-2"
               >
+                {saving && (
+                  <svg className="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none">
+                    <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" className="opacity-20" />
+                    <path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+                  </svg>
+                )}
                 {t("save")}
               </button>
               <button

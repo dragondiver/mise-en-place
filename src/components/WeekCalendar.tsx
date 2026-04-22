@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useMemo } from "react";
 import { useTranslations, useLocale } from "next-intl";
 import { MealSlot } from "./MealSlot";
 import { RecipePicker } from "./RecipePicker";
+import { Spinner } from "./Spinner";
 
 type Meal = {
   id: string;
@@ -39,6 +40,7 @@ export function WeekCalendar() {
   const [meals, setMeals] = useState<Meal[]>([]);
   const [picker, setPicker] = useState<{ date: string; mealType: "breakfast" | "lunch" | "dinner" | "snack" } | null>(null);
   const [error, setError] = useState(false);
+  const [loadingMeals, setLoadingMeals] = useState(true);
 
   const weekDays = useMemo(
     () =>
@@ -52,12 +54,13 @@ export function WeekCalendar() {
 
   const fetchMeals = useCallback(async () => {
     setError(false);
+    setLoadingMeals(true);
     const start = formatDate(weekDays[0]);
     const end = formatDate(weekDays[6]);
     fetch(`/api/calendar?start=${start}&end=${end}`)
       .then((r) => (r.ok ? r.json() : r.text().then((t) => Promise.reject(new Error(`${r.status}: ${t}`)))))
-      .then((data) => { setMeals(data); })
-      .catch((e) => { console.error("[calendar] fetch error:", e); setMeals([]); setError(true); });
+      .then((data) => { setMeals(data); setLoadingMeals(false); })
+      .catch((e) => { console.error("[calendar] fetch error:", e); setMeals([]); setError(true); setLoadingMeals(false); });
   }, [weekDays]);
 
   useEffect(() => {
@@ -111,6 +114,9 @@ export function WeekCalendar() {
         <p className="text-sm text-red-500 mb-2">{tCommon("loadFailed")}</p>
       )}
 
+      {loadingMeals ? (
+        <Spinner label={tCommon("loading")} />
+      ) : (
       <div className="overflow-x-auto -mx-4 px-4 pb-2">
         <div className="grid grid-cols-7 gap-1.5 min-w-[540px]">
         {weekDays.map((day) => {
@@ -142,6 +148,7 @@ export function WeekCalendar() {
         })}
         </div>
       </div>
+      )}
 
       {picker && (
         <RecipePicker

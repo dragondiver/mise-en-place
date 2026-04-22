@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback, useMemo } from "react";
 import { useTranslations } from "next-intl";
+import { Spinner } from "./Spinner";
 
 type Ingredient = {
   id: string;
@@ -31,15 +32,18 @@ export function PantryList() {
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [loadingItems, setLoadingItems] = useState(true);
 
   const fetchItems = useCallback(async () => {
+    setLoadingItems(true);
     fetch("/api/pantry")
       .then((r) => (r.ok ? r.json() : Promise.reject(r)))
       .then((data: PantryItem[]) => {
         setItems(data);
         setError(null);
+        setLoadingItems(false);
       })
-      .catch(() => setError(tCommon("loadFailed")));
+      .catch(() => { setError(tCommon("loadFailed")); setLoadingItems(false); });
   }, [tCommon]);
 
   useEffect(() => {
@@ -108,7 +112,9 @@ export function PantryList() {
 
       {error && <p className="text-red-500 text-sm">{error}</p>}
 
-      {items.length === 0 ? (
+      {loadingItems ? (
+        <Spinner label={tCommon("loading")} />
+      ) : items.length === 0 ? (
         !error && <p className="text-gray-500 text-center py-8">{t("empty")}</p>
       ) : (
         Object.entries(grouped).map(([category, catItems]) => (

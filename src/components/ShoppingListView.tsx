@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useTranslations } from "next-intl";
+import { Spinner } from "./Spinner";
 
 type Ingredient = { id: string; name: string; category: string };
 
@@ -242,6 +243,12 @@ export function ShoppingListView() {
           aria-label={generating ? tCommon("loading") : t("generate")}
           className="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 disabled:opacity-50"
         >
+          {generating && (
+            <svg className="w-4 h-4 animate-spin inline-block mr-1" viewBox="0 0 24 24" fill="none">
+              <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" className="opacity-20" />
+              <path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+            </svg>
+          )}
           {generating ? tCommon("loading") : t("generate")}
         </button>
       </form>
@@ -250,7 +257,7 @@ export function ShoppingListView() {
       {error && <p className="text-red-500 text-sm">{error}</p>}
 
       {loading ? (
-        <p className="text-gray-500 text-center py-8">{tCommon("loading")}</p>
+        <Spinner label={tCommon("loading")} />
       ) : lists.length === 0 && !error ? (
         <p className="text-gray-500 text-center py-8">{t("noLists")}</p>
       ) : null}
