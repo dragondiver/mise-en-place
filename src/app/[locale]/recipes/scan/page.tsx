@@ -1,17 +1,44 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useTranslations } from "next-intl";
 import { RecipeForm } from "@/components/RecipeForm";
 import type { GeneratedRecipe } from "@/lib/ai";
+
+async function uploadImageToR2(file: File): Promise<string | null> {
+  try {
+    const res = await fetch("/api/upload", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ contentType: file.type, fileSize: file.size }),
+    });
+    if (!res.ok) return null;
+
+    const { signedUrl, publicUrl } = (await res.json()) as {
+      signedUrl: string;
+      publicUrl: string;
+    };
+
+    const uploadRes = await fetch(signedUrl, {
+      method: "PUT",
+      body: file,
+      headers: { "Content-Type": file.type },
+    });
+
+    return uploadRes.ok ? publicUrl : null;
+  } catch {
+    return null;
+  }
+}
 
 export default function ScanRecipePage() {
   const t = useTranslations("recipe");
   const tScan = useTranslations("scan");
   const tCommon = useTranslations("common");
-  const [scanned, setScanned] = useState<GeneratedRecipe | null>(null);
+  const [scanned, setScanned] = useState<(GeneratedRecipe & { imageUrl?: string }) | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const fileRef = useRef<File | null>(null);
 
   async function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -27,6 +54,7 @@ export default function ScanRecipePage() {
       return;
     }
 
+    fileRef.current = file;
     setLoading(true);
     setError("");
 
@@ -49,13 +77,19 @@ export default function ScanRecipePage() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ image: base64, mediaType: file.type }),
         });
-        setLoading(false);
         if (res.ok) {
-          const recipe = await res.json();
-          setScanned(recipe);
+          const recipe = await res.json() as GeneratedRecipe;
+
+          // Upload the scanned image to R2 in parallel
+          const imageUrl = await uploadImageToR2(file);
+
+          setLoading(false);
+          setScanned({ ...recipe, imageUrl: imageUrl ?? undefined });
         } else if (res.status === 429) {
+          setLoading(false);
           setError(tScan("rateLimitError"));
         } else {
+          setLoading(false);
           setError(tScan("scanError"));
         }
       } catch {
