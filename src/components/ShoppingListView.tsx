@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback, useRef } from "react";
-import { useTranslations } from "next-intl";
+import { useTranslations, useLocale } from "next-intl";
 import { Spinner } from "./Spinner";
 
 type Ingredient = { id: string; name: string; category: string };
@@ -18,6 +18,8 @@ type ShoppingItem = {
 type ShoppingList = {
   id: string;
   name: string;
+  startDate: string;
+  endDate: string;
   items: ShoppingItem[];
 };
 
@@ -115,11 +117,13 @@ export function ShoppingListView() {
   const t = useTranslations("shopping");
   const tUnits = useTranslations("units");
   const tCommon = useTranslations("common");
+  const locale = useLocale();
   const [lists, setLists] = useState<ShoppingList[]>([]);
   const [loading, setLoading] = useState(true);
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [generating, setGenerating] = useState(false);
+  const [refreshingId, setRefreshingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [generateError, setGenerateError] = useState<string | null>(null);
   const generatingRef = useRef(false);
@@ -159,6 +163,7 @@ export function ShoppingListView() {
         startDate,
         endDate,
         name: `${t("title")} ${startDate}`,
+        language: locale,
       }),
     });
     generatingRef.current = false;
@@ -169,6 +174,22 @@ export function ShoppingListView() {
       setGenerateError(tCommon("saveFailed"));
     }
   }
+
+  const refreshList = useCallback(
+    async (listId: string) => {
+      setRefreshingId(listId);
+      const res = await fetch(`/api/shopping?id=${listId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ language: locale }),
+      });
+      setRefreshingId(null);
+      if (res.ok) {
+        fetchLists();
+      }
+    },
+    [fetchLists, locale]
+  );
 
   const toggleCheck = useCallback(
     async (listId: string, itemId: string, checked: boolean) => {
@@ -191,7 +212,6 @@ export function ShoppingListView() {
         body: JSON.stringify({ itemId, checked: !checked }),
       });
       if (!res.ok) {
-        // Revert on failure
         fetchLists();
       }
     },
@@ -228,6 +248,12 @@ export function ShoppingListView() {
     },
     [fetchLists]
   );
+
+  function formatDateRange(start: string, end: string) {
+    const s = new Date(start);
+    const e = new Date(end);
+    return `${s.toLocaleDateString(locale, { day: "numeric", month: "short" })} – ${e.toLocaleDateString(locale, { day: "numeric", month: "short" })}`;
+  }
 
   return (
     <div className="space-y-6">
@@ -293,15 +319,32 @@ export function ShoppingListView() {
 
         const remaining = list.items.filter((i) => !i.checked).length;
         const total = list.items.length;
+        const isRefreshing = refreshingId === list.id;
 
         return (
           <div key={list.id} className="bg-white rounded-xl border p-4">
-            <div className="flex justify-between items-center mb-3">
-              <h3 className="font-semibold">{list.name}</h3>
-              <div className="flex items-center gap-3">
+            <div className="flex justify-between items-start mb-3">
+              <div>
+                <h3 className="font-semibold">{list.name}</h3>
+                <p className="text-xs text-stone-400">
+                  {formatDateRange(list.startDate, list.endDate)}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
                 <span className="text-sm text-stone-400">
                   {remaining}/{total} {t("remaining")}
                 </span>
+                <button
+                  onClick={() => refreshList(list.id)}
+                  disabled={isRefreshing}
+                  aria-label={t("refresh")}
+                  className="text-stone-300 hover:text-indigo-500 text-sm disabled:opacity-50"
+                  title={t("refresh")}
+                >
+                  <svg className={`w-4 h-4 ${isRefreshing ? "animate-spin" : ""}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                    <path d="M23 4v6h-6" /><path d="M1 20v-6h6" /><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
+                  </svg>
+                </button>
                 <button
                   onClick={() => deleteList(list.id)}
                   aria-label={tCommon("delete")}
@@ -316,7 +359,6 @@ export function ShoppingListView() {
                 if (!categorySortOrder) return a.localeCompare(b);
                 const idxA = categorySortOrder.indexOf(a);
                 const idxB = categorySortOrder.indexOf(b);
-                // Unknown categories go to end, sorted alphabetically
                 if (idxA === -1 && idxB === -1) return a.localeCompare(b);
                 if (idxA === -1) return 1;
                 if (idxB === -1) return -1;
@@ -342,15 +384,13 @@ export function ShoppingListView() {
                         {item.ingredient.name}
                       </span>
                     </label>
-                    {!item.isDynamic && (
-                      <button
-                        onClick={() => deleteItem(list.id, item.id)}
-                        aria-label={`${item.ingredient.name} entfernen`}
-                        className="text-stone-300 hover:text-red-500 text-sm flex-shrink-0"
-                      >
-                        ✕
-                      </button>
-                    )}
+                    <button
+                      onClick={() => deleteItem(list.id, item.id)}
+                      aria-label={`${item.ingredient.name} entfernen`}
+                      className="text-stone-300 hover:text-red-500 text-sm flex-shrink-0"
+                    >
+                      ✕
+                    </button>
                   </div>
                 ))}
               </div>

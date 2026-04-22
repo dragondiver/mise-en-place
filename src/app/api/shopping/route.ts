@@ -2,7 +2,71 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireFamily, badRequest, unauthorized } from "@/lib/auth-helpers";
 import { generateShoppingListSchema } from "@/lib/validators";
-import { computeDynamicItems } from "@/lib/shopping";
+import { aggregateShoppingIngredients } from "@/lib/ai";
+
+const VALID_UNITS = ["g", "kg", "ml", "l", "stueck", "el", "tl", "prise", "bund", "dose", "packung"] as const;
+type ValidUnit = typeof VALID_UNITS[number];
+const isValidUnit = (u: string): u is ValidUnit => (VALID_UNITS as readonly string[]).includes(u);
+
+async function generateItemsForList(
+  familyId: string,
+  listId: string,
+  startDate: Date,
+  endDate: Date,
+  language: string
+) {
+  // Get all meals in date range
+  const meals = await prisma.mealPlan.findMany({
+    where: {
+      familyId,
+      date: { gte: startDate, lte: endDate },
+    },
+    include: {
+      recipe: {
+        include: {
+          ingredients: { include: { ingredient: true } },
+        },
+      },
+    },
+  });
+
+  if (meals.length === 0) return;
+
+  // Collect raw ingredients with recipe names for AI context
+  const rawIngredients = meals.flatMap((meal) =>
+    meal.recipe.ingredients.map((ri) => ({
+      name: ri.ingredient.name,
+      amount: Number(ri.amount) * (meal.servings / meal.recipe.servings),
+      unit: ri.unit as string,
+      recipeName: meal.recipe.title,
+    }))
+  );
+
+  // AI aggregation
+  const aggregated = await aggregateShoppingIngredients(rawIngredients, language);
+
+  // Filter valid units and create items
+  const validItems = aggregated.filter((item) => isValidUnit(item.unit));
+
+  for (const item of validItems) {
+    // Find or create ingredient
+    const ingredient = await prisma.ingredient.upsert({
+      where: { name: item.name },
+      update: { category: item.category },
+      create: { name: item.name, category: item.category },
+    });
+
+    await prisma.shoppingItem.create({
+      data: {
+        shoppingListId: listId,
+        ingredientId: ingredient.id,
+        amount: item.amount,
+        unit: item.unit as ValidUnit,
+        isManual: false,
+      },
+    });
+  }
+}
 
 export async function GET() {
   const user = await requireFamily();
@@ -12,7 +76,6 @@ export async function GET() {
     where: { familyId: user.familyId },
     include: {
       items: {
-        where: { isManual: true },
         include: { ingredient: true },
         orderBy: { ingredient: { category: "asc" } },
       },
@@ -20,64 +83,24 @@ export async function GET() {
     orderBy: { createdAt: "desc" },
   });
 
-  // For each list, compute dynamic items from calendar and merge with manual items
-  const result = await Promise.all(
-    lists.map(async (list) => {
-      const dynamicItems = await computeDynamicItems(
-        user.familyId,
-        list.startDate,
-        list.endDate
-      );
-
-      const checkedSet = new Set<string>(
-        Array.isArray(list.checkedIngredients)
-          ? (list.checkedIngredients as string[])
-          : []
-      );
-
-      // Build dynamic items in the same shape as ShoppingItem
-      const dynamicShaped = dynamicItems.map((item) => ({
-        id: `dyn-${item.ingredientId}`,
-        amount: String(item.amount),
-        unit: item.unit,
-        checked: checkedSet.has(item.ingredientId),
-        isDynamic: true,
-        ingredient: {
-          id: item.ingredientId,
-          name: item.name,
-          category: item.category,
-        },
-      }));
-
-      // Manual items keep their DB shape
-      const manualShaped = list.items.map((item) => ({
-        id: item.id,
-        amount: String(item.amount),
-        unit: item.unit,
-        checked: item.checked,
-        isDynamic: false,
-        ingredient: {
-          id: item.ingredient.id,
-          name: item.ingredient.name,
-          category: item.ingredient.category,
-        },
-      }));
-
-      // Merge: dynamic first, then manual (excluding manual items whose ingredient already appears dynamically)
-      const dynamicIngredientIds = new Set(dynamicItems.map((i) => i.ingredientId));
-      const uniqueManual = manualShaped.filter(
-        (m) => !dynamicIngredientIds.has(m.ingredient.id)
-      );
-
-      return {
-        id: list.id,
-        name: list.name,
-        startDate: list.startDate,
-        endDate: list.endDate,
-        items: [...dynamicShaped, ...uniqueManual],
-      };
-    })
-  );
+  const result = lists.map((list) => ({
+    id: list.id,
+    name: list.name,
+    startDate: list.startDate,
+    endDate: list.endDate,
+    items: list.items.map((item) => ({
+      id: item.id,
+      amount: String(item.amount),
+      unit: item.unit,
+      checked: item.checked,
+      isDynamic: !item.isManual,
+      ingredient: {
+        id: item.ingredient.id,
+        name: item.ingredient.name,
+        category: item.ingredient.category,
+      },
+    })),
+  }));
 
   return NextResponse.json(result);
 }
@@ -92,17 +115,61 @@ export async function POST(request: NextRequest) {
     return badRequest(JSON.stringify(parsed.error.flatten().fieldErrors));
   }
 
-  // Create just the list shell — items are computed dynamically on GET
+  const startDate = new Date(parsed.data.startDate);
+  const endDate = new Date(parsed.data.endDate);
+
+  // Create list
   const list = await prisma.shoppingList.create({
     data: {
       name: parsed.data.name,
-      startDate: new Date(parsed.data.startDate),
-      endDate: new Date(parsed.data.endDate),
+      startDate,
+      endDate,
       familyId: user.familyId,
     },
   });
 
+  // Generate AI-aggregated items
+  await generateItemsForList(
+    user.familyId,
+    list.id,
+    startDate,
+    endDate,
+    body.language || "de"
+  );
+
   return NextResponse.json(list, { status: 201 });
+}
+
+// Refresh an existing list — re-run AI aggregation
+export async function PATCH(request: NextRequest) {
+  const user = await requireFamily();
+  if (!user) return unauthorized();
+
+  const { searchParams } = new URL(request.url);
+  const id = searchParams.get("id");
+  if (!id) return badRequest("Missing id");
+
+  const list = await prisma.shoppingList.findFirst({
+    where: { id, familyId: user.familyId },
+  });
+  if (!list) return badRequest("List not found");
+
+  // Delete non-manual items, keep manual ones
+  await prisma.shoppingItem.deleteMany({
+    where: { shoppingListId: id, isManual: false },
+  });
+
+  // Regenerate from calendar
+  const body = await request.json().catch(() => ({})) as { language?: string };
+  await generateItemsForList(
+    user.familyId,
+    id,
+    list.startDate,
+    list.endDate,
+    body.language || "de"
+  );
+
+  return NextResponse.json({ ok: true });
 }
 
 export async function DELETE(request: NextRequest) {
@@ -113,13 +180,11 @@ export async function DELETE(request: NextRequest) {
   const id = searchParams.get("id");
   if (!id) return badRequest("Missing id");
 
-  // Verify the list belongs to this family
   const list = await prisma.shoppingList.findFirst({
     where: { id, familyId: user.familyId },
   });
   if (!list) return badRequest("List not found");
 
-  // Delete items first, then the list
   await prisma.shoppingItem.deleteMany({ where: { shoppingListId: id } });
   await prisma.shoppingList.delete({ where: { id } });
 

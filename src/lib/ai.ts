@@ -139,3 +139,57 @@ Respond ONLY with a JSON object matching this exact schema (no markdown, no expl
   const parsed = JSON.parse(cleaned);
   return validateGeneratedRecipe(parsed);
 }
+
+export type AggregatedIngredient = {
+  name: string;
+  amount: number;
+  unit: string;
+  category: string;
+};
+
+export async function aggregateShoppingIngredients(
+  ingredients: { name: string; amount: number; unit: string; recipeName: string }[],
+  language: string
+): Promise<AggregatedIngredient[]> {
+  const ingredientLines = ingredients
+    .map((i) => `- ${i.amount} ${i.unit} ${i.name} (${i.recipeName})`)
+    .join("\n");
+
+  const response = await client.messages.create({
+    model: "claude-sonnet-4-5",
+    max_tokens: 2000,
+    messages: [
+      {
+        role: "user",
+        content: `Du bist ein Einkaufslisten-Assistent. Fasse diese Zutaten aus verschiedenen Rezepten zu einer optimierten Einkaufsliste zusammen.
+
+Regeln:
+- Gleiche Zutaten zusammenfassen und Mengen addieren (z.B. "Zwiebel" + "Zwiebeln" = eine Position)
+- Einheiten wo sinnvoll konvertieren (z.B. 500g + 500g = 1kg)
+- Erlaubte Einheiten: g, kg, ml, l, stueck, el, tl, prise, bund, dose, packung
+- Kategorien zuweisen: Gemüse, Obst, Fleisch, Fisch, Milchprodukte, Getreide, Gewürze, Öl & Essig, Konserven, Tiefkühl, Getränke, Sonstiges
+- ${language === "de" ? "Deutsche" : "English"} Bezeichnungen verwenden
+- Sei pragmatisch: "Knoblauchzehe" und "Knoblauch" sind dasselbe
+
+Zutaten:
+${ingredientLines}
+
+Antworte NUR mit einem JSON-Array (kein Markdown, keine Erklärung):
+[{"name": "string", "amount": number, "unit": "g|kg|ml|l|stueck|el|tl|prise|bund|dose|packung", "category": "string"}]`,
+      },
+    ],
+  });
+
+  const aiText = response.content[0].type === "text" ? response.content[0].text : "";
+  const aiCleaned = stripMarkdownCodeBlock(aiText);
+  const aiParsed = JSON.parse(aiCleaned);
+
+  if (!Array.isArray(aiParsed)) throw new Error("Invalid response: not an array");
+
+  return aiParsed.map((item: Record<string, unknown>) => ({
+    name: typeof item.name === "string" ? item.name : "Unbekannt",
+    amount: typeof item.amount === "number" ? item.amount : 1,
+    unit: typeof item.unit === "string" ? item.unit : "stueck",
+    category: typeof item.category === "string" ? item.category : "Sonstiges",
+  }));
+}

@@ -2,11 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireFamily, badRequest, unauthorized } from "@/lib/auth-helpers";
-
-const toggleItemSchema = z.object({
-  itemId: z.string(),
-  checked: z.boolean(),
-});
+import { checkItemSchema } from "@/lib/validators";
 
 export async function PATCH(
   request: NextRequest,
@@ -17,7 +13,7 @@ export async function PATCH(
 
   const { id } = await params;
   const body = await request.json();
-  const parsed = toggleItemSchema.safeParse(body);
+  const parsed = checkItemSchema.safeParse(body);
   if (!parsed.success) {
     return badRequest(JSON.stringify(parsed.error.flatten().fieldErrors));
   }
@@ -30,42 +26,17 @@ export async function PATCH(
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
-  const { itemId, checked } = parsed.data;
-
-  // Dynamic items have IDs like "dyn-<ingredientId>"
-  if (itemId.startsWith("dyn-")) {
-    const ingredientId = itemId.slice(4);
-    const currentChecked = new Set<string>(
-      Array.isArray(list.checkedIngredients)
-        ? (list.checkedIngredients as string[])
-        : []
-    );
-
-    if (checked) {
-      currentChecked.add(ingredientId);
-    } else {
-      currentChecked.delete(ingredientId);
-    }
-
-    await prisma.shoppingList.update({
-      where: { id },
-      data: { checkedIngredients: [...currentChecked] },
-    });
-
-    return NextResponse.json({ ok: true });
-  }
-
-  // Manual item — update ShoppingItem directly
+  // Verify item belongs to this list
   const existingItem = await prisma.shoppingItem.findFirst({
-    where: { id: itemId, shoppingListId: id },
+    where: { id: parsed.data.itemId, shoppingListId: id },
   });
   if (!existingItem) {
     return NextResponse.json({ error: "Item not found" }, { status: 404 });
   }
 
   const item = await prisma.shoppingItem.update({
-    where: { id: itemId },
-    data: { checked },
+    where: { id: parsed.data.itemId },
+    data: { checked: parsed.data.checked },
   });
 
   return NextResponse.json(item);
@@ -135,15 +106,6 @@ export async function DELETE(
     where: { id, familyId: user.familyId },
   });
   if (!list) return NextResponse.json({ error: "Not found" }, { status: 404 });
-
-  // Dynamic items: remove from checkedIngredients if present
-  if (itemId.startsWith("dyn-")) {
-    // Can't delete dynamic items — they come from the calendar
-    return NextResponse.json(
-      { error: "Dynamic items cannot be deleted. Remove the recipe from the calendar instead." },
-      { status: 400 }
-    );
-  }
 
   const { count } = await prisma.shoppingItem.deleteMany({
     where: { id: itemId, shoppingListId: id },
