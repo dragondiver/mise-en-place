@@ -300,15 +300,13 @@ export function ShoppingListView() {
                         {item.ingredient.name}
                       </span>
                     </label>
-                    {!item.checked && (
-                      <button
-                        onClick={() => deleteItem(list.id, item.id)}
-                        aria-label={`${item.ingredient.name} entfernen`}
-                        className="text-gray-300 hover:text-red-500 text-sm"
-                      >
-                        ✕
-                      </button>
-                    )}
+                    <button
+                      onClick={() => deleteItem(list.id, item.id)}
+                      aria-label={`${item.ingredient.name} entfernen`}
+                      className="text-gray-300 hover:text-red-500 text-sm flex-shrink-0"
+                    >
+                      ✕
+                    </button>
                   </div>
                 ))}
               </div>
