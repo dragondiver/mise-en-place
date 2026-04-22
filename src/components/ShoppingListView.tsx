@@ -187,6 +187,17 @@ export function ShoppingListView() {
     [fetchLists]
   );
 
+  const deleteList = useCallback(
+    async (listId: string) => {
+      setLists((prev) => prev.filter((l) => l.id !== listId));
+      const res = await fetch(`/api/shopping?id=${listId}`, { method: "DELETE" });
+      if (!res.ok) {
+        fetchLists();
+      }
+    },
+    [fetchLists]
+  );
+
   const deleteItem = useCallback(
     async (listId: string, itemId: string) => {
       // Optimistic update
@@ -276,9 +287,18 @@ export function ShoppingListView() {
           <div key={list.id} className="bg-white rounded-xl border p-4">
             <div className="flex justify-between items-center mb-3">
               <h3 className="font-semibold">{list.name}</h3>
-              <span className="text-sm text-stone-400">
-                {remaining}/{total} {t("remaining")}
-              </span>
+              <div className="flex items-center gap-3">
+                <span className="text-sm text-stone-400">
+                  {remaining}/{total} {t("remaining")}
+                </span>
+                <button
+                  onClick={() => deleteList(list.id)}
+                  aria-label={tCommon("delete")}
+                  className="text-stone-300 hover:text-red-500 text-sm"
+                >
+                  ✕
+                </button>
+              </div>
             </div>
             {Object.entries(grouped).map(([category, catItems]) => (
               <div key={category} className="mb-3">

@@ -102,3 +102,24 @@ export async function POST(request: NextRequest) {
 
   return NextResponse.json(list, { status: 201 });
 }
+
+export async function DELETE(request: NextRequest) {
+  const user = await requireFamily();
+  if (!user) return unauthorized();
+
+  const { searchParams } = new URL(request.url);
+  const id = searchParams.get("id");
+  if (!id) return badRequest("Missing id");
+
+  // Verify the list belongs to this family
+  const list = await prisma.shoppingList.findFirst({
+    where: { id, familyId: user.familyId },
+  });
+  if (!list) return badRequest("List not found");
+
+  // Delete items first, then the list
+  await prisma.shoppingItem.deleteMany({ where: { shoppingListId: id } });
+  await prisma.shoppingList.delete({ where: { id } });
+
+  return NextResponse.json({ ok: true });
+}
