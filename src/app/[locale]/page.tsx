@@ -117,9 +117,9 @@ export default function DashboardPage() {
       </div>
 
       {/* Toolbar */}
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {/* Search */}
-        <div className="flex-1 flex items-center gap-2 bg-white border border-stone-200 rounded-lg px-3 py-2">
+        <div className="flex-1 min-w-0 flex items-center gap-2 bg-white border border-stone-200 rounded-lg px-3 py-2">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 text-stone-400 flex-shrink-0">
             <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
           </svg>
@@ -128,14 +128,14 @@ export default function DashboardPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t("search") ?? "Suchen…"}
-            className="flex-1 text-sm text-stone-900 placeholder:text-stone-400 outline-none bg-transparent"
+            className="flex-1 text-sm text-stone-900 placeholder:text-stone-400 outline-none bg-transparent min-w-0"
           />
         </div>
 
         {/* Favorites toggle */}
         <button
           onClick={() => setFavoritesOnly(!favoritesOnly)}
-          className={`px-3 py-2 text-sm font-medium rounded-lg whitespace-nowrap transition-colors ${
+          className={`px-3 py-2 text-sm font-medium rounded-lg whitespace-nowrap transition-colors flex-shrink-0 ${
             favoritesOnly
               ? "bg-amber-100 text-amber-800"
               : "bg-white border border-stone-200 text-stone-500 hover:bg-stone-50"
@@ -147,7 +147,7 @@ export default function DashboardPage() {
         {/* Source filter (cycles) */}
         <button
           onClick={cycleSourceFilter}
-          className={`px-3 py-2 text-sm font-medium rounded-lg whitespace-nowrap transition-colors ${
+          className={`px-3 py-2 text-sm font-medium rounded-lg whitespace-nowrap transition-colors flex-shrink-0 ${
             sourceFilter !== null
               ? "bg-amber-100 text-amber-800"
               : "bg-white border border-stone-200 text-stone-500 hover:bg-stone-50"

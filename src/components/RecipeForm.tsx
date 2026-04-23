@@ -226,7 +226,7 @@ export function RecipeForm({
               className="border rounded px-3 py-1.5 text-sm"
             />
             {tagSuggestions.length > 0 && (
-              <div className="absolute top-full left-0 mt-1 z-10 bg-white border rounded-lg shadow-md p-2 flex flex-wrap gap-1 min-w-max">
+              <div className="absolute top-full left-0 right-0 mt-1 z-10 bg-white border rounded-lg shadow-md p-2 flex flex-wrap gap-1">
                 {tagSuggestions.map((name) => (
                   <button
                     key={name}
