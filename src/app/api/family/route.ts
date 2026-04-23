@@ -32,6 +32,13 @@ export async function PUT(request: NextRequest) {
 
   const data: Record<string, unknown> = {};
 
+  if (body.name !== undefined) {
+    if (typeof body.name !== "string" || body.name.trim().length === 0 || body.name.length > 100) {
+      return badRequest("name must be a non-empty string (max 100 chars)");
+    }
+    data.name = body.name.trim();
+  }
+
   if (body.categorySortOrder !== undefined) {
     if (!Array.isArray(body.categorySortOrder) || !body.categorySortOrder.every((c: unknown) => typeof c === "string")) {
       return badRequest("categorySortOrder must be an array of strings");
@@ -56,6 +63,7 @@ export async function PUT(request: NextRequest) {
   });
 
   return NextResponse.json({
+    name: family.name,
     categorySortOrder: family.categorySortOrder,
     shoppingStandards: family.shoppingStandards,
   });

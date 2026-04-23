@@ -106,6 +106,64 @@ function ProfileSection({
   );
 }
 
+function EditableFamilyName({
+  name,
+  onSaved,
+  tCommon,
+}: {
+  name: string;
+  onSaved: (name: string) => void;
+  tCommon: ReturnType<typeof useTranslations>;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(name);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function commit() {
+    const trimmed = value.trim();
+    if (!trimmed || trimmed === name) { setEditing(false); setValue(name); return; }
+    setSaving(true);
+    setError(null);
+    const res = await fetch("/api/family", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: trimmed }),
+    });
+    setSaving(false);
+    if (res.ok) {
+      onSaved(trimmed);
+      setEditing(false);
+    } else {
+      setError(tCommon("saveFailed"));
+    }
+  }
+
+  return (
+    <div>
+      {editing ? (
+        <input
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") { e.preventDefault(); commit(); }
+            if (e.key === "Escape") { setEditing(false); setValue(name); }
+          }}
+          className="border rounded-lg px-3 py-1.5 text-sm w-full"
+          autoFocus
+          disabled={saving}
+        />
+      ) : (
+        <button type="button" onClick={() => setEditing(true)} className="text-stone-600 text-sm hover:text-indigo-600 cursor-text text-left">
+          {name}
+        </button>
+      )}
+      {error && <p className="text-xs text-red-500 mt-1">{error}</p>}
+    </div>
+  );
+}
+
 type FamilyMember = {
   id: string;
   name: string;
@@ -192,8 +250,8 @@ export default function SettingsPage() {
       {/* Family */}
       <div className="bg-white rounded-xl border p-6 space-y-4">
         <h2 className="font-semibold">{t("family")}</h2>
-        {family?.name && (
-          <p className="text-stone-600 text-sm">{family.name}</p>
+        {family && (
+          <EditableFamilyName name={family.name} onSaved={(name) => setFamily((f) => f ? { ...f, name } : f)} tCommon={tCommon} />
         )}
 
         <div>
