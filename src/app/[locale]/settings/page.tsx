@@ -156,13 +156,17 @@ export default function SettingsPage() {
       <div className="bg-white rounded-xl border p-6 space-y-3">
         <h2 className="font-semibold">{t("shoppingStandards")}</h2>
         <p className="text-sm text-stone-500">{t("shoppingStandardsHint")}</p>
-        <ShoppingStandards initialStandards={family?.shoppingStandards ?? null} />
+        {family && <ShoppingStandards initialStandards={family.shoppingStandards} />}
       </div>
 
       {/* Category Sort Order */}
       <div className="bg-white rounded-xl border p-6 space-y-3">
         <h2 className="font-semibold">{t("categoryOrder")}</h2>
-        <CategorySortOrder initialOrder={family?.categorySortOrder ?? null} />
+        {family ? (
+          <CategorySortOrder initialOrder={family.categorySortOrder} />
+        ) : (
+          <p className="text-sm text-stone-400">{tCommon("loading")}</p>
+        )}
       </div>
 
       {/* Logout */}
