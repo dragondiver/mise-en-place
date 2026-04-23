@@ -45,19 +45,25 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     }),
   ],
   callbacks: {
-    async jwt({ token, user }) {
-      if (user) {
+    async jwt({ token, user, trigger }) {
+      if (user || trigger === "update") {
         const dbUser = await prisma.user.findUnique({
-          where: { id: user.id! },
-          select: { familyId: true, locale: true },
+          where: { id: token.sub ?? user?.id! },
+          select: { name: true, email: true, familyId: true, locale: true },
         });
-        token.familyId = dbUser?.familyId;
-        token.locale = dbUser?.locale;
+        if (dbUser) {
+          token.name = dbUser.name;
+          token.email = dbUser.email;
+          token.familyId = dbUser.familyId;
+          token.locale = dbUser.locale;
+        }
       }
       return token;
     },
     async session({ session, token }) {
       session.user.id = token.sub!;
+      session.user.name = token.name as string;
+      session.user.email = token.email as string;
       session.user.familyId = token.familyId as string;
       session.user.locale = token.locale as string;
       return session;

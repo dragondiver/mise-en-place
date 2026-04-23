@@ -3,9 +3,108 @@
 import { useSession, signOut } from "next-auth/react";
 import { useState, useEffect, useCallback } from "react";
 import { useTranslations } from "next-intl";
+import type { Session } from "next-auth";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { CategorySortOrder } from "@/components/CategorySortOrder";
 import { ShoppingStandards } from "@/components/ShoppingStandards";
+
+function ProfileSection({
+  session,
+  t,
+  tCommon,
+}: {
+  session: Session | null;
+  t: ReturnType<typeof useTranslations>;
+  tCommon: ReturnType<typeof useTranslations>;
+}) {
+  const [editingField, setEditingField] = useState<"name" | "email" | null>(null);
+  const [editValue, setEditValue] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const { update } = useSession();
+
+  function startEdit(field: "name" | "email") {
+    setEditingField(field);
+    setEditValue(field === "name" ? (session?.user?.name ?? "") : (session?.user?.email ?? ""));
+    setError(null);
+  }
+
+  async function commitEdit() {
+    if (!editingField) return;
+    const trimmed = editValue.trim();
+    if (!trimmed) { setEditingField(null); return; }
+
+    const currentValue = editingField === "name" ? session?.user?.name : session?.user?.email;
+    if (trimmed === currentValue) { setEditingField(null); return; }
+
+    setSaving(true);
+    setError(null);
+    const res = await fetch("/api/user", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ [editingField]: trimmed }),
+    });
+    setSaving(false);
+
+    if (res.ok) {
+      await update(); // refresh NextAuth session
+      setEditingField(null);
+    } else {
+      const data = await res.json().catch(() => ({})) as { error?: string };
+      setError(data.error ?? tCommon("saveFailed"));
+    }
+  }
+
+  return (
+    <div className="bg-white rounded-xl border p-6 space-y-3">
+      <h2 className="font-semibold">{t("profile")}</h2>
+      <div>
+        <p className="text-sm text-stone-500">{t("name")}</p>
+        {editingField === "name" ? (
+          <input
+            value={editValue}
+            onChange={(e) => setEditValue(e.target.value)}
+            onBlur={commitEdit}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") { e.preventDefault(); commitEdit(); }
+              if (e.key === "Escape") setEditingField(null);
+            }}
+            className="border rounded-lg px-3 py-1.5 text-sm w-full"
+            autoFocus
+            disabled={saving}
+          />
+        ) : (
+          <button type="button" onClick={() => startEdit("name")} className="font-medium hover:text-indigo-600 cursor-text text-left">
+            {session?.user?.name}
+          </button>
+        )}
+      </div>
+      <div>
+        <p className="text-sm text-stone-500">{t("email")}</p>
+        {editingField === "email" ? (
+          <input
+            type="email"
+            value={editValue}
+            onChange={(e) => setEditValue(e.target.value)}
+            onBlur={commitEdit}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") { e.preventDefault(); commitEdit(); }
+              if (e.key === "Escape") setEditingField(null);
+            }}
+            className="border rounded-lg px-3 py-1.5 text-sm w-full"
+            autoFocus
+            disabled={saving}
+          />
+        ) : (
+          <button type="button" onClick={() => startEdit("email")} className="text-stone-700 hover:text-indigo-600 cursor-text text-left">
+            {session?.user?.email}
+          </button>
+        )}
+      </div>
+      {error && <p className="text-xs text-red-500">{error}</p>}
+    </div>
+  );
+}
 
 type FamilyMember = {
   id: string;
@@ -82,17 +181,7 @@ export default function SettingsPage() {
       <h1 className="text-2xl font-bold">{t("title")}</h1>
 
       {/* Profile */}
-      <div className="bg-white rounded-xl border p-6 space-y-3">
-        <h2 className="font-semibold">{t("profile")}</h2>
-        <div>
-          <p className="text-sm text-stone-500">{t("name")}</p>
-          <p className="font-medium">{session?.user?.name}</p>
-        </div>
-        <div>
-          <p className="text-sm text-stone-500">{t("email")}</p>
-          <p className="text-stone-700">{session?.user?.email}</p>
-        </div>
-      </div>
+      <ProfileSection session={session} t={t} tCommon={tCommon} />
 
       {/* Language */}
       <div className="bg-white rounded-xl border p-6 space-y-3">
