@@ -79,8 +79,8 @@ function AddItemForm({ listId, standards, onAdded }: AddItemFormProps) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-wrap gap-2 pt-3 border-t relative">
-      <div className="flex-1 min-w-[120px] relative">
+    <form onSubmit={handleSubmit} className="pt-3 border-t space-y-2">
+      <div className="relative">
         <input
           value={name}
           onChange={(e) => { setName(e.target.value); setShowSuggestions(true); }}
@@ -107,38 +107,40 @@ function AddItemForm({ listId, standards, onAdded }: AddItemFormProps) {
           </ul>
         )}
       </div>
-      <input
-        value={amount}
-        onChange={(e) => setAmount(e.target.value)}
-        placeholder="Menge"
-        aria-label="Menge"
-        type="number"
-        min="0.01"
-        step="any"
-        className="w-20 border rounded px-2 py-1 text-sm"
-        required
-      />
-      <select
-        value={unit}
-        onChange={(e) => setUnit(e.target.value as UnitKey)}
-        aria-label="Einheit"
-        className="border rounded px-2 py-1 text-sm"
-      >
-        {UNITS.map((u) => (
-          <option key={u} value={u}>
-            {isUnitKey(u) ? tUnits(u) : u}
-          </option>
-        ))}
-      </select>
-      <button
-        type="submit"
-        disabled={adding}
-        aria-label={tCommon("add")}
-        className="bg-indigo-600 text-white px-3 py-1 rounded hover:bg-indigo-700 disabled:opacity-50 text-sm"
-      >
-        +
-      </button>
-      {error && <p className="w-full text-red-500 text-xs">{error}</p>}
+      <div className="flex gap-2">
+        <input
+          value={amount}
+          onChange={(e) => setAmount(e.target.value)}
+          placeholder="Menge"
+          aria-label="Menge"
+          type="number"
+          min="0.01"
+          step="any"
+          className="w-20 border rounded px-2 py-1 text-sm"
+          required
+        />
+        <select
+          value={unit}
+          onChange={(e) => setUnit(e.target.value as UnitKey)}
+          aria-label="Einheit"
+          className="border rounded px-2 py-1 text-sm"
+        >
+          {UNITS.map((u) => (
+            <option key={u} value={u}>
+              {isUnitKey(u) ? tUnits(u) : u}
+            </option>
+          ))}
+        </select>
+        <button
+          type="submit"
+          disabled={adding}
+          aria-label={tCommon("add")}
+          className="bg-indigo-600 text-white px-3 py-1 rounded hover:bg-indigo-700 disabled:opacity-50 text-sm"
+        >
+          +
+        </button>
+      </div>
+      {error && <p className="text-red-500 text-xs">{error}</p>}
     </form>
   );
 }
@@ -293,39 +295,41 @@ export function ShoppingListView() {
 
   return (
     <div className="space-y-6">
-      <form onSubmit={generate} className="flex flex-wrap gap-3 items-end">
-        <div>
-          <label className="block text-sm text-stone-500 mb-1" htmlFor="startDate">
-            {t("from")}
-          </label>
-          <input
-            id="startDate"
-            type="date"
-            value={startDate}
-            onChange={(e) => setStartDate(e.target.value)}
-            className="border rounded-lg px-3 py-2"
-            required
-          />
-        </div>
-        <div>
-          <label className="block text-sm text-stone-500 mb-1" htmlFor="endDate">
-            {t("to")}
-          </label>
-          <input
-            id="endDate"
-            type="date"
-            value={endDate}
-            onChange={(e) => setEndDate(e.target.value)}
-            className="border rounded-lg px-3 py-2"
-            required
-          />
+      <form onSubmit={generate} className="space-y-3">
+        <div className="flex gap-3">
+          <div className="flex-1">
+            <label className="block text-sm text-stone-500 mb-1" htmlFor="startDate">
+              {t("from")}
+            </label>
+            <input
+              id="startDate"
+              type="date"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+              className="w-full border rounded-lg px-3 py-2"
+              required
+            />
+          </div>
+          <div className="flex-1">
+            <label className="block text-sm text-stone-500 mb-1" htmlFor="endDate">
+              {t("to")}
+            </label>
+            <input
+              id="endDate"
+              type="date"
+              value={endDate}
+              onChange={(e) => setEndDate(e.target.value)}
+              className="w-full border rounded-lg px-3 py-2"
+              required
+            />
+          </div>
         </div>
         <button
           type="submit"
           disabled={generating}
           aria-busy={generating}
           aria-label={generating ? tCommon("loading") : t("generate")}
-          className="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 disabled:opacity-50"
+          className="w-full bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 disabled:opacity-50"
         >
           {generating && (
             <svg className="w-4 h-4 animate-spin inline-block mr-1" viewBox="0 0 24 24" fill="none">
@@ -358,16 +362,16 @@ export function ShoppingListView() {
         const isRefreshing = refreshingId === list.id;
 
         return (
-          <div key={list.id} className="bg-white rounded-xl border p-4">
-            <div className="flex justify-between items-start mb-3">
-              <div>
-                <h3 className="font-semibold">{list.name}</h3>
+          <div key={list.id} className="bg-white rounded-xl border p-4 overflow-hidden">
+            <div className="flex justify-between items-start gap-2 mb-3">
+              <div className="min-w-0">
+                <h3 className="font-semibold truncate">{list.name}</h3>
                 <p className="text-xs text-stone-400">
                   {formatDateRange(list.startDate, list.endDate)}
                 </p>
               </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-stone-400">
+              <div className="flex items-center gap-2 flex-shrink-0">
+                <span className="text-sm text-stone-400 whitespace-nowrap">
                   {remaining}/{total} {t("remaining")}
                 </span>
                 <button

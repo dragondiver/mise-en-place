@@ -104,26 +104,28 @@ export default function SuggestionsPage() {
 
       <div className="bg-white rounded-xl border p-6">
         <h2 className="text-lg font-semibold mb-4">{t("generateNew")}</h2>
-        <form onSubmit={(e) => { e.preventDefault(); generateRecipe(); }} className="flex flex-wrap gap-4 mb-4">
-          <input
-            value={cuisine}
-            onChange={(e) => setCuisine(e.target.value)}
-            placeholder={t("cuisine")}
-            aria-label={t("cuisine")}
-            className="border rounded-lg px-4 py-2"
-          />
-          <input
-            value={preferences}
-            onChange={(e) => setPreferences(e.target.value)}
-            placeholder={t("preferences")}
-            aria-label={t("preferences")}
-            className="border rounded-lg px-4 py-2 flex-1"
-          />
+        <form onSubmit={(e) => { e.preventDefault(); generateRecipe(); }} className="space-y-3 mb-4">
+          <div className="flex gap-3">
+            <input
+              value={cuisine}
+              onChange={(e) => setCuisine(e.target.value)}
+              placeholder={t("cuisine")}
+              aria-label={t("cuisine")}
+              className="flex-1 min-w-0 border rounded-lg px-4 py-2"
+            />
+            <input
+              value={preferences}
+              onChange={(e) => setPreferences(e.target.value)}
+              placeholder={t("preferences")}
+              aria-label={t("preferences")}
+              className="flex-1 min-w-0 border rounded-lg px-4 py-2"
+            />
+          </div>
           <button
             type="submit"
             disabled={loading}
             aria-busy={loading}
-            className="bg-indigo-600 text-white px-6 py-2 rounded-lg hover:bg-indigo-700 disabled:opacity-50"
+            className="w-full bg-indigo-600 text-white px-6 py-2 rounded-lg hover:bg-indigo-700 disabled:opacity-50"
           >
             {loading ? tCommon("loading") : t("generate")}
           </button>
