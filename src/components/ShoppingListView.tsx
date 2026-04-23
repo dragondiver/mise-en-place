@@ -31,10 +31,11 @@ function isUnitKey(u: string): u is UnitKey {
 
 type AddItemFormProps = {
   listId: string;
+  standards: string[];
   onAdded: () => void;
 };
 
-function AddItemForm({ listId, onAdded }: AddItemFormProps) {
+function AddItemForm({ listId, standards, onAdded }: AddItemFormProps) {
   const tCommon = useTranslations("common");
   const tUnits = useTranslations("units");
   const [name, setName] = useState("");
@@ -42,6 +43,11 @@ function AddItemForm({ listId, onAdded }: AddItemFormProps) {
   const [unit, setUnit] = useState<UnitKey>("stueck");
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+
+  const filtered = name.trim()
+    ? standards.filter((s) => s.toLowerCase().includes(name.toLowerCase()))
+    : standards;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -67,16 +73,40 @@ function AddItemForm({ listId, onAdded }: AddItemFormProps) {
     }
   }
 
+  function selectStandard(s: string) {
+    setName(s);
+    setShowSuggestions(false);
+  }
+
   return (
-    <form onSubmit={handleSubmit} className="flex flex-wrap gap-2 mt-3 pt-3 border-t">
-      <input
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-        placeholder="Zutat"
-        aria-label="Zutat"
-        className="flex-1 border rounded px-2 py-1 text-sm min-w-[120px]"
-        required
-      />
+    <form onSubmit={handleSubmit} className="flex flex-wrap gap-2 pt-3 border-t relative">
+      <div className="flex-1 min-w-[120px] relative">
+        <input
+          value={name}
+          onChange={(e) => { setName(e.target.value); setShowSuggestions(true); }}
+          onFocus={() => setShowSuggestions(true)}
+          onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}
+          placeholder="Zutat"
+          aria-label="Zutat"
+          className="w-full border rounded px-2 py-1 text-sm"
+          required
+        />
+        {showSuggestions && filtered.length > 0 && (
+          <ul className="absolute z-10 left-0 right-0 top-full bg-white border rounded shadow-lg max-h-40 overflow-y-auto">
+            {filtered.map((s) => (
+              <li key={s}>
+                <button
+                  type="button"
+                  onMouseDown={() => selectStandard(s)}
+                  className="w-full text-left px-2 py-1 text-sm hover:bg-stone-50"
+                >
+                  {s}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
       <input
         value={amount}
         onChange={(e) => setAmount(e.target.value)}
@@ -119,7 +149,7 @@ export function ShoppingListView() {
   const tCommon = useTranslations("common");
   const locale = useLocale();
   const [lists, setLists] = useState<ShoppingList[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [initialLoading, setInitialLoading] = useState(true);
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [generating, setGenerating] = useState(false);
@@ -128,24 +158,30 @@ export function ShoppingListView() {
   const [generateError, setGenerateError] = useState<string | null>(null);
   const generatingRef = useRef(false);
   const [categorySortOrder, setCategorySortOrder] = useState<string[] | null>(null);
+  const [standards, setStandards] = useState<string[]>([]);
 
-  const fetchLists = useCallback(() => {
-    setLoading(true);
-    fetch("/api/shopping")
-      .then((r) => (r.ok ? r.json() : Promise.reject(r)))
-      .then((data: ShoppingList[]) => { setLists(data); setError(null); setLoading(false); })
-      .catch(() => { setError(tCommon("loadFailed")); setLoading(false); });
+  const fetchLists = useCallback(async () => {
+    try {
+      const r = await fetch("/api/shopping", { cache: "no-store" });
+      if (!r.ok) throw new Error();
+      const data: ShoppingList[] = await r.json();
+      setLists(data);
+      setError(null);
+    } catch {
+      setError(tCommon("loadFailed"));
+    }
   }, [tCommon]);
 
   useEffect(() => {
-    fetchLists();
+    fetchLists().finally(() => setInitialLoading(false));
   }, [fetchLists]);
 
   useEffect(() => {
     fetch("/api/family")
       .then((r) => (r.ok ? r.json() : Promise.reject(r)))
-      .then((data: { categorySortOrder?: string[] | null }) => {
+      .then((data: { categorySortOrder?: string[] | null; shoppingStandards?: string[] | null }) => {
         if (data.categorySortOrder) setCategorySortOrder(data.categorySortOrder);
+        if (data.shoppingStandards) setStandards(data.shoppingStandards);
       })
       .catch(() => { /* non-critical */ });
   }, []);
@@ -185,7 +221,7 @@ export function ShoppingListView() {
       });
       setRefreshingId(null);
       if (res.ok) {
-        fetchLists();
+        await fetchLists();
       }
     },
     [fetchLists, locale]
@@ -304,7 +340,7 @@ export function ShoppingListView() {
       {generateError && <p className="text-red-500 text-sm">{generateError}</p>}
       {error && <p className="text-red-500 text-sm">{error}</p>}
 
-      {loading ? (
+      {initialLoading ? (
         <Spinner label={tCommon("loading")} />
       ) : lists.length === 0 && !error ? (
         <p className="text-stone-500 text-center py-8">{t("noLists")}</p>
@@ -354,6 +390,8 @@ export function ShoppingListView() {
                 </button>
               </div>
             </div>
+            <AddItemForm listId={list.id} standards={standards} onAdded={fetchLists} />
+            <div className="mt-3">
             {Object.entries(grouped)
               .sort(([a], [b]) => {
                 if (!categorySortOrder) return a.localeCompare(b);
@@ -367,7 +405,7 @@ export function ShoppingListView() {
               .map(([category, catItems]) => (
               <div key={category} className="mb-3">
                 <h4 className="text-xs font-semibold text-stone-400 uppercase mb-1">{category}</h4>
-                {catItems.map((item) => (
+                {[...catItems].sort((a, b) => Number(a.checked) - Number(b.checked)).map((item) => (
                   <div key={item.id} className="flex items-center gap-2 py-1">
                     <label className="flex items-center gap-2 flex-1 cursor-pointer">
                       <input
@@ -395,7 +433,7 @@ export function ShoppingListView() {
                 ))}
               </div>
             ))}
-            <AddItemForm listId={list.id} onAdded={fetchLists} />
+            </div>
           </div>
         );
       })}

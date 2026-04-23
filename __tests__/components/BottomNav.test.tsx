@@ -14,13 +14,13 @@ vi.mock("next/link", () => ({
 import { BottomNav } from "@/components/BottomNav";
 
 describe("BottomNav", () => {
-  it("renders all five tab labels", () => {
+  it("renders all tab labels", () => {
     render(<BottomNav />);
     expect(screen.getByText("recipes")).toBeInTheDocument();
     expect(screen.getByText("calendar")).toBeInTheDocument();
     expect(screen.getByText("shopping")).toBeInTheDocument();
-    expect(screen.getByText("pantry")).toBeInTheDocument();
     expect(screen.getByText("suggestions")).toBeInTheDocument();
+    expect(screen.getByText("settings")).toBeInTheDocument();
   });
 
   it("applies active classes to the calendar tab when on /calendar", () => {

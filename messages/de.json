@@ -3,7 +3,6 @@
     "recipes": "Rezepte",
     "calendar": "Kalender",
     "shopping": "Einkaufsliste",
-    "pantry": "Vorrat",
     "suggestions": "Vorschläge",
     "settings": "Einstellungen",
     "logout": "Abmelden"
@@ -66,7 +65,8 @@
     "addMeal": "Mahlzeit hinzufügen",
     "prevWeek": "Vorherige Woche",
     "nextWeek": "Nächste Woche",
-    "pickRecipe": "Rezept wählen"
+    "pickRecipe": "Rezept wählen",
+    "tapToAssign": "Tippe auf ein Feld um es einzutragen"
   },
   "shopping": {
     "title": "Einkaufsliste",
@@ -78,12 +78,6 @@
     "remaining": "Noch zu kaufen",
     "noLists": "Noch keine Einkaufslisten vorhanden",
     "refresh": "Aktualisieren"
-  },
-  "pantry": {
-    "title": "Vorrat",
-    "addItem": "Zutat hinzufügen",
-    "empty": "Keine Vorräte eingetragen",
-    "removeItem": "{name} entfernen"
   },
   "suggestions": {
     "title": "Rezeptvorschläge",
@@ -136,6 +130,8 @@
     "inviteSuccess": "Einladung gesendet! Die Person ist jetzt Mitglied.",
     "inviteError": "Einladung fehlgeschlagen",
     "inviteHint": "Die Person muss sich zuerst registriert haben.",
+    "shoppingStandards": "Einkaufs-Standards",
+    "shoppingStandardsHint": "Häufig gekaufte Produkte, die als Vorschläge bei der manuellen Eingabe erscheinen.",
     "categoryOrder": "Kategorien-Reihenfolge",
     "categoryOrderHint": "Ziehe die Kategorien in die gewünschte Reihenfolge für deine Einkaufsliste.",
     "categoryOrderEmpty": "Noch keine Kategorien vorhanden. Erstelle zuerst eine Einkaufsliste.",

@@ -3,7 +3,6 @@
     "recipes": "Recipes",
     "calendar": "Calendar",
     "shopping": "Shopping List",
-    "pantry": "Pantry",
     "suggestions": "Suggestions",
     "settings": "Settings",
     "logout": "Log out"
@@ -66,7 +65,8 @@
     "addMeal": "Add Meal",
     "prevWeek": "Previous Week",
     "nextWeek": "Next Week",
-    "pickRecipe": "Pick Recipe"
+    "pickRecipe": "Pick Recipe",
+    "tapToAssign": "Tap a slot to assign"
   },
   "shopping": {
     "title": "Shopping List",
@@ -78,12 +78,6 @@
     "remaining": "Remaining",
     "noLists": "No shopping lists yet",
     "refresh": "Refresh"
-  },
-  "pantry": {
-    "title": "Pantry",
-    "addItem": "Add Ingredient",
-    "empty": "No pantry items yet",
-    "removeItem": "Remove {name}"
   },
   "suggestions": {
     "title": "Recipe Suggestions",
@@ -136,6 +130,8 @@
     "inviteSuccess": "Invitation sent! They are now a member.",
     "inviteError": "Invitation failed",
     "inviteHint": "The person must have registered first.",
+    "shoppingStandards": "Shopping Standards",
+    "shoppingStandardsHint": "Frequently bought items that appear as suggestions when adding items manually.",
     "categoryOrder": "Category Order",
     "categoryOrderHint": "Drag categories into your preferred order for shopping lists.",
     "categoryOrderEmpty": "No categories yet. Create a shopping list first.",

@@ -2,6 +2,24 @@ import Anthropic from "@anthropic-ai/sdk";
 
 const client = new Anthropic();
 
+export const INGREDIENT_CATEGORIES = [
+  "Obst & Gemüse",
+  "Fleisch & Fisch",
+  "Milchprodukte & Eier",
+  "Brot & Backwaren",
+  "Nudeln, Reis & Getreide",
+  "Konserven & Fertigprodukte",
+  "Gewürze & Kräuter",
+  "Öle & Essig",
+  "Tiefkühl",
+  "Getränke",
+  "Sonstiges",
+] as const;
+
+export type IngredientCategory = typeof INGREDIENT_CATEGORIES[number];
+
+const CATEGORY_LIST = INGREDIENT_CATEGORIES.join("|");
+
 export type GeneratedRecipe = {
   title: string;
   description: string;
@@ -50,7 +68,16 @@ export function validateGeneratedRecipe(data: unknown): GeneratedRecipe {
     prepTime,
     cookTime,
     instructions: d.instructions as string[],
-    ingredients: d.ingredients as GeneratedRecipe["ingredients"],
+    ingredients: (d.ingredients as Record<string, unknown>[]).map((ing) => ({
+      name: typeof ing.name === "string" ? ing.name : "Unbekannt",
+      amount: typeof ing.amount === "number" ? ing.amount : 1,
+      unit: typeof ing.unit === "string" ? ing.unit : "stueck",
+      category:
+        typeof ing.category === "string" &&
+        (INGREDIENT_CATEGORIES as readonly string[]).includes(ing.category)
+          ? ing.category
+          : "Sonstiges",
+    })),
     tags,
   };
 }
@@ -84,7 +111,7 @@ Respond ONLY with a JSON object matching this exact schema (no markdown, no expl
   "prepTime": number (minutes),
   "cookTime": number (minutes),
   "instructions": ["step 1", "step 2", ...],
-  "ingredients": [{"name": "string", "amount": number, "unit": "g|kg|ml|l|stueck|el|tl|prise|bund|dose|packung", "category": "string"}],
+  "ingredients": [{"name": "string", "amount": number, "unit": "g|kg|ml|l|stueck|el|tl|prise|bund|dose|packung", "category": "${CATEGORY_LIST}"}],
   "tags": ["tag1", "tag2"]
 }`,
       },
@@ -125,7 +152,7 @@ Respond ONLY with a JSON object matching this exact schema (no markdown, no expl
   "prepTime": number (minutes, estimate if not shown),
   "cookTime": number (minutes, estimate if not shown),
   "instructions": ["step 1", "step 2", ...],
-  "ingredients": [{"name": "string", "amount": number, "unit": "g|kg|ml|l|stueck|el|tl|prise|bund|dose|packung", "category": "string"}],
+  "ingredients": [{"name": "string", "amount": number, "unit": "g|kg|ml|l|stueck|el|tl|prise|bund|dose|packung", "category": "${CATEGORY_LIST}"}],
   "tags": ["tag1", "tag2"]
 }`,
           },
@@ -167,7 +194,7 @@ Regeln:
 - Gleiche Zutaten zusammenfassen und Mengen addieren (z.B. "Zwiebel" + "Zwiebeln" = eine Position)
 - Einheiten wo sinnvoll konvertieren (z.B. 500g + 500g = 1kg)
 - Erlaubte Einheiten: g, kg, ml, l, stueck, el, tl, prise, bund, dose, packung
-- Kategorien zuweisen: Gemüse, Obst, Fleisch, Fisch, Milchprodukte, Getreide, Gewürze, Öl & Essig, Konserven, Tiefkühl, Getränke, Sonstiges
+- Kategorien zuweisen (NUR diese verwenden): ${CATEGORY_LIST}
 - ${language === "de" ? "Deutsche" : "English"} Bezeichnungen verwenden
 - Sei pragmatisch: "Knoblauchzehe" und "Knoblauch" sind dasselbe
 
@@ -190,6 +217,10 @@ Antworte NUR mit einem JSON-Array (kein Markdown, keine Erklärung):
     name: typeof item.name === "string" ? item.name : "Unbekannt",
     amount: typeof item.amount === "number" ? item.amount : 1,
     unit: typeof item.unit === "string" ? item.unit : "stueck",
-    category: typeof item.category === "string" ? item.category : "Sonstiges",
+    category:
+      typeof item.category === "string" &&
+      (INGREDIENT_CATEGORIES as readonly string[]).includes(item.category)
+        ? item.category
+        : "Sonstiges",
   }));
 }

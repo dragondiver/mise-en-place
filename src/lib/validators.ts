@@ -21,7 +21,7 @@ const unitEnum = z.enum(["g", "kg", "ml", "l", "stueck", "el", "tl", "prise", "b
 
 export const recipeIngredientSchema = z.object({
   name: z.string().min(1),
-  category: z.string().default("sonstiges"),
+  category: z.string().default("Sonstiges"),
   amount: z.number().nonnegative().default(1),
   unit: z.string().transform((v) => {
     const normalized = v.toLowerCase().trim();
@@ -50,13 +50,6 @@ export const createMealPlanSchema = z.object({
   mealType: z.enum(["breakfast", "lunch", "dinner", "snack"]),
   recipeId: z.string().uuid(),
   servings: z.number().int().min(1).max(100).default(4),
-});
-
-export const createPantryItemSchema = z.object({
-  ingredientName: z.string().min(1).max(200),
-  category: z.string().max(100).default("sonstiges"),
-  amount: z.number().positive().max(100000).optional(),
-  unit: z.enum(["g", "kg", "ml", "l", "stueck", "el", "tl", "prise", "bund", "dose", "packung"]).optional(),
 });
 
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;

@@ -48,18 +48,18 @@ async function main() {
 
   // 4. Ingredients
   const ingredientDefs: { name: string; category: string }[] = [
-    { name: "Spaghetti", category: "Nudeln" },
-    { name: "Speck", category: "Fleisch" },
-    { name: "Eier", category: "Eier" },
-    { name: "Parmesan", category: "Milchprodukte" },
-    { name: "Knoblauch", category: "Gemüse" },
-    { name: "Olivenöl", category: "Öl" },
-    { name: "Kartoffeln", category: "Gemüse" },
-    { name: "Zwiebeln", category: "Gemüse" },
-    { name: "Butter", category: "Milchprodukte" },
-    { name: "Milch", category: "Milchprodukte" },
-    { name: "Salz", category: "Gewürze" },
-    { name: "Pfeffer", category: "Gewürze" },
+    { name: "Spaghetti", category: "Nudeln, Reis & Getreide" },
+    { name: "Speck", category: "Fleisch & Fisch" },
+    { name: "Eier", category: "Milchprodukte & Eier" },
+    { name: "Parmesan", category: "Milchprodukte & Eier" },
+    { name: "Knoblauch", category: "Obst & Gemüse" },
+    { name: "Olivenöl", category: "Öle & Essig" },
+    { name: "Kartoffeln", category: "Obst & Gemüse" },
+    { name: "Zwiebeln", category: "Obst & Gemüse" },
+    { name: "Butter", category: "Milchprodukte & Eier" },
+    { name: "Milch", category: "Milchprodukte & Eier" },
+    { name: "Salz", category: "Gewürze & Kräuter" },
+    { name: "Pfeffer", category: "Gewürze & Kräuter" },
   ];
   const ingredients: Record<string, string> = {};
   for (const def of ingredientDefs) {

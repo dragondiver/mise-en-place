@@ -20,6 +20,7 @@ export async function GET() {
     name: family.name,
     members: family.users,
     categorySortOrder: family.categorySortOrder,
+    shoppingStandards: family.shoppingStandards,
   });
 }
 
@@ -29,18 +30,33 @@ export async function PUT(request: NextRequest) {
 
   const body = await request.json();
 
-  if (!body.categorySortOrder || !Array.isArray(body.categorySortOrder)) {
-    return badRequest("categorySortOrder must be an array of strings");
+  const data: Record<string, unknown> = {};
+
+  if (body.categorySortOrder !== undefined) {
+    if (!Array.isArray(body.categorySortOrder) || !body.categorySortOrder.every((c: unknown) => typeof c === "string")) {
+      return badRequest("categorySortOrder must be an array of strings");
+    }
+    data.categorySortOrder = body.categorySortOrder;
   }
 
-  if (!body.categorySortOrder.every((c: unknown) => typeof c === "string")) {
-    return badRequest("categorySortOrder must be an array of strings");
+  if (body.shoppingStandards !== undefined) {
+    if (!Array.isArray(body.shoppingStandards) || !body.shoppingStandards.every((s: unknown) => typeof s === "string")) {
+      return badRequest("shoppingStandards must be an array of strings");
+    }
+    data.shoppingStandards = body.shoppingStandards;
+  }
+
+  if (Object.keys(data).length === 0) {
+    return badRequest("No valid fields to update");
   }
 
   const family = await prisma.family.update({
     where: { id: user.familyId },
-    data: { categorySortOrder: body.categorySortOrder },
+    data,
   });
 
-  return NextResponse.json({ categorySortOrder: family.categorySortOrder });
+  return NextResponse.json({
+    categorySortOrder: family.categorySortOrder,
+    shoppingStandards: family.shoppingStandards,
+  });
 }

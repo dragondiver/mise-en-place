@@ -15,22 +15,16 @@ vi.mock("next/link", () => ({
 import { NavBar } from "@/components/NavBar";
 
 describe("NavBar", () => {
-  it("renders all five nav items", () => {
+  it("renders all nav items", () => {
     render(<NavBar />);
     expect(screen.getByText("recipes")).toBeInTheDocument();
     expect(screen.getByText("calendar")).toBeInTheDocument();
     expect(screen.getByText("shopping")).toBeInTheDocument();
-    expect(screen.getByText("pantry")).toBeInTheDocument();
     expect(screen.getByText("suggestions")).toBeInTheDocument();
   });
 
   it("renders the brand mark with letter M", () => {
     render(<NavBar />);
     expect(screen.getByText("M")).toBeInTheDocument();
-  });
-
-  it("renders the add recipe button", () => {
-    render(<NavBar />);
-    expect(screen.getByText("+ Rezept")).toBeInTheDocument();
   });
 });

@@ -30,7 +30,7 @@ const defaultData: RecipeData = {
   cookTime: 0,
   instructions: [""],
   tags: [],
-  ingredients: [{ clientId: crypto.randomUUID(), name: "", amount: 0, unit: "g", category: "sonstiges" }],
+  ingredients: [{ clientId: crypto.randomUUID(), name: "", amount: 0, unit: "g", category: "Sonstiges" }],
 };
 
 export function RecipeForm({

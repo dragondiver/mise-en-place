@@ -7,16 +7,16 @@ datasource db {
 }
 
 model Family {
-  id                String   @id @default(uuid())
-  name              String
-  categorySortOrder Json?
-  createdAt         DateTime @default(now())
+  id                 String   @id @default(uuid())
+  name               String
+  categorySortOrder  Json?
+  shoppingStandards  Json?
+  createdAt          DateTime @default(now())
 
   users         User[]
   recipes       Recipe[]
   mealPlans     MealPlan[]
   shoppingLists ShoppingList[]
-  pantryItems   PantryItem[]
 }
 
 model User {
@@ -140,10 +140,9 @@ model RecipeTag {
 model Ingredient {
   id       String @id @default(uuid())
   name     String @unique
-  category String @default("sonstiges")
+  category String @default("Sonstiges")
 
   recipeIngredients RecipeIngredient[]
-  pantryItems       PantryItem[]
   shoppingItems     ShoppingItem[]
 }
 
@@ -215,15 +214,3 @@ model ShoppingItem {
   ingredient     Ingredient   @relation(fields: [ingredientId], references: [id])
 }
 
-model PantryItem {
-  id     String   @id @default(uuid())
-  amount Decimal?
-  unit   Unit?
-
-  familyId     String
-  family       Family     @relation(fields: [familyId], references: [id])
-  ingredientId String
-  ingredient   Ingredient @relation(fields: [ingredientId], references: [id])
-
-  @@unique([familyId, ingredientId])
-}

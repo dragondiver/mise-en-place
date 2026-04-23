@@ -29,7 +29,7 @@ export function IngredientInput({
   }
 
   function addRow() {
-    onChange([...ingredients, { clientId: crypto.randomUUID(), name: "", amount: 0, unit: "g", category: "sonstiges" }]);
+    onChange([...ingredients, { clientId: crypto.randomUUID(), name: "", amount: 0, unit: "g", category: "Sonstiges" }]);
   }
 
   function removeRow(index: number) {

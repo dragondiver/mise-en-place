@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useTranslations, useLocale } from "next-intl";
+import { useSearchParams, useRouter } from "next/navigation";
 import { MealSlot } from "./MealSlot";
 import { RecipePicker } from "./RecipePicker";
 import { Spinner } from "./Spinner";
@@ -36,11 +37,24 @@ export function WeekCalendar() {
   const t = useTranslations("calendar");
   const tCommon = useTranslations("common");
   const locale = useLocale();
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const addRecipeId = searchParams.get("addRecipe");
   const [weekStart, setWeekStart] = useState(() => getWeekStart(new Date()));
   const [meals, setMeals] = useState<Meal[]>([]);
   const [picker, setPicker] = useState<{ date: string; mealType: "breakfast" | "lunch" | "dinner" | "snack" } | null>(null);
   const [error, setError] = useState(false);
   const [loadingMeals, setLoadingMeals] = useState(true);
+  const [addRecipeTitle, setAddRecipeTitle] = useState<string | null>(null);
+
+  // Fetch recipe title when addRecipe query param is present
+  useEffect(() => {
+    if (!addRecipeId) { setAddRecipeTitle(null); return; }
+    fetch(`/api/recipes/${addRecipeId}`)
+      .then((r) => (r.ok ? r.json() : Promise.reject(r)))
+      .then((data) => setAddRecipeTitle(data.title))
+      .catch(() => setAddRecipeTitle(null));
+  }, [addRecipeId]);
 
   const weekDays = useMemo(
     () =>
@@ -91,6 +105,20 @@ export function WeekCalendar() {
     // If not ok, keep picker open (user can retry or close manually)
   }, [picker, fetchMeals]);
 
+  const addRecipeDirectly = useCallback(async (date: string, mealType: string) => {
+    if (!addRecipeId) return;
+    const res = await fetch("/api/calendar", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ date, mealType, recipeId: addRecipeId }),
+    });
+    if (res.ok) {
+      // Clear the query param
+      router.replace("/calendar");
+      fetchMeals();
+    }
+  }, [addRecipeId, fetchMeals, router]);
+
   const removeMeal = useCallback(async (id: string) => {
     await fetch(`/api/calendar?id=${id}`, { method: "DELETE" });
     fetchMeals();
@@ -109,6 +137,20 @@ export function WeekCalendar() {
           {t("nextWeek")}
         </button>
       </div>
+
+      {addRecipeId && addRecipeTitle && (
+        <div className="mb-4 p-3 bg-indigo-50 border border-indigo-200 rounded-lg flex items-center justify-between">
+          <p className="text-sm text-indigo-800">
+            <span className="font-medium">{addRecipeTitle}</span> — {t("tapToAssign")}
+          </p>
+          <button
+            onClick={() => router.replace("/calendar")}
+            className="text-indigo-400 hover:text-indigo-600 text-sm ml-2 flex-shrink-0"
+          >
+            ✕
+          </button>
+        </div>
+      )}
 
       {error && (
         <p className="text-sm text-red-500 mb-2">{tCommon("loadFailed")}</p>
@@ -138,7 +180,7 @@ export function WeekCalendar() {
                         key={mt}
                         mealType={mt}
                         meal={meal}
-                        onAdd={() => setPicker({ date: dateStr, mealType: mt })}
+                        onAdd={() => addRecipeId ? addRecipeDirectly(dateStr, mt) : setPicker({ date: dateStr, mealType: mt })}
                         onRemove={removeMeal}
                       />
                     );
@@ -171,7 +213,7 @@ export function WeekCalendar() {
                       key={mt}
                       mealType={mt}
                       meal={meal}
-                      onAdd={() => setPicker({ date: dateStr, mealType: mt })}
+                      onAdd={() => addRecipeId ? addRecipeDirectly(dateStr, mt) : setPicker({ date: dateStr, mealType: mt })}
                       onRemove={removeMeal}
                     />
                   );

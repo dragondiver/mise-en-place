@@ -5,6 +5,7 @@ import { useState, useEffect, useCallback } from "react";
 import { useTranslations } from "next-intl";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { CategorySortOrder } from "@/components/CategorySortOrder";
+import { ShoppingStandards } from "@/components/ShoppingStandards";
 
 type FamilyMember = {
   id: string;
@@ -17,6 +18,7 @@ type FamilyData = {
   name: string;
   members: FamilyMember[];
   categorySortOrder: string[] | null;
+  shoppingStandards: string[] | null;
 };
 
 export default function SettingsPage() {
@@ -150,6 +152,13 @@ export default function SettingsPage() {
           <p className="text-xs text-stone-400">{t("inviteHint")}</p>
         </form>
       </div>
+      {/* Shopping Standards */}
+      <div className="bg-white rounded-xl border p-6 space-y-3">
+        <h2 className="font-semibold">{t("shoppingStandards")}</h2>
+        <p className="text-sm text-stone-500">{t("shoppingStandardsHint")}</p>
+        <ShoppingStandards initialStandards={family?.shoppingStandards ?? null} />
+      </div>
+
       {/* Category Sort Order */}
       <div className="bg-white rounded-xl border p-6 space-y-3">
         <h2 className="font-semibold">{t("categoryOrder")}</h2>

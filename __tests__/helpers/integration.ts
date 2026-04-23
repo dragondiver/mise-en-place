@@ -62,8 +62,8 @@ export async function seedTestFamily(prisma: PrismaClient): Promise<TestContext>
  *   User    (references Family)
  *   Family
  *
- * ShoppingItem → ShoppingList and PantryItem → Family cascade automatically
- * once ShoppingList / PantryItem rows are deleted.
+ * ShoppingItem → ShoppingList cascades automatically
+ * once ShoppingList rows are deleted.
  */
 export async function cleanupTestFamily(prisma: PrismaClient, familyId: string): Promise<void> {
   // 1. Get all recipe IDs for this family
@@ -85,7 +85,6 @@ export async function cleanupTestFamily(prisma: PrismaClient, familyId: string):
 
   // 4. Delete remaining family-scoped data
   await prisma.shoppingList.deleteMany({ where: { familyId } });
-  await prisma.pantryItem.deleteMany({ where: { familyId } });
   await prisma.mealPlan.deleteMany({ where: { familyId } });
 
   // 5. Users, then family

@@ -104,7 +104,7 @@ export default function SuggestionsPage() {
 
       <div className="bg-white rounded-xl border p-6">
         <h2 className="text-lg font-semibold mb-4">{t("generateNew")}</h2>
-        <div className="flex flex-wrap gap-4 mb-4">
+        <form onSubmit={(e) => { e.preventDefault(); generateRecipe(); }} className="flex flex-wrap gap-4 mb-4">
           <input
             value={cuisine}
             onChange={(e) => setCuisine(e.target.value)}
@@ -120,14 +120,14 @@ export default function SuggestionsPage() {
             className="border rounded-lg px-4 py-2 flex-1"
           />
           <button
-            onClick={generateRecipe}
+            type="submit"
             disabled={loading}
             aria-busy={loading}
             className="bg-indigo-600 text-white px-6 py-2 rounded-lg hover:bg-indigo-700 disabled:opacity-50"
           >
             {loading ? tCommon("loading") : t("generate")}
           </button>
-        </div>
+        </form>
 
         {loading && <Spinner className="w-10 h-10" label={tCommon("loading")} />}
 
