@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef } from "react";
 import { useTranslations } from "next-intl";
 
 type Props = {
@@ -12,6 +12,9 @@ export function ShoppingStandards({ initialStandards }: Props) {
   const [standards, setStandards] = useState<string[]>(initialStandards ?? []);
   const [input, setInput] = useState("");
   const [saving, setSaving] = useState(false);
+  const [editingIndex, setEditingIndex] = useState<number | null>(null);
+  const [editValue, setEditValue] = useState("");
+  const editRef = useRef<HTMLInputElement>(null);
 
   const save = useCallback(async (updated: string[]) => {
     setSaving(true);
@@ -39,6 +42,27 @@ export function ShoppingStandards({ initialStandards }: Props) {
     save(standards.filter((s) => s !== item));
   }
 
+  function startEdit(index: number) {
+    setEditingIndex(index);
+    setEditValue(standards[index]);
+    setTimeout(() => editRef.current?.select(), 0);
+  }
+
+  function commitEdit() {
+    if (editingIndex === null) return;
+    const trimmed = editValue.trim();
+    if (!trimmed || (trimmed !== standards[editingIndex] && standards.includes(trimmed))) {
+      setEditingIndex(null);
+      return;
+    }
+    if (trimmed !== standards[editingIndex]) {
+      const updated = standards.map((s, i) => (i === editingIndex ? trimmed : s))
+        .sort((a, b) => a.localeCompare(b));
+      save(updated);
+    }
+    setEditingIndex(null);
+  }
+
   return (
     <div className="space-y-3">
       <form onSubmit={handleAdd} className="flex gap-2">
@@ -58,12 +82,33 @@ export function ShoppingStandards({ initialStandards }: Props) {
       </form>
       {standards.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
-          {standards.map((s) => (
+          {standards.map((s, i) => (
             <span
               key={s}
               className="inline-flex items-center gap-1 px-2 py-0.5 bg-stone-100 text-stone-700 text-sm rounded-full"
             >
-              {s}
+              {editingIndex === i ? (
+                <input
+                  ref={editRef}
+                  value={editValue}
+                  onChange={(e) => setEditValue(e.target.value)}
+                  onBlur={commitEdit}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") { e.preventDefault(); commitEdit(); }
+                    if (e.key === "Escape") setEditingIndex(null);
+                  }}
+                  className="bg-white border rounded px-1 py-0 text-sm w-24"
+                  autoFocus
+                />
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => startEdit(i)}
+                  className="hover:text-indigo-600 cursor-text"
+                >
+                  {s}
+                </button>
+              )}
               <button
                 onClick={() => handleRemove(s)}
                 className="text-stone-400 hover:text-red-500"
