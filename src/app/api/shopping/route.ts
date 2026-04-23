@@ -154,20 +154,30 @@ export async function PATCH(request: NextRequest) {
   });
   if (!list) return badRequest("List not found");
 
-  // Delete non-manual items, keep manual ones
-  await prisma.shoppingItem.deleteMany({
-    where: { shoppingListId: id, isManual: false },
-  });
-
-  // Regenerate from calendar
   const body = await request.json().catch(() => ({})) as { language?: string };
-  await generateItemsForList(
-    user.familyId,
-    id,
-    list.startDate,
-    list.endDate,
-    body.language || "de"
-  );
+
+  // Collect old non-manual item IDs before regeneration
+  const oldItemIds = (await prisma.shoppingItem.findMany({
+    where: { shoppingListId: id, isManual: false },
+    select: { id: true },
+  })).map((i) => i.id);
+
+  // Generate new items (creates new rows)
+  try {
+    await generateItemsForList(
+      user.familyId, id, list.startDate, list.endDate, body.language || "de"
+    );
+  } catch (e) {
+    console.error("[shopping] refresh AI failed:", e);
+    return NextResponse.json({ error: "AI aggregation failed" }, { status: 502 });
+  }
+
+  // AI succeeded — delete the old items (new ones have different IDs)
+  if (oldItemIds.length > 0) {
+    await prisma.shoppingItem.deleteMany({
+      where: { id: { in: oldItemIds } },
+    });
+  }
 
   return NextResponse.json({ ok: true });
 }
