@@ -1,11 +1,15 @@
 import { getTranslations } from "next-intl/server";
 import { WeekCalendar } from "@/components/WeekCalendar";
+import { PageHelp } from "@/components/PageHelp";
 
 export default async function CalendarPage() {
   const t = await getTranslations("calendar");
   return (
     <div>
-      <h1 className="text-2xl font-bold mb-6">{t("title")}</h1>
+      <div className="flex items-center gap-2 mb-6">
+        <h1 className="text-2xl font-bold">{t("title")}</h1>
+        <PageHelp pageKey="calendar" />
+      </div>
       <WeekCalendar />
     </div>
   );

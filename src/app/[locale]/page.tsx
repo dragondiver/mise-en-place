@@ -6,6 +6,7 @@ import Link from "next/link";
 import { RecipeRow } from "@/components/RecipeRow";
 import { TagFilter } from "@/components/TagFilter";
 import { Spinner } from "@/components/Spinner";
+import { PageHelp } from "@/components/PageHelp";
 
 type Recipe = {
   id: string;
@@ -82,7 +83,10 @@ export default function DashboardPage() {
       {/* Heading */}
       <div className="flex items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold text-stone-900 tracking-tight">{t("title")}</h1>
+          <div className="flex items-center gap-2">
+            <h1 className="text-xl font-bold text-stone-900 tracking-tight">{t("title")}</h1>
+            <PageHelp pageKey="recipes" />
+          </div>
           {recipes.length > 0 && (
             <p className="text-xs text-stone-400 mt-0.5">{recipes.length} {t("recipeCount")}</p>
           )}

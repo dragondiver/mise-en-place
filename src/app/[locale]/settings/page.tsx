@@ -4,9 +4,11 @@ import { useSession, signOut } from "next-auth/react";
 import { useState, useEffect, useCallback } from "react";
 import { useTranslations } from "next-intl";
 import type { Session } from "next-auth";
+import Link from "next/link";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { CategorySortOrder } from "@/components/CategorySortOrder";
 import { ShoppingStandards } from "@/components/ShoppingStandards";
+import { PageHelp } from "@/components/PageHelp";
 
 function ProfileSection({
   session,
@@ -188,6 +190,7 @@ type PendingInvitation = {
 export default function SettingsPage() {
   const t = useTranslations("settings");
   const tCommon = useTranslations("common");
+  const tFaq = useTranslations("faq");
   const { data: session, update: updateSession } = useSession();
   const [family, setFamily] = useState<FamilyData | null>(null);
   const [inviteEmail, setInviteEmail] = useState("");
@@ -272,7 +275,10 @@ export default function SettingsPage() {
 
   return (
     <div className="max-w-lg space-y-6">
-      <h1 className="text-2xl font-bold">{t("title")}</h1>
+      <div className="flex items-center gap-2">
+        <h1 className="text-2xl font-bold">{t("title")}</h1>
+        <PageHelp pageKey="settings" />
+      </div>
 
       {/* Profile */}
       <ProfileSection session={session} t={t} tCommon={tCommon} />
@@ -381,6 +387,14 @@ export default function SettingsPage() {
           <p className="text-sm text-stone-400">{tCommon("loading")}</p>
         )}
       </div>
+
+      {/* FAQ */}
+      <Link
+        href="/faq"
+        className="block w-full text-center py-3 text-sm text-indigo-600 hover:text-indigo-800 transition-colors"
+      >
+        {tFaq("title")}
+      </Link>
 
       {/* Logout */}
       <button

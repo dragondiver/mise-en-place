@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { RecipeCard } from "@/components/RecipeCard";
 import { Spinner } from "@/components/Spinner";
+import { PageHelp } from "@/components/PageHelp";
 import type { GeneratedRecipe } from "@/lib/ai";
 
 type SuggestedRecipe = {
@@ -100,7 +101,10 @@ export default function SuggestionsPage() {
 
   return (
     <div className="space-y-8">
-      <h1 className="text-2xl font-bold">{t("title")}</h1>
+      <div className="flex items-center gap-2">
+        <h1 className="text-2xl font-bold">{t("title")}</h1>
+        <PageHelp pageKey="suggestions" />
+      </div>
 
       <div className="bg-white rounded-xl border p-6">
         <h2 className="text-lg font-semibold mb-4">{t("generateNew")}</h2>

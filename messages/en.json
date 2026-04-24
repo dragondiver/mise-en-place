@@ -153,6 +153,34 @@
     "loadFailed": "Failed to load",
     "saveFailed": "Failed to save"
   },
+  "help": {
+    "button": "Help",
+    "recipes": "Here you can see all your family's recipes.\n• Use the search bar to find recipes by name\n• Filter by favorites or source (manual, AI, scanned)\n• Tap a recipe to open it\n• Use + to create a new recipe",
+    "calendar": "The weekly planner shows breakfast, lunch, dinner and snack for each week.\n• Tap an empty slot to assign a recipe\n• Swipe or use arrows to navigate between weeks\n• From a recipe detail page, you can add it directly to the calendar",
+    "shopping": "The shopping list is automatically generated from your weekly plan.\n• Select a date range and tap \"Generate from Calendar\"\n• The AI combines identical ingredients and sorts by category\n• Check off items you already have — checked items move to the bottom\n• Use the input field at the top to manually add items\n• Use ↻ to refresh the list when your plan has changed",
+    "suggestions": "Let the AI suggest new recipe ideas.\n• Optionally enter a cuisine (e.g. \"Italian\") and preferences (e.g. \"vegetarian\")\n• Tap \"Generate\" — the AI creates a complete recipe\n• Like it? Save it to your collection\n• Below you'll see random suggestions from your existing collection",
+    "settings": "Manage your profile, family and app settings here.\n• Tap your name or email to edit them\n• Invite family members by email\n• Shopping standards are frequently bought items that appear as suggestions\n• Category order determines how your shopping list is sorted",
+    "scan": "Scan a recipe from a book, magazine or handwritten note.\n• Choose a photo (JPG, PNG or WebP, max 5 MB)\n• The AI automatically detects ingredients, amounts and instructions\n• Review the result and save it to your collection"
+  },
+  "faq": {
+    "title": "Frequently Asked Questions",
+    "q1": "How do I add a recipe?",
+    "a1": "Via the + button (bottom right on mobile, top right on desktop). You can enter recipes manually, scan a photo, or have the AI generate one.",
+    "q2": "How does the shopping list work?",
+    "a2": "Go to the shopping list, select a date range and tap \"Generate from Calendar\". The AI combines all ingredients from your weekly plan, adds up identical items and sorts by category.",
+    "q3": "Can I invite family members?",
+    "a3": "Yes! Go to Settings → Family → Invite Member. The person must have registered first. They will receive an invitation they can accept in their settings.",
+    "q4": "What are shopping standards?",
+    "a4": "Frequently bought products like milk, eggs or bread. You can manage them in Settings. When manually adding items to the shopping list, they appear as suggestions.",
+    "q5": "How do I change the category order?",
+    "a5": "Go to Settings → Category Order. Drag categories or use the arrow buttons to reorder them. The order applies to all shopping lists.",
+    "q6": "How do I scan a recipe?",
+    "a6": "Tap \"Scan Recipe\" and choose a photo. The AI automatically detects ingredients, amounts and cooking steps. You can edit the result before saving.",
+    "q7": "How does \"Add to Calendar\" work?",
+    "a7": "Open a recipe and tap \"Add to Calendar\". You'll be redirected to the weekly planner — just tap a slot (e.g. Wednesday Dinner) to assign the recipe.",
+    "q8": "Can multiple family members use the app?",
+    "a8": "Yes! All members of a family share recipes, the weekly plan and shopping lists. Everyone can add recipes and edit the plan."
+  },
   "units": {
     "g": "g",
     "kg": "kg",

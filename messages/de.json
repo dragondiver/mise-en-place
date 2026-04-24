@@ -153,6 +153,34 @@
     "loadFailed": "Fehler beim Laden",
     "saveFailed": "Fehler beim Speichern"
   },
+  "help": {
+    "button": "Hilfe",
+    "recipes": "Hier siehst du alle Rezepte deiner Familie.\n• Nutze die Suche, um Rezepte nach Name zu finden\n• Filtere nach Favoriten oder Quelle (manuell, KI, gescannt)\n• Tippe auf ein Rezept, um es zu öffnen\n• Über + kannst du ein neues Rezept anlegen",
+    "calendar": "Der Wochenplan zeigt Frühstück, Mittag, Abendessen und Snack für jede Woche.\n• Tippe auf ein leeres Feld, um ein Rezept zuzuweisen\n• Wische oder nutze die Pfeile, um zwischen Wochen zu navigieren\n• Von der Rezeptansicht aus kannst du ein Rezept direkt in den Kalender eintragen",
+    "shopping": "Die Einkaufsliste wird automatisch aus deinem Wochenplan generiert.\n• Wähle einen Zeitraum und tippe auf „Aus Kalender generieren"\n• Die KI fasst gleiche Zutaten zusammen und sortiert nach Kategorien\n• Hake ab, was du schon hast — abgehakte Artikel rutschen nach unten\n• Über das Eingabefeld oben kannst du manuell Artikel hinzufügen\n• Mit ↻ aktualisierst du die Liste, wenn sich der Wochenplan geändert hat",
+    "suggestions": "Lass dir von der KI neue Rezeptideen vorschlagen.\n• Gib optional eine Küche (z.B. „Italienisch") und Vorlieben (z.B. „vegetarisch") ein\n• Tippe auf „Generieren" — die KI erstellt ein vollständiges Rezept\n• Gefällt es dir? Speichere es in deine Sammlung\n• Unten siehst du zufällige Vorschläge aus deiner bestehenden Sammlung",
+    "settings": "Hier verwaltest du dein Profil, deine Familie und App-Einstellungen.\n• Tippe auf Name oder E-Mail, um sie zu bearbeiten\n• Lade Familienmitglieder per E-Mail ein\n• Einkaufs-Standards sind häufige Artikel, die als Vorschläge erscheinen\n• Die Kategorien-Reihenfolge bestimmt die Sortierung deiner Einkaufsliste",
+    "scan": "Scanne ein Rezept aus einem Buch, Magazin oder handgeschrieben.\n• Wähle ein Foto (JPG, PNG oder WebP, max. 5 MB)\n• Die KI erkennt Zutaten, Mengen und Zubereitungsschritte automatisch\n• Überprüfe das Ergebnis und speichere es in deine Sammlung"
+  },
+  "faq": {
+    "title": "Häufige Fragen",
+    "q1": "Wie füge ich ein Rezept hinzu?",
+    "a1": "Über den +-Button (mobil unten rechts, Desktop oben rechts). Du kannst Rezepte manuell eingeben, ein Foto scannen oder von der KI generieren lassen.",
+    "q2": "Wie funktioniert die Einkaufsliste?",
+    "a2": "Gehe zur Einkaufsliste, wähle einen Zeitraum und tippe auf „Aus Kalender generieren". Die KI fasst alle Zutaten aus deinem Wochenplan zusammen, addiert gleiche Zutaten und sortiert nach Kategorien.",
+    "q3": "Kann ich Familienmitglieder einladen?",
+    "a3": "Ja! Unter Einstellungen → Familie → Mitglied einladen. Die Person muss sich zuerst registriert haben. Sie erhält dann eine Einladung, die sie in ihren Einstellungen annehmen kann.",
+    "q4": "Was sind Einkaufs-Standards?",
+    "a4": "Häufig gekaufte Produkte wie Milch, Eier oder Brot. Du kannst sie unter Einstellungen pflegen. Beim manuellen Hinzufügen von Artikeln zur Einkaufsliste erscheinen sie als Vorschläge.",
+    "q5": "Wie ändere ich die Kategorien-Reihenfolge?",
+    "a5": "Unter Einstellungen → Kategorien-Reihenfolge. Ziehe die Kategorien per Drag & Drop oder nutze die Pfeil-Buttons in die gewünschte Reihenfolge. Die Sortierung gilt für alle Einkaufslisten.",
+    "q6": "Wie scanne ich ein Rezept?",
+    "a6": "Tippe auf „Rezept scannen" und wähle ein Foto. Die KI erkennt Zutaten, Mengen und Zubereitungsschritte automatisch. Du kannst das Ergebnis vor dem Speichern noch bearbeiten.",
+    "q7": "Wie funktioniert „Zum Kalender"?",
+    "a7": "Öffne ein Rezept und tippe auf „Zum Kalender". Du wirst zum Wochenplan weitergeleitet — tippe dort einfach auf ein Feld (z.B. Mittwoch Abendessen), um das Rezept einzutragen.",
+    "q8": "Können mehrere Familienmitglieder die App nutzen?",
+    "a8": "Ja! Alle Mitglieder einer Familie teilen sich Rezepte, Wochenplan und Einkaufsliste. Jeder kann Rezepte hinzufügen und den Plan bearbeiten."
+  },
   "units": {
     "g": "g",
     "kg": "kg",

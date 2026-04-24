@@ -3,6 +3,7 @@
 import { useState, useRef } from "react";
 import { useTranslations } from "next-intl";
 import { RecipeForm } from "@/components/RecipeForm";
+import { PageHelp } from "@/components/PageHelp";
 import type { GeneratedRecipe } from "@/lib/ai";
 
 async function uploadImageToR2(file: File): Promise<string | null> {
@@ -124,7 +125,10 @@ export default function ScanRecipePage() {
 
   return (
     <div className="max-w-md mx-auto text-center space-y-6 py-12">
-      <h1 className="text-2xl font-bold">{tScan("title")}</h1>
+      <div className="flex items-center justify-center gap-2">
+        <h1 className="text-2xl font-bold">{tScan("title")}</h1>
+        <PageHelp pageKey="scan" />
+      </div>
       <p className="text-stone-500">{tScan("description")}</p>
 
       {error && <p className="text-red-500 text-sm">{error}</p>}
