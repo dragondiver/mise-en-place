@@ -13,7 +13,6 @@ export async function POST(request: NextRequest) {
   const parsed = inviteSchema.safeParse(body);
   if (!parsed.success) return badRequest("Valid email required");
 
-  // Find user to invite
   const invitee = await prisma.user.findUnique({
     where: { email: parsed.data.email },
   });
@@ -33,21 +32,28 @@ export async function POST(request: NextRequest) {
     return badRequest("User is already in your family");
   }
 
-  const oldFamilyId = invitee.familyId;
-
-  // Move to new family
-  await prisma.user.update({
-    where: { id: invitee.id },
-    data: { familyId: user.familyId },
+  // Check for existing pending invitation
+  const existing = await prisma.invitation.findUnique({
+    where: {
+      familyId_inviteeId_status: {
+        familyId: user.familyId,
+        inviteeId: invitee.id,
+        status: "pending",
+      },
+    },
   });
 
-  // Clean up old family if it's now empty
-  if (oldFamilyId) {
-    const remaining = await prisma.user.count({ where: { familyId: oldFamilyId } });
-    if (remaining === 0) {
-      await prisma.family.delete({ where: { id: oldFamilyId } });
-    }
+  if (existing) {
+    return badRequest("Invitation already sent");
   }
+
+  await prisma.invitation.create({
+    data: {
+      familyId: user.familyId,
+      inviterId: user.id,
+      inviteeId: invitee.id,
+    },
+  });
 
   return NextResponse.json({ ok: true });
 }

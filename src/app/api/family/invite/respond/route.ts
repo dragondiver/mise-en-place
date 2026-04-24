@@ -1,0 +1,65 @@
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { requireAuth, unauthorized, badRequest } from "@/lib/auth-helpers";
+import { z } from "zod";
+
+const respondSchema = z.object({
+  invitationId: z.string().uuid(),
+  action: z.enum(["accept", "decline"]),
+});
+
+export async function POST(request: NextRequest) {
+  const user = await requireAuth();
+  if (!user) return unauthorized();
+
+  const body = await request.json();
+  const parsed = respondSchema.safeParse(body);
+  if (!parsed.success) return badRequest("Invalid request");
+
+  const invitation = await prisma.invitation.findUnique({
+    where: { id: parsed.data.invitationId },
+  });
+
+  if (!invitation || invitation.inviteeId !== user.id || invitation.status !== "pending") {
+    return badRequest("Invitation not found or already handled");
+  }
+
+  if (parsed.data.action === "decline") {
+    await prisma.invitation.update({
+      where: { id: invitation.id },
+      data: { status: "declined" },
+    });
+    return NextResponse.json({ ok: true });
+  }
+
+  // Accept: move user to new family, clean up old family if empty
+  const oldFamilyId = user.familyId;
+
+  await prisma.$transaction(async (tx) => {
+    await tx.user.update({
+      where: { id: user.id },
+      data: { familyId: invitation.familyId },
+    });
+
+    await tx.invitation.update({
+      where: { id: invitation.id },
+      data: { status: "accepted" },
+    });
+
+    // Decline any other pending invitations for this user
+    await tx.invitation.updateMany({
+      where: { inviteeId: user.id, status: "pending" },
+      data: { status: "declined" },
+    });
+  });
+
+  // Clean up old family if empty
+  if (oldFamilyId) {
+    const remaining = await prisma.user.count({ where: { familyId: oldFamilyId } });
+    if (remaining === 0) {
+      await prisma.family.delete({ where: { id: oldFamilyId } });
+    }
+  }
+
+  return NextResponse.json({ ok: true });
+}

@@ -178,14 +178,23 @@ type FamilyData = {
   shoppingStandards: string[] | null;
 };
 
+type PendingInvitation = {
+  id: string;
+  familyName: string;
+  inviterName: string;
+  inviterEmail: string;
+};
+
 export default function SettingsPage() {
   const t = useTranslations("settings");
   const tCommon = useTranslations("common");
-  const { data: session } = useSession();
+  const { data: session, update: updateSession } = useSession();
   const [family, setFamily] = useState<FamilyData | null>(null);
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteStatus, setInviteStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
   const [inviteError, setInviteError] = useState("");
+  const [pendingInvitations, setPendingInvitations] = useState<PendingInvitation[]>([]);
+  const [respondingId, setRespondingId] = useState<string | null>(null);
 
   const fetchFamily = useCallback(async () => {
     try {
@@ -200,9 +209,36 @@ export default function SettingsPage() {
     }
   }, []);
 
+  const fetchInvitations = useCallback(async () => {
+    try {
+      const res = await fetch("/api/family/invite/pending");
+      if (res.ok) {
+        setPendingInvitations(await res.json() as PendingInvitation[]);
+      }
+    } catch { /* non-critical */ }
+  }, []);
+
   useEffect(() => {
     fetchFamily();
-  }, [fetchFamily]);
+    fetchInvitations();
+  }, [fetchFamily, fetchInvitations]);
+
+  const respondToInvitation = useCallback(async (invitationId: string, action: "accept" | "decline") => {
+    setRespondingId(invitationId);
+    const res = await fetch("/api/family/invite/respond", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ invitationId, action }),
+    });
+    setRespondingId(null);
+    if (res.ok) {
+      setPendingInvitations((prev) => prev.filter((i) => i.id !== invitationId));
+      if (action === "accept") {
+        await updateSession();
+        fetchFamily();
+      }
+    }
+  }, [fetchFamily, updateSession]);
 
   const handleEmailChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     setInviteEmail(e.target.value);
@@ -240,6 +276,36 @@ export default function SettingsPage() {
 
       {/* Profile */}
       <ProfileSection session={session} t={t} tCommon={tCommon} />
+
+      {/* Pending Invitations */}
+      {pendingInvitations.length > 0 && (
+        <div className="bg-amber-50 border border-amber-200 rounded-xl p-6 space-y-3">
+          <h2 className="font-semibold">{t("pendingInvitations")}</h2>
+          {pendingInvitations.map((inv) => (
+            <div key={inv.id} className="flex items-center justify-between gap-3">
+              <p className="text-sm">
+                {t("invitedBy", { name: inv.inviterName, family: inv.familyName })}
+              </p>
+              <div className="flex gap-2 flex-shrink-0">
+                <button
+                  onClick={() => respondToInvitation(inv.id, "accept")}
+                  disabled={respondingId === inv.id}
+                  className="bg-green-600 text-white px-3 py-1 rounded-lg text-sm hover:bg-green-700 disabled:opacity-50"
+                >
+                  {t("accept")}
+                </button>
+                <button
+                  onClick={() => respondToInvitation(inv.id, "decline")}
+                  disabled={respondingId === inv.id}
+                  className="bg-stone-200 text-stone-600 px-3 py-1 rounded-lg text-sm hover:bg-stone-300 disabled:opacity-50"
+                >
+                  {t("decline")}
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Language */}
       <div className="bg-white rounded-xl border p-6 space-y-3">

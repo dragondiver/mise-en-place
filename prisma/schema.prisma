@@ -17,6 +17,7 @@ model Family {
   recipes       Recipe[]
   mealPlans     MealPlan[]
   shoppingLists ShoppingList[]
+  invitations   Invitation[]
 }
 
 model User {
@@ -30,13 +31,30 @@ model User {
   familyId String?
   family   Family? @relation(fields: [familyId], references: [id])
 
-  recipes    Recipe[]
-  mealPlans  MealPlan[]
-  favorites  UserFavorite[]
-  accounts   Account[]
-  sessions   Session[]
+  recipes             Recipe[]
+  mealPlans           MealPlan[]
+  favorites           UserFavorite[]
+  accounts            Account[]
+  sessions            Session[]
+  sentInvitations     Invitation[] @relation("InvitationSender")
+  receivedInvitations Invitation[] @relation("InvitationReceiver")
 
   @@index([familyId])
+}
+
+model Invitation {
+  id        String   @id @default(uuid())
+  status    String   @default("pending") // pending, accepted, declined
+  createdAt DateTime @default(now())
+
+  familyId   String
+  family     Family @relation(fields: [familyId], references: [id])
+  inviterId  String
+  inviter    User   @relation("InvitationSender", fields: [inviterId], references: [id])
+  inviteeId  String
+  invitee    User   @relation("InvitationReceiver", fields: [inviteeId], references: [id])
+
+  @@unique([familyId, inviteeId, status])
 }
 
 model Account {
