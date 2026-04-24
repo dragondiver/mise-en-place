@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { RecipeRow } from "@/components/RecipeRow";
@@ -25,6 +25,56 @@ const SOURCE_OPTIONS = [
   { value: "ai_generated", labelKey: "ai_generated" },
   { value: "scanned", labelKey: "scanned" },
 ] as const;
+
+function MobileFab({ t }: { t: ReturnType<typeof useTranslations> }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function handleClick(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    }
+    document.addEventListener("mousedown", handleClick);
+    return () => document.removeEventListener("mousedown", handleClick);
+  }, [open]);
+
+  return (
+    <div ref={ref} className="md:hidden fixed bottom-20 right-4 z-40">
+      {open && (
+        <div className="mb-2 flex flex-col gap-2 items-end">
+          <Link
+            href="/recipes/new"
+            className="flex items-center gap-2 bg-white border shadow-lg rounded-full pl-4 pr-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50"
+          >
+            {t("addRecipe")}
+          </Link>
+          <Link
+            href="/recipes/scan"
+            className="flex items-center gap-2 bg-white border shadow-lg rounded-full pl-4 pr-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50"
+          >
+            {t("scanRecipe")}
+          </Link>
+          <Link
+            href="/suggestions"
+            className="flex items-center gap-2 bg-white border shadow-lg rounded-full pl-4 pr-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50"
+          >
+            {t("aiSuggestion")}
+          </Link>
+        </div>
+      )}
+      <button
+        onClick={() => setOpen(!open)}
+        className={`w-12 h-12 rounded-full flex items-center justify-center shadow-lg transition-all text-xl text-white ${
+          open ? "bg-stone-600 rotate-45" : "bg-stone-900 hover:bg-stone-800"
+        }`}
+        aria-label={t("addRecipe")}
+      >
+        +
+      </button>
+    </div>
+  );
+}
 
 export default function DashboardPage() {
   const t = useTranslations("dashboard");
@@ -183,14 +233,8 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* Mobile FAB — "+ Rezept" */}
-      <Link
-        href="/recipes/new"
-        className="md:hidden fixed bottom-20 right-4 z-40 w-12 h-12 bg-stone-900 text-white rounded-full flex items-center justify-center shadow-lg hover:bg-stone-800 transition-colors text-xl"
-        aria-label={t("addRecipe")}
-      >
-        +
-      </Link>
+      {/* Mobile FAB with menu */}
+      <MobileFab t={t} />
     </div>
   );
 }
