@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useTranslations } from "next-intl";
 
 type Props = {
@@ -10,9 +10,19 @@ type Props = {
 export function PageHelp({ pageKey }: Props) {
   const t = useTranslations("help");
   const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function handleClick(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    }
+    document.addEventListener("mousedown", handleClick);
+    return () => document.removeEventListener("mousedown", handleClick);
+  }, [open]);
 
   return (
-    <div>
+    <div ref={ref} className="relative flex-shrink-0">
       <button
         type="button"
         onClick={() => setOpen(!open)}
@@ -26,7 +36,7 @@ export function PageHelp({ pageKey }: Props) {
         ?
       </button>
       {open && (
-        <div className="mt-3 bg-indigo-50 border border-indigo-200 rounded-xl p-4 text-sm text-stone-700 whitespace-pre-line leading-relaxed">
+        <div className="absolute left-0 top-full mt-2 z-50 w-72 sm:w-80 bg-indigo-50 border border-indigo-200 rounded-xl p-4 text-sm text-stone-700 whitespace-pre-line leading-relaxed shadow-lg">
           {t(pageKey)}
         </div>
       )}
