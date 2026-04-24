@@ -29,15 +29,25 @@ export async function POST(request: NextRequest) {
     return badRequest("You cannot invite yourself");
   }
 
-  if (invitee.familyId !== null) {
-    return badRequest("User is already a member of a family");
+  if (invitee.familyId === user.familyId) {
+    return badRequest("User is already in your family");
   }
 
-  // Add to family
+  const oldFamilyId = invitee.familyId;
+
+  // Move to new family
   await prisma.user.update({
     where: { id: invitee.id },
     data: { familyId: user.familyId },
   });
+
+  // Clean up old family if it's now empty
+  if (oldFamilyId) {
+    const remaining = await prisma.user.count({ where: { familyId: oldFamilyId } });
+    if (remaining === 0) {
+      await prisma.family.delete({ where: { id: oldFamilyId } });
+    }
+  }
 
   return NextResponse.json({ ok: true });
 }
