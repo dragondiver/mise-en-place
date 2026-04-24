@@ -142,7 +142,7 @@ export function RecipeForm({
         />
       </div>
 
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-3 gap-2 sm:gap-4">
         <div>
           <label className="block text-sm font-medium mb-1">{t("servings")}</label>
           <input
@@ -150,7 +150,7 @@ export function RecipeForm({
             value={data.servings}
             onChange={(e) => update("servings", Number(e.target.value))}
             min={1}
-            className="w-full border rounded-lg px-4 py-2"
+            className="w-full border rounded-lg px-2 sm:px-4 py-2"
           />
         </div>
         <div>
@@ -162,7 +162,7 @@ export function RecipeForm({
             value={data.prepTime || ""}
             onChange={(e) => update("prepTime", Number(e.target.value))}
             min={0}
-            className="w-full border rounded-lg px-4 py-2"
+            className="w-full border rounded-lg px-2 sm:px-4 py-2"
           />
         </div>
         <div>
@@ -174,7 +174,7 @@ export function RecipeForm({
             value={data.cookTime || ""}
             onChange={(e) => update("cookTime", Number(e.target.value))}
             min={0}
-            className="w-full border rounded-lg px-4 py-2"
+            className="w-full border rounded-lg px-2 sm:px-4 py-2"
           />
         </div>
       </div>

@@ -170,7 +170,7 @@ export function WeekCalendar() {
                 <p className="text-xs font-medium text-stone-900 mb-1">
                   {dayLabel} <span className="text-stone-400">{day.getDate()}.{day.getMonth() + 1}</span>
                 </p>
-                <div className="grid grid-cols-4 gap-1.5">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                   {MEAL_TYPES.map((mt) => {
                     const meal = meals.find(
                       (m) => formatDate(new Date(m.date)) === dateStr && m.mealType === mt
