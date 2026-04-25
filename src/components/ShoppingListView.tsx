@@ -296,9 +296,9 @@ export function ShoppingListView() {
   return (
     <div className="space-y-6">
       <form onSubmit={generate} className="space-y-3">
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-[1fr_auto_1fr] gap-2 items-end">
           <div>
-            <label className="block text-sm text-stone-500 mb-1" htmlFor="startDate">
+            <label className="block text-xs text-stone-500 mb-1" htmlFor="startDate">
               {t("from")}
             </label>
             <input
@@ -310,8 +310,9 @@ export function ShoppingListView() {
               required
             />
           </div>
+          <span className="text-stone-400 pb-2.5 text-sm select-none">–</span>
           <div>
-            <label className="block text-sm text-stone-500 mb-1" htmlFor="endDate">
+            <label className="block text-xs text-stone-500 mb-1" htmlFor="endDate">
               {t("to")}
             </label>
             <input
