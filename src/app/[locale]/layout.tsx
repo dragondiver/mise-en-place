@@ -35,7 +35,7 @@ export default async function LocaleLayout({
           <NextIntlClientProvider messages={messages}>
             <NavWrapper />
             {/* pb-20 on mobile leaves room above the fixed bottom nav */}
-            <main className="max-w-7xl mx-auto px-4 py-6 pb-24 md:pb-8">
+            <main className="max-w-7xl mx-auto px-4 py-6 pb-24 md:pb-8 overflow-x-hidden">
               {children}
             </main>
           </NextIntlClientProvider>
