@@ -296,7 +296,7 @@ export default function SettingsPage() {
                 <button
                   onClick={() => respondToInvitation(inv.id, "accept")}
                   disabled={respondingId === inv.id}
-                  className="bg-green-600 text-white px-3 py-1 rounded-lg text-sm hover:bg-green-700 disabled:opacity-50"
+                  className="bg-stone-900 text-white px-3 py-1 rounded-lg text-sm font-medium hover:bg-stone-800 disabled:opacity-50 transition-colors"
                 >
                   {t("accept")}
                 </button>
@@ -357,7 +357,7 @@ export default function SettingsPage() {
             <button
               type="submit"
               disabled={inviteStatus === "loading"}
-              className="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-indigo-700 disabled:opacity-50"
+              className="bg-stone-900 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-stone-800 disabled:opacity-50 transition-colors"
             >
               {inviteStatus === "loading" ? tCommon("loading") : t("invite")}
             </button>

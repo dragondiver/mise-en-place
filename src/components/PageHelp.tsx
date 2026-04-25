@@ -36,7 +36,7 @@ export function PageHelp({ pageKey }: Props) {
         ?
       </button>
       {open && (
-        <div className="absolute left-0 top-full mt-2 z-50 w-72 sm:w-80 bg-indigo-50 border border-indigo-200 rounded-xl p-4 text-sm text-stone-700 whitespace-pre-line leading-relaxed shadow-lg">
+        <div className="absolute left-0 top-full mt-2 z-50 w-72 sm:w-80 bg-indigo-50 border border-indigo-200 rounded-xl p-4 text-sm text-indigo-900 whitespace-pre-line leading-relaxed shadow-lg">
           {t(pageKey)}
         </div>
       )}

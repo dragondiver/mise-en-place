@@ -166,7 +166,7 @@ export default function SuggestionsPage() {
               <button
                 onClick={saveGenerated}
                 disabled={saving}
-                className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 disabled:opacity-50 flex items-center gap-2"
+                className="bg-stone-900 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-stone-800 disabled:opacity-50 transition-colors flex items-center gap-2"
               >
                 {saving && (
                   <svg className="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none">
@@ -178,7 +178,7 @@ export default function SuggestionsPage() {
               </button>
               <button
                 onClick={() => setGenerated(null)}
-                className="px-4 py-2 border rounded-lg hover:bg-stone-50"
+                className="px-4 py-2 border border-stone-200 text-stone-600 rounded-lg text-sm hover:bg-stone-50 transition-colors"
               >
                 {t("discard")}
               </button>
