@@ -31,22 +31,20 @@ export default async function LocaleLayout({
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
       </head>
       <body className="bg-stone-50 min-h-screen">
-        <div className="w-full overflow-x-hidden">
-          <SessionProvider>
-            <NextIntlClientProvider messages={messages}>
-              <NavWrapper />
-              <main
-                className="max-w-7xl mx-auto py-6 pb-24 md:pb-8"
-                style={{
-                  paddingLeft: "max(1rem, env(safe-area-inset-left))",
-                  paddingRight: "max(1rem, env(safe-area-inset-right))",
-                }}
-              >
-                {children}
-              </main>
-            </NextIntlClientProvider>
-          </SessionProvider>
-        </div>
+        <SessionProvider>
+          <NextIntlClientProvider messages={messages}>
+            <NavWrapper />
+            <main
+              className="max-w-7xl mx-auto py-6 pb-24 md:pb-8"
+              style={{
+                paddingLeft: "max(1rem, env(safe-area-inset-left))",
+                paddingRight: "max(1rem, env(safe-area-inset-right))",
+              }}
+            >
+              {children}
+            </main>
+          </NextIntlClientProvider>
+        </SessionProvider>
       </body>
     </html>
   );
