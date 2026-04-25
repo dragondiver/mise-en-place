@@ -88,17 +88,17 @@ function AddItemForm({ listId, standards, onAdded }: AddItemFormProps) {
           onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}
           placeholder="Zutat"
           aria-label="Zutat"
-          className="w-full border rounded px-2 py-1 text-sm"
+          className="w-full border rounded-lg px-3 py-2 text-sm"
           required
         />
         {showSuggestions && filtered.length > 0 && (
-          <ul className="absolute z-10 left-0 right-0 top-full bg-white border rounded shadow-lg max-h-40 overflow-y-auto">
+          <ul className="absolute z-10 left-0 right-0 top-full mt-1 bg-white border rounded-lg shadow-lg max-h-40 overflow-y-auto">
             {filtered.map((s) => (
               <li key={s}>
                 <button
                   type="button"
                   onMouseDown={() => selectStandard(s)}
-                  className="w-full text-left px-2 py-1 text-sm hover:bg-stone-50"
+                  className="w-full text-left px-3 py-2 text-sm hover:bg-stone-50"
                 >
                   {s}
                 </button>
@@ -107,7 +107,7 @@ function AddItemForm({ listId, standards, onAdded }: AddItemFormProps) {
           </ul>
         )}
       </div>
-      <div className="flex gap-2">
+      <div className="grid grid-cols-2 gap-2">
         <input
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
@@ -116,14 +116,14 @@ function AddItemForm({ listId, standards, onAdded }: AddItemFormProps) {
           type="number"
           min="0.01"
           step="any"
-          className="w-16 border rounded px-2 py-1 text-sm"
+          className="w-full border rounded-lg px-3 py-2 text-sm"
           required
         />
         <select
           value={unit}
           onChange={(e) => setUnit(e.target.value as UnitKey)}
           aria-label="Einheit"
-          className="w-20 border rounded px-2 py-1 text-sm"
+          className="w-full border rounded-lg px-3 py-2 text-sm"
         >
           {UNITS.map((u) => (
             <option key={u} value={u}>
@@ -131,15 +131,15 @@ function AddItemForm({ listId, standards, onAdded }: AddItemFormProps) {
             </option>
           ))}
         </select>
-        <button
-          type="submit"
-          disabled={adding}
-          aria-label={tCommon("add")}
-          className="bg-stone-900 text-white px-3 py-1 rounded hover:bg-stone-800 disabled:opacity-50 text-sm font-medium"
-        >
-          +
-        </button>
       </div>
+      <button
+        type="submit"
+        disabled={adding}
+        aria-label={tCommon("add")}
+        className="w-full bg-stone-900 text-white py-2 rounded-lg text-sm font-medium hover:bg-stone-800 disabled:opacity-50 transition-colors"
+      >
+        {adding ? tCommon("loading") : `+ ${tCommon("add")}`}
+      </button>
       {error && <p className="text-red-500 text-xs">{error}</p>}
     </form>
   );
@@ -415,14 +415,14 @@ export function ShoppingListView() {
                 <h4 className="text-xs font-semibold text-stone-400 uppercase mb-1">{category}</h4>
                 {[...catItems].sort((a, b) => Number(a.checked) - Number(b.checked)).map((item) => (
                   <div key={item.id} className="flex items-center gap-2 py-1">
-                    <label className="flex items-center gap-2 flex-1 cursor-pointer">
+                    <label className="flex items-center gap-2 flex-1 min-w-0 cursor-pointer">
                       <input
                         type="checkbox"
                         checked={item.checked}
                         onChange={() => toggleCheck(list.id, item.id, item.checked)}
-                        className="rounded"
+                        className="rounded flex-shrink-0"
                       />
-                      <span className={item.checked ? "line-through text-stone-400" : ""}>
+                      <span className={`min-w-0 break-words ${item.checked ? "line-through text-stone-400" : ""}`}>
                         {Number(item.amount) % 1 === 0
                           ? Number(item.amount)
                           : Number(item.amount).toFixed(1)}{" "}
