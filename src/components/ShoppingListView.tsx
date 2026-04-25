@@ -79,7 +79,7 @@ function AddItemForm({ listId, standards, onAdded }: AddItemFormProps) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="pt-3 border-t space-y-2">
+    <form onSubmit={handleSubmit} className="pt-3 space-y-2">
       <div className="relative">
         <input
           value={name}
@@ -365,41 +365,65 @@ export function ShoppingListView() {
         const total = list.items.length;
         const isRefreshing = refreshingId === list.id;
 
+        const done = total - remaining;
+        const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+
         return (
-          <div key={list.id} className="bg-white rounded-xl border p-4 overflow-hidden">
-            <div className="flex flex-wrap justify-between items-start gap-x-2 gap-y-1 mb-3">
-              <div className="min-w-0 flex-1">
-                <h3 className="font-semibold truncate">{list.name}</h3>
-                <p className="text-xs text-stone-400">
-                  {formatDateRange(list.startDate, list.endDate)}
-                </p>
+          <div key={list.id} className="bg-white rounded-xl border overflow-hidden">
+            {/* Card header */}
+            <div className="px-4 pt-4 pb-3">
+              <div className="flex items-start justify-between gap-2 mb-2">
+                <div className="min-w-0 flex-1">
+                  <h3 className="font-semibold text-stone-900 truncate">{list.name}</h3>
+                  <p className="text-xs text-stone-400 mt-0.5">
+                    {formatDateRange(list.startDate, list.endDate)}
+                  </p>
+                </div>
+                <div className="flex items-center gap-1 flex-shrink-0 -mr-1">
+                  <button
+                    onClick={() => refreshList(list.id)}
+                    disabled={isRefreshing}
+                    aria-label={t("refresh")}
+                    title={t("refresh")}
+                    className="w-9 h-9 flex items-center justify-center rounded-lg text-stone-400 hover:text-stone-700 hover:bg-stone-50 disabled:opacity-40 transition-colors"
+                  >
+                    <svg className={`w-4 h-4 ${isRefreshing ? "animate-spin" : ""}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                      <path d="M23 4v6h-6" /><path d="M1 20v-6h6" /><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
+                    </svg>
+                  </button>
+                  <button
+                    onClick={() => deleteList(list.id)}
+                    aria-label={tCommon("delete")}
+                    className="w-9 h-9 flex items-center justify-center rounded-lg text-stone-400 hover:text-red-500 hover:bg-red-50 transition-colors text-sm"
+                  >
+                    ✕
+                  </button>
+                </div>
               </div>
-              <div className="flex items-center gap-1.5 flex-shrink-0">
-                <span className="text-xs text-stone-400 whitespace-nowrap">
-                  {remaining}/{total} {t("remaining")}
-                </span>
-                <button
-                  onClick={() => refreshList(list.id)}
-                  disabled={isRefreshing}
-                  aria-label={t("refresh")}
-                  className="p-1 text-stone-300 hover:text-indigo-500 disabled:opacity-50"
-                  title={t("refresh")}
-                >
-                  <svg className={`w-4 h-4 ${isRefreshing ? "animate-spin" : ""}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                    <path d="M23 4v6h-6" /><path d="M1 20v-6h6" /><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
-                  </svg>
-                </button>
-                <button
-                  onClick={() => deleteList(list.id)}
-                  aria-label={tCommon("delete")}
-                  className="text-stone-300 hover:text-red-500 text-sm"
-                >
-                  ✕
-                </button>
-              </div>
+
+              {/* Progress bar */}
+              {total > 0 && (
+                <div className="flex items-center gap-2">
+                  <div className="flex-1 h-1.5 bg-stone-100 rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-amber-400 rounded-full transition-all duration-300"
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                  <span className="text-xs text-stone-400 tabular-nums whitespace-nowrap">
+                    {done}/{total}
+                  </span>
+                </div>
+              )}
             </div>
-            <AddItemForm listId={list.id} standards={standards} onAdded={fetchLists} />
-            <div className="mt-3">
+
+            {/* Add item form */}
+            <div className="px-4 pb-3 border-t border-stone-100">
+              <AddItemForm listId={list.id} standards={standards} onAdded={fetchLists} />
+            </div>
+
+            {/* Items grouped by category */}
+            <div className="border-t border-stone-100">
             {Object.entries(grouped)
               .sort(([a], [b]) => {
                 if (!categorySortOrder) return a.localeCompare(b);
@@ -411,36 +435,40 @@ export function ShoppingListView() {
                 return idxA - idxB;
               })
               .map(([category, catItems]) => (
-              <div key={category} className="mb-3">
-                <h4 className="text-xs font-semibold text-stone-400 uppercase mb-1">{category}</h4>
-                {[...catItems].sort((a, b) => Number(a.checked) - Number(b.checked)).map((item) => (
-                  <div key={item.id} className="flex items-center gap-2 py-1">
-                    <label className="flex items-center gap-2 flex-1 min-w-0 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={item.checked}
-                        onChange={() => toggleCheck(list.id, item.id, item.checked)}
-                        className="rounded flex-shrink-0"
-                      />
-                      <span className={`min-w-0 break-words ${item.checked ? "line-through text-stone-400" : ""}`}>
-                        {Number(item.amount) % 1 === 0
-                          ? Number(item.amount)
-                          : Number(item.amount).toFixed(1)}{" "}
-                        {isUnitKey(item.unit) ? tUnits(item.unit) : item.unit}{" "}
-                        {item.ingredient.name}
-                      </span>
-                    </label>
-                    <button
-                      onClick={() => deleteItem(list.id, item.id)}
-                      aria-label={`${item.ingredient.name} entfernen`}
-                      className="text-stone-300 hover:text-red-500 text-sm flex-shrink-0"
-                    >
-                      ✕
-                    </button>
-                  </div>
-                ))}
-              </div>
-            ))}
+                <div key={category}>
+                  <p className="px-4 pt-3 pb-1 text-[11px] font-semibold text-stone-400 uppercase tracking-wider">
+                    {category}
+                  </p>
+                  {[...catItems].sort((a, b) => Number(a.checked) - Number(b.checked)).map((item) => (
+                    <div key={item.id} className="flex items-center gap-3 px-4 py-2.5 min-h-[44px]">
+                      <label className="flex items-center gap-3 flex-1 min-w-0 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={item.checked}
+                          onChange={() => toggleCheck(list.id, item.id, item.checked)}
+                          className="w-[18px] h-[18px] rounded accent-amber-500 flex-shrink-0 cursor-pointer"
+                        />
+                        <span className={`min-w-0 break-words text-sm leading-snug ${item.checked ? "line-through text-stone-400" : "text-stone-800"}`}>
+                          <span className="font-medium">
+                            {Number(item.amount) % 1 === 0
+                              ? Number(item.amount)
+                              : Number(item.amount).toFixed(1)}{" "}
+                            {isUnitKey(item.unit) ? tUnits(item.unit) : item.unit}
+                          </span>
+                          {" "}{item.ingredient.name}
+                        </span>
+                      </label>
+                      <button
+                        onClick={() => deleteItem(list.id, item.id)}
+                        aria-label={`${item.ingredient.name} entfernen`}
+                        className="w-8 h-8 flex items-center justify-center rounded-lg text-stone-300 hover:text-red-500 hover:bg-red-50 flex-shrink-0 transition-colors"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              ))}
             </div>
           </div>
         );
