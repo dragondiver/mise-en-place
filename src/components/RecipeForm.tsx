@@ -144,37 +144,35 @@ export function RecipeForm({
 
       <div className="grid grid-cols-3 gap-2 sm:gap-4">
         <div>
-          <label className="block text-sm font-medium mb-1">{t("servings")}</label>
+          <label className="block text-xs font-medium mb-1 truncate">{t("servings")}</label>
           <input
             type="number"
             value={data.servings}
             onChange={(e) => update("servings", Number(e.target.value))}
             min={1}
-            className="w-full border rounded-lg px-2 sm:px-4 py-2"
+            className="w-full border rounded-lg px-2 py-2 text-sm"
           />
         </div>
         <div>
-          <label className="block text-sm font-medium mb-1">
-            {t("prepTime")} ({t("minutes")})
-          </label>
+          <label className="block text-xs font-medium mb-1 truncate">{t("prepTime")}</label>
           <input
             type="number"
             value={data.prepTime || ""}
             onChange={(e) => update("prepTime", Number(e.target.value))}
             min={0}
-            className="w-full border rounded-lg px-2 sm:px-4 py-2"
+            placeholder={t("minutes")}
+            className="w-full border rounded-lg px-2 py-2 text-sm"
           />
         </div>
         <div>
-          <label className="block text-sm font-medium mb-1">
-            {t("cookTime")} ({t("minutes")})
-          </label>
+          <label className="block text-xs font-medium mb-1 truncate">{t("cookTime")}</label>
           <input
             type="number"
             value={data.cookTime || ""}
             onChange={(e) => update("cookTime", Number(e.target.value))}
             min={0}
-            className="w-full border rounded-lg px-2 sm:px-4 py-2"
+            placeholder={t("minutes")}
+            className="w-full border rounded-lg px-2 py-2 text-sm"
           />
         </div>
       </div>
