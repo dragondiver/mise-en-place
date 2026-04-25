@@ -35,7 +35,13 @@ export default async function LocaleLayout({
           <SessionProvider>
             <NextIntlClientProvider messages={messages}>
               <NavWrapper />
-              <main className="max-w-7xl mx-auto px-4 py-6 pb-24 md:pb-8">
+              <main
+                className="max-w-7xl mx-auto py-6 pb-24 md:pb-8"
+                style={{
+                  paddingLeft: "max(1rem, env(safe-area-inset-left))",
+                  paddingRight: "max(1rem, env(safe-area-inset-right))",
+                }}
+              >
                 {children}
               </main>
             </NextIntlClientProvider>

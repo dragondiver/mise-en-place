@@ -125,7 +125,7 @@ export function WeekCalendar() {
   }, [fetchMeals]);
 
   return (
-    <div>
+    <div className="overflow-hidden">
       <div className="flex items-center gap-2 mb-4">
         <button
           onClick={() => navigate(-1)}
@@ -178,7 +178,7 @@ export function WeekCalendar() {
             const dateStr = formatDate(day);
             const dayLabel = day.toLocaleDateString(locale, { weekday: "short" });
             return (
-              <div key={dateStr}>
+              <div key={dateStr} className="min-w-0">
                 <p className="text-xs font-medium text-stone-900 mb-1">
                   {dayLabel} <span className="text-stone-400">{day.getDate()}.{day.getMonth() + 1}</span>
                 </p>
