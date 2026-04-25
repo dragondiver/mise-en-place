@@ -14,6 +14,10 @@
     "scanRecipe": "Scan Recipe",
     "aiSuggestion": "AI Suggestion",
     "noRecipes": "No recipes yet",
+    "noRecipesHint": "Add your first recipe or let the AI suggest one.",
+    "noResultsTitle": "No recipes found",
+    "noResultsHint": "Try different search terms or remove active filters.",
+    "clearFilters": "Clear filters",
     "favorites": "Favorites",
     "recipeCount": "Recipes"
   },
@@ -76,7 +80,8 @@
     "addItem": "Add Item",
     "checked": "Done",
     "remaining": "Remaining",
-    "noLists": "No shopping lists yet",
+    "noLists": "No shopping list yet",
+    "noListsHint": "Generate a list from your weekly plan or add items manually.",
     "refresh": "Refresh"
   },
   "suggestions": {
@@ -89,7 +94,8 @@
     "save": "Save Recipe",
     "discard": "Discard",
     "rateLimitError": "Too many requests. Please wait a minute.",
-    "generateError": "Failed to generate. Please try again."
+    "generateError": "Failed to generate. Please try again.",
+    "noSuggestionsHint": "No AI suggestions saved yet. Generate a recipe above."
   },
   "scan": {
     "title": "Scan Recipe",

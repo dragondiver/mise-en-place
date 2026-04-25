@@ -348,7 +348,10 @@ export function ShoppingListView() {
       {initialLoading ? (
         <Spinner label={tCommon("loading")} />
       ) : lists.length === 0 && !error ? (
-        <p className="text-stone-500 text-center py-8">{t("noLists")}</p>
+        <div className="py-14 text-center space-y-2">
+          <p className="text-sm font-medium text-stone-600">{t("noLists")}</p>
+          <p className="text-sm text-stone-400">{t("noListsHint")}</p>
+        </div>
       ) : null}
 
       {lists.map((list) => {

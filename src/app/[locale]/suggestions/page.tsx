@@ -202,7 +202,9 @@ export default function SuggestionsPage() {
             ))}
           </div>
         </div>
-      ) : null}
+      ) : (
+        <p className="text-sm text-stone-400 text-center py-8">{t("noSuggestionsHint")}</p>
+      )}
     </div>
   );
 }

@@ -13,7 +13,11 @@
     "addRecipe": "Neues Rezept",
     "scanRecipe": "Rezept scannen",
     "aiSuggestion": "KI-Vorschlag",
-    "noRecipes": "Noch keine Rezepte vorhanden",
+    "noRecipes": "Noch keine Rezepte",
+    "noRecipesHint": "Füge dein erstes Rezept hinzu oder lass die KI eines vorschlagen.",
+    "noResultsTitle": "Keine Rezepte gefunden",
+    "noResultsHint": "Andere Suchbegriffe oder aktive Filter entfernen.",
+    "clearFilters": "Filter zurücksetzen",
     "favorites": "Favoriten",
     "recipeCount": "Rezepte"
   },
@@ -76,7 +80,8 @@
     "addItem": "Artikel hinzufügen",
     "checked": "Erledigt",
     "remaining": "Noch zu kaufen",
-    "noLists": "Noch keine Einkaufslisten vorhanden",
+    "noLists": "Noch keine Einkaufsliste",
+    "noListsHint": "Generiere eine Liste aus deinem Wochenplan oder füge Artikel manuell hinzu.",
     "refresh": "Aktualisieren"
   },
   "suggestions": {
@@ -89,7 +94,8 @@
     "save": "Rezept speichern",
     "discard": "Verwerfen",
     "rateLimitError": "Zu viele Anfragen. Bitte warte eine Minute.",
-    "generateError": "Fehler beim Generieren. Bitte versuche es erneut."
+    "generateError": "Fehler beim Generieren. Bitte versuche es erneut.",
+    "noSuggestionsHint": "Noch keine KI-Vorschläge gespeichert. Generiere ein Rezept oben."
   },
   "scan": {
     "title": "Rezept scannen",

@@ -119,6 +119,15 @@ export default function DashboardPage() {
     fetchRecipes();
   }, [fetchRecipes]);
 
+  const clearFilters = useCallback(() => {
+    setSearch("");
+    setSelectedTag(null);
+    setFavoritesOnly(false);
+    setSourceFilter(null);
+  }, []);
+
+  const hasActiveFilters = Boolean(search || selectedTag || favoritesOnly || sourceFilter);
+
   // Cycle through source filter options on each click
   const cycleSourceFilter = useCallback(() => {
     const currentIndex = SOURCE_OPTIONS.findIndex((o) => o.value === sourceFilter);
@@ -220,7 +229,37 @@ export default function DashboardPage() {
       {loadingRecipes ? (
         <Spinner label={t("search")} />
       ) : recipes.length === 0 ? (
-        <p className="text-stone-400 text-center py-12">{t("noRecipes")}</p>
+        hasActiveFilters ? (
+          <div className="py-14 text-center space-y-2">
+            <p className="text-sm font-medium text-stone-600">{t("noResultsTitle")}</p>
+            <p className="text-sm text-stone-400">{t("noResultsHint")}</p>
+            <button
+              onClick={clearFilters}
+              className="mt-1 text-sm text-amber-700 hover:text-amber-800 font-medium transition-colors"
+            >
+              {t("clearFilters")}
+            </button>
+          </div>
+        ) : (
+          <div className="py-14 text-center space-y-2">
+            <p className="text-sm font-medium text-stone-600">{t("noRecipes")}</p>
+            <p className="text-sm text-stone-400">{t("noRecipesHint")}</p>
+            <div className="flex justify-center gap-3 pt-1">
+              <Link
+                href="/recipes/new"
+                className="text-sm font-medium bg-stone-900 text-white px-4 py-2 rounded-lg hover:bg-stone-800 transition-colors"
+              >
+                {t("addRecipe")}
+              </Link>
+              <Link
+                href="/suggestions"
+                className="text-sm text-stone-500 hover:text-stone-700 px-4 py-2 transition-colors"
+              >
+                {t("aiSuggestion")} →
+              </Link>
+            </div>
+          </div>
+        )
       ) : (
         <div className="flex flex-col gap-1.5">
           {recipes.map((recipe) => (
