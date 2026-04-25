@@ -126,15 +126,27 @@ export function WeekCalendar() {
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-4">
-        <button onClick={() => navigate(-1)} className="px-3 py-1 border rounded hover:bg-stone-50 text-sm">
-          {t("prevWeek")}
+      <div className="flex items-center gap-2 mb-4">
+        <button
+          onClick={() => navigate(-1)}
+          aria-label={t("prevWeek")}
+          className="p-2 border rounded-lg hover:bg-stone-50 text-stone-500 flex-shrink-0"
+        >
+          <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M15 18l-6-6 6-6" />
+          </svg>
         </button>
-        <h2 className="font-semibold">
+        <h2 className="font-semibold text-sm text-center flex-1 min-w-0">
           {weekDays[0].toLocaleDateString(locale)} – {weekDays[6].toLocaleDateString(locale)}
         </h2>
-        <button onClick={() => navigate(1)} className="px-3 py-1 border rounded hover:bg-stone-50 text-sm">
-          {t("nextWeek")}
+        <button
+          onClick={() => navigate(1)}
+          aria-label={t("nextWeek")}
+          className="p-2 border rounded-lg hover:bg-stone-50 text-stone-500 flex-shrink-0"
+        >
+          <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M9 18l6-6-6-6" />
+          </svg>
         </button>
       </div>
 

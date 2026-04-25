@@ -31,7 +31,7 @@ export default async function LocaleLayout({
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
       </head>
       <body className="bg-stone-50 min-h-screen">
-        <div className="w-full overflow-x-clip">
+        <div className="w-full overflow-x-hidden">
           <SessionProvider>
             <NextIntlClientProvider messages={messages}>
               <NavWrapper />
