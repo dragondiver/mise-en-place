@@ -24,24 +24,24 @@ export function MealSlot({
   const t = useTranslations("calendar");
 
   return (
-    <div className="border rounded-lg p-1.5 min-h-[52px] overflow-hidden">
-      <p className="text-[10px] text-stone-400 mb-0.5 truncate">{t(mealType)}</p>
+    <div className="border rounded-lg p-2 min-h-[64px] overflow-hidden">
+      <p className="text-xs text-stone-400 mb-1 truncate">{t(mealType)}</p>
       {meal ? (
-        <div className="flex items-center gap-1 justify-between">
-          <Link href={`/recipes/${meal.recipe.id}`} className="flex items-center gap-1 min-w-0 hover:text-indigo-600 transition-colors">
+        <div className="flex items-start gap-1 justify-between">
+          <Link href={`/recipes/${meal.recipe.id}`} className="flex items-center gap-1.5 min-w-0 hover:text-indigo-600 transition-colors">
             {meal.recipe.imageUrl ? (
-              <div className="relative w-5 h-5 flex-shrink-0">
+              <div className="relative w-6 h-6 flex-shrink-0">
                 <Image src={meal.recipe.imageUrl} alt="" fill className="rounded object-cover" />
               </div>
             ) : (
-              <span className="text-xs flex-shrink-0">🍽️</span>
+              <div className="w-6 h-6 rounded bg-stone-100 flex-shrink-0" />
             )}
-            <span className="text-[10px] font-medium truncate">{meal.recipe.title}</span>
+            <span className="text-xs font-medium truncate leading-tight">{meal.recipe.title}</span>
           </Link>
           <button
             onClick={() => onRemove(meal.id)}
             aria-label="Remove meal"
-            className="text-stone-300 hover:text-red-500 text-xs flex-shrink-0"
+            className="text-stone-300 hover:text-red-500 text-xs flex-shrink-0 ml-0.5 mt-0.5"
           >
             ✕
           </button>
@@ -50,7 +50,7 @@ export function MealSlot({
         <button
           onClick={onAdd}
           aria-label={`Add ${mealType}`}
-          className="text-xs text-stone-400 hover:text-indigo-600 w-full text-center"
+          className="text-sm text-stone-300 hover:text-amber-500 w-full text-center transition-colors"
         >
           +
         </button>

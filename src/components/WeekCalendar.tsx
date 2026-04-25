@@ -56,6 +56,8 @@ export function WeekCalendar() {
       .catch(() => setAddRecipeTitle(null));
   }, [addRecipeId]);
 
+  const today = useMemo(() => formatDate(new Date()), []);
+
   const weekDays = useMemo(
     () =>
       Array.from({ length: 7 }, (_, i) => {
@@ -173,16 +175,21 @@ export function WeekCalendar() {
       ) : (
       <>
         {/* Mobile: days vertical, meals horizontal */}
-        <div className="md:hidden space-y-2">
+        <div className="md:hidden space-y-3">
           {weekDays.map((day) => {
             const dateStr = formatDate(day);
+            const isToday = dateStr === today;
             const dayLabel = day.toLocaleDateString(locale, { weekday: "short" });
             return (
               <div key={dateStr} className="min-w-0">
-                <p className="text-xs font-medium text-stone-900 mb-1">
-                  {dayLabel} <span className="text-stone-400">{day.getDate()}.{day.getMonth() + 1}</span>
+                <p className={`text-xs font-semibold mb-1.5 flex items-center gap-1.5 ${isToday ? "text-amber-700" : "text-stone-900"}`}>
+                  {isToday && <span className="w-1.5 h-1.5 rounded-full bg-amber-500 flex-shrink-0" />}
+                  {dayLabel}
+                  <span className={`font-normal ${isToday ? "text-amber-500" : "text-stone-400"}`}>
+                    {day.getDate()}.{day.getMonth() + 1}
+                  </span>
                 </p>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {MEAL_TYPES.map((mt) => {
                     const meal = meals.find(
                       (m) => formatDate(new Date(m.date)) === dateStr && m.mealType === mt
@@ -205,17 +212,21 @@ export function WeekCalendar() {
 
         {/* Desktop: 7-column grid */}
         <div className="hidden md:block overflow-x-auto -mx-4 px-4 pb-2">
-          <div className="grid grid-cols-7 gap-1.5">
+          <div className="grid grid-cols-7 gap-2">
           {weekDays.map((day) => {
             const dateStr = formatDate(day);
+            const isToday = dateStr === today;
             const dayLabel = day.toLocaleDateString(locale, { weekday: "short" });
             return (
-              <div key={dateStr} className="space-y-1 min-w-0">
-                <p className="text-center text-xs font-medium">
-                  {dayLabel}
-                  <br />
-                  <span className="text-stone-400 text-[10px]">{day.getDate()}.{day.getMonth() + 1}</span>
-                </p>
+              <div key={dateStr} className="space-y-1.5 min-w-0">
+                <div className={`text-center pb-1.5 border-b ${isToday ? "border-amber-300" : "border-stone-100"}`}>
+                  <p className={`text-xs font-semibold ${isToday ? "text-amber-700" : "text-stone-700"}`}>
+                    {dayLabel}
+                  </p>
+                  <p className={`text-xs ${isToday ? "text-amber-500 font-medium" : "text-stone-400"}`}>
+                    {day.getDate()}.{day.getMonth() + 1}
+                  </p>
+                </div>
                 {MEAL_TYPES.map((mt) => {
                   const meal = meals.find(
                     (m) => formatDate(new Date(m.date)) === dateStr && m.mealType === mt
