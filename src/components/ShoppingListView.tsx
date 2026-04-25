@@ -116,14 +116,14 @@ function AddItemForm({ listId, standards, onAdded }: AddItemFormProps) {
           type="number"
           min="0.01"
           step="any"
-          className="w-20 border rounded px-2 py-1 text-sm"
+          className="w-16 border rounded px-2 py-1 text-sm"
           required
         />
         <select
           value={unit}
           onChange={(e) => setUnit(e.target.value as UnitKey)}
           aria-label="Einheit"
-          className="border rounded px-2 py-1 text-sm"
+          className="w-20 border rounded px-2 py-1 text-sm"
         >
           {UNITS.map((u) => (
             <option key={u} value={u}>
@@ -135,7 +135,7 @@ function AddItemForm({ listId, standards, onAdded }: AddItemFormProps) {
           type="submit"
           disabled={adding}
           aria-label={tCommon("add")}
-          className="bg-indigo-600 text-white px-3 py-1 rounded hover:bg-indigo-700 disabled:opacity-50 text-sm"
+          className="bg-stone-900 text-white px-3 py-1 rounded hover:bg-stone-800 disabled:opacity-50 text-sm font-medium"
         >
           +
         </button>
@@ -330,7 +330,7 @@ export function ShoppingListView() {
           disabled={generating}
           aria-busy={generating}
           aria-label={generating ? tCommon("loading") : t("generate")}
-          className="w-full bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 disabled:opacity-50"
+          className="w-full bg-stone-900 text-white px-4 py-2 rounded-lg hover:bg-stone-800 disabled:opacity-50 font-medium"
         >
           {generating && (
             <svg className="w-4 h-4 animate-spin inline-block mr-1" viewBox="0 0 24 24" fill="none">

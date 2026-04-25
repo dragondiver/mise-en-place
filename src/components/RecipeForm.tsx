@@ -198,7 +198,7 @@ export function RecipeForm({
           ))}
         </div>
         <div className="flex gap-2">
-          <div className="relative">
+          <div className="relative flex-1 min-w-0">
             <input
               value={tagInput}
               onChange={(e) => {
@@ -221,7 +221,7 @@ export function RecipeForm({
                 }
               }}
               placeholder={t("tagPlaceholder")}
-              className="border rounded px-3 py-1.5 text-sm"
+              className="w-full border rounded px-3 py-1.5 text-sm"
             />
             {tagSuggestions.length > 0 && (
               <div className="absolute top-full left-0 right-0 mt-1 z-10 bg-white border rounded-lg shadow-md p-2 flex flex-wrap gap-1">
@@ -241,7 +241,7 @@ export function RecipeForm({
           <button
             type="button"
             onClick={addTag}
-            className="text-sm text-indigo-600 hover:underline px-2"
+            className="text-sm text-stone-500 hover:text-stone-700 px-2 flex-shrink-0"
           >
             +
           </button>
@@ -268,7 +268,7 @@ export function RecipeForm({
         <button
           type="submit"
           disabled={loading}
-          className="bg-indigo-600 text-white px-6 py-2 rounded-lg hover:bg-indigo-700 disabled:opacity-50"
+          className="bg-stone-900 text-white px-6 py-2 rounded-lg hover:bg-stone-800 disabled:opacity-50 font-medium"
         >
           {loading ? "..." : t("save")}
         </button>

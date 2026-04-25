@@ -75,7 +75,7 @@ export function ShoppingStandards({ initialStandards }: Props) {
         <button
           type="submit"
           disabled={saving || !input.trim()}
-          className="bg-indigo-600 text-white px-3 py-2 rounded-lg text-sm hover:bg-indigo-700 disabled:opacity-50"
+          className="bg-stone-900 text-white px-3 py-2 rounded-lg text-sm hover:bg-stone-800 disabled:opacity-50 font-medium"
         >
           +
         </button>

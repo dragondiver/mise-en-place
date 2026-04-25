@@ -104,7 +104,7 @@ export function PantryList() {
           type="submit"
           disabled={adding}
           aria-label={t("addItem")}
-          className="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 disabled:opacity-50"
+          className="bg-stone-900 text-white px-4 py-2 rounded-lg hover:bg-stone-800 disabled:opacity-50 font-medium"
         >
           +
         </button>

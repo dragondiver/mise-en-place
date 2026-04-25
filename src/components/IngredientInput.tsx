@@ -44,7 +44,7 @@ export function IngredientInput({
             value={ing.name}
             onChange={(e) => updateRow(i, "name", e.target.value)}
             placeholder={t("ingredientName")}
-            className="flex-1 border rounded px-3 py-1.5 text-sm"
+            className="min-w-0 flex-1 border rounded px-3 py-1.5 text-sm"
           />
           <input
             type="number"
@@ -53,12 +53,12 @@ export function IngredientInput({
             placeholder={t("ingredientAmount")}
             min={0}
             step="any"
-            className="w-20 border rounded px-3 py-1.5 text-sm"
+            className="w-16 border rounded px-2 py-1.5 text-sm"
           />
           <select
             value={ing.unit}
             onChange={(e) => updateRow(i, "unit", e.target.value)}
-            className="border rounded px-2 py-1.5 text-sm"
+            className="w-20 border rounded px-2 py-1.5 text-sm"
           >
             {UNITS.map((u) => (
               <option key={u} value={u}>
@@ -79,7 +79,7 @@ export function IngredientInput({
       <button
         type="button"
         onClick={addRow}
-        className="text-sm text-indigo-600 hover:underline"
+        className="text-sm text-stone-500 hover:text-stone-700"
       >
         + {t("addIngredient")}
       </button>

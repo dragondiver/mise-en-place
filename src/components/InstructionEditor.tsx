@@ -79,7 +79,7 @@ export function InstructionEditor({
       <button
         type="button"
         onClick={addStep}
-        className="text-sm text-indigo-600 hover:underline"
+        className="text-sm text-stone-500 hover:text-stone-700"
       >
         + {t("addStep")}
       </button>

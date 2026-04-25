@@ -129,7 +129,7 @@ export default function SuggestionsPage() {
             type="submit"
             disabled={loading}
             aria-busy={loading}
-            className="w-full bg-indigo-600 text-white px-6 py-2 rounded-lg hover:bg-indigo-700 disabled:opacity-50"
+            className="w-full bg-stone-900 text-white px-6 py-2 rounded-lg hover:bg-stone-800 disabled:opacity-50 font-medium"
           >
             {loading ? tCommon("loading") : t("generate")}
           </button>
