@@ -296,8 +296,8 @@ export function ShoppingListView() {
   return (
     <div className="space-y-6">
       <form onSubmit={generate} className="space-y-3">
-        <div className="flex gap-3">
-          <div className="flex-1">
+        <div className="grid grid-cols-2 gap-3">
+          <div>
             <label className="block text-sm text-stone-500 mb-1" htmlFor="startDate">
               {t("from")}
             </label>
@@ -306,11 +306,11 @@ export function ShoppingListView() {
               type="date"
               value={startDate}
               onChange={(e) => setStartDate(e.target.value)}
-              className="w-full border rounded-lg px-3 py-2"
+              className="w-full border rounded-lg px-2 py-2 text-sm"
               required
             />
           </div>
-          <div className="flex-1">
+          <div>
             <label className="block text-sm text-stone-500 mb-1" htmlFor="endDate">
               {t("to")}
             </label>
@@ -319,7 +319,7 @@ export function ShoppingListView() {
               type="date"
               value={endDate}
               onChange={(e) => setEndDate(e.target.value)}
-              className="w-full border rounded-lg px-3 py-2"
+              className="w-full border rounded-lg px-2 py-2 text-sm"
               required
             />
           </div>
