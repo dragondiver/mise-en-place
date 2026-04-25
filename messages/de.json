@@ -157,7 +157,8 @@
     "confirm": "Bestätigen",
     "notFound": "Nicht gefunden",
     "loadFailed": "Fehler beim Laden",
-    "saveFailed": "Fehler beim Speichern"
+    "saveFailed": "Fehler beim Speichern",
+    "add": "Hinzufügen"
   },
   "help": {
     "button": "Hilfe",

@@ -157,7 +157,8 @@
     "confirm": "Confirm",
     "notFound": "Not found",
     "loadFailed": "Failed to load",
-    "saveFailed": "Failed to save"
+    "saveFailed": "Failed to save",
+    "add": "Add"
   },
   "help": {
     "button": "Help",
