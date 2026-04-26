@@ -24,7 +24,7 @@ model User {
   id           String   @id @default(uuid())
   email        String   @unique
   name         String
-  passwordHash String
+  passwordHash String?
   locale       String   @default("de")
   createdAt    DateTime @default(now())
 

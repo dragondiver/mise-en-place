@@ -1,12 +1,7 @@
 import NextAuth from "next-auth";
-import Credentials from "next-auth/providers/credentials";
+import Google from "next-auth/providers/google";
 import { PrismaAdapter } from "@auth/prisma-adapter";
-import bcryptjs from "bcryptjs";
 import { prisma } from "./prisma";
-import { loginSchema } from "./validators";
-
-// Pre-computed bcrypt hash for dummy comparison (prevents timing attacks)
-const DUMMY_HASH = "$2a$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/LewdBPj4oH3dEL5Tu";
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
   adapter: PrismaAdapter(prisma),
@@ -14,41 +9,32 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
   pages: {
     signIn: "/login",
   },
-  providers: [
-    Credentials({
-      credentials: {
-        email: {},
-        password: {},
-      },
-      async authorize(credentials) {
-        try {
-          const parsed = loginSchema.safeParse(credentials);
-          if (!parsed.success) return null;
-
-          const user = await prisma.user.findUnique({
-            where: { email: parsed.data.email },
-          });
-          if (!user) {
-            await bcryptjs.compare(parsed.data.password, DUMMY_HASH);
-            return null;
-          }
-
-          const valid = await bcryptjs.compare(parsed.data.password, user.passwordHash);
-          if (!valid) return null;
-
-          return { id: user.id, email: user.email, name: user.name };
-        } catch (e) {
-          console.error("[auth] authorize error:", e);
-          return null;
-        }
-      },
-    }),
-  ],
+  providers: [Google],
   callbacks: {
-    async jwt({ token, user, trigger }) {
-      if (user || trigger === "update") {
+    async signIn({ user, account }) {
+      // Auto-create family for first-time OAuth users
+      if (account?.provider === "google" && user.id) {
         const dbUser = await prisma.user.findUnique({
-          where: { id: token.sub ?? user?.id! },
+          where: { id: user.id },
+          select: { familyId: true, name: true },
+        });
+        if (dbUser && !dbUser.familyId) {
+          const firstName = dbUser.name?.split(" ")[0] ?? "Meine";
+          const family = await prisma.family.create({
+            data: { name: `${firstName} Familie` },
+          });
+          await prisma.user.update({
+            where: { id: user.id },
+            data: { familyId: family.id },
+          });
+        }
+      }
+      return true;
+    },
+    async jwt({ token, user, trigger }) {
+      if (user || trigger === "update" || !token.familyId) {
+        const dbUser = await prisma.user.findUnique({
+          where: { id: token.sub! },
           select: { name: true, email: true, familyId: true, locale: true },
         });
         if (dbUser) {
