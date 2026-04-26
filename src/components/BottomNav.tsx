@@ -72,14 +72,14 @@ export function BottomNav() {
             <Link
               key={item.href}
               href={item.href}
-              className={`flex flex-col items-center justify-center gap-0.5 flex-1 py-1 mx-0.5 rounded-xl transition-colors ${
+              className={`flex flex-col items-center justify-center gap-0.5 flex-1 min-w-0 py-1 mx-0.5 rounded-xl transition-colors overflow-hidden ${
                 isActive
                   ? "bg-amber-100 text-amber-800"
                   : "text-stone-400 active:text-stone-600"
               }`}
             >
               {item.icon}
-              <span className="text-[10px] font-semibold">{t(item.label)}</span>
+              <span className="text-[10px] font-semibold w-full text-center truncate px-0.5">{t(item.label)}</span>
             </Link>
           );
         })}
