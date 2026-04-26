@@ -9,7 +9,7 @@ export async function GET() {
   }
   const tags = await prisma.tag.findMany({
     where: { recipes: { some: { recipe: { familyId: user.familyId } } } },
-    orderBy: { name: "asc" },
+    orderBy: { recipes: { _count: "desc" } },
   });
   return NextResponse.json(tags);
 }

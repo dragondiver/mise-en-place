@@ -64,10 +64,11 @@ export async function POST(request: NextRequest) {
     // connection cause serialization overhead and timeout with many items.
     const tagRecords = [];
     for (const tagName of tags) {
+      const normalizedName = tagName.trim().toLowerCase();
       const tag = await tx.tag.upsert({
-        where: { name: tagName },
+        where: { name: normalizedName },
         update: {},
-        create: { name: tagName },
+        create: { name: normalizedName },
       });
       tagRecords.push({ tagId: tag.id });
     }

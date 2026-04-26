@@ -63,10 +63,11 @@ export async function PUT(
       tags !== undefined
         ? await Promise.all(
             tags.map(async (tagName) => {
+              const normalizedName = tagName.trim().toLowerCase();
               const tag = await tx.tag.upsert({
-                where: { name: tagName },
+                where: { name: normalizedName },
                 update: {},
-                create: { name: tagName },
+                create: { name: normalizedName },
               });
               return { tagId: tag.id };
             })
