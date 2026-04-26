@@ -24,9 +24,10 @@ model User {
   id           String   @id @default(uuid())
   email        String   @unique
   name         String
-  passwordHash String?
-  image        String?
-  locale       String   @default("de")
+  passwordHash  String?
+  image         String?
+  emailVerified DateTime?
+  locale        String   @default("de")
   createdAt    DateTime @default(now())
 
   familyId String?
