@@ -15,11 +15,15 @@ async function generateItemsForList(
   endDate: Date,
   language: string
 ) {
+  // Make endDate inclusive of the full day
+  const endOfDay = new Date(endDate);
+  endOfDay.setUTCHours(23, 59, 59, 999);
+
   // Get all meals in date range
   const meals = await prisma.mealPlan.findMany({
     where: {
       familyId,
-      date: { gte: startDate, lte: endDate },
+      date: { gte: startDate, lte: endOfDay },
     },
     include: {
       recipe: {
@@ -36,11 +40,13 @@ async function generateItemsForList(
   const rawIngredients = meals.flatMap((meal) =>
     meal.recipe.ingredients.map((ri) => ({
       name: ri.ingredient.name,
-      amount: Number(ri.amount) * (meal.servings / meal.recipe.servings),
+      amount: Number(ri.amount) * (meal.servings / Math.max(meal.recipe.servings, 1)),
       unit: ri.unit as string,
       recipeName: meal.recipe.title,
     }))
   );
+
+  if (rawIngredients.length === 0) return;
 
   // AI aggregation
   const aggregated = await aggregateShoppingIngredients(rawIngredients, language);
