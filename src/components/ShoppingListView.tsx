@@ -54,13 +54,16 @@ function DateRangePicker({
     monday.setHours(0, 0, 0, 0);
     const sunday = new Date(monday);
     sunday.setDate(monday.getDate() + 6);
-    onChange(fmtIso(monday), fmtIso(sunday));
+    // For current week, start from today (not Monday) if today > Monday
+    const start = offset === 0 ? (fmtIso(now) > fmtIso(monday) ? fmtIso(now) : fmtIso(monday)) : fmtIso(monday);
+    onChange(start, fmtIso(sunday));
     setOpen(false);
     setPicking("start");
   }
 
   function handleDay(day: Date) {
     const s = fmtIso(day);
+    if (s < today) return; // reject past dates
     if (picking === "start" || !startDate) {
       onChange(s, "");
       setPicking("end");
@@ -152,6 +155,7 @@ function DateRangePicker({
             {days.map((day, i) => {
               if (!day) return <div key={`e-${i}`} className="h-8" />;
               const s = fmtIso(day);
+              const isPast = s < today;
               const isStart = s === startDate;
               const isEnd = s === endDate && !!endDate;
               const effectiveEnd = picking === "end" && hovered ? hovered : endDate;
@@ -165,18 +169,21 @@ function DateRangePicker({
                 <button
                   key={s}
                   type="button"
+                  disabled={isPast}
                   onClick={() => handleDay(day)}
-                  onMouseEnter={() => picking === "end" && setHovered(s)}
+                  onMouseEnter={() => !isPast && picking === "end" && setHovered(s)}
                   onMouseLeave={() => setHovered(null)}
                   className={[
-                    "h-8 w-full flex items-center justify-center text-xs transition-colors",
-                    isStart || isEnd
-                      ? "bg-amber-500 text-white font-semibold rounded-lg"
+                    "h-8 w-full flex items-center justify-center text-xs transition-colors rounded-lg",
+                    isPast
+                      ? "text-stone-300 cursor-not-allowed"
+                      : isStart || isEnd
+                      ? "bg-amber-500 text-white font-semibold"
                       : inRange
                       ? "bg-amber-100 text-amber-900"
                       : isToday
-                      ? "font-semibold text-amber-700 hover:bg-stone-100 rounded-lg"
-                      : "text-stone-700 hover:bg-stone-100 rounded-lg",
+                      ? "font-semibold text-amber-700 hover:bg-stone-100"
+                      : "text-stone-700 hover:bg-stone-100",
                   ].join(" ")}
                 >
                   {day.getDate()}

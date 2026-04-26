@@ -15,16 +15,18 @@ export function MealSlot({
   meal,
   onAdd,
   onRemove,
+  readOnly = false,
 }: {
   mealType: "breakfast" | "lunch" | "dinner" | "snack";
   meal?: Meal;
   onAdd: () => void;
   onRemove: (id: string) => void;
+  readOnly?: boolean;
 }) {
   const t = useTranslations("calendar");
 
   return (
-    <div className="border rounded-lg p-2 min-h-[64px] overflow-hidden">
+    <div className={`border rounded-lg p-2 min-h-[64px] overflow-hidden ${readOnly ? "bg-stone-50 border-stone-100" : ""}`}>
       <p className="text-xs text-stone-400 mb-1 truncate">{t(mealType)}</p>
       {meal ? (
         <div className="flex items-start gap-1 justify-between">
@@ -36,17 +38,19 @@ export function MealSlot({
             ) : (
               <div className="w-6 h-6 rounded bg-stone-100 flex-shrink-0" />
             )}
-            <span className="text-xs font-medium truncate leading-tight">{meal.recipe.title}</span>
+            <span className={`text-xs font-medium truncate leading-tight ${readOnly ? "text-stone-400" : ""}`}>{meal.recipe.title}</span>
           </Link>
-          <button
-            onClick={() => onRemove(meal.id)}
-            aria-label="Remove meal"
-            className="text-stone-300 hover:text-red-500 text-xs flex-shrink-0 ml-0.5 mt-0.5"
-          >
-            ✕
-          </button>
+          {!readOnly && (
+            <button
+              onClick={() => onRemove(meal.id)}
+              aria-label="Remove meal"
+              className="text-stone-300 hover:text-red-500 text-xs flex-shrink-0 ml-0.5 mt-0.5"
+            >
+              ✕
+            </button>
+          )}
         </div>
-      ) : (
+      ) : !readOnly ? (
         <button
           onClick={onAdd}
           aria-label={`Add ${mealType}`}
@@ -54,7 +58,7 @@ export function MealSlot({
         >
           +
         </button>
-      )}
+      ) : null}
     </div>
   );
 }

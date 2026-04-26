@@ -182,10 +182,10 @@ export function WeekCalendar() {
             const dayLabel = day.toLocaleDateString(locale, { weekday: "short" });
             return (
               <div key={dateStr} className="min-w-0">
-                <p className={`text-xs font-semibold mb-1.5 flex items-center gap-1.5 ${isToday ? "text-amber-700" : "text-stone-900"}`}>
+                <p className={`text-xs font-semibold mb-1.5 flex items-center gap-1.5 ${isToday ? "text-amber-700" : dateStr < today ? "text-stone-300" : "text-stone-900"}`}>
                   {isToday && <span className="w-1.5 h-1.5 rounded-full bg-amber-500 flex-shrink-0" />}
                   {dayLabel}
-                  <span className={`font-normal ${isToday ? "text-amber-500" : "text-stone-400"}`}>
+                  <span className={`font-normal ${isToday ? "text-amber-500" : dateStr < today ? "text-stone-300" : "text-stone-400"}`}>
                     {day.getDate()}.{day.getMonth() + 1}
                   </span>
                 </p>
@@ -201,6 +201,7 @@ export function WeekCalendar() {
                         meal={meal}
                         onAdd={() => addRecipeId ? addRecipeDirectly(dateStr, mt) : setPicker({ date: dateStr, mealType: mt })}
                         onRemove={removeMeal}
+                        readOnly={dateStr < today}
                       />
                     );
                   })}
