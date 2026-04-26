@@ -17,18 +17,11 @@ export function CategorySortOrder({ initialOrder }: Props) {
   const dragItem = useRef<number | null>(null);
   const dragOverItem = useRef<number | null>(null);
 
-  // Fetch all known categories from existing shopping lists
+  // Fetch all known categories from ingredients table
   useEffect(() => {
-    fetch("/api/shopping")
+    fetch("/api/categories")
       .then((r) => (r.ok ? r.json() : Promise.reject(r)))
-      .then((lists: { items: { ingredient: { category: string } }[] }[]) => {
-        const allCats = new Set<string>();
-        for (const list of lists) {
-          for (const item of list.items) {
-            allCats.add(item.ingredient.category);
-          }
-        }
-        // Merge: keep existing order, append new categories at end
+      .then((allCats: string[]) => {
         setCategories((prev) => {
           const existing = new Set(prev);
           const merged = [...prev];
@@ -38,9 +31,7 @@ export function CategorySortOrder({ initialOrder }: Props) {
           return merged;
         });
       })
-      .catch(() => {
-        // Non-critical — user can still reorder what they have
-      });
+      .catch(() => {});
   }, []);
 
   const saveOrder = useCallback(async (order: string[]) => {
