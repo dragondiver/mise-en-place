@@ -204,7 +204,7 @@ export default function DashboardPage() {
               : "bg-white border border-stone-200 text-stone-500 hover:bg-stone-50"
           }`}
         >
-          ⭐ {t("favorites")}
+          ⭐
         </button>
 
         {/* Source filter (cycles) */}
