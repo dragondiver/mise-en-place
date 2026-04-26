@@ -79,14 +79,14 @@ export default function RegisterPage() {
               placeholder="Dein Name"
               required
               autoComplete="given-name"
-              className="w-full border border-stone-200 rounded-xl px-4 py-3 text-sm bg-stone-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition"
+              className="w-full border border-stone-200 rounded-xl px-4 py-3 text-sm bg-stone-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-transparent transition"
             />
             <input
               name="familyName"
               type="text"
               placeholder="Familien-Name"
               required
-              className="w-full border border-stone-200 rounded-xl px-4 py-3 text-sm bg-stone-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition"
+              className="w-full border border-stone-200 rounded-xl px-4 py-3 text-sm bg-stone-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-transparent transition"
             />
             <input
               name="email"
@@ -94,7 +94,7 @@ export default function RegisterPage() {
               placeholder="E-Mail"
               required
               autoComplete="email"
-              className="w-full border border-stone-200 rounded-xl px-4 py-3 text-sm bg-stone-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition"
+              className="w-full border border-stone-200 rounded-xl px-4 py-3 text-sm bg-stone-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-transparent transition"
             />
             <input
               name="password"
@@ -103,19 +103,19 @@ export default function RegisterPage() {
               required
               minLength={12}
               autoComplete="new-password"
-              className="w-full border border-stone-200 rounded-xl px-4 py-3 text-sm bg-stone-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition"
+              className="w-full border border-stone-200 rounded-xl px-4 py-3 text-sm bg-stone-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-transparent transition"
             />
           </div>
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-indigo-600 text-white py-3 rounded-xl text-sm font-medium hover:bg-indigo-700 disabled:opacity-50 transition-colors"
+            className="w-full bg-stone-900 text-white py-3 rounded-xl text-sm font-medium hover:bg-stone-800 disabled:opacity-50 transition-colors"
           >
             {loading ? "Wird registriert…" : "Konto erstellen"}
           </button>
           <p className="text-center text-sm text-stone-400">
             Schon ein Konto?{" "}
-            <Link href="/login" className="text-indigo-600 hover:underline font-medium">
+            <Link href="/login" className="text-amber-700 hover:text-amber-900 font-medium">
               Anmelden
             </Link>
           </p>

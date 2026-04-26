@@ -153,13 +153,13 @@ export function WeekCalendar() {
       </div>
 
       {addRecipeId && addRecipeTitle && (
-        <div className="mb-4 p-3 bg-indigo-50 border border-indigo-200 rounded-lg flex items-center justify-between">
-          <p className="text-sm text-indigo-800">
+        <div className="mb-4 p-3 bg-amber-50 border border-amber-200 rounded-lg flex items-center justify-between">
+          <p className="text-sm text-amber-800">
             <span className="font-medium">{addRecipeTitle}</span> — {t("tapToAssign")}
           </p>
           <button
             onClick={() => router.replace("/calendar")}
-            className="text-indigo-400 hover:text-indigo-600 text-sm ml-2 flex-shrink-0"
+            className="text-amber-400 hover:text-amber-600 text-sm ml-2 flex-shrink-0"
           >
             ✕
           </button>

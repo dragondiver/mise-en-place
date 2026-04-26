@@ -104,7 +104,7 @@ export function ShoppingStandards({ initialStandards }: Props) {
                 <button
                   type="button"
                   onClick={() => startEdit(i)}
-                  className="hover:text-indigo-600 cursor-text"
+                  className="hover:text-stone-900 cursor-text"
                 >
                   {s}
                 </button>

@@ -60,7 +60,7 @@ export default function LoginPage() {
               placeholder="E-Mail"
               required
               autoComplete="email"
-              className="w-full border border-stone-200 rounded-xl px-4 py-3 text-sm bg-stone-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition"
+              className="w-full border border-stone-200 rounded-xl px-4 py-3 text-sm bg-stone-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-transparent transition"
             />
             <input
               name="password"
@@ -69,19 +69,19 @@ export default function LoginPage() {
               required
               minLength={12}
               autoComplete="current-password"
-              className="w-full border border-stone-200 rounded-xl px-4 py-3 text-sm bg-stone-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition"
+              className="w-full border border-stone-200 rounded-xl px-4 py-3 text-sm bg-stone-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-transparent transition"
             />
           </div>
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-indigo-600 text-white py-3 rounded-xl text-sm font-medium hover:bg-indigo-700 disabled:opacity-50 transition-colors"
+            className="w-full bg-stone-900 text-white py-3 rounded-xl text-sm font-medium hover:bg-stone-800 disabled:opacity-50 transition-colors"
           >
             {loading ? "Wird angemeldet…" : "Anmelden"}
           </button>
           <p className="text-center text-sm text-stone-400">
             Noch kein Konto?{" "}
-            <Link href="/register" className="text-indigo-600 hover:underline font-medium">
+            <Link href="/register" className="text-amber-700 hover:text-amber-900 font-medium">
               Registrieren
             </Link>
           </p>

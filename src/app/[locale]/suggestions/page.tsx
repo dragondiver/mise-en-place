@@ -102,27 +102,27 @@ export default function SuggestionsPage() {
   return (
     <div className="space-y-8">
       <div className="flex items-center gap-2">
-        <h1 className="text-2xl font-bold">{t("title")}</h1>
+        <h1 className="text-xl font-semibold text-stone-900 tracking-tight">{t("title")}</h1>
         <PageHelp pageKey="suggestions" />
       </div>
 
       <div className="bg-white rounded-xl border p-6">
         <h2 className="text-lg font-semibold mb-4">{t("generateNew")}</h2>
         <form onSubmit={(e) => { e.preventDefault(); generateRecipe(); }} className="space-y-3 mb-4">
-          <div className="flex gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <input
               value={cuisine}
               onChange={(e) => setCuisine(e.target.value)}
               placeholder={t("cuisine")}
               aria-label={t("cuisine")}
-              className="flex-1 min-w-0 border rounded-lg px-4 py-2"
+              className="w-full border border-stone-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-transparent"
             />
             <input
               value={preferences}
               onChange={(e) => setPreferences(e.target.value)}
               placeholder={t("preferences")}
               aria-label={t("preferences")}
-              className="flex-1 min-w-0 border rounded-lg px-4 py-2"
+              className="w-full border border-stone-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-transparent"
             />
           </div>
           <button
@@ -140,33 +140,49 @@ export default function SuggestionsPage() {
         {error && <p className="text-red-500 text-sm mb-4">{error}</p>}
 
         {!loading && generated && (
-          <div className="border-t pt-4 space-y-4">
-            <h3 className="text-xl font-bold">{generated.title}</h3>
-            <p className="text-stone-600">{generated.description}</p>
+          <div className="border-t border-stone-100 pt-5 space-y-5">
             <div>
-              <h4 className="font-semibold mb-1">{tRecipe("ingredients")}</h4>
-              <ul className="space-y-1">
+              <h3 className="text-lg font-semibold text-stone-900">{generated.title}</h3>
+              {generated.description && (
+                <p className="text-sm text-stone-500 mt-1 leading-relaxed">{generated.description}</p>
+              )}
+            </div>
+
+            <div>
+              <h4 className="text-sm font-semibold text-stone-700 mb-2">{tRecipe("ingredients")}</h4>
+              <ul className="space-y-1.5">
                 {generated.ingredients.map((ing, i) => (
-                  <li key={i}>
-                    {ing.amount} {ing.unit} {ing.name}
+                  <li key={i} className="flex items-baseline gap-2 text-sm">
+                    <span className="font-medium text-stone-900 tabular-nums w-10 text-right flex-shrink-0">
+                      {ing.amount}
+                    </span>
+                    <span className="text-stone-400 w-10 flex-shrink-0">{ing.unit}</span>
+                    <span className="text-stone-700">{ing.name}</span>
                   </li>
                 ))}
               </ul>
             </div>
+
             <div>
-              <h4 className="font-semibold mb-1">{tRecipe("instructions")}</h4>
-              <ol className="space-y-1 list-decimal list-inside">
+              <h4 className="text-sm font-semibold text-stone-700 mb-3">{tRecipe("instructions")}</h4>
+              <ol className="space-y-3">
                 {generated.instructions.map((step, i) => (
-                  <li key={i}>{step}</li>
+                  <li key={i} className="flex gap-3">
+                    <span className="flex-shrink-0 w-6 h-6 bg-amber-100 text-amber-800 rounded-full flex items-center justify-center text-xs font-semibold">
+                      {i + 1}
+                    </span>
+                    <p className="text-sm text-stone-700 pt-0.5 leading-relaxed">{step}</p>
+                  </li>
                 ))}
               </ol>
             </div>
+
             {saveError && <p className="text-red-500 text-sm">{saveError}</p>}
-            <div className="flex gap-3">
+            <div className="flex gap-3 pt-1">
               <button
                 onClick={saveGenerated}
                 disabled={saving}
-                className="bg-stone-900 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-stone-800 disabled:opacity-50 transition-colors flex items-center gap-2"
+                className="flex items-center gap-2 bg-stone-900 text-white px-4 py-2.5 rounded-lg text-sm font-medium hover:bg-stone-800 disabled:opacity-50 transition-colors"
               >
                 {saving && (
                   <svg className="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none">
@@ -178,7 +194,7 @@ export default function SuggestionsPage() {
               </button>
               <button
                 onClick={() => setGenerated(null)}
-                className="px-4 py-2 border border-stone-200 text-stone-600 rounded-lg text-sm hover:bg-stone-50 transition-colors"
+                className="px-4 py-2.5 border border-stone-200 text-stone-500 rounded-lg text-sm hover:bg-stone-50 transition-colors"
               >
                 {t("discard")}
               </button>

@@ -28,7 +28,7 @@ export function MealSlot({
       <p className="text-xs text-stone-400 mb-1 truncate">{t(mealType)}</p>
       {meal ? (
         <div className="flex items-start gap-1 justify-between">
-          <Link href={`/recipes/${meal.recipe.id}`} className="flex items-center gap-1.5 min-w-0 hover:text-indigo-600 transition-colors">
+          <Link href={`/recipes/${meal.recipe.id}`} className="flex items-center gap-1.5 min-w-0 hover:text-stone-900 transition-colors">
             {meal.recipe.imageUrl ? (
               <div className="relative w-6 h-6 flex-shrink-0">
                 <Image src={meal.recipe.imageUrl} alt="" fill className="rounded object-cover" />

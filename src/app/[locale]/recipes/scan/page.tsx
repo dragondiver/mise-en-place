@@ -134,7 +134,7 @@ export default function ScanRecipePage() {
       {error && <p className="text-red-500 text-sm">{error}</p>}
 
       <label className="block cursor-pointer">
-        <div className="border-2 border-dashed border-stone-200 rounded-xl p-12 hover:border-indigo-400 transition-colors">
+        <div className="border-2 border-dashed border-stone-200 rounded-xl p-12 hover:border-amber-400 transition-colors">
           {loading ? (
             <p className="text-stone-500">{tScan("scanning")}</p>
           ) : (

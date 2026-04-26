@@ -76,7 +76,7 @@ function ProfileSection({
             disabled={saving}
           />
         ) : (
-          <button type="button" onClick={() => startEdit("name")} className="font-medium hover:text-indigo-600 cursor-text text-left">
+          <button type="button" onClick={() => startEdit("name")} className="font-medium hover:text-stone-900 cursor-text text-left">
             {session?.user?.name}
           </button>
         )}
@@ -98,7 +98,7 @@ function ProfileSection({
             disabled={saving}
           />
         ) : (
-          <button type="button" onClick={() => startEdit("email")} className="text-stone-700 hover:text-indigo-600 cursor-text text-left">
+          <button type="button" onClick={() => startEdit("email")} className="text-stone-700 hover:text-stone-900 cursor-text text-left">
             {session?.user?.email}
           </button>
         )}
@@ -157,7 +157,7 @@ function EditableFamilyName({
           disabled={saving}
         />
       ) : (
-        <button type="button" onClick={() => setEditing(true)} className="text-stone-600 text-sm hover:text-indigo-600 cursor-text text-left">
+        <button type="button" onClick={() => setEditing(true)} className="text-stone-600 text-sm hover:text-stone-900 cursor-text text-left">
           {name}
         </button>
       )}
@@ -331,7 +331,7 @@ export default function SettingsPage() {
           <ul className="space-y-2">
             {family?.members.map((member) => (
               <li key={member.id} className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-700 text-xs font-bold flex-shrink-0">
+                <div className="w-7 h-7 rounded-full bg-amber-100 flex items-center justify-center text-amber-800 text-xs font-bold flex-shrink-0">
                   {(member.name ?? "?").charAt(0).toUpperCase()}
                 </div>
                 <div>
@@ -391,7 +391,7 @@ export default function SettingsPage() {
       {/* FAQ */}
       <Link
         href="/faq"
-        className="block w-full text-center py-3 text-sm text-indigo-600 hover:text-indigo-800 transition-colors"
+        className="block w-full text-center py-3 text-sm text-stone-400 hover:text-stone-700 transition-colors"
       >
         {tFaq("title")}
       </Link>
