@@ -68,7 +68,7 @@ export function RecipePicker({
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t("search")}
             aria-label="Search recipes"
-            className="w-full border rounded-lg px-3 py-2 text-base"
+            className="w-full border rounded-lg px-3 py-2 text-sm"
             autoFocus
           />
         </div>
