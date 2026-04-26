@@ -1,6 +1,8 @@
 import { PrismaClient } from "@prisma/client";
+import { PrismaPg } from "@prisma/adapter-pg";
 
-const prisma = new PrismaClient();
+const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL! });
+const prisma = new PrismaClient({ adapter });
 
 async function main() {
   const allTags = await prisma.tag.findMany();
@@ -17,7 +19,6 @@ async function main() {
   for (const [key, group] of groups) {
     if (group.length <= 1) continue;
 
-    // Canonical: prefer already-lowercase version, otherwise first alphabetically
     const canonical =
       group.find((t) => t.name === t.name.toLowerCase()) ??
       group.sort((a, b) => a.name.localeCompare(b.name))[0];
