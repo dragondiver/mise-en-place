@@ -57,7 +57,7 @@ export function RecipePicker({
       className="fixed inset-0 bg-stone-950/60 flex items-center justify-center z-50"
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
-      <div className="bg-white rounded-xl shadow-xl w-full max-w-md max-h-[80vh] flex flex-col">
+      <div className="bg-white rounded-xl shadow-xl w-full max-w-md mx-4 max-h-[80vh] flex flex-col">
         <div className="p-4 border-b flex justify-between items-center">
           <h3 className="font-semibold">{tCal("pickRecipe")}</h3>
           <button onClick={onClose} aria-label="Close" className="text-stone-400 hover:text-stone-600">✕</button>
@@ -68,7 +68,7 @@ export function RecipePicker({
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t("search")}
             aria-label="Search recipes"
-            className="w-full border rounded-lg px-3 py-2 text-sm"
+            className="w-full border rounded-lg px-3 py-2 text-base"
             autoFocus
           />
         </div>
