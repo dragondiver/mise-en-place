@@ -1,5 +1,6 @@
 import NextAuth from "next-auth";
 import Google from "next-auth/providers/google";
+import Resend from "next-auth/providers/resend";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import { prisma } from "./prisma";
 
@@ -15,11 +16,14 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       clientSecret: process.env.GOOGLE_CLIENT_SECRET,
       checks: ["state"],
     }),
+    Resend({
+      apiKey: process.env.RESEND_API_KEY,
+      from: process.env.EMAIL_FROM ?? "Mise en Place <noreply@mise-en-place.app>",
+    }),
   ],
   callbacks: {
-    async signIn({ user, account }) {
-      // Auto-create family for first-time OAuth users
-      if (account?.provider === "google" && user.id) {
+    async signIn({ user }) {
+      if (user.id) {
         const dbUser = await prisma.user.findUnique({
           where: { id: user.id },
           select: { familyId: true, name: true },

@@ -221,6 +221,14 @@ model ShoppingList {
   @@index([familyId])
 }
 
+model VerificationToken {
+  identifier String
+  token      String
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
 model ShoppingItem {
   id       String  @id @default(uuid())
   amount   Decimal
