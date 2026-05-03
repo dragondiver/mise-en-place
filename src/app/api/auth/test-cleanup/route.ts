@@ -1,0 +1,45 @@
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+
+export async function DELETE(req: NextRequest) {
+  if (process.env.ALLOW_TEST_AUTH !== "true") {
+    return NextResponse.json({ error: "Not allowed" }, { status: 403 });
+  }
+
+  const email = req.nextUrl.searchParams.get("email");
+  if (!email) return NextResponse.json({ error: "email required" }, { status: 400 });
+
+  const user = await prisma.user.findUnique({
+    where: { email },
+    select: { id: true, familyId: true },
+  });
+
+  if (!user) return NextResponse.json({ ok: true, skipped: true });
+
+  const familyId = user.familyId;
+
+  if (familyId) {
+    const recipes = await prisma.recipe.findMany({ where: { familyId }, select: { id: true } });
+    const recipeIds = recipes.map((r) => r.id);
+    if (recipeIds.length > 0) {
+      await prisma.recipeTag.deleteMany({ where: { recipeId: { in: recipeIds } } });
+      await prisma.recipeIngredient.deleteMany({ where: { recipeId: { in: recipeIds } } });
+      await prisma.userFavorite.deleteMany({ where: { recipeId: { in: recipeIds } } });
+      await prisma.mealPlan.deleteMany({ where: { recipeId: { in: recipeIds } } });
+      await prisma.recipe.deleteMany({ where: { familyId } });
+    }
+    await prisma.shoppingList.deleteMany({ where: { familyId } });
+    await prisma.mealPlan.deleteMany({ where: { familyId } });
+    await prisma.invitation.deleteMany({ where: { familyId } });
+  }
+
+  await prisma.account.deleteMany({ where: { userId: user.id } });
+  await prisma.user.delete({ where: { id: user.id } });
+
+  if (familyId) {
+    const remaining = await prisma.user.count({ where: { familyId } });
+    if (remaining === 0) await prisma.family.delete({ where: { id: familyId } });
+  }
+
+  return NextResponse.json({ ok: true });
+}
