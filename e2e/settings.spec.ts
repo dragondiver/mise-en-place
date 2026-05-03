@@ -3,7 +3,8 @@ import { test, expect } from "./fixtures";
 test.describe("Settings", () => {
   test("shows profile section with email", async ({ authedPage: page, testEmail }) => {
     await page.goto("/de/settings");
-    await expect(page.getByText(testEmail)).toBeVisible();
+    const profileSection = page.locator("div").filter({ has: page.getByRole("heading", { name: /profil/i }) }).first();
+    await expect(profileSection.getByRole("button", { name: testEmail })).toBeVisible();
   });
 
   test("shows family section", async ({ authedPage: page }) => {
