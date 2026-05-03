@@ -13,15 +13,20 @@ test.describe("Settings", () => {
 
   test("invite form is present", async ({ authedPage: page }) => {
     await page.goto("/de/settings");
-    await expect(page.locator('input[type="email"]').last()).toBeVisible();
+    await expect(page.locator('input[placeholder="E-Mail-Adresse"]')).toBeVisible();
     await expect(page.getByRole("button", { name: /einladen/i })).toBeVisible();
   });
 
   test("invite with unknown email shows success", async ({ authedPage: page }) => {
     await page.goto("/de/settings");
     const unique = `notexist-${Date.now()}@test.example`;
-    await page.locator('input[type="email"]').last().fill(unique);
+    await page.locator('input[placeholder="E-Mail-Adresse"]').fill(unique);
     await page.getByRole("button", { name: /einladen/i }).click();
     await expect(page.getByText(/einladung gesendet/i)).toBeVisible({ timeout: 8_000 });
+
+    // Verify invitation was actually created
+    const res = await page.request.get("/api/family/invite/sent");
+    const sent = await res.json() as Array<{ inviteeEmail: string | null }>;
+    expect(sent.some((i) => i.inviteeEmail === unique)).toBe(true);
   });
 });
