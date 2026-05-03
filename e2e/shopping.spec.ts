@@ -24,8 +24,9 @@ test.describe("Shopping", () => {
     const { id } = (await res.json()) as { id: string };
 
     await page.goto("/de/shopping");
-    await expect(page.getByText("E2E Einkaufsliste")).toBeVisible({ timeout: 5_000 });
+    await expect(page.getByRole("heading", { name: /E2E Einkaufsliste/i })).toBeVisible({ timeout: 5_000 });
 
-    await page.request.delete(`/api/shopping?id=${id}`);
+    const deleteRes = await page.request.delete(`/api/shopping?id=${id}`);
+    expect(deleteRes.ok()).toBeTruthy();
   });
 });
