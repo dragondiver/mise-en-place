@@ -248,8 +248,8 @@ export default function SettingsPage() {
     if (res.ok) {
       setPendingInvitations((prev) => prev.filter((i) => i.id !== invitationId));
       if (action === "accept") {
-        await updateSession();
-        fetchFamily();
+        await fetchFamily();
+        updateSession();
       }
     }
   }, [fetchFamily, updateSession]);
