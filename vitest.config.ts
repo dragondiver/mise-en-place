@@ -9,7 +9,7 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     setupFiles: ["@testing-library/jest-dom/vitest"],
-    exclude: ["**/node_modules/**", "**/*.integration.test.ts", "**/.claude/**"],
+    exclude: ["**/node_modules/**", "**/*.integration.test.ts", "**/.claude/**", "e2e/**"],
   },
   resolve: {
     alias: {
