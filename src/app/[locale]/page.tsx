@@ -180,6 +180,24 @@ export default function DashboardPage() {
             {t("scanRecipe")}
           </Link>
           <Link
+            href="/recipes/import"
+            className="bg-white border border-stone-200 px-4 py-2 rounded-lg text-sm text-stone-600 hover:bg-stone-50 transition-colors"
+          >
+            <svg viewBox="0 0 20 20" fill="none" className="w-4 h-4 inline-block" stroke="currentColor" strokeWidth="1.5">
+              <path d="M10 3v10m0 0-3-3m3 3 3-3M3 17h14" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>{" "}
+            {tRecipe("importFromUrl")}
+          </Link>
+          <Link
+            href="/recipes/import?tab=pdf"
+            className="bg-white border border-stone-200 px-4 py-2 rounded-lg text-sm text-stone-600 hover:bg-stone-50 transition-colors"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 inline-block">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" />
+            </svg>{" "}
+            {tRecipe("uploadPdf")}
+          </Link>
+          <Link
             href="/suggestions"
             className="bg-white border border-stone-200 px-4 py-2 rounded-lg text-sm text-stone-600 hover:bg-stone-50 transition-colors"
           >
