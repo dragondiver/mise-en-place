@@ -224,3 +224,53 @@ Antworte NUR mit einem JSON-Array (kein Markdown, keine Erklärung):
         : "Sonstiges",
   }));
 }
+
+type ScrapedRecipeResult = {
+  title: string;
+  description?: string;
+  servings?: number;
+  prepTime?: number;
+  cookTime?: number;
+  instructions: string[];
+  ingredients: Array<{ name: string; amount?: number; unit?: string }>;
+  imageUrl?: string;
+};
+
+function stripHtml(html: string): string {
+  return html
+    .replace(/<script[\s\S]*?<\/script>/gi, "")
+    .replace(/<style[\s\S]*?<\/style>/gi, "")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export async function extractRecipesWithAI(html: string): Promise<ScrapedRecipeResult[]> {
+  const text = stripHtml(html).slice(0, 12000);
+
+  const response = await client.messages.create({
+    model: "claude-haiku-4-5-20251001",
+    max_tokens: 2000,
+    messages: [
+      {
+        role: "user",
+        content: `Extract all recipes from this web page text. Return a JSON array.
+Each recipe: { title: string, description?: string, servings?: number, prepTime?: number, cookTime?: number, instructions: string[], ingredients: { name: string, amount?: number, unit?: string }[] }
+Times are in minutes. If no recipes found, return []. Return ONLY valid JSON.
+
+Page text:
+${text}`,
+      },
+    ],
+  });
+
+  const content = response.content[0];
+  if (content.type !== "text") return [];
+
+  try {
+    const parsed: unknown = JSON.parse(content.text);
+    return Array.isArray(parsed) ? (parsed as ScrapedRecipeResult[]) : [];
+  } catch {
+    return [];
+  }
+}
