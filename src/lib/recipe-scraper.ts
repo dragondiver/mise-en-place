@@ -64,9 +64,16 @@ function mapRecipe(r: Record<string, any>): ScrapedRecipe {
   }
 
   let imageUrl: string | undefined;
-  if (typeof r.image === "string") imageUrl = r.image;
-  else if (Array.isArray(r.image) && typeof r.image[0] === "string") imageUrl = r.image[0];
-  else if (r.image?.url) imageUrl = String(r.image.url);
+  const rawImage =
+    typeof r.image === "string" ? r.image :
+    Array.isArray(r.image) && typeof r.image[0] === "string" ? r.image[0] :
+    r.image?.url ? String(r.image.url) : undefined;
+  if (rawImage) {
+    // Normalize protocol-relative URLs (e.g. //cdn.example.com/img.jpg)
+    imageUrl = rawImage.startsWith("//") ? `https:${rawImage}` : rawImage;
+    // Drop non-http URLs that would fail validation
+    if (!imageUrl.startsWith("http://") && !imageUrl.startsWith("https://")) imageUrl = undefined;
+  }
 
   return {
     title: String(r.name ?? "").trim(),
