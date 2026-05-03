@@ -58,7 +58,16 @@
     "uploadFailed": "Hochladen fehlgeschlagen",
     "tagPlaceholder": "Tag eingeben...",
     "saveFailed": "Fehler beim Speichern",
-    "allSources": "Alle"
+    "allSources": "Alle",
+    "importFromUrl": "Aus URL importieren",
+    "importUrlPlaceholder": "https://example.com/rezept",
+    "importPreview": "Vorschau laden",
+    "importLoading": "Seite wird geladen…",
+    "importNoRecipes": "Keine Rezepte auf dieser Seite gefunden.",
+    "importFetchError": "Seite konnte nicht geladen werden.",
+    "importRecipeButton": "Importieren",
+    "importImporting": "Wird importiert…",
+    "importFoundRecipes": "{count} Rezept(e) gefunden"
   },
   "calendar": {
     "title": "Wochenplan",

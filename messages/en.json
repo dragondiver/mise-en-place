@@ -58,7 +58,16 @@
     "uploadFailed": "Upload failed",
     "tagPlaceholder": "Enter tag...",
     "saveFailed": "Failed to save",
-    "allSources": "All"
+    "allSources": "All",
+    "importFromUrl": "Import from URL",
+    "importUrlPlaceholder": "https://example.com/recipe",
+    "importPreview": "Load preview",
+    "importLoading": "Loading page…",
+    "importNoRecipes": "No recipes found on this page.",
+    "importFetchError": "Could not load page.",
+    "importRecipeButton": "Import",
+    "importImporting": "Importing…",
+    "importFoundRecipes": "{count} recipe(s) found"
   },
   "calendar": {
     "title": "Meal Plan",

@@ -26,7 +26,7 @@ const SOURCE_OPTIONS = [
   { value: "scanned", labelKey: "scanned" },
 ] as const;
 
-function MobileFab({ t }: { t: ReturnType<typeof useTranslations> }) {
+function MobileFab({ t, tRecipe }: { t: ReturnType<typeof useTranslations>; tRecipe: ReturnType<typeof useTranslations> }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -60,6 +60,12 @@ function MobileFab({ t }: { t: ReturnType<typeof useTranslations> }) {
             className="flex items-center gap-2 bg-white border shadow-lg rounded-full pl-4 pr-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50"
           >
             {t("aiSuggestion")}
+          </Link>
+          <Link
+            href="/recipes/import"
+            className="flex items-center gap-2 bg-white border shadow-lg rounded-full pl-4 pr-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50"
+          >
+            {tRecipe("importFromUrl")}
           </Link>
         </div>
       )}
@@ -176,6 +182,15 @@ export default function DashboardPage() {
             </svg>{" "}
             {t("aiSuggestion")}
           </Link>
+          <Link
+            href="/recipes/import"
+            className="flex items-center gap-2 border border-stone-200 rounded-xl px-4 py-2 text-sm text-stone-600 hover:bg-stone-50 transition-colors"
+          >
+            <svg viewBox="0 0 20 20" fill="none" className="w-4 h-4" stroke="currentColor" strokeWidth="1.5">
+              <path d="M10 3v10m0 0-3-3m3 3 3-3M3 17h14" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            {tRecipe("importFromUrl")}
+          </Link>
         </div>
       </div>
 
@@ -273,7 +288,7 @@ export default function DashboardPage() {
       )}
 
       {/* Mobile FAB with menu */}
-      <MobileFab t={t} />
+      <MobileFab t={t} tRecipe={tRecipe} />
     </div>
   );
 }

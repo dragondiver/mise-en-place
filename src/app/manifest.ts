@@ -23,5 +23,14 @@ export default function manifest(): MetadataRoute.Manifest {
         purpose: "maskable",
       },
     ],
+    share_target: {
+      action: "/api/share",
+      method: "GET",
+      params: {
+        url: "url",
+        text: "text",
+        title: "title",
+      },
+    },
   };
 }
