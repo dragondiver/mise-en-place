@@ -25,6 +25,8 @@ export async function DELETE(req: NextRequest) {
       if (recipeIds.length > 0) {
         await prisma.recipeTag.deleteMany({ where: { recipeId: { in: recipeIds } } });
         await prisma.recipeIngredient.deleteMany({ where: { recipeId: { in: recipeIds } } });
+        // Note: Ingredient rows (shared global catalog, keyed by name @unique) are intentionally
+        // NOT deleted here — they may be shared with real family data.
         await prisma.userFavorite.deleteMany({ where: { recipeId: { in: recipeIds } } });
         // MealPlan has required recipeId FK — delete recipe-bound meal plans first, then recipes,
         // then mop up any remaining family meal plans (should be none, safety net)
