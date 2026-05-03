@@ -52,6 +52,8 @@ export default function LoginPage() {
             <form onSubmit={handleMagicLink} className="space-y-3">
               <input
                 type="email"
+                name="email"
+                autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="deine@email.de"
