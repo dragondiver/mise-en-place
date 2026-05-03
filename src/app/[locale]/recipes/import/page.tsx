@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useTranslations } from "next-intl";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams, useParams } from "next/navigation";
 import Link from "next/link";
 import type { ScrapedRecipe } from "@/lib/recipe-scraper";
 
@@ -10,6 +10,7 @@ export default function ImportPage() {
   const t = useTranslations("recipe");
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { locale } = useParams<{ locale: string }>();
 
   const [url, setUrl] = useState(searchParams.get("url") ?? "");
   const [status, setStatus] = useState<"idle" | "loading" | "done" | "error">("idle");
@@ -82,14 +83,14 @@ export default function ImportPage() {
 
     if (res.ok) {
       const created = await res.json() as { id: string };
-      router.push(`/recipes/${created.id}`);
+      router.push(`/${locale}/recipes/${created.id}`);
     }
   }
 
   return (
     <div className="max-w-2xl space-y-6">
       <div className="flex items-center gap-3">
-        <Link href="/recipes" className="text-stone-400 hover:text-stone-700 text-sm">
+        <Link href={`/${locale}`} className="text-stone-400 hover:text-stone-700 text-sm">
           ← Zurück
         </Link>
         <h1 className="text-2xl font-bold">{t("importFromUrl")}</h1>

@@ -115,11 +115,20 @@ export async function scrapeRecipesFromUrl(url: string): Promise<ScrapedRecipe[]
     signal: AbortSignal.timeout(10_000),
   });
   const html = await res.text().catch(() => "");
-  // Try JSON-LD extraction even on non-ok responses (some sites return 4xx with content)
   if (!res.ok) {
+    // Try JSON-LD even on non-ok (some sites return content with 4xx)
     const fromLd = extractRecipesFromHtml(html);
     if (fromLd.length > 0) return fromLd;
-    throw new Error(`HTTP ${res.status}`);
+    // For bot-blocker responses (402/403/429), try AI on whatever content came back
+    if ([402, 403, 429].includes(res.status) && html.length > 500) {
+      const { extractRecipesWithAI } = await import("@/lib/ai");
+      const fromAI = await extractRecipesWithAI(html).catch(() => []);
+      if (fromAI.length > 0) return fromAI;
+    }
+    const hint = [402, 403, 429].includes(res.status)
+      ? `Diese Website blockiert automatischen Zugriff (HTTP ${res.status}). Versuche eine andere Rezeptseite.`
+      : `HTTP ${res.status}`;
+    throw new Error(hint);
   }
 
   const fromLd = extractRecipesFromHtml(html);
