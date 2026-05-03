@@ -107,11 +107,20 @@ export function extractRecipesFromHtml(html: string): ScrapedRecipe[] {
 
 export async function scrapeRecipesFromUrl(url: string): Promise<ScrapedRecipe[]> {
   const res = await fetch(url, {
-    headers: { "User-Agent": "Mozilla/5.0 (compatible; RecipeImporter/1.0)", Accept: "text/html" },
+    headers: {
+      "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+      "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+      "Accept-Language": "de-DE,de;q=0.9,en;q=0.8",
+    },
     signal: AbortSignal.timeout(10_000),
   });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const html = await res.text();
+  const html = await res.text().catch(() => "");
+  // Try JSON-LD extraction even on non-ok responses (some sites return 4xx with content)
+  if (!res.ok) {
+    const fromLd = extractRecipesFromHtml(html);
+    if (fromLd.length > 0) return fromLd;
+    throw new Error(`HTTP ${res.status}`);
+  }
 
   const fromLd = extractRecipesFromHtml(html);
   if (fromLd.length > 0) return fromLd;
