@@ -105,20 +105,29 @@ export async function POST(request: NextRequest) {
     },
   });
 
+  const family = await prisma.family.findUnique({
+    where: { id: user.familyId },
+    select: { name: true },
+  });
+
   if (existing) {
-    return badRequest("Invitation already sent");
+    if (invitee.email && family) {
+      await sendInvitationEmail({
+        inviteeEmail: invitee.email,
+        inviterName: user.name ?? "Jemand",
+        familyName: family.name,
+      });
+    }
+    return NextResponse.json({ ok: true });
   }
 
-  const [, family] = await Promise.all([
-    prisma.invitation.create({
-      data: {
-        familyId: user.familyId,
-        inviterId: user.id,
-        inviteeId: invitee.id,
-      },
-    }),
-    prisma.family.findUnique({ where: { id: user.familyId }, select: { name: true } }),
-  ]);
+  await prisma.invitation.create({
+    data: {
+      familyId: user.familyId,
+      inviterId: user.id,
+      inviteeId: invitee.id,
+    },
+  });
 
   if (invitee.email && family) {
     await sendInvitationEmail({
