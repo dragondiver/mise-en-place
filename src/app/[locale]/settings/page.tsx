@@ -187,6 +187,12 @@ type PendingInvitation = {
   inviterEmail: string;
 };
 
+type SentInvitation = {
+  id: string;
+  inviteeName: string | null;
+  inviteeEmail: string | null;
+};
+
 export default function SettingsPage() {
   const t = useTranslations("settings");
   const tCommon = useTranslations("common");
@@ -197,7 +203,9 @@ export default function SettingsPage() {
   const [inviteStatus, setInviteStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
   const [inviteError, setInviteError] = useState("");
   const [pendingInvitations, setPendingInvitations] = useState<PendingInvitation[]>([]);
+  const [sentInvitations, setSentInvitations] = useState<SentInvitation[]>([]);
   const [respondingId, setRespondingId] = useState<string | null>(null);
+  const [cancelingId, setCancelingId] = useState<string | null>(null);
 
   const fetchFamily = useCallback(async () => {
     try {
@@ -214,10 +222,12 @@ export default function SettingsPage() {
 
   const fetchInvitations = useCallback(async () => {
     try {
-      const res = await fetch("/api/family/invite/pending");
-      if (res.ok) {
-        setPendingInvitations(await res.json() as PendingInvitation[]);
-      }
+      const [pendingRes, sentRes] = await Promise.all([
+        fetch("/api/family/invite/pending"),
+        fetch("/api/family/invite/sent"),
+      ]);
+      if (pendingRes.ok) setPendingInvitations(await pendingRes.json() as PendingInvitation[]);
+      if (sentRes.ok) setSentInvitations(await sentRes.json() as SentInvitation[]);
     } catch { /* non-critical */ }
   }, []);
 
@@ -242,6 +252,15 @@ export default function SettingsPage() {
       }
     }
   }, [fetchFamily, updateSession]);
+
+  const cancelInvitation = useCallback(async (id: string) => {
+    setCancelingId(id);
+    const res = await fetch(`/api/family/invite/${id}`, { method: "DELETE" });
+    setCancelingId(null);
+    if (res.ok) {
+      setSentInvitations((prev) => prev.filter((i) => i.id !== id));
+    }
+  }, []);
 
   const handleEmailChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     setInviteEmail(e.target.value);
@@ -370,6 +389,29 @@ export default function SettingsPage() {
           )}
           <p className="text-xs text-stone-400">{t("inviteHint")}</p>
         </form>
+
+        {sentInvitations.length > 0 && (
+          <div className="pt-2 border-t space-y-2">
+            <h3 className="text-sm font-medium text-stone-500">{t("sentInvitations")}</h3>
+            <ul className="space-y-2">
+              {sentInvitations.map((inv) => (
+                <li key={inv.id} className="flex items-center justify-between gap-3">
+                  <div>
+                    {inv.inviteeName && <p className="text-sm font-medium">{inv.inviteeName}</p>}
+                    <p className="text-xs text-stone-400">{inv.inviteeEmail}</p>
+                  </div>
+                  <button
+                    onClick={() => cancelInvitation(inv.id)}
+                    disabled={cancelingId === inv.id}
+                    className="text-xs text-stone-400 hover:text-red-500 disabled:opacity-50 transition-colors shrink-0"
+                  >
+                    {t("cancelInvitation")}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </div>
       {/* Shopping Standards */}
       <div className="bg-white rounded-xl border p-6 space-y-3">

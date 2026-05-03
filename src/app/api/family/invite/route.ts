@@ -3,6 +3,67 @@ import { prisma } from "@/lib/prisma";
 import { requireFamily, unauthorized, badRequest } from "@/lib/auth-helpers";
 import { z } from "zod";
 
+async function sendInvitationEmail({
+  inviteeEmail,
+  inviterName,
+  familyName,
+}: {
+  inviteeEmail: string;
+  inviterName: string;
+  familyName: string;
+}) {
+  const appUrl = process.env.NEXTAUTH_URL ?? "https://mise-en-place-production.up.railway.app";
+  const settingsUrl = `${appUrl}/de/settings`;
+
+  const html = `<!DOCTYPE html>
+<html lang="de">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;padding:0;background:#fafaf9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background:#fafaf9;padding:40px 20px">
+    <tr><td align="center">
+      <table width="100%" style="max-width:480px;background:#ffffff;border-radius:16px;border:1px solid #e7e5e4;padding:40px" cellpadding="0" cellspacing="0">
+        <tr><td align="center" style="padding-bottom:32px">
+          <p style="margin:0;font-size:24px;font-weight:700;color:#1c1917">Mise en Place</p>
+          <p style="margin:4px 0 0;font-size:14px;color:#a8a29e">Familienrezepte einfach verwalten</p>
+        </td></tr>
+        <tr><td style="padding-bottom:24px">
+          <p style="margin:0;font-size:15px;color:#44403c;line-height:1.6"><strong>${inviterName}</strong> lädt dich ein, der Familie <strong>${familyName}</strong> beizutreten.</p>
+        </td></tr>
+        <tr><td align="center" style="padding-bottom:32px">
+          <a href="${settingsUrl}" style="display:inline-block;background:#d97706;color:#ffffff;text-decoration:none;font-size:15px;font-weight:600;padding:14px 32px;border-radius:12px">Einladung ansehen</a>
+        </td></tr>
+        <tr><td style="border-top:1px solid #f5f5f4;padding-top:24px">
+          <p style="margin:0;font-size:12px;color:#a8a29e;line-height:1.6">Melde dich bei Mise en Place an und akzeptiere oder lehne die Einladung in deinen Einstellungen ab.</p>
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>`;
+
+  const text = `${inviterName} lädt dich ein, der Familie "${familyName}" bei Mise en Place beizutreten.\n\nÖffne die App und akzeptiere die Einladung in deinen Einstellungen:\n${settingsUrl}`;
+
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      from: process.env.EMAIL_FROM ?? "Mise en Place <noreply@mise-en-place.app>",
+      to: inviteeEmail,
+      subject: `${inviterName} lädt dich zur Familie ${familyName} ein`,
+      html,
+      text,
+    }),
+  });
+
+  if (!res.ok) {
+    const error = await res.json();
+    console.error("Failed to send invitation email:", error);
+  }
+}
+
 const inviteSchema = z.object({ email: z.string().email() });
 
 export async function POST(request: NextRequest) {
@@ -15,6 +76,7 @@ export async function POST(request: NextRequest) {
 
   const invitee = await prisma.user.findUnique({
     where: { email: parsed.data.email },
+    select: { id: true, name: true, email: true, familyId: true },
   });
 
   if (!invitee) {
@@ -47,13 +109,24 @@ export async function POST(request: NextRequest) {
     return badRequest("Invitation already sent");
   }
 
-  await prisma.invitation.create({
-    data: {
-      familyId: user.familyId,
-      inviterId: user.id,
-      inviteeId: invitee.id,
-    },
-  });
+  const [, family] = await Promise.all([
+    prisma.invitation.create({
+      data: {
+        familyId: user.familyId,
+        inviterId: user.id,
+        inviteeId: invitee.id,
+      },
+    }),
+    prisma.family.findUnique({ where: { id: user.familyId }, select: { name: true } }),
+  ]);
+
+  if (invitee.email && family) {
+    await sendInvitationEmail({
+      inviteeEmail: invitee.email,
+      inviterName: user.name ?? "Jemand",
+      familyName: family.name,
+    });
+  }
 
   return NextResponse.json({ ok: true });
 }
