@@ -17,8 +17,8 @@ export async function GET() {
   return NextResponse.json(
     invitations.map((inv) => ({
       id: inv.id,
-      inviteeName: inv.invitee.name,
-      inviteeEmail: inv.invitee.email,
+      inviteeName: inv.invitee?.name ?? null,
+      inviteeEmail: inv.invitee?.email ?? inv.inviteeEmail,
       createdAt: inv.createdAt,
     }))
   );

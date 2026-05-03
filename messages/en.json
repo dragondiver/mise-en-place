@@ -139,7 +139,7 @@
     "inviteEmailPlaceholder": "Email address",
     "inviteSuccess": "Invitation sent!",
     "inviteError": "Invitation failed",
-    "inviteHint": "The person must have registered first.",
+    "inviteHint": "An invitation email will be sent automatically.",
     "sentInvitations": "Sent Invitations",
     "cancelInvitation": "Cancel",
     "cancelInvitationConfirm": "Cancel invitation?",

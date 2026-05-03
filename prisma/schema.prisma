@@ -45,16 +45,17 @@ model User {
 }
 
 model Invitation {
-  id        String   @id @default(uuid())
-  status    String   @default("pending") // pending, accepted, declined
-  createdAt DateTime @default(now())
+  id           String   @id @default(uuid())
+  status       String   @default("pending") // pending, accepted, declined
+  createdAt    DateTime @default(now())
 
-  familyId   String
-  family     Family @relation(fields: [familyId], references: [id])
-  inviterId  String
-  inviter    User   @relation("InvitationSender", fields: [inviterId], references: [id])
-  inviteeId  String
-  invitee    User   @relation("InvitationReceiver", fields: [inviteeId], references: [id])
+  familyId     String
+  family       Family  @relation(fields: [familyId], references: [id])
+  inviterId    String
+  inviter      User    @relation("InvitationSender", fields: [inviterId], references: [id])
+  inviteeId    String?
+  invitee      User?   @relation("InvitationReceiver", fields: [inviteeId], references: [id])
+  inviteeEmail String? // set when invitee has no account yet
 
   @@unique([familyId, inviteeId, status])
 }

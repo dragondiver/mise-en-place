@@ -139,7 +139,7 @@
     "inviteEmailPlaceholder": "E-Mail-Adresse",
     "inviteSuccess": "Einladung gesendet!",
     "inviteError": "Einladung fehlgeschlagen",
-    "inviteHint": "Die Person muss sich zuerst registriert haben.",
+    "inviteHint": "Eine Einladungsmail wird automatisch verschickt.",
     "sentInvitations": "Gesendete Einladungen",
     "cancelInvitation": "Zurückziehen",
     "cancelInvitationConfirm": "Einladung zurückziehen?",

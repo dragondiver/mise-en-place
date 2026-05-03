@@ -74,46 +74,39 @@ export async function POST(request: NextRequest) {
   const parsed = inviteSchema.safeParse(body);
   if (!parsed.success) return badRequest("Valid email required");
 
-  const invitee = await prisma.user.findUnique({
-    where: { email: parsed.data.email },
-    select: { id: true, name: true, email: true, familyId: true },
-  });
+  const targetEmail = parsed.data.email.toLowerCase();
 
-  if (!invitee) {
-    return NextResponse.json(
-      { error: "User not found. They need to register first." },
-      { status: 404 }
-    );
+  const [invitee, family] = await Promise.all([
+    prisma.user.findUnique({
+      where: { email: targetEmail },
+      select: { id: true, name: true, email: true, familyId: true },
+    }),
+    prisma.family.findUnique({ where: { id: user.familyId }, select: { name: true } }),
+  ]);
+
+  if (invitee) {
+    if (invitee.id === user.id) return badRequest("You cannot invite yourself");
+    if (invitee.familyId === user.familyId) return badRequest("User is already in your family");
   }
 
-  if (invitee.id === user.id) {
-    return badRequest("You cannot invite yourself");
-  }
+  // Check for existing pending invitation (registered or not)
+  const existingByUser = invitee
+    ? await prisma.invitation.findUnique({
+        where: { familyId_inviteeId_status: { familyId: user.familyId, inviteeId: invitee.id, status: "pending" } },
+      })
+    : null;
+  const existingByEmail = !invitee
+    ? await prisma.invitation.findFirst({
+        where: { familyId: user.familyId, inviteeEmail: targetEmail, status: "pending" },
+      })
+    : null;
 
-  if (invitee.familyId === user.familyId) {
-    return badRequest("User is already in your family");
-  }
-
-  // Check for existing pending invitation
-  const existing = await prisma.invitation.findUnique({
-    where: {
-      familyId_inviteeId_status: {
-        familyId: user.familyId,
-        inviteeId: invitee.id,
-        status: "pending",
-      },
-    },
-  });
-
-  const family = await prisma.family.findUnique({
-    where: { id: user.familyId },
-    select: { name: true },
-  });
+  const existing = existingByUser ?? existingByEmail;
 
   if (existing) {
-    if (invitee.email && family) {
+    if (family) {
       await sendInvitationEmail({
-        inviteeEmail: invitee.email,
+        inviteeEmail: targetEmail,
         inviterName: user.name ?? "Jemand",
         familyName: family.name,
       });
@@ -125,13 +118,14 @@ export async function POST(request: NextRequest) {
     data: {
       familyId: user.familyId,
       inviterId: user.id,
-      inviteeId: invitee.id,
+      inviteeId: invitee?.id ?? null,
+      inviteeEmail: invitee ? undefined : targetEmail,
     },
   });
 
-  if (invitee.email && family) {
+  if (family) {
     await sendInvitationEmail({
-      inviteeEmail: invitee.email,
+      inviteeEmail: targetEmail,
       inviterName: user.name ?? "Jemand",
       familyName: family.name,
     });

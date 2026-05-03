@@ -74,7 +74,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       if (user.id) {
         const dbUser = await prisma.user.findUnique({
           where: { id: user.id },
-          select: { familyId: true, name: true },
+          select: { familyId: true, name: true, email: true },
         });
         if (dbUser && !dbUser.familyId) {
           const firstName = dbUser.name?.split(" ")[0] ?? "Meine";
@@ -84,6 +84,13 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           await prisma.user.update({
             where: { id: user.id },
             data: { familyId: family.id },
+          });
+        }
+        // Wire up any email-based invitations to this user's account
+        if (dbUser?.email) {
+          await prisma.invitation.updateMany({
+            where: { inviteeEmail: dbUser.email, inviteeId: null, status: "pending" },
+            data: { inviteeId: user.id, inviteeEmail: null },
           });
         }
       }
