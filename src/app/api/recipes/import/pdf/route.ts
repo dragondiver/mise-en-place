@@ -20,9 +20,10 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const { extractText } = await import("unpdf");
+    const { getDocumentProxy, extractText } = await import("unpdf");
     const buffer = await file.arrayBuffer();
-    const { text } = await extractText(new Uint8Array(buffer), { mergePages: true });
+    const pdf = await getDocumentProxy(new Uint8Array(buffer));
+    const { text } = await extractText(pdf, { mergePages: true });
 
     if (!text || text.trim().length < 50) {
       return NextResponse.json({ error: "Kein Text im PDF gefunden" }, { status: 422 });
