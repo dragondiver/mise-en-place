@@ -67,7 +67,13 @@
     "importFetchError": "Seite konnte nicht geladen werden.",
     "importRecipeButton": "Importieren",
     "importImporting": "Wird importiert…",
-    "importFoundRecipes": "{count} Rezept(e) gefunden"
+    "importFoundRecipes": "{count} Rezept(e) gefunden",
+    "importTabUrl": "URL",
+    "importTabPdf": "PDF",
+    "importPdfHint": "PDF-Datei auswählen",
+    "importPdfLoading": "PDF wird verarbeitet…",
+    "importPdfButton": "PDF hochladen",
+    "uploadPdf": "PDF hochladen"
   },
   "calendar": {
     "title": "Wochenplan",

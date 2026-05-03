@@ -56,6 +56,18 @@ function MobileFab({ t, tRecipe }: { t: ReturnType<typeof useTranslations>; tRec
             {t("scanRecipe")}
           </Link>
           <Link
+            href="/recipes/import"
+            className="flex items-center gap-2 bg-white border shadow-lg rounded-full pl-4 pr-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50"
+          >
+            {tRecipe("importFromUrl")}
+          </Link>
+          <Link
+            href="/recipes/import?tab=pdf"
+            className="flex items-center gap-2 bg-white border shadow-lg rounded-full pl-4 pr-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50"
+          >
+            {tRecipe("uploadPdf")}
+          </Link>
+          <Link
             href="/suggestions"
             className="flex items-center gap-2 bg-white border shadow-lg rounded-full pl-4 pr-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50"
           >
@@ -194,18 +206,6 @@ export default function DashboardPage() {
             className="flex-1 text-sm text-stone-900 placeholder:text-stone-400 outline-none bg-transparent min-w-0"
           />
         </div>
-
-        {/* Import from URL */}
-        <Link
-          href="/recipes/import"
-          className="flex items-center gap-1.5 px-3 py-2 text-sm rounded-lg bg-white border border-stone-200 text-stone-500 hover:bg-stone-50 transition-colors flex-shrink-0"
-          title={tRecipe("importFromUrl")}
-        >
-          <svg viewBox="0 0 20 20" fill="none" className="w-4 h-4" stroke="currentColor" strokeWidth="1.5">
-            <path d="M10 3v10m0 0-3-3m3 3 3-3M3 17h14" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-          <span className="hidden sm:inline">{tRecipe("importFromUrl")}</span>
-        </Link>
 
         {/* Favorites toggle */}
         <button

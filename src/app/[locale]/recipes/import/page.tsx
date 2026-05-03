@@ -1,10 +1,52 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useTranslations } from "next-intl";
 import { useRouter, useSearchParams, useParams } from "next/navigation";
 import Link from "next/link";
 import type { ScrapedRecipe } from "@/lib/recipe-scraper";
+
+type Tab = "url" | "pdf";
+
+function RecipeCards({
+  recipes,
+  importingIndex,
+  onImport,
+  t,
+}: {
+  recipes: ScrapedRecipe[];
+  importingIndex: number | null;
+  onImport: (recipe: ScrapedRecipe, index: number) => void;
+  t: ReturnType<typeof useTranslations>;
+}) {
+  return (
+    <div className="space-y-3">
+      <p className="text-sm text-stone-500">{t("importFoundRecipes", { count: recipes.length })}</p>
+      {recipes.map((recipe, i) => (
+        <div key={i} className="bg-white rounded-xl border border-stone-200 p-5 flex items-start justify-between gap-4">
+          <div className="flex-1 min-w-0">
+            <h2 className="font-semibold text-stone-900 truncate">{recipe.title}</h2>
+            {recipe.description && (
+              <p className="text-sm text-stone-500 mt-1 line-clamp-2">{recipe.description}</p>
+            )}
+            <p className="text-xs text-stone-400 mt-2">
+              {recipe.ingredients.length} Zutaten · {recipe.instructions.length} Schritte
+              {recipe.prepTime ? ` · ${recipe.prepTime} min Vorbereitung` : ""}
+              {recipe.cookTime ? ` · ${recipe.cookTime} min Kochen` : ""}
+            </p>
+          </div>
+          <button
+            onClick={() => onImport(recipe, i)}
+            disabled={importingIndex === i}
+            className="bg-amber-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-amber-700 disabled:opacity-50 transition-colors flex-shrink-0"
+          >
+            {importingIndex === i ? t("importImporting") : t("importRecipeButton")}
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export default function ImportPage() {
   const t = useTranslations("recipe");
@@ -12,17 +54,29 @@ export default function ImportPage() {
   const searchParams = useSearchParams();
   const { locale } = useParams<{ locale: string }>();
 
+  const initialTab: Tab = (searchParams.get("tab") as Tab) ?? "url";
+  const [tab, setTab] = useState<Tab>(initialTab);
+
+  // URL tab state
   const [url, setUrl] = useState(searchParams.get("url") ?? "");
-  const [status, setStatus] = useState<"idle" | "loading" | "done" | "error">("idle");
-  const [error, setError] = useState("");
-  const [recipes, setRecipes] = useState<ScrapedRecipe[]>([]);
+  const [urlStatus, setUrlStatus] = useState<"idle" | "loading" | "done" | "error">("idle");
+  const [urlError, setUrlError] = useState("");
+  const [urlRecipes, setUrlRecipes] = useState<ScrapedRecipe[]>([]);
+
+  // PDF tab state
+  const [pdfFile, setPdfFile] = useState<File | null>(null);
+  const [pdfStatus, setPdfStatus] = useState<"idle" | "loading" | "done" | "error">("idle");
+  const [pdfError, setPdfError] = useState("");
+  const [pdfRecipes, setPdfRecipes] = useState<ScrapedRecipe[]>([]);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
   const [importingIndex, setImportingIndex] = useState<number | null>(null);
 
-  async function doPreview(targetUrl: string) {
+  async function doUrlPreview(targetUrl: string) {
     if (!targetUrl) return;
-    setStatus("loading");
-    setError("");
-    setRecipes([]);
+    setUrlStatus("loading");
+    setUrlError("");
+    setUrlRecipes([]);
 
     const res = await fetch("/api/recipes/import/preview", {
       method: "POST",
@@ -32,20 +86,42 @@ export default function ImportPage() {
 
     if (!res.ok) {
       const data = await res.json().catch(() => ({})) as { error?: string };
-      setError(data.error ?? t("importFetchError"));
-      setStatus("error");
+      setUrlError(data.error ?? t("importFetchError"));
+      setUrlStatus("error");
       return;
     }
 
     const data = await res.json() as { recipes: ScrapedRecipe[] };
-    setRecipes(data.recipes);
-    setStatus("done");
+    setUrlRecipes(data.recipes);
+    setUrlStatus("done");
   }
 
-  // Auto-trigger when arriving from share sheet
+  async function doPdfUpload(file: File) {
+    setPdfStatus("loading");
+    setPdfError("");
+    setPdfRecipes([]);
+
+    const form = new FormData();
+    form.append("file", file);
+
+    const res = await fetch("/api/recipes/import/pdf", { method: "POST", body: form });
+
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({})) as { error?: string };
+      setPdfError(data.error ?? t("importFetchError"));
+      setPdfStatus("error");
+      return;
+    }
+
+    const data = await res.json() as { recipes: ScrapedRecipe[] };
+    setPdfRecipes(data.recipes);
+    setPdfStatus("done");
+  }
+
+  // Auto-trigger when arriving from share sheet or FAB deep link
   useEffect(() => {
     const sharedUrl = searchParams.get("url");
-    if (sharedUrl) doPreview(sharedUrl);
+    if (sharedUrl) doUrlPreview(sharedUrl);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -87,70 +163,127 @@ export default function ImportPage() {
     }
   }
 
+  const activeRecipes = tab === "url" ? urlRecipes : pdfRecipes;
+
   return (
     <div className="max-w-2xl space-y-6">
       <div className="flex items-center gap-3">
         <Link href={`/${locale}`} className="text-stone-400 hover:text-stone-700 text-sm">
           ← Zurück
         </Link>
-        <h1 className="text-2xl font-bold">{t("importFromUrl")}</h1>
+        <h1 className="text-xl font-bold text-stone-900">{t("importFromUrl")}</h1>
       </div>
 
-      <form
-        onSubmit={(e) => { e.preventDefault(); doPreview(url); }}
-        className="flex gap-2"
-      >
-        <input
-          type="url"
-          value={url}
-          onChange={(e) => setUrl(e.target.value)}
-          placeholder={t("importUrlPlaceholder")}
-          required
-          className="flex-1 border border-stone-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent"
-        />
+      {/* Tabs */}
+      <div className="flex gap-1 p-1 bg-stone-100 rounded-lg w-fit">
         <button
-          type="submit"
-          disabled={status === "loading"}
-          className="bg-amber-600 text-white px-5 py-3 rounded-xl text-sm font-medium hover:bg-amber-700 disabled:opacity-50 transition-colors"
+          onClick={() => setTab("url")}
+          className={`px-4 py-1.5 text-sm font-medium rounded-md transition-colors ${
+            tab === "url" ? "bg-white text-stone-900 shadow-sm" : "text-stone-500 hover:text-stone-700"
+          }`}
         >
-          {status === "loading" ? t("importLoading") : t("importPreview")}
+          {t("importTabUrl")}
         </button>
-      </form>
+        <button
+          onClick={() => setTab("pdf")}
+          className={`px-4 py-1.5 text-sm font-medium rounded-md transition-colors ${
+            tab === "pdf" ? "bg-white text-stone-900 shadow-sm" : "text-stone-500 hover:text-stone-700"
+          }`}
+        >
+          {t("importTabPdf")}
+        </button>
+      </div>
 
-      {status === "error" && <p className="text-red-500 text-sm">{error}</p>}
+      {/* URL tab */}
+      {tab === "url" && (
+        <div className="space-y-4">
+          <form
+            onSubmit={(e) => { e.preventDefault(); doUrlPreview(url); }}
+            className="flex gap-2"
+          >
+            <input
+              type="url"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              placeholder={t("importUrlPlaceholder")}
+              required
+              className="flex-1 border border-stone-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent"
+            />
+            <button
+              type="submit"
+              disabled={urlStatus === "loading"}
+              className="bg-amber-600 text-white px-5 py-3 rounded-xl text-sm font-medium hover:bg-amber-700 disabled:opacity-50 transition-colors"
+            >
+              {urlStatus === "loading" ? t("importLoading") : t("importPreview")}
+            </button>
+          </form>
 
-      {status === "done" && recipes.length === 0 && (
-        <p className="text-stone-400 text-sm">{t("importNoRecipes")}</p>
+          {urlStatus === "error" && <p className="text-red-500 text-sm">{urlError}</p>}
+          {urlStatus === "done" && urlRecipes.length === 0 && (
+            <p className="text-stone-400 text-sm">{t("importNoRecipes")}</p>
+          )}
+          {urlRecipes.length > 0 && (
+            <RecipeCards recipes={urlRecipes} importingIndex={importingIndex} onImport={handleImport} t={t} />
+          )}
+        </div>
       )}
 
-      {recipes.length > 0 && (
-        <div className="space-y-3">
-          <p className="text-sm text-stone-500">{t("importFoundRecipes", { count: recipes.length })}</p>
-          {recipes.map((recipe, i) => (
-            <div
-              key={i}
-              className="bg-white rounded-xl border border-stone-200 p-5 flex items-start justify-between gap-4"
-            >
-              <div className="flex-1 min-w-0">
-                <h2 className="font-semibold text-stone-900 truncate">{recipe.title}</h2>
-                {recipe.description && (
-                  <p className="text-sm text-stone-500 mt-1 line-clamp-2">{recipe.description}</p>
-                )}
-                <p className="text-xs text-stone-400 mt-2">
-                  {recipe.ingredients.length} Zutaten · {recipe.instructions.length} Schritte
-                  {recipe.prepTime ? ` · ${recipe.prepTime} min Vorbereitung` : ""}
-                  {recipe.cookTime ? ` · ${recipe.cookTime} min Kochen` : ""}
-                </p>
-              </div>
-              <button
-                onClick={() => handleImport(recipe, i)}
-                disabled={importingIndex === i}
-                className="bg-amber-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-amber-700 disabled:opacity-50 transition-colors flex-shrink-0"
-              >
-                {importingIndex === i ? t("importImporting") : t("importRecipeButton")}
-              </button>
-            </div>
-          ))}
+      {/* PDF tab */}
+      {tab === "pdf" && (
+        <div className="space-y-4">
+          <div
+            onClick={() => fileInputRef.current?.click()}
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => {
+              e.preventDefault();
+              const file = e.dataTransfer.files[0];
+              if (file?.type === "application/pdf") {
+                setPdfFile(file);
+                doPdfUpload(file);
+              }
+            }}
+            className="border-2 border-dashed border-stone-200 rounded-xl px-6 py-10 text-center cursor-pointer hover:border-stone-300 hover:bg-stone-50 transition-colors"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="w-8 h-8 text-stone-300 mx-auto mb-3">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+              <polyline points="14 2 14 8 20 8" />
+              <line x1="12" y1="12" x2="12" y2="18" />
+              <line x1="9" y1="15" x2="15" y2="15" />
+            </svg>
+            {pdfFile ? (
+              <p className="text-sm font-medium text-stone-700">{pdfFile.name}</p>
+            ) : (
+              <>
+                <p className="text-sm font-medium text-stone-600">{t("importPdfHint")}</p>
+                <p className="text-xs text-stone-400 mt-1">oder hierher ziehen · max. 10 MB</p>
+              </>
+            )}
+          </div>
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="application/pdf,.pdf"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) {
+                setPdfFile(file);
+                doPdfUpload(file);
+              }
+            }}
+          />
+
+          {pdfStatus === "loading" && (
+            <p className="text-sm text-stone-500 text-center">{t("importPdfLoading")}</p>
+          )}
+          {pdfStatus === "error" && <p className="text-red-500 text-sm">{pdfError}</p>}
+          {pdfStatus === "done" && pdfRecipes.length === 0 && (
+            <p className="text-stone-400 text-sm">{t("importNoRecipes")}</p>
+          )}
+          {pdfRecipes.length > 0 && (
+            <RecipeCards recipes={pdfRecipes} importingIndex={importingIndex} onImport={handleImport} t={t} />
+          )}
         </div>
       )}
     </div>

@@ -67,7 +67,13 @@
     "importFetchError": "Could not load page.",
     "importRecipeButton": "Import",
     "importImporting": "Importing…",
-    "importFoundRecipes": "{count} recipe(s) found"
+    "importFoundRecipes": "{count} recipe(s) found",
+    "importTabUrl": "URL",
+    "importTabPdf": "PDF",
+    "importPdfHint": "Select PDF file",
+    "importPdfLoading": "Processing PDF…",
+    "importPdfButton": "Upload PDF",
+    "uploadPdf": "Upload PDF"
   },
   "calendar": {
     "title": "Meal Plan",
