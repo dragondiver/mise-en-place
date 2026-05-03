@@ -10,7 +10,9 @@
     "lint": "eslint",
     "test": "vitest run --passWithNoTests",
     "test:watch": "vitest",
-    "test:integration": "vitest run --config vitest.integration.config.ts"
+    "test:integration": "vitest run --config vitest.integration.config.ts",
+    "test:e2e": "playwright test",
+    "test:regression": "npm run test && npm run test:integration && npm run test:e2e"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.90.0",
