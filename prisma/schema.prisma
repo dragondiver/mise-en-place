@@ -91,6 +91,7 @@ enum RecipeSource {
   manual
   ai_generated
   scanned
+  imported
 }
 
 enum Unit {
