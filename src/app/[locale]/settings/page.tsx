@@ -206,6 +206,7 @@ export default function SettingsPage() {
   const [sentInvitations, setSentInvitations] = useState<SentInvitation[]>([]);
   const [respondingId, setRespondingId] = useState<string | null>(null);
   const [cancelingId, setCancelingId] = useState<string | null>(null);
+  const [removingId, setRemovingId] = useState<string | null>(null);
 
   const fetchFamily = useCallback(async () => {
     try {
@@ -261,6 +262,13 @@ export default function SettingsPage() {
       setSentInvitations((prev) => prev.filter((i) => i.id !== id));
     }
   }, []);
+
+  const removeMember = useCallback(async (id: string) => {
+    setRemovingId(id);
+    await fetch(`/api/family/members/${id}`, { method: "DELETE" });
+    await fetchFamily();
+    setRemovingId(null);
+  }, [fetchFamily]);
 
   const handleEmailChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     setInviteEmail(e.target.value);
@@ -353,10 +361,19 @@ export default function SettingsPage() {
                 <div className="w-7 h-7 rounded-full bg-amber-100 flex items-center justify-center text-amber-800 text-xs font-bold flex-shrink-0">
                   {(member.name ?? "?").charAt(0).toUpperCase()}
                 </div>
-                <div>
+                <div className="flex-1">
                   <p className="text-sm font-medium">{member.name}</p>
                   <p className="text-xs text-stone-400">{member.email}</p>
                 </div>
+                {member.id !== session?.user?.id && (
+                  <button
+                    onClick={() => removeMember(member.id)}
+                    disabled={removingId === member.id}
+                    className="text-xs text-stone-400 hover:text-red-500 transition-colors disabled:opacity-50"
+                  >
+                    {t("removeMember")}
+                  </button>
+                )}
               </li>
             ))}
           </ul>

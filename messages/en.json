@@ -143,6 +143,7 @@
     "sentInvitations": "Sent Invitations",
     "cancelInvitation": "Cancel",
     "cancelInvitationConfirm": "Cancel invitation?",
+    "removeMember": "Remove",
     "pendingInvitations": "Pending Invitations",
     "invitedBy": "{name} invites you to the family \"{family}\"",
     "accept": "Accept",

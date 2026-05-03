@@ -143,6 +143,7 @@
     "sentInvitations": "Gesendete Einladungen",
     "cancelInvitation": "Zurückziehen",
     "cancelInvitationConfirm": "Einladung zurückziehen?",
+    "removeMember": "Entfernen",
     "pendingInvitations": "Offene Einladungen",
     "invitedBy": "{name} lädt dich in die Familie \"{family}\" ein",
     "accept": "Annehmen",
