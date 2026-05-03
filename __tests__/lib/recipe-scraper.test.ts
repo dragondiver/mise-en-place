@@ -1,0 +1,95 @@
+import { describe, it, expect } from "vitest";
+import { parseDuration, parseIngredient, extractRecipesFromHtml } from "@/lib/recipe-scraper";
+
+describe("parseDuration", () => {
+  it("parses minutes only", () => expect(parseDuration("PT30M")).toBe(30));
+  it("parses hours only", () => expect(parseDuration("PT1H")).toBe(60));
+  it("parses hours and minutes", () => expect(parseDuration("PT1H30M")).toBe(90));
+  it("returns undefined for undefined", () => expect(parseDuration(undefined)).toBeUndefined());
+  it("returns undefined for invalid string", () => expect(parseDuration("invalid")).toBeUndefined());
+});
+
+describe("parseIngredient", () => {
+  it("parses amount and unit without space", () => {
+    expect(parseIngredient("200g Mehl")).toMatchObject({ name: "Mehl", amount: 200, unit: "g" });
+  });
+  it("parses amount and unit with space", () => {
+    expect(parseIngredient("200 g Mehl")).toMatchObject({ name: "Mehl", amount: 200, unit: "g" });
+  });
+  it("parses EL unit", () => {
+    expect(parseIngredient("2 EL Olivenöl")).toMatchObject({ name: "Olivenöl", amount: 2, unit: "el" });
+  });
+  it("parses count without unit", () => {
+    expect(parseIngredient("3 Eier")).toMatchObject({ name: "Eier", amount: 3 });
+  });
+  it("handles no amount", () => {
+    expect(parseIngredient("Salz nach Geschmack")).toMatchObject({ name: "Salz nach Geschmack" });
+  });
+  it("handles comma decimal", () => {
+    expect(parseIngredient("0,5 kg Kartoffeln")).toMatchObject({ name: "Kartoffeln", amount: 0.5, unit: "kg" });
+  });
+});
+
+const RECIPE_LD = JSON.stringify({
+  "@context": "https://schema.org",
+  "@type": "Recipe",
+  "name": "Apfelkuchen",
+  "description": "Ein leckerer Kuchen",
+  "recipeIngredient": ["3 Äpfel", "200g Mehl", "2 EL Zucker"],
+  "recipeInstructions": [
+    { "@type": "HowToStep", "text": "Äpfel schälen." },
+    { "@type": "HowToStep", "text": "Teig rühren." },
+  ],
+  "prepTime": "PT20M",
+  "cookTime": "PT40M",
+  "recipeYield": "8",
+});
+
+describe("extractRecipesFromHtml", () => {
+  it("extracts recipe from JSON-LD script tag", () => {
+    const html = `<html><head><script type="application/ld+json">${RECIPE_LD}</script></head></html>`;
+    const recipes = extractRecipesFromHtml(html);
+    expect(recipes).toHaveLength(1);
+    expect(recipes[0].title).toBe("Apfelkuchen");
+    expect(recipes[0].prepTime).toBe(20);
+    expect(recipes[0].cookTime).toBe(40);
+    expect(recipes[0].servings).toBe(8);
+    expect(recipes[0].instructions).toEqual(["Äpfel schälen.", "Teig rühren."]);
+    expect(recipes[0].ingredients).toHaveLength(3);
+  });
+
+  it("extracts recipes from @graph array", () => {
+    const html = `<html><head><script type="application/ld+json">${JSON.stringify({
+      "@context": "https://schema.org",
+      "@graph": [
+        { "@type": "WebPage", "name": "Site" },
+        { "@type": "Recipe", "name": "Torte", "recipeIngredient": ["2 Eier"], "recipeInstructions": ["Backen."] },
+      ],
+    })}</script></head></html>`;
+    const recipes = extractRecipesFromHtml(html);
+    expect(recipes).toHaveLength(1);
+    expect(recipes[0].title).toBe("Torte");
+  });
+
+  it("returns empty array when no recipes found", () => {
+    expect(extractRecipesFromHtml("<html><body>No recipes</body></html>")).toHaveLength(0);
+  });
+
+  it("handles multiple JSON-LD blocks", () => {
+    const html = `<html><head>
+      <script type="application/ld+json">{"@type":"WebSite","name":"Test"}</script>
+      <script type="application/ld+json">${RECIPE_LD}</script>
+    </head></html>`;
+    expect(extractRecipesFromHtml(html)).toHaveLength(1);
+  });
+
+  it("handles plain string instructions", () => {
+    const html = `<html><head><script type="application/ld+json">${JSON.stringify({
+      "@type": "Recipe",
+      "name": "Test",
+      "recipeIngredient": ["1 Ei"],
+      "recipeInstructions": "Ei kochen.\nFertig.",
+    })}</script></head></html>`;
+    expect(extractRecipesFromHtml(html)[0].instructions).toEqual(["Ei kochen.", "Fertig."]);
+  });
+});
