@@ -1,10 +1,18 @@
 import { auth } from "./auth";
+import { prisma } from "./prisma";
 import { NextResponse } from "next/server";
 
 export async function requireAuth() {
   const session = await auth();
   if (!session?.user?.id) return null;
-  return session.user as {
+
+  const dbUser = await prisma.user.findUnique({
+    where: { id: session.user.id },
+    select: { id: true, email: true, name: true, familyId: true, locale: true },
+  });
+  if (!dbUser) return null;
+
+  return dbUser as {
     id: string;
     email: string;
     name: string;
