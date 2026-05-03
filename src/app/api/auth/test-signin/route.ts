@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
   const secret = process.env.AUTH_SECRET;
   if (!secret) throw new Error("AUTH_SECRET not set");
 
-  const cookieName = req.url.startsWith("https")
+  const cookieName = new URL(req.url).protocol === "https:"
     ? "__Secure-authjs.session-token"
     : "authjs.session-token";
 
