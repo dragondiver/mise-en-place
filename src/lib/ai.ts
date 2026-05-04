@@ -268,7 +268,9 @@ ${text}`,
   if (content.type !== "text") return [];
 
   try {
-    const parsed: unknown = JSON.parse(content.text);
+    // Strip markdown code fences the model sometimes adds
+    const raw = content.text.replace(/^```(?:json)?\s*/i, "").replace(/\s*```\s*$/, "").trim();
+    const parsed: unknown = JSON.parse(raw);
     return Array.isArray(parsed) ? (parsed as ScrapedRecipeResult[]) : [];
   } catch {
     return [];
