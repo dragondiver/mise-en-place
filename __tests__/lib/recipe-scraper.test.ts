@@ -28,6 +28,12 @@ describe("parseIngredient", () => {
   it("handles comma decimal", () => {
     expect(parseIngredient("0,5 kg Kartoffeln")).toMatchObject({ name: "Kartoffeln", amount: 0.5, unit: "kg" });
   });
+  it("handles range amounts — takes lower bound", () => {
+    expect(parseIngredient("5-6 EL Olivenöl")).toMatchObject({ name: "Olivenöl", amount: 5, unit: "el" });
+  });
+  it("decodes HTML entities in ingredient names", () => {
+    expect(parseIngredient("Salz &amp; frischer Pfeffer")).toMatchObject({ name: "Salz & frischer Pfeffer" });
+  });
 });
 
 const RECIPE_LD = JSON.stringify({

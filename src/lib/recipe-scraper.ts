@@ -23,6 +23,16 @@ const UNIT_MAP: Record<string, string> = {
   packung: "packung", pack: "packung", package: "packung",
 };
 
+function decodeHtmlEntities(text: string): string {
+  return text
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&nbsp;/g, " ");
+}
+
 export function parseDuration(iso?: string): number | undefined {
   if (!iso) return undefined;
   const m = iso.match(/^PT(?:(\d+)H)?(?:(\d+)M)?$/);
@@ -32,13 +42,16 @@ export function parseDuration(iso?: string): number | undefined {
 }
 
 export function parseIngredient(text: string): { name: string; amount?: number; unit?: string } {
-  const cleaned = text.trim().replace(/\s+/g, " ");
-  const m = cleaned.match(/^(\d+(?:[,.]\d+)?)\s*([a-zA-ZäöüÄÖÜ]+\.?)?\s+(.+)$/);
+  const cleaned = decodeHtmlEntities(text.trim().replace(/\s+/g, " "));
+  // Match: optional amount (single number or range like 5-6), optional unit, name
+  const m = cleaned.match(/^(\d+(?:[,.]\d+)?(?:-\d+(?:[,.]\d+)?)?)\s*([a-zA-ZäöüÄÖÜ]+\.?)?\s+(.+)$/);
   if (m) {
-    const amount = parseFloat(m[1].replace(",", "."));
+    // For ranges like "5-6", take the lower bound
+    const amountStr = m[1].split("-")[0].replace(",", ".");
+    const amount = parseFloat(amountStr);
     const unitRaw = m[2]?.replace(/\.$/, "").toLowerCase();
     const unit = unitRaw ? UNIT_MAP[unitRaw] : undefined;
-    const name = m[3].trim();
+    const name = decodeHtmlEntities(m[3].trim());
     if (!isNaN(amount) && name) return { name, amount, unit };
   }
   return { name: cleaned };
@@ -50,10 +63,13 @@ function mapRecipe(r: Record<string, any>): ScrapedRecipe {
   const raw = r.recipeInstructions;
   if (Array.isArray(raw)) {
     instructions = raw
-      .map((s: unknown) => (typeof s === "string" ? s : (s as Record<string, string>).text ?? ""))
+      .map((s: unknown) => {
+        const text = typeof s === "string" ? s : (s as Record<string, string>).text ?? "";
+        return decodeHtmlEntities(text.trim());
+      })
       .filter(Boolean);
   } else if (typeof raw === "string") {
-    instructions = raw.split(/\n+/).map((s) => s.trim()).filter(Boolean);
+    instructions = raw.split(/\n+/).map((s) => decodeHtmlEntities(s.trim())).filter(Boolean);
   }
 
   let servings: number | undefined;
@@ -69,15 +85,13 @@ function mapRecipe(r: Record<string, any>): ScrapedRecipe {
     Array.isArray(r.image) && typeof r.image[0] === "string" ? r.image[0] :
     r.image?.url ? String(r.image.url) : undefined;
   if (rawImage) {
-    // Normalize protocol-relative URLs (e.g. //cdn.example.com/img.jpg)
     imageUrl = rawImage.startsWith("//") ? `https:${rawImage}` : rawImage;
-    // Drop non-http URLs that would fail validation
     if (!imageUrl.startsWith("http://") && !imageUrl.startsWith("https://")) imageUrl = undefined;
   }
 
   return {
-    title: String(r.name ?? "").trim(),
-    description: r.description ? String(r.description).trim() : undefined,
+    title: decodeHtmlEntities(String(r.name ?? "").trim()),
+    description: r.description ? decodeHtmlEntities(String(r.description).trim()) : undefined,
     servings,
     prepTime: parseDuration(r.prepTime),
     cookTime: parseDuration(r.cookTime),
@@ -123,10 +137,8 @@ export async function scrapeRecipesFromUrl(url: string): Promise<ScrapedRecipe[]
   });
   const html = await res.text().catch(() => "");
   if (!res.ok) {
-    // Try JSON-LD even on non-ok (some sites return content with 4xx)
     const fromLd = extractRecipesFromHtml(html);
     if (fromLd.length > 0) return fromLd;
-    // For bot-blocker responses (402/403/429), try AI on whatever content came back
     if ([402, 403, 429].includes(res.status) && html.length > 500) {
       const { extractRecipesWithAI } = await import("@/lib/ai");
       const fromAI = await extractRecipesWithAI(html).catch(() => []);
@@ -139,9 +151,11 @@ export async function scrapeRecipesFromUrl(url: string): Promise<ScrapedRecipe[]
   }
 
   const fromLd = extractRecipesFromHtml(html);
-  if (fromLd.length > 0) return fromLd;
 
-  // Fallback: AI extraction
+  // If JSON-LD gave us a recipe but without instructions, fall back to AI for better quality
+  const hasUsableInstructions = fromLd.some((r) => r.instructions.length > 0);
+  if (fromLd.length > 0 && hasUsableInstructions) return fromLd;
+
   const { extractRecipesWithAI } = await import("@/lib/ai");
   return extractRecipesWithAI(html);
 }
