@@ -25,7 +25,7 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  const secret = process.env.AUTH_SECRET;
+  const secret = process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET;
   if (!secret) throw new Error("AUTH_SECRET not set");
 
   const cookieName = new URL(req.url).protocol === "https:"

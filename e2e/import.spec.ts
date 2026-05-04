@@ -83,6 +83,39 @@ test.describe("Import page", () => {
     if (id) await page.request.delete(`/api/recipes/${id}`);
   });
 
+  test("imports recipe when AI returns null for optional fields", async ({ authedPage: page }) => {
+    await page.route("/api/recipes/import/preview", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          recipes: [{
+            title: "Oktopus",
+            description: null,
+            servings: null,
+            prepTime: null,
+            cookTime: null,
+            instructions: ["Kochen."],
+            ingredients: [{ name: "Oktopus", amount: null, unit: null }],
+            imageUrl: null,
+          }],
+        }),
+      })
+    );
+
+    await page.goto("/de/recipes/import");
+    await page.locator('input[type="url"]').fill("https://example.com/oktopus");
+    await page.getByRole("button", { name: /vorschau laden/i }).click();
+    await expect(page.getByText("Oktopus")).toBeVisible({ timeout: 5_000 });
+
+    await page.getByRole("button", { name: /importieren/i }).click();
+    await expect(page).toHaveURL(/\/de\/recipes\//, { timeout: 8_000 });
+
+    const url = page.url();
+    const id = url.split("/recipes/")[1]?.split("?")[0];
+    if (id) await page.request.delete(`/api/recipes/${id}`);
+  });
+
   test("PDF tab shows dropzone with file input", async ({ authedPage: page }) => {
     await page.goto("/de/recipes/import?tab=pdf");
     // The dropzone area should be visible
