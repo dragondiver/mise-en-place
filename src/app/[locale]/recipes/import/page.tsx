@@ -92,6 +92,7 @@ export default function ImportPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [importingIndex, setImportingIndex] = useState<number | null>(null);
+  const [importError, setImportError] = useState("");
 
   async function doUrlPreview(targetUrl: string) {
     if (!targetUrl) return;
@@ -148,6 +149,9 @@ export default function ImportPage() {
 
   async function handleImport(recipe: ScrapedRecipe, index: number) {
     setImportingIndex(index);
+    setImportError("");
+
+    const cleanInstructions = recipe.instructions.filter((s) => s.trim().length > 0);
 
     const body = {
       title: recipe.title,
@@ -155,7 +159,7 @@ export default function ImportPage() {
       servings: recipe.servings ?? 4,
       prepTime: recipe.prepTime,
       cookTime: recipe.cookTime,
-      instructions: recipe.instructions.length > 0 ? recipe.instructions : [""],
+      instructions: cleanInstructions.length > 0 ? cleanInstructions : ["Zubereitung"],
       ingredients:
         recipe.ingredients.length > 0
           ? recipe.ingredients.map((i) => ({
@@ -165,7 +169,7 @@ export default function ImportPage() {
               category: "Sonstiges",
             }))
           : [{ name: "Zutat", amount: 1, unit: "stueck", category: "Sonstiges" }],
-      imageUrl: recipe.imageUrl,
+      imageUrl: recipe.imageUrl || undefined,
       source: "imported" as const,
       language: "de",
     };
@@ -181,6 +185,9 @@ export default function ImportPage() {
     if (res.ok) {
       const created = await res.json() as { id: string };
       router.push(`/${locale}/recipes/${created.id}`);
+    } else {
+      const data = await res.json().catch(() => ({})) as { error?: string };
+      setImportError(data.error ?? "Importieren fehlgeschlagen.");
     }
   }
 
@@ -307,6 +314,8 @@ export default function ImportPage() {
           )}
         </div>
       )}
+
+      {importError && <p className="text-red-500 text-sm">{importError}</p>}
     </div>
   );
 }
