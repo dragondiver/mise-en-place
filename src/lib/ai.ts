@@ -256,10 +256,14 @@ export async function extractRecipesWithAI(html: string): Promise<ScrapedRecipeR
         role: "user",
         content: `Extract all recipes from this web page text. Return a JSON array.
 Each recipe: { title: string, description?: string, servings?: number, prepTime?: number, cookTime?: number, instructions: string[], ingredients: { name: string, amount?: number, unit?: string }[] }
-Times are in minutes. If no recipes found, return []. Return ONLY valid JSON.
+Times are in minutes. If no recipes found, return [].
 
 Page text:
 ${text}`,
+      },
+      {
+        role: "assistant",
+        content: "[",
       },
     ],
   });
@@ -268,9 +272,7 @@ ${text}`,
   if (content.type !== "text") return [];
 
   try {
-    // Strip markdown code fences the model sometimes adds
-    const raw = content.text.replace(/^```(?:json)?\s*/i, "").replace(/\s*```\s*$/, "").trim();
-    const parsed: unknown = JSON.parse(raw);
+    const parsed: unknown = JSON.parse("[" + content.text);
     return Array.isArray(parsed) ? (parsed as ScrapedRecipeResult[]) : [];
   } catch {
     return [];
