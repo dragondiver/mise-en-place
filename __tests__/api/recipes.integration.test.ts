@@ -96,6 +96,24 @@ describe("POST /api/recipes", () => {
     expect(inDb!.title).toBe("Spaghetti Carbonara");
   });
 
+  it("creates a recipe with source=imported and persists to DB", async () => {
+    const req = makeRequest("POST", "/api/recipes", {
+      title: "Imported Recipe",
+      servings: 4,
+      instructions: ["Schritt 1"],
+      ingredients: [{ name: "Zutat", amount: 1, unit: "stueck", category: "Sonstiges" }],
+      source: "imported",
+    });
+
+    const res = await POST(req as any);
+
+    expect(res.status).toBe(201);
+    const body = await res.json();
+    expect(body.source).toBe("imported");
+    const inDb = await prisma.recipe.findUnique({ where: { id: body.id } });
+    expect(inDb?.source).toBe("imported");
+  });
+
   it("returns 400 for missing required fields", async () => {
     const req = makeRequest("POST", "/api/recipes", {
       title: "Unvollständiges Rezept",
