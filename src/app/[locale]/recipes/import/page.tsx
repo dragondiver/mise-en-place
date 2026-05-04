@@ -157,8 +157,8 @@ export default function ImportPage() {
       title: recipe.title,
       description: recipe.description,
       servings: recipe.servings ?? 4,
-      prepTime: recipe.prepTime,
-      cookTime: recipe.cookTime,
+      prepTime: recipe.prepTime ?? undefined,
+      cookTime: recipe.cookTime ?? undefined,
       instructions: cleanInstructions.length > 0 ? cleanInstructions : ["Zubereitung"],
       ingredients:
         recipe.ingredients.length > 0
