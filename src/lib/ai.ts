@@ -93,7 +93,7 @@ export async function generateRecipe(params: {
     : "";
 
   const response = await client.messages.create({
-    model: "claude-sonnet-4-5",
+    model: "claude-sonnet-4-6",
     max_tokens: 2000,
     messages: [
       {
@@ -130,7 +130,7 @@ export async function scanRecipeFromImage(
   language: string
 ): Promise<GeneratedRecipe> {
   const response = await client.messages.create({
-    model: "claude-sonnet-4-5",
+    model: "claude-sonnet-4-6",
     max_tokens: 2000,
     messages: [
       {
@@ -183,7 +183,7 @@ export async function aggregateShoppingIngredients(
     .join("\n");
 
   const response = await client.messages.create({
-    model: "claude-sonnet-4-5",
+    model: "claude-sonnet-4-6",
     max_tokens: 4000,
     messages: [
       {
@@ -260,7 +260,7 @@ export async function extractShoppingItemsWithAI(
   language: string
 ): Promise<ScannedShoppingItem[]> {
   const response = await client.messages.create({
-    model: "claude-haiku-4-5-20251001",
+    model: "claude-sonnet-4-6",
     max_tokens: 1000,
     messages: [
       {
@@ -272,19 +272,37 @@ export async function extractShoppingItemsWithAI(
           },
           {
             type: "text",
-            text: `Extract all items from this handwritten shopping list. Return a JSON array.
+            text: `This is a handwritten shopping list — handwriting may be imperfect, interpret charitably.
+Extract all items from this list. Return a JSON array.
 Each item: { "name": string, "amount": number, "unit": "g|kg|ml|l|stueck|el|tl|prise|bund|dose|packung" }
+
+German abbreviations to recognize:
+- Fl. = Flasche → unit "stueck"
+- Pkg. / Pck. = Packung → unit "packung"
+- Stk. / St. = Stück → unit "stueck"
+- EL = Esslöffel → unit "el"
+- TL = Teelöffel → unit "tl"
+- Gl. = Glas → unit "stueck"
+- Bch. = Becher → unit "stueck"
+
+Fractions: ½ = 0.5, ¼ = 0.25, ¾ = 0.75
+
+Ignore crossed-out or struck-through items.
 If amount is not recognizable, use 1. If unit is not recognizable, use "stueck".
 ${language === "de" ? "Use German item names." : "Use English item names."}
 Respond ONLY with a valid JSON array (no markdown, no explanation). If no items found, return [].`,
           },
         ],
       },
+      {
+        role: "assistant",
+        content: "[",
+      },
     ],
   });
 
-  const text = response.content[0].type === "text" ? response.content[0].text : "[]";
-  const cleaned = stripMarkdownCodeBlock(text);
+  const text = response.content[0].type === "text" ? response.content[0].text : "]";
+  const cleaned = stripMarkdownCodeBlock("[" + text);
 
   let parsed: unknown;
   try {
@@ -311,7 +329,7 @@ export async function extractRecipesWithAI(html: string): Promise<ScrapedRecipeR
   const text = stripHtml(html).slice(0, 12000);
 
   const response = await client.messages.create({
-    model: "claude-haiku-4-5-20251001",
+    model: "claude-sonnet-4-6",
     max_tokens: 2000,
     messages: [
       {
