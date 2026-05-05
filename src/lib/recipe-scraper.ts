@@ -144,8 +144,15 @@ export async function scrapeRecipesFromUrl(url: string): Promise<ScrapedRecipe[]
   const res = await fetch(url, {
     headers: {
       "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
-      "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-      "Accept-Language": "de-DE,de;q=0.9,en;q=0.8",
+      "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+      "Accept-Language": "de-DE,de;q=0.9,en-US;q=0.8,en;q=0.7",
+      "Accept-Encoding": "gzip, deflate, br",
+      "Upgrade-Insecure-Requests": "1",
+      "Cache-Control": "max-age=0",
+      "Sec-Fetch-Site": "none",
+      "Sec-Fetch-Mode": "navigate",
+      "Sec-Fetch-User": "?1",
+      "Sec-Fetch-Dest": "document",
     },
     signal: AbortSignal.timeout(10_000),
   });
@@ -158,7 +165,7 @@ export async function scrapeRecipesFromUrl(url: string): Promise<ScrapedRecipe[]
       injectOgImage(fromLd, ogImage);
       return fromLd;
     }
-    if ([402, 403, 429].includes(res.status) && html.length > 500) {
+    if (res.status >= 400 && res.status < 500 && html.length > 100) {
       const { extractRecipesWithAI } = await import("@/lib/ai");
       const fromAI = await extractRecipesWithAI(html).catch(() => []);
       if (fromAI.length > 0) {
@@ -166,7 +173,7 @@ export async function scrapeRecipesFromUrl(url: string): Promise<ScrapedRecipe[]
         return fromAI;
       }
     }
-    const hint = [402, 403, 429].includes(res.status)
+    const hint = res.status >= 400 && res.status < 500
       ? `Diese Website blockiert automatischen Zugriff (HTTP ${res.status}). Versuche eine andere Rezeptseite.`
       : `HTTP ${res.status}`;
     throw new Error(hint);
