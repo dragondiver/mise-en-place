@@ -297,15 +297,11 @@ Respond ONLY with a valid JSON array (no markdown, no explanation). If no items 
           },
         ],
       },
-      {
-        role: "assistant",
-        content: "[",
-      },
     ],
   });
 
-  const text = response.content[0].type === "text" ? response.content[0].text : "]";
-  const cleaned = stripMarkdownCodeBlock("[" + text);
+  const text = response.content[0].type === "text" ? response.content[0].text : "[]";
+  const cleaned = stripMarkdownCodeBlock(text);
 
   let parsed: unknown;
   try {
@@ -344,10 +340,6 @@ Times are in minutes. If no recipes found, return [].
 Page text:
 ${text}`,
       },
-      {
-        role: "assistant",
-        content: "[",
-      },
     ],
   });
 
@@ -355,7 +347,7 @@ ${text}`,
   if (content.type !== "text") return [];
 
   try {
-    const parsed: unknown = JSON.parse("[" + content.text);
+    const parsed: unknown = JSON.parse(stripMarkdownCodeBlock(content.text));
     return Array.isArray(parsed) ? (parsed as ScrapedRecipeResult[]) : [];
   } catch {
     return [];

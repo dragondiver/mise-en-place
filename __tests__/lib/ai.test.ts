@@ -111,17 +111,14 @@ describe("extractShoppingItemsWithAI", () => {
   });
 
   it("parses valid items from AI response", async () => {
-    // Model continues from prefill "[" — response text is the array content without opening "["
-    const items = [
-      { name: "Milch", amount: 2, unit: "l" },
-      { name: "Eier", amount: 6, unit: "stueck" },
-    ];
-    const fullJson = JSON.stringify(items);
     mockCreate.mockResolvedValueOnce({
       content: [
         {
           type: "text",
-          text: fullJson.slice(1), // strip the leading "[" since prefill provides it
+          text: JSON.stringify([
+            { name: "Milch", amount: 2, unit: "l" },
+            { name: "Eier", amount: 6, unit: "stueck" },
+          ]),
         },
       ],
     });
@@ -144,17 +141,14 @@ describe("extractShoppingItemsWithAI", () => {
   });
 
   it("defaults amount to 1 and unit to stueck for items with missing values", async () => {
-    // Model continues from prefill "[" — response text is the array content without opening "["
-    const items = [
-      { name: "Brot" },
-      { name: "Butter", amount: null, unit: "invalid_unit" },
-    ];
-    const fullJson = JSON.stringify(items);
     mockCreate.mockResolvedValueOnce({
       content: [
         {
           type: "text",
-          text: fullJson.slice(1), // strip the leading "[" since prefill provides it
+          text: JSON.stringify([
+            { name: "Brot" },
+            { name: "Butter", amount: null, unit: "invalid_unit" },
+          ]),
         },
       ],
     });
