@@ -53,8 +53,11 @@ async function cropImageToRegion(
     if (!ctx) return null;
 
     const imgForDraw = await createImageBitmap(file);
-    ctx.drawImage(imgForDraw, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
-    imgForDraw.close();
+    try {
+      ctx.drawImage(imgForDraw, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
+    } finally {
+      imgForDraw.close();
+    }
 
     const blob = await new Promise<Blob | null>((resolve) =>
       canvas.toBlob(resolve, "image/jpeg", 0.85)
