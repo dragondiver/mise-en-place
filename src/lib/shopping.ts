@@ -34,6 +34,7 @@ export async function generateItemsForList(
   endDate: Date,
   language: string
 ): Promise<void> {
+  // Dynamic import: ai.ts instantiates Anthropic at module scope which conflicts with jsdom unit tests.
   const { aggregateShoppingIngredients } = await import("./ai");
 
   const endOfDay = new Date(endDate);
