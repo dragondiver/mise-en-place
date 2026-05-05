@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireFamily, badRequest, unauthorized } from "@/lib/auth-helpers";
 import { createMealPlanSchema } from "@/lib/validators";
+import { generateItemsForList } from "@/lib/shopping";
 
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -52,11 +53,13 @@ export async function POST(request: NextRequest) {
   });
   if (!recipe) return badRequest("Recipe not found");
 
+  const mealDate = new Date(parsed.data.date);
+
   const meal = await prisma.mealPlan.upsert({
     where: {
       familyId_date_mealType: {
         familyId: user.familyId,
-        date: new Date(parsed.data.date),
+        date: mealDate,
         mealType: parsed.data.mealType,
       },
     },
@@ -65,7 +68,7 @@ export async function POST(request: NextRequest) {
       servings: parsed.data.servings,
     },
     create: {
-      date: new Date(parsed.data.date),
+      date: mealDate,
       mealType: parsed.data.mealType,
       recipeId: parsed.data.recipeId,
       servings: parsed.data.servings,
@@ -76,6 +79,26 @@ export async function POST(request: NextRequest) {
       recipe: { select: { id: true, title: true, imageUrl: true } },
     },
   });
+
+  // Fire-and-forget auto-refresh of the active shopping list
+  void (async () => {
+    try {
+      const list = await prisma.shoppingList.findFirst({
+        where: { familyId: user.familyId },
+      });
+      if (list && mealDate >= list.startDate && mealDate <= list.endDate) {
+        await generateItemsForList(
+          user.familyId,
+          list.id,
+          list.startDate,
+          list.endDate,
+          user.locale ?? "de"
+        );
+      }
+    } catch (err) {
+      console.error("Shopping list auto-refresh failed:", err);
+    }
+  })();
 
   return NextResponse.json(meal, { status: 201 });
 }
