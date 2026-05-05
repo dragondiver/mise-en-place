@@ -158,6 +158,24 @@ describe("extractShoppingItemsWithAI", () => {
     expect(result[0]).toMatchObject({ name: "Brot", amount: 1, unit: "stueck" });
     expect(result[1]).toMatchObject({ name: "Butter", amount: 1, unit: "stueck" });
   });
+
+  it("returns empty array when AI response is not valid JSON", async () => {
+    mockCreate.mockResolvedValueOnce({
+      content: [{ type: "text", text: "Sorry, I cannot process that image." }],
+    });
+
+    const result = await extractShoppingItemsWithAI("base64data", "image/jpeg", "de");
+    expect(result).toEqual([]);
+  });
+
+  it("returns empty array when AI response is a non-array JSON value", async () => {
+    mockCreate.mockResolvedValueOnce({
+      content: [{ type: "text", text: '{"error": "no items"}' }],
+    });
+
+    const result = await extractShoppingItemsWithAI("base64data", "image/jpeg", "de");
+    expect(result).toEqual([]);
+  });
 });
 
 describe("stripMarkdownCodeBlock", () => {

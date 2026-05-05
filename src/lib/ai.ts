@@ -236,6 +236,15 @@ type ScrapedRecipeResult = {
   imageUrl?: string;
 };
 
+const VALID_SHOPPING_UNITS = ["g", "kg", "ml", "l", "stueck", "el", "tl", "prise", "bund", "dose", "packung"] as const;
+export type ValidShoppingUnit = typeof VALID_SHOPPING_UNITS[number];
+
+export type ScannedShoppingItem = {
+  name: string;
+  amount: number;
+  unit: ValidShoppingUnit;
+};
+
 function stripHtml(html: string): string {
   return html
     .replace(/<script[\s\S]*?<\/script>/gi, "")
@@ -244,14 +253,6 @@ function stripHtml(html: string): string {
     .replace(/\s+/g, " ")
     .trim();
 }
-
-const VALID_SHOPPING_UNITS = ["g", "kg", "ml", "l", "stueck", "el", "tl", "prise", "bund", "dose", "packung"] as const;
-
-export type ScannedShoppingItem = {
-  name: string;
-  amount: number;
-  unit: string;
-};
 
 export async function extractShoppingItemsWithAI(
   imageBase64: string,
@@ -297,11 +298,12 @@ Respond ONLY with a valid JSON array (no markdown, no explanation). If no items 
   return (parsed as Record<string, unknown>[]).map((item) => ({
     name: typeof item.name === "string" ? item.name : "Unbekannt",
     amount: typeof item.amount === "number" && item.amount > 0 ? item.amount : 1,
-    unit:
+    unit: (
       typeof item.unit === "string" &&
       (VALID_SHOPPING_UNITS as readonly string[]).includes(item.unit)
         ? item.unit
-        : "stueck",
+        : "stueck"
+    ) as ValidShoppingUnit,
   }));
 }
 
