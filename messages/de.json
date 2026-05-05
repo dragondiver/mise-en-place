@@ -101,7 +101,20 @@
     "remaining": "Noch zu kaufen",
     "noLists": "Noch keine Einkaufsliste",
     "noListsHint": "Generiere eine Liste aus deinem Wochenplan oder füge Artikel manuell hinzu.",
-    "refresh": "Aktualisieren"
+    "refresh": "Aktualisieren",
+    "scan": {
+      "button": "Liste scannen",
+      "loadingButton": "Wird gescannt…",
+      "modalTitle": "Erkannte Items",
+      "addAll": "Alle hinzufügen",
+      "addingAll": "Wird hinzugefügt…",
+      "noItems": "Keine Items erkannt. Bitte ein deutlicheres Bild versuchen.",
+      "errorTitle": "Scan fehlgeschlagen",
+      "itemName": "Name",
+      "itemAmount": "Menge",
+      "itemUnit": "Einheit",
+      "addingError": "Einige Items konnten nicht hinzugefügt werden."
+    }
   },
   "suggestions": {
     "title": "Rezeptvorschläge",

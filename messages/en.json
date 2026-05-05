@@ -101,7 +101,20 @@
     "remaining": "Remaining",
     "noLists": "No shopping list yet",
     "noListsHint": "Generate a list from your weekly plan or add items manually.",
-    "refresh": "Refresh"
+    "refresh": "Refresh",
+    "scan": {
+      "button": "Scan list",
+      "loadingButton": "Scanning…",
+      "modalTitle": "Recognized items",
+      "addAll": "Add all",
+      "addingAll": "Adding…",
+      "noItems": "No items recognized. Please try a clearer photo.",
+      "errorTitle": "Scan failed",
+      "itemName": "Name",
+      "itemAmount": "Amount",
+      "itemUnit": "Unit",
+      "addingError": "Some items could not be added."
+    }
   },
   "suggestions": {
     "title": "Recipe Suggestions",
