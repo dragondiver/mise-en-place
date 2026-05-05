@@ -1,5 +1,5 @@
-import { describe, it, expect } from "vitest";
-import { parseDuration, parseIngredient, extractRecipesFromHtml, extractOgImage } from "@/lib/recipe-scraper";
+import { describe, it, expect, vi } from "vitest";
+import { parseDuration, parseIngredient, extractRecipesFromHtml, extractOgImage, scrapeRecipesFromUrl } from "@/lib/recipe-scraper";
 
 describe("parseDuration", () => {
   it("parses minutes only", () => expect(parseDuration("PT30M")).toBe(30));
@@ -124,5 +124,20 @@ describe("extractOgImage", () => {
   it("handles single quotes in meta tag", () => {
     const html = `<meta property='og:image' content='https://example.com/photo.jpg'>`;
     expect(extractOgImage(html)).toBe("https://example.com/photo.jpg");
+  });
+});
+
+describe("scrapeRecipesFromUrl — ScrapeResult", () => {
+  it("gibt via: direct zurück bei erfolgreichem Direktzugriff", async () => {
+    const mockFetch = vi.fn().mockResolvedValue(
+      new Response(`<html><head><script type="application/ld+json">${JSON.stringify({
+        "@type": "Recipe", "name": "Test", "recipeIngredient": ["1 Ei"], "recipeInstructions": ["Kochen."]
+      })}</script></head></html>`, { status: 200 })
+    );
+    vi.stubGlobal("fetch", mockFetch);
+    const result = await scrapeRecipesFromUrl("https://example.com/rezept");
+    expect(result.via).toBe("direct");
+    expect(result.recipes[0].title).toBe("Test");
+    vi.unstubAllGlobals();
   });
 });

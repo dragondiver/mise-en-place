@@ -9,6 +9,11 @@ export type ScrapedRecipe = {
   imageUrl?: string;
 };
 
+export type ScrapeResult = {
+  recipes: ScrapedRecipe[];
+  via: "direct" | "jina";
+};
+
 const UNIT_MAP: Record<string, string> = {
   g: "g", gram: "g", gramm: "g",
   kg: "kg", kilogramm: "kg",
@@ -140,7 +145,12 @@ function injectOgImage(recipes: ScrapedRecipe[], ogImage: string | undefined): v
   }
 }
 
-export async function scrapeRecipesFromUrl(url: string): Promise<ScrapedRecipe[]> {
+function extractImageFromMarkdown(markdown: string): string | undefined {
+  const m = markdown.match(/!\[.*?\]\((https:\/\/[^)]+)\)/);
+  return m?.[1];
+}
+
+export async function scrapeRecipesFromUrl(url: string): Promise<ScrapeResult> {
   const res = await fetch(url, {
     headers: {
       "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
@@ -163,16 +173,33 @@ export async function scrapeRecipesFromUrl(url: string): Promise<ScrapedRecipe[]
     const fromLd = extractRecipesFromHtml(html);
     if (fromLd.length > 0) {
       injectOgImage(fromLd, ogImage);
-      return fromLd;
+      return { recipes: fromLd, via: "direct" };
     }
     if (res.status >= 400 && res.status < 500 && html.length > 100) {
       const { extractRecipesWithAI } = await import("@/lib/ai");
       const fromAI = await extractRecipesWithAI(html).catch(() => []);
       if (fromAI.length > 0) {
         injectOgImage(fromAI, ogImage);
-        return fromAI;
+        return { recipes: fromAI, via: "direct" };
       }
     }
+    // Jina-Fallback: letzter Versuch
+    try {
+      const jinaRes = await fetch(`https://r.jina.ai/${encodeURIComponent(url)}`, {
+        headers: { "Accept": "text/markdown", "X-No-Cache": "true" },
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (jinaRes.ok) {
+        const markdown = await jinaRes.text();
+        const { extractRecipesWithAI } = await import("@/lib/ai");
+        const fromJina = await extractRecipesWithAI(markdown).catch(() => []);
+        if (fromJina.length > 0) {
+          const jinaImage = extractImageFromMarkdown(markdown);
+          injectOgImage(fromJina, jinaImage);
+          return { recipes: fromJina, via: "jina" };
+        }
+      }
+    } catch { /* Jina-Fehler ignorieren */ }
     const hint = res.status >= 400 && res.status < 500
       ? `Diese Website blockiert automatischen Zugriff (HTTP ${res.status}). Versuche eine andere Rezeptseite.`
       : `HTTP ${res.status}`;
@@ -183,11 +210,11 @@ export async function scrapeRecipesFromUrl(url: string): Promise<ScrapedRecipe[]
   const hasUsableInstructions = fromLd.some((r) => r.instructions.length > 0);
   if (fromLd.length > 0 && hasUsableInstructions) {
     injectOgImage(fromLd, ogImage);
-    return fromLd;
+    return { recipes: fromLd, via: "direct" };
   }
 
   const { extractRecipesWithAI } = await import("@/lib/ai");
   const fromAI = await extractRecipesWithAI(html);
   injectOgImage(fromAI, ogImage);
-  return fromAI;
+  return { recipes: fromAI, via: "direct" };
 }
