@@ -1,12 +1,17 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+
+// vi.hoisted runs before vi.mock, so mockCreate is available inside the factory
+const { mockCreate } = vi.hoisted(() => ({ mockCreate: vi.fn() }));
 
 // Mock the Anthropic SDK to prevent browser-environment error at module load time
 vi.mock("@anthropic-ai/sdk", () => {
-  class Anthropic {}
+  function Anthropic() {
+    return { messages: { create: mockCreate } };
+  }
   return { default: Anthropic };
 });
 
-import { validateGeneratedRecipe, stripMarkdownCodeBlock } from "@/lib/ai";
+import { validateGeneratedRecipe, stripMarkdownCodeBlock, extractShoppingItemsWithAI } from "@/lib/ai";
 
 const validRecipe = {
   title: "Pasta Carbonara",
@@ -97,6 +102,61 @@ describe("validateGeneratedRecipe", () => {
   it("throws when data is not an object", () => {
     expect(() => validateGeneratedRecipe(null)).toThrow("not an object");
     expect(() => validateGeneratedRecipe("string")).toThrow("not an object");
+  });
+});
+
+describe("extractShoppingItemsWithAI", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("parses valid items from AI response", async () => {
+    mockCreate.mockResolvedValueOnce({
+      content: [
+        {
+          type: "text",
+          text: JSON.stringify([
+            { name: "Milch", amount: 2, unit: "l" },
+            { name: "Eier", amount: 6, unit: "stueck" },
+          ]),
+        },
+      ],
+    });
+
+    const result = await extractShoppingItemsWithAI("base64data", "image/jpeg", "de");
+
+    expect(result).toHaveLength(2);
+    expect(result[0]).toMatchObject({ name: "Milch", amount: 2, unit: "l" });
+    expect(result[1]).toMatchObject({ name: "Eier", amount: 6, unit: "stueck" });
+  });
+
+  it("returns empty array when AI returns empty list", async () => {
+    mockCreate.mockResolvedValueOnce({
+      content: [{ type: "text", text: "[]" }],
+    });
+
+    const result = await extractShoppingItemsWithAI("base64data", "image/png", "de");
+
+    expect(result).toEqual([]);
+  });
+
+  it("defaults amount to 1 and unit to stueck for items with missing values", async () => {
+    mockCreate.mockResolvedValueOnce({
+      content: [
+        {
+          type: "text",
+          text: JSON.stringify([
+            { name: "Brot" },
+            { name: "Butter", amount: null, unit: "invalid_unit" },
+          ]),
+        },
+      ],
+    });
+
+    const result = await extractShoppingItemsWithAI("base64data", "image/webp", "en");
+
+    expect(result[0]).toMatchObject({ name: "Brot", amount: 1, unit: "stueck" });
+    expect(result[1]).toMatchObject({ name: "Butter", amount: 1, unit: "stueck" });
   });
 });
 

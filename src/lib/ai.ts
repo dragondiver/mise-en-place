@@ -245,6 +245,66 @@ function stripHtml(html: string): string {
     .trim();
 }
 
+const VALID_SHOPPING_UNITS = ["g", "kg", "ml", "l", "stueck", "el", "tl", "prise", "bund", "dose", "packung"] as const;
+
+export type ScannedShoppingItem = {
+  name: string;
+  amount: number;
+  unit: string;
+};
+
+export async function extractShoppingItemsWithAI(
+  imageBase64: string,
+  mediaType: "image/jpeg" | "image/png" | "image/webp",
+  language: string
+): Promise<ScannedShoppingItem[]> {
+  const response = await client.messages.create({
+    model: "claude-haiku-4-5-20251001",
+    max_tokens: 1000,
+    messages: [
+      {
+        role: "user",
+        content: [
+          {
+            type: "image",
+            source: { type: "base64", media_type: mediaType, data: imageBase64 },
+          },
+          {
+            type: "text",
+            text: `Extract all items from this handwritten shopping list. Return a JSON array.
+Each item: { "name": string, "amount": number, "unit": "g|kg|ml|l|stueck|el|tl|prise|bund|dose|packung" }
+If amount is not recognizable, use 1. If unit is not recognizable, use "stueck".
+${language === "de" ? "Use German item names." : "Use English item names."}
+Respond ONLY with a valid JSON array (no markdown, no explanation). If no items found, return [].`,
+          },
+        ],
+      },
+    ],
+  });
+
+  const text = response.content[0].type === "text" ? response.content[0].text : "[]";
+  const cleaned = stripMarkdownCodeBlock(text);
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(cleaned);
+  } catch {
+    return [];
+  }
+
+  if (!Array.isArray(parsed)) return [];
+
+  return (parsed as Record<string, unknown>[]).map((item) => ({
+    name: typeof item.name === "string" ? item.name : "Unbekannt",
+    amount: typeof item.amount === "number" && item.amount > 0 ? item.amount : 1,
+    unit:
+      typeof item.unit === "string" &&
+      (VALID_SHOPPING_UNITS as readonly string[]).includes(item.unit)
+        ? item.unit
+        : "stueck",
+  }));
+}
+
 export async function extractRecipesWithAI(html: string): Promise<ScrapedRecipeResult[]> {
   const text = stripHtml(html).slice(0, 12000);
 
