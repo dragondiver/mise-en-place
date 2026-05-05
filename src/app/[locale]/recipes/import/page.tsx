@@ -47,6 +47,11 @@ function RecipeCards({
         <div key={i} className="bg-white rounded-xl border border-stone-200 p-5 flex items-start justify-between gap-4">
           <div className="flex-1 min-w-0">
             <h2 className="font-semibold text-stone-900 truncate">{recipe.title}</h2>
+            {!recipe.imageUrl && (
+              <span className="inline-block mt-1 text-xs text-stone-400 bg-stone-100 rounded-full px-2 py-0.5">
+                {t("importNoImage")}
+              </span>
+            )}
             {recipe.description && (
               <p className="text-sm text-stone-500 mt-1 line-clamp-2">{recipe.description}</p>
             )}
@@ -83,6 +88,7 @@ export default function ImportPage() {
   const [urlStatus, setUrlStatus] = useState<"idle" | "loading" | "done" | "error">("idle");
   const [urlError, setUrlError] = useState("");
   const [urlRecipes, setUrlRecipes] = useState<ScrapedRecipe[]>([]);
+  const [urlVia, setUrlVia] = useState<"direct" | "jina" | null>(null);
 
   // PDF tab state
   const [pdfFile, setPdfFile] = useState<File | null>(null);
@@ -113,8 +119,9 @@ export default function ImportPage() {
       return;
     }
 
-    const data = await res.json() as { recipes: ScrapedRecipe[] };
+    const data = await res.json() as { recipes: ScrapedRecipe[]; via?: "direct" | "jina" };
     setUrlRecipes(data.recipes);
+    setUrlVia(data.via ?? "direct");
     setUrlStatus("done");
   }
 
@@ -249,6 +256,14 @@ export default function ImportPage() {
           {urlStatus === "error" && <p className="text-red-500 text-sm">{urlError}</p>}
           {urlStatus === "done" && urlRecipes.length === 0 && (
             <p className="text-stone-400 text-sm">{t("importNoRecipes")}</p>
+          )}
+          {urlVia === "jina" && urlStatus === "done" && (
+            <div className="flex items-start gap-2 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 text-sm text-amber-800">
+              <svg viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4 mt-0.5 flex-shrink-0">
+                <path fillRule="evenodd" d="M8.485 2.495c.673-1.167 2.357-1.167 3.03 0l6.28 10.875c.673 1.167-.17 2.625-1.516 2.625H3.72c-1.347 0-2.189-1.458-1.515-2.625L8.485 2.495zM10 5a.75.75 0 01.75.75v3.5a.75.75 0 01-1.5 0v-3.5A.75.75 0 0110 5zm0 9a1 1 0 100-2 1 1 0 000 2z" clipRule="evenodd" />
+              </svg>
+              {t("importViaJina")}
+            </div>
           )}
           {urlRecipes.length > 0 && (
             <RecipeCards recipes={urlRecipes} importingIndex={importingIndex} onImport={handleImport} t={t} />

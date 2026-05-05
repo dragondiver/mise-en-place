@@ -9,9 +9,10 @@ vi.mock("@/lib/auth-helpers", () => ({
 }));
 
 vi.mock("@/lib/recipe-scraper", () => ({
-  scrapeRecipesFromUrl: vi.fn().mockResolvedValue([
-    { title: "Testrezept", ingredients: [{ name: "Eier", amount: 3 }], instructions: ["Kochen."] },
-  ]),
+  scrapeRecipesFromUrl: vi.fn().mockResolvedValue({
+    recipes: [{ title: "Testrezept", ingredients: [{ name: "Eier", amount: 3 }], instructions: ["Kochen."] }],
+    via: "direct",
+  }),
 }));
 
 describe("POST /api/recipes/import/preview", () => {
@@ -25,8 +26,9 @@ describe("POST /api/recipes/import/preview", () => {
     });
     const res = await POST(req);
     expect(res.status).toBe(200);
-    const data = await res.json() as { recipes: Array<{ title: string }> };
+    const data = await res.json() as { recipes: Array<{ title: string }>; via: string };
     expect(data.recipes[0].title).toBe("Testrezept");
+    expect(data.via).toBe("direct");
   });
 
   it("returns 400 for missing URL", async () => {

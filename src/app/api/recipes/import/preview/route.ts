@@ -14,8 +14,8 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return badRequest("url must be a valid URL");
 
   try {
-    const recipes = await scrapeRecipesFromUrl(parsed.data.url);
-    return NextResponse.json({ recipes });
+    const { recipes, via } = await scrapeRecipesFromUrl(parsed.data.url);
+    return NextResponse.json({ recipes, via });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Fetch failed";
     return NextResponse.json({ error: message }, { status: 502 });

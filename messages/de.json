@@ -73,7 +73,9 @@
     "importPdfHint": "PDF-Datei auswählen",
     "importPdfLoading": "PDF wird verarbeitet…",
     "importPdfButton": "PDF hochladen",
-    "uploadPdf": "PDF hochladen"
+    "uploadPdf": "PDF hochladen",
+    "importViaJina": "Direktzugriff blockiert — Rezept über Jina Reader importiert",
+    "importNoImage": "Kein Bild"
   },
   "calendar": {
     "title": "Wochenplan",

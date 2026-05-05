@@ -73,7 +73,9 @@
     "importPdfHint": "Select PDF file",
     "importPdfLoading": "Processing PDF…",
     "importPdfButton": "Upload PDF",
-    "uploadPdf": "Upload PDF"
+    "uploadPdf": "Upload PDF",
+    "importViaJina": "Direct access blocked — recipe imported via Jina Reader",
+    "importNoImage": "No image"
   },
   "calendar": {
     "title": "Meal Plan",
