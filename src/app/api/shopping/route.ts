@@ -54,17 +54,17 @@ export async function POST(request: NextRequest) {
   const startDate = new Date(parsed.data.startDate);
   const endDate = new Date(parsed.data.endDate);
 
-  // Enforce one list per family — delete all existing lists (items cascade)
-  await prisma.shoppingList.deleteMany({ where: { familyId: user.familyId } });
-
-  // Create list
-  const list = await prisma.shoppingList.create({
-    data: {
-      name: parsed.data.name,
-      startDate,
-      endDate,
-      familyId: user.familyId,
-    },
+  // Enforce one list per family — delete all existing lists (items cascade) in a transaction
+  const list = await prisma.$transaction(async (tx) => {
+    await tx.shoppingList.deleteMany({ where: { familyId: user.familyId } });
+    return tx.shoppingList.create({
+      data: {
+        name: parsed.data.name,
+        startDate,
+        endDate,
+        familyId: user.familyId,
+      },
+    });
   });
 
   // Generate AI-aggregated items
