@@ -178,6 +178,34 @@ describe("extractShoppingItemsWithAI", () => {
   });
 });
 
+describe("validateGeneratedRecipe — photoRegion", () => {
+  const base = {
+    title: "Test",
+    description: "Beschreibung",
+    servings: 2,
+    prepTime: 10,
+    cookTime: 20,
+    instructions: ["Kochen."],
+    ingredients: [{ name: "Ei", amount: 1, unit: "stueck", category: "Milchprodukte & Eier" }],
+    tags: [],
+  };
+
+  it("gibt photoRegion durch wenn vorhanden und gültig", () => {
+    const result = validateGeneratedRecipe({ ...base, photoRegion: { x: 10, y: 20, w: 50, h: 40 } });
+    expect(result.photoRegion).toEqual({ x: 10, y: 20, w: 50, h: 40 });
+  });
+
+  it("gibt undefined zurück wenn photoRegion fehlt", () => {
+    const result = validateGeneratedRecipe(base);
+    expect(result.photoRegion).toBeUndefined();
+  });
+
+  it("gibt undefined zurück wenn photoRegion ungültig ist", () => {
+    const result = validateGeneratedRecipe({ ...base, photoRegion: { x: "links", y: 0, w: 50, h: 40 } });
+    expect(result.photoRegion).toBeUndefined();
+  });
+});
+
 describe("stripMarkdownCodeBlock", () => {
   it("returns clean JSON unchanged (after trim)", () => {
     const json = '{"title":"Test"}';

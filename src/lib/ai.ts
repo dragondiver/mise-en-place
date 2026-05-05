@@ -35,6 +35,7 @@ export type GeneratedRecipe = {
   }[];
   tags: string[];
   hasPhoto?: boolean;
+  photoRegion?: { x: number; y: number; w: number; h: number };
 };
 
 // Strip markdown code block wrappers from AI responses
@@ -81,6 +82,13 @@ export function validateGeneratedRecipe(data: unknown): GeneratedRecipe {
     })),
     tags,
     hasPhoto: typeof d.hasPhoto === "boolean" ? d.hasPhoto : undefined,
+    photoRegion: (
+      d.photoRegion &&
+      typeof (d.photoRegion as Record<string, unknown>).x === "number" &&
+      typeof (d.photoRegion as Record<string, unknown>).y === "number" &&
+      typeof (d.photoRegion as Record<string, unknown>).w === "number" &&
+      typeof (d.photoRegion as Record<string, unknown>).h === "number"
+    ) ? (d.photoRegion as { x: number; y: number; w: number; h: number }) : undefined,
   };
 }
 
@@ -156,7 +164,8 @@ Respond ONLY with a JSON object matching this exact schema (no markdown, no expl
   "instructions": ["step 1", "step 2", ...],
   "ingredients": [{"name": "string", "amount": number, "unit": "g|kg|ml|l|stueck|el|tl|prise|bund|dose|packung", "category": "${CATEGORY_LIST}"}],
   "tags": ["tag1", "tag2"],
-  "hasPhoto": boolean (true if a photo of the prepared dish is visible in this image, not just text or blank paper)
+  "hasPhoto": boolean (true if a photo of the prepared dish is visible in this image, not just text or blank paper),
+  "photoRegion": { "x": number, "y": number, "w": number, "h": number } (nur wenn hasPhoto true — Koordinaten des Gericht-Fotos in Prozent 0-100 des Originalbilds, x/y = linke obere Ecke, w/h = Breite/Höhe)
 }`,
           },
         ],
