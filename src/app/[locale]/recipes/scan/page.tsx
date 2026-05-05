@@ -81,8 +81,8 @@ export default function ScanRecipePage() {
         if (res.ok) {
           const recipe = await res.json() as GeneratedRecipe;
 
-          // Upload the scanned image to R2 in parallel
-          const imageUrl = await uploadImageToR2(file);
+          // Only upload the scan as recipe image if Claude confirmed a food photo is visible
+          const imageUrl = recipe.hasPhoto === true ? await uploadImageToR2(file) : null;
 
           setLoading(false);
           setScanned({ ...recipe, imageUrl: imageUrl ?? undefined });

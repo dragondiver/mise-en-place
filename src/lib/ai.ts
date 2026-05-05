@@ -34,6 +34,7 @@ export type GeneratedRecipe = {
     category: string;
   }[];
   tags: string[];
+  hasPhoto?: boolean;
 };
 
 // Strip markdown code block wrappers from AI responses
@@ -79,6 +80,7 @@ export function validateGeneratedRecipe(data: unknown): GeneratedRecipe {
           : "Sonstiges",
     })),
     tags,
+    hasPhoto: typeof d.hasPhoto === "boolean" ? d.hasPhoto : undefined,
   };
 }
 
@@ -153,7 +155,8 @@ Respond ONLY with a JSON object matching this exact schema (no markdown, no expl
   "cookTime": number (minutes, estimate if not shown),
   "instructions": ["step 1", "step 2", ...],
   "ingredients": [{"name": "string", "amount": number, "unit": "g|kg|ml|l|stueck|el|tl|prise|bund|dose|packung", "category": "${CATEGORY_LIST}"}],
-  "tags": ["tag1", "tag2"]
+  "tags": ["tag1", "tag2"],
+  "hasPhoto": boolean (true if a photo of the prepared dish is visible in this image, not just text or blank paper)
 }`,
           },
         ],
