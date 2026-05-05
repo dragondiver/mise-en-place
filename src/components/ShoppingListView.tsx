@@ -362,7 +362,7 @@ export function ShoppingListView() {
   const [standards, setStandards] = useState<string[]>([]);
 
   // Scan state
-  const [isScanning, setIsScanning] = useState(false);
+  const [scanningListId, setScanningListId] = useState<string | null>(null);
   const [scanItems, setScanItems] = useState<ScanItem[] | null>(null);
   const [editedScanItems, setEditedScanItems] = useState<ScanItem[]>([]);
   const [scanError, setScanError] = useState<string | null>(null);
@@ -516,7 +516,7 @@ export function ShoppingListView() {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    setIsScanning(true);
+    setScanningListId(scanListId);
     setScanError(null);
 
     try {
@@ -548,7 +548,7 @@ export function ShoppingListView() {
     } catch {
       setScanError(t("scan.errorTitle"));
     } finally {
-      setIsScanning(false);
+      setScanningListId(null);
       if (fileInputRef.current) fileInputRef.current.value = "";
     }
   }
@@ -572,6 +572,7 @@ export function ShoppingListView() {
               ingredientName: item.name,
               amount: item.amount,
               unit: item.unit,
+              isManual: true,
             }),
           });
           if (!res.ok) hasError = true;
@@ -580,10 +581,14 @@ export function ShoppingListView() {
         }
       }
     } finally {
+      if (hasError) {
+        setScanError(t("scan.addingError"));
+        // Modal stays open so user can see the error
+      } else {
+        setScanItems(null); // only close on full success
+      }
       setIsAddingAll(false);
-      if (hasError) setScanError(t("scan.addingError"));
-      setScanItems(null);
-      fetchLists();
+      fetchLists(); // always refresh
     }
   }
 
@@ -659,12 +664,12 @@ export function ShoppingListView() {
                   <button
                     data-testid="scan-button"
                     onClick={() => { setScanListId(list.id); fileInputRef.current?.click(); }}
-                    disabled={isScanning}
-                    aria-label={isScanning ? t("scan.loadingButton") : t("scan.button")}
-                    title={isScanning ? t("scan.loadingButton") : t("scan.button")}
+                    disabled={scanningListId === list.id}
+                    aria-label={scanningListId === list.id ? t("scan.loadingButton") : t("scan.button")}
+                    title={scanningListId === list.id ? t("scan.loadingButton") : t("scan.button")}
                     className="w-9 h-9 flex items-center justify-center rounded-lg text-stone-400 hover:text-stone-700 hover:bg-stone-50 disabled:opacity-40 transition-colors"
                   >
-                    {isScanning ? (
+                    {scanningListId === list.id ? (
                       <svg className="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none">
                         <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" className="opacity-20" />
                         <path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
@@ -756,7 +761,7 @@ export function ShoppingListView() {
                       </label>
                       <button
                         onClick={() => deleteItem(list.id, item.id)}
-                        aria-label={`${item.ingredient.name} entfernen`}
+                        aria-label={t("scan.removeItem")}
                         className="w-8 h-8 flex items-center justify-center rounded-lg text-stone-300 hover:text-red-500 hover:bg-red-50 flex-shrink-0 transition-colors"
                       >
                         ✕
@@ -824,7 +829,7 @@ export function ShoppingListView() {
                     </select>
                     <button
                       onClick={() => removeScanItem(i)}
-                      aria-label={`${item.name} entfernen`}
+                      aria-label={t("scan.removeItem")}
                       className="w-8 h-8 flex items-center justify-center rounded-lg text-stone-400 hover:text-red-500 hover:bg-red-50 transition-colors flex-shrink-0"
                     >
                       ✕

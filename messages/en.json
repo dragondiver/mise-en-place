@@ -113,7 +113,8 @@
       "itemName": "Name",
       "itemAmount": "Amount",
       "itemUnit": "Unit",
-      "addingError": "Some items could not be added."
+      "addingError": "Some items could not be added.",
+      "removeItem": "Remove"
     }
   },
   "suggestions": {

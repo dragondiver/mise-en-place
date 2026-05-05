@@ -113,7 +113,8 @@
       "itemName": "Name",
       "itemAmount": "Menge",
       "itemUnit": "Einheit",
-      "addingError": "Einige Items konnten nicht hinzugefügt werden."
+      "addingError": "Einige Items konnten nicht hinzugefügt werden.",
+      "removeItem": "Entfernen"
     }
   },
   "suggestions": {
