@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
@@ -35,6 +35,9 @@ export default function RecipeDetailPage() {
   const [recipe, setRecipe] = useState<RecipeDetail | null>(null);
   const [multiplier, setMultiplier] = useState(1);
   const [error, setError] = useState<string | null>(null);
+  const [uploadError, setUploadError] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     fetch(`/api/recipes/${id}`)
@@ -67,27 +70,105 @@ export default function RecipeDetailPage() {
     router.push("/");
   }
 
+  async function handlePhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+    if (!allowedTypes.includes(file.type)) {
+      setUploadError(t("invalidImageType"));
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setUploadError(t("imageTooLarge"));
+      return;
+    }
+
+    setUploading(true);
+    setUploadError("");
+
+    try {
+      const uploadRes = await fetch("/api/upload", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contentType: file.type, fileSize: file.size }),
+      });
+      if (!uploadRes.ok) throw new Error("upload_init_failed");
+
+      const { signedUrl, publicUrl } = await uploadRes.json() as { signedUrl: string; publicUrl: string };
+
+      const putRes = await fetch(signedUrl, {
+        method: "PUT",
+        body: file,
+        headers: { "Content-Type": file.type },
+      });
+      if (!putRes.ok) throw new Error("upload_failed");
+
+      const patchRes = await fetch(`/api/recipes/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ imageUrl: publicUrl }),
+      });
+      if (!patchRes.ok) throw new Error("save_failed");
+
+      setRecipe((prev) => prev ? { ...prev, imageUrl: publicUrl } : prev);
+    } catch {
+      setUploadError(t("uploadFailed"));
+    } finally {
+      setUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  }
+
   return (
     <div className="max-w-3xl space-y-6">
-      {recipe.imageUrl ? (
-        <div className="relative w-full h-64 rounded-xl overflow-hidden">
-          <Image
-            src={recipe.imageUrl}
-            alt={recipe.title}
-            fill
-            className="object-cover"
-          />
-        </div>
-      ) : (
-        <div className="w-full h-48 rounded-xl bg-gradient-to-br from-amber-50 to-stone-100 flex items-center justify-center">
-          <svg viewBox="0 0 64 64" fill="none" className="w-16 h-16 text-stone-300">
-            <circle cx="32" cy="34" r="18" stroke="currentColor" strokeWidth="2" />
-            <circle cx="32" cy="34" r="12" stroke="currentColor" strokeWidth="1.5" opacity="0.5" />
-            <path d="M16 14v20M16 14c2 0 4 2 4 5s-2 5-4 5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-            <path d="M48 14v6m0 0v14m0-14h-3m3 0h3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-          </svg>
-        </div>
-      )}
+      <button
+        type="button"
+        onClick={() => fileInputRef.current?.click()}
+        disabled={uploading}
+        className="relative w-full group block text-left"
+        aria-label={recipe.imageUrl ? t("changeImage") : t("uploadImage")}
+      >
+        {recipe.imageUrl ? (
+          <div className="relative w-full h-64 rounded-xl overflow-hidden">
+            <Image
+              src={recipe.imageUrl}
+              alt={recipe.title}
+              fill
+              className="object-cover"
+            />
+            <div className="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition-colors flex items-center justify-center">
+              <span className="opacity-0 group-hover:opacity-100 transition-opacity bg-white/90 text-stone-800 text-sm font-medium px-3 py-1.5 rounded-lg flex items-center gap-1.5">
+                <svg viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4">
+                  <path fillRule="evenodd" d="M1 8a2 2 0 0 1 2-2h.93a2 2 0 0 0 1.664-.89l.812-1.22A2 2 0 0 1 8.07 3h3.86a2 2 0 0 1 1.664.89l.812 1.22A2 2 0 0 0 16.07 6H17a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8Zm13.5 3a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0ZM10 14a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" clipRule="evenodd" />
+                </svg>
+                {uploading ? t("uploading") : t("changeImage")}
+              </span>
+            </div>
+          </div>
+        ) : (
+          <div className="w-full h-48 rounded-xl bg-gradient-to-br from-amber-50 to-stone-100 flex flex-col items-center justify-center gap-2 border-2 border-dashed border-stone-200 group-hover:border-amber-400 transition-colors">
+            {uploading ? (
+              <p className="text-sm text-stone-400">{t("uploading")}</p>
+            ) : (
+              <>
+                <svg viewBox="0 0 20 20" fill="currentColor" className="w-8 h-8 text-stone-300 group-hover:text-amber-400 transition-colors">
+                  <path fillRule="evenodd" d="M1 8a2 2 0 0 1 2-2h.93a2 2 0 0 0 1.664-.89l.812-1.22A2 2 0 0 1 8.07 3h3.86a2 2 0 0 1 1.664.89l.812 1.22A2 2 0 0 0 16.07 6H17a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8Zm13.5 3a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0ZM10 14a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" clipRule="evenodd" />
+                </svg>
+                <p className="text-sm text-stone-400 group-hover:text-amber-600 transition-colors">{t("uploadImage")}</p>
+              </>
+            )}
+          </div>
+        )}
+      </button>
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        onChange={handlePhotoUpload}
+        className="hidden"
+      />
+      {uploadError && <p className="text-red-500 text-sm -mt-4">{uploadError}</p>}
 
       <div className="flex items-start justify-between gap-4">
         <h1 className="text-3xl font-bold">{recipe.title}</h1>
