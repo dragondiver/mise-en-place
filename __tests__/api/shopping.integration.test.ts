@@ -24,7 +24,9 @@ vi.mock("@/lib/ai", () => ({
 }));
 
 import { GET, POST, DELETE } from "@/app/api/shopping/route";
+import { POST as SCAN } from "@/app/api/shopping/scan/route";
 import { requireFamily } from "@/lib/auth-helpers";
+import { extractShoppingItemsWithAI } from "@/lib/ai";
 import {
   createTestPrisma,
   seedTestFamily,
@@ -89,5 +91,70 @@ describe("POST /api/shopping — one list enforcement", () => {
     const req = makeRequest("POST", "/api/shopping", { name: "Liste", endDate: "2020-01-07" });
     const res = await POST(req as any);
     expect(res.status).toBe(400);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// POST /api/shopping/scan
+// ---------------------------------------------------------------------------
+
+describe("POST /api/shopping/scan", () => {
+  it("returns 200 with items for valid input", async () => {
+    vi.mocked(extractShoppingItemsWithAI).mockResolvedValueOnce([
+      { name: "Milch", amount: 2, unit: "l" },
+      { name: "Eier", amount: 6, unit: "stueck" },
+    ]);
+
+    const req = makeRequest("POST", "/api/shopping/scan", {
+      imageBase64: "abc123",
+      mediaType: "image/jpeg",
+    });
+
+    const res = await SCAN(req as any);
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.items).toHaveLength(2);
+    expect(body.items[0]).toMatchObject({ name: "Milch", amount: 2, unit: "l" });
+  });
+
+  it("returns 400 when imageBase64 is missing", async () => {
+    const req = makeRequest("POST", "/api/shopping/scan", {
+      mediaType: "image/jpeg",
+    });
+    const res = await SCAN(req as any);
+    expect(res.status).toBe(400);
+  });
+
+  it("returns 400 when mediaType is invalid", async () => {
+    const req = makeRequest("POST", "/api/shopping/scan", {
+      imageBase64: "abc123",
+      mediaType: "image/bmp",
+    });
+    const res = await SCAN(req as any);
+    expect(res.status).toBe(400);
+  });
+
+  it("returns 401 when not authenticated", async () => {
+    vi.mocked(requireFamily).mockResolvedValueOnce(null);
+
+    const req = makeRequest("POST", "/api/shopping/scan", {
+      imageBase64: "abc123",
+      mediaType: "image/jpeg",
+    });
+    const res = await SCAN(req as any);
+    expect(res.status).toBe(401);
+  });
+
+  it("returns 502 when AI throws", async () => {
+    vi.mocked(extractShoppingItemsWithAI).mockRejectedValueOnce(
+      new Error("Anthropic API error")
+    );
+
+    const req = makeRequest("POST", "/api/shopping/scan", {
+      imageBase64: "abc123",
+      mediaType: "image/jpeg",
+    });
+    const res = await SCAN(req as any);
+    expect(res.status).toBe(502);
   });
 });
