@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseDuration, parseIngredient, extractRecipesFromHtml } from "@/lib/recipe-scraper";
+import { parseDuration, parseIngredient, extractRecipesFromHtml, extractOgImage } from "@/lib/recipe-scraper";
 
 describe("parseDuration", () => {
   it("parses minutes only", () => expect(parseDuration("PT30M")).toBe(30));
@@ -81,6 +81,7 @@ describe("extractRecipesFromHtml", () => {
     expect(extractRecipesFromHtml("<html><body>No recipes</body></html>")).toHaveLength(0);
   });
 
+
   it("handles multiple JSON-LD blocks", () => {
     const html = `<html><head>
       <script type="application/ld+json">{"@type":"WebSite","name":"Test"}</script>
@@ -97,5 +98,31 @@ describe("extractRecipesFromHtml", () => {
       "recipeInstructions": "Ei kochen.\nFertig.",
     })}</script></head></html>`;
     expect(extractRecipesFromHtml(html)[0].instructions).toEqual(["Ei kochen.", "Fertig."]);
+  });
+});
+
+describe("extractOgImage", () => {
+  it("extracts og:image when property comes before content", () => {
+    const html = `<meta property="og:image" content="https://example.com/photo.jpg">`;
+    expect(extractOgImage(html)).toBe("https://example.com/photo.jpg");
+  });
+
+  it("extracts og:image when content comes before property", () => {
+    const html = `<meta content="https://example.com/photo.jpg" property="og:image">`;
+    expect(extractOgImage(html)).toBe("https://example.com/photo.jpg");
+  });
+
+  it("returns undefined when no og:image present", () => {
+    expect(extractOgImage("<html><head></head></html>")).toBeUndefined();
+  });
+
+  it("returns undefined for relative URLs", () => {
+    const html = `<meta property="og:image" content="/images/photo.jpg">`;
+    expect(extractOgImage(html)).toBeUndefined();
+  });
+
+  it("handles single quotes in meta tag", () => {
+    const html = `<meta property='og:image' content='https://example.com/photo.jpg'>`;
+    expect(extractOgImage(html)).toBe("https://example.com/photo.jpg");
   });
 });

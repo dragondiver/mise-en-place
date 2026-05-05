@@ -33,6 +33,13 @@ function decodeHtmlEntities(text: string): string {
     .replace(/&nbsp;/g, " ");
 }
 
+export function extractOgImage(html: string): string | undefined {
+  const m = html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i)
+             ?? html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i);
+  const url = m?.[1]?.trim();
+  return url?.startsWith("http") ? url : undefined;
+}
+
 export function parseDuration(iso?: string): number | undefined {
   if (!iso) return undefined;
   const m = iso.match(/^PT(?:(\d+)H)?(?:(\d+)M)?$/);
@@ -126,6 +133,13 @@ export function extractRecipesFromHtml(html: string): ScrapedRecipe[] {
   return recipes;
 }
 
+function injectOgImage(recipes: ScrapedRecipe[], ogImage: string | undefined): void {
+  if (!ogImage) return;
+  for (const recipe of recipes) {
+    if (!recipe.imageUrl) recipe.imageUrl = ogImage;
+  }
+}
+
 export async function scrapeRecipesFromUrl(url: string): Promise<ScrapedRecipe[]> {
   const res = await fetch(url, {
     headers: {
@@ -136,13 +150,21 @@ export async function scrapeRecipesFromUrl(url: string): Promise<ScrapedRecipe[]
     signal: AbortSignal.timeout(10_000),
   });
   const html = await res.text().catch(() => "");
+  const ogImage = extractOgImage(html);
+
   if (!res.ok) {
     const fromLd = extractRecipesFromHtml(html);
-    if (fromLd.length > 0) return fromLd;
+    if (fromLd.length > 0) {
+      injectOgImage(fromLd, ogImage);
+      return fromLd;
+    }
     if ([402, 403, 429].includes(res.status) && html.length > 500) {
       const { extractRecipesWithAI } = await import("@/lib/ai");
       const fromAI = await extractRecipesWithAI(html).catch(() => []);
-      if (fromAI.length > 0) return fromAI;
+      if (fromAI.length > 0) {
+        injectOgImage(fromAI, ogImage);
+        return fromAI;
+      }
     }
     const hint = [402, 403, 429].includes(res.status)
       ? `Diese Website blockiert automatischen Zugriff (HTTP ${res.status}). Versuche eine andere Rezeptseite.`
@@ -151,11 +173,14 @@ export async function scrapeRecipesFromUrl(url: string): Promise<ScrapedRecipe[]
   }
 
   const fromLd = extractRecipesFromHtml(html);
-
-  // If JSON-LD gave us a recipe but without instructions, fall back to AI for better quality
   const hasUsableInstructions = fromLd.some((r) => r.instructions.length > 0);
-  if (fromLd.length > 0 && hasUsableInstructions) return fromLd;
+  if (fromLd.length > 0 && hasUsableInstructions) {
+    injectOgImage(fromLd, ogImage);
+    return fromLd;
+  }
 
   const { extractRecipesWithAI } = await import("@/lib/ai");
-  return extractRecipesWithAI(html);
+  const fromAI = await extractRecipesWithAI(html);
+  injectOgImage(fromAI, ogImage);
+  return fromAI;
 }
