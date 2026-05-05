@@ -1,0 +1,93 @@
+import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from "vitest";
+
+vi.mock("@/lib/prisma", async () => {
+  const { PrismaClient } = await import("@prisma/client");
+  const { PrismaPg } = await import("@prisma/adapter-pg");
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new Error("DATABASE_URL not set");
+  const adapter = new PrismaPg({ connectionString: url });
+  const prisma = new PrismaClient({ adapter, transactionOptions: { maxWait: 10000, timeout: 30000 } });
+  return { prisma };
+});
+
+vi.mock("@/lib/auth-helpers", () => ({
+  requireFamily: vi.fn(),
+  requireAuth: vi.fn(),
+  unauthorized: () => new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401, headers: { "Content-Type": "application/json" } }),
+  badRequest: (msg: string) => new Response(JSON.stringify({ error: msg }), { status: 400, headers: { "Content-Type": "application/json" } }),
+}));
+
+// Prevent real AI calls — generateItemsForList returns early if no meals
+vi.mock("@/lib/ai", () => ({
+  aggregateShoppingIngredients: vi.fn().mockResolvedValue([]),
+  extractShoppingItemsWithAI: vi.fn().mockResolvedValue([]),
+}));
+
+import { GET, POST, DELETE } from "@/app/api/shopping/route";
+import { requireFamily } from "@/lib/auth-helpers";
+import {
+  createTestPrisma,
+  seedTestFamily,
+  cleanupTestFamily,
+  makeRequest,
+  type TestContext,
+} from "../helpers/integration";
+
+const prisma = createTestPrisma();
+let ctx: TestContext;
+
+beforeAll(async () => {
+  ctx = await seedTestFamily(prisma);
+  vi.mocked(requireFamily).mockResolvedValue(ctx.user);
+});
+
+afterAll(async () => {
+  await cleanupTestFamily(prisma, ctx.familyId);
+  await prisma.$disconnect();
+});
+
+// Use a past date range so generateItemsForList returns early (no meals)
+const RANGE = { startDate: "2020-01-01", endDate: "2020-01-07" };
+
+describe("POST /api/shopping — one list enforcement", () => {
+  afterEach(async () => {
+    await prisma.shoppingList.deleteMany({ where: { familyId: ctx.familyId } });
+  });
+
+  it("creates a shopping list and returns 201", async () => {
+    const req = makeRequest("POST", "/api/shopping", { name: "Liste A", ...RANGE });
+    const res = await POST(req as any);
+    expect(res.status).toBe(201);
+    const body = await res.json();
+    expect(body.id).toBeTruthy();
+    expect(body.name).toBe("Liste A");
+  });
+
+  it("replaces an existing list when a new one is created", async () => {
+    // Create first list
+    const req1 = makeRequest("POST", "/api/shopping", { name: "Liste A", ...RANGE });
+    const res1 = await POST(req1 as any);
+    expect(res1.status).toBe(201);
+    const { id: id1 } = await res1.json() as { id: string };
+
+    // Create second list
+    const req2 = makeRequest("POST", "/api/shopping", { name: "Liste B", ...RANGE });
+    const res2 = await POST(req2 as any);
+    expect(res2.status).toBe(201);
+
+    // Only one list should exist
+    const lists = await prisma.shoppingList.findMany({ where: { familyId: ctx.familyId } });
+    expect(lists).toHaveLength(1);
+    expect(lists[0].name).toBe("Liste B");
+
+    // Old list should be gone
+    const old = await prisma.shoppingList.findUnique({ where: { id: id1 } });
+    expect(old).toBeNull();
+  });
+
+  it("returns 400 for missing startDate", async () => {
+    const req = makeRequest("POST", "/api/shopping", { name: "Liste", endDate: "2020-01-07" });
+    const res = await POST(req as any);
+    expect(res.status).toBe(400);
+  });
+});

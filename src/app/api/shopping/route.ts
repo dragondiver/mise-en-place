@@ -54,6 +54,9 @@ export async function POST(request: NextRequest) {
   const startDate = new Date(parsed.data.startDate);
   const endDate = new Date(parsed.data.endDate);
 
+  // Enforce one list per family — delete all existing lists (items cascade)
+  await prisma.shoppingList.deleteMany({ where: { familyId: user.familyId } });
+
   // Create list
   const list = await prisma.shoppingList.create({
     data: {
