@@ -626,6 +626,30 @@ export function ShoppingListView() {
       {generateError && <p className="text-red-500 text-sm">{generateError}</p>}
       {error && <p className="text-red-500 text-sm">{error}</p>}
 
+      {lists.length > 0 && (
+        <div className="flex justify-end">
+          <button
+            data-testid="scan-button"
+            onClick={() => { setScanListId(lists[0].id); fileInputRef.current?.click(); }}
+            disabled={scanningListId !== null}
+            className="flex items-center gap-2 bg-white border border-stone-200 px-4 py-2 rounded-lg text-sm text-stone-600 hover:bg-stone-50 disabled:opacity-50 transition-colors"
+          >
+            {scanningListId !== null ? (
+              <svg className="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none">
+                <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" className="opacity-20" />
+                <path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+              </svg>
+            ) : (
+              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                <circle cx="12" cy="13" r="4" />
+              </svg>
+            )}
+            {scanningListId !== null ? t("scan.loadingButton") : t("scan.button")}
+          </button>
+        </div>
+      )}
+
       {initialLoading ? (
         <Spinner label={tCommon("loading")} />
       ) : lists.length === 0 && !error ? (
@@ -661,26 +685,6 @@ export function ShoppingListView() {
                   </p>
                 </div>
                 <div className="flex items-center gap-1 flex-shrink-0 -mr-1">
-                  <button
-                    data-testid="scan-button"
-                    onClick={() => { setScanListId(list.id); fileInputRef.current?.click(); }}
-                    disabled={scanningListId === list.id}
-                    aria-label={scanningListId === list.id ? t("scan.loadingButton") : t("scan.button")}
-                    title={scanningListId === list.id ? t("scan.loadingButton") : t("scan.button")}
-                    className="w-9 h-9 flex items-center justify-center rounded-lg text-stone-400 hover:text-stone-700 hover:bg-stone-50 disabled:opacity-40 transition-colors"
-                  >
-                    {scanningListId === list.id ? (
-                      <svg className="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none">
-                        <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" className="opacity-20" />
-                        <path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
-                      </svg>
-                    ) : (
-                      <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
-                        <circle cx="12" cy="13" r="4" />
-                      </svg>
-                    )}
-                  </button>
                   <button
                     onClick={() => refreshList(list.id)}
                     disabled={isRefreshing}
