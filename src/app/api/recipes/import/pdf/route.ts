@@ -30,8 +30,40 @@ export async function POST(req: NextRequest) {
     }
 
     const { extractRecipesWithAI } = await import("@/lib/ai");
-    // Pass text directly — skip HTML stripping since it's already plain text
     const recipes = await extractRecipesWithAI(text);
+
+    // Attempt to extract an embedded image from the PDF (non-fatal)
+    let pdfImageUrl: string | undefined;
+    try {
+      const { extractFirstImageFromPdf } = await import("@/lib/pdf-images");
+      const imageBuffer = await extractFirstImageFromPdf(buffer);
+      if (imageBuffer) {
+        const uploadRes = await fetch(new URL("/api/upload", req.url).toString(), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ contentType: "image/jpeg", fileSize: imageBuffer.length }),
+        });
+        if (uploadRes.ok) {
+          const { signedUrl, publicUrl } = await uploadRes.json() as { signedUrl: string; publicUrl: string };
+          const putRes = await fetch(signedUrl, {
+            method: "PUT",
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            body: imageBuffer as any,
+            headers: { "Content-Type": "image/jpeg" },
+          });
+          if (putRes.ok) pdfImageUrl = publicUrl;
+        }
+      }
+    } catch (imgErr) {
+      console.error("PDF image extraction failed (non-fatal):", imgErr);
+    }
+
+    if (pdfImageUrl) {
+      for (const recipe of recipes) {
+        if (!recipe.imageUrl) recipe.imageUrl = pdfImageUrl;
+      }
+    }
+
     return NextResponse.json({ recipes });
   } catch (err) {
     const message = err instanceof Error ? err.message : "PDF konnte nicht verarbeitet werden";
