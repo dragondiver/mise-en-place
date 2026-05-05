@@ -85,6 +85,7 @@ export async function POST(request: NextRequest) {
     try {
       const list = await prisma.shoppingList.findFirst({
         where: { familyId: user.familyId },
+        orderBy: { createdAt: "desc" },
       });
       if (list && mealDate >= list.startDate && mealDate <= list.endDate) {
         await generateItemsForList(
@@ -111,9 +112,39 @@ export async function DELETE(request: NextRequest) {
   const id = searchParams.get("id");
   if (!id) return badRequest("id required");
 
+  // Fetch the meal date before deleting so we can check list range
+  const meal = await prisma.mealPlan.findFirst({
+    where: { id, familyId: user.familyId },
+    select: { date: true },
+  });
+
   await prisma.mealPlan.deleteMany({
     where: { id, familyId: user.familyId },
   });
+
+  // Fire-and-forget auto-refresh of the active shopping list
+  if (meal) {
+    const mealDate = meal.date;
+    void (async () => {
+      try {
+        const list = await prisma.shoppingList.findFirst({
+          where: { familyId: user.familyId },
+          orderBy: { createdAt: "desc" },
+        });
+        if (list && mealDate >= list.startDate && mealDate <= list.endDate) {
+          await generateItemsForList(
+            user.familyId,
+            list.id,
+            list.startDate,
+            list.endDate,
+            user.locale ?? "de"
+          );
+        }
+      } catch (err) {
+        console.error("Shopping list auto-refresh failed:", err);
+      }
+    })();
+  }
 
   return NextResponse.json({ ok: true });
 }

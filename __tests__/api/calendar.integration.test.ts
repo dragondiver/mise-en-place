@@ -175,3 +175,46 @@ describe("POST /api/calendar", () => {
     expect(generateItemsForList).not.toHaveBeenCalled();
   });
 });
+
+// ---------------------------------------------------------------------------
+// DELETE /api/calendar
+// ---------------------------------------------------------------------------
+
+describe("DELETE /api/calendar", () => {
+  it("triggers auto-refresh when deleting a meal within active list range", async () => {
+    // First create a meal plan entry to delete
+    const mealPlan = await prisma.mealPlan.create({
+      data: {
+        familyId: ctx.familyId,
+        recipeId,
+        date: new Date("2025-01-15"),
+        servings: 2,
+        mealType: "dinner",
+        userId: ctx.user.id,
+      },
+    });
+
+    // Create a shopping list covering that date
+    const list = await prisma.shoppingList.create({
+      data: {
+        name: "Test List Delete",
+        startDate: new Date("2025-01-01"),
+        endDate: new Date("2025-01-31"),
+        familyId: ctx.familyId,
+      },
+    });
+
+    vi.mocked(generateItemsForList).mockClear();
+
+    const req = makeRequest("DELETE", "/api/calendar", undefined, { id: mealPlan.id });
+
+    const res = await DELETE(req as any);
+    expect(res.status).toBe(200);
+
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+
+    expect(generateItemsForList).toHaveBeenCalled();
+
+    await prisma.shoppingList.delete({ where: { id: list.id } });
+  });
+});
