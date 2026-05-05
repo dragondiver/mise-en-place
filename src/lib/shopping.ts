@@ -1,3 +1,5 @@
+import { prisma } from "./prisma";
+
 export type IngredientItem = {
   ingredientId: string;
   name: string;
@@ -19,8 +21,6 @@ export function aggregateIngredients(items: IngredientItem[]): IngredientItem[] 
   }
   return [...map.values()];
 }
-
-import { prisma } from "./prisma";
 
 const VALID_UNITS = ["g", "kg", "ml", "l", "stueck", "el", "tl", "prise", "bund", "dose", "packung"] as const;
 export type ValidUnit = typeof VALID_UNITS[number];
