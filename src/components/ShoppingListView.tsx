@@ -342,6 +342,8 @@ function AddItemForm({ listId, standards, onAdded }: AddItemFormProps) {
   );
 }
 
+type ScanItem = { name: string; amount: number; unit: string };
+
 export function ShoppingListView() {
   const t = useTranslations("shopping");
   const tUnits = useTranslations("units");
@@ -358,6 +360,32 @@ export function ShoppingListView() {
   const generatingRef = useRef(false);
   const [categorySortOrder, setCategorySortOrder] = useState<string[] | null>(null);
   const [standards, setStandards] = useState<string[]>([]);
+
+  // Scan state
+  const [isScanning, setIsScanning] = useState(false);
+  const [scanItems, setScanItems] = useState<ScanItem[] | null>(null);
+  const [editedScanItems, setEditedScanItems] = useState<ScanItem[]>([]);
+  const [scanError, setScanError] = useState<string | null>(null);
+  const [isAddingAll, setIsAddingAll] = useState(false);
+  const [scanListId, setScanListId] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Sync scanItems → editedScanItems when modal opens
+  useEffect(() => {
+    if (scanItems !== null) {
+      setEditedScanItems(scanItems.map((item) => ({ ...item })));
+    }
+  }, [scanItems]);
+
+  function updateScanItem(index: number, field: keyof ScanItem, value: string | number) {
+    setEditedScanItems((prev) =>
+      prev.map((item, i) => (i === index ? { ...item, [field]: value } : item))
+    );
+  }
+
+  function removeScanItem(index: number) {
+    setEditedScanItems((prev) => prev.filter((_, i) => i !== index));
+  }
 
   const fetchLists = useCallback(async () => {
     try {
@@ -484,6 +512,81 @@ export function ShoppingListView() {
     [fetchLists]
   );
 
+  async function handleScan(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setIsScanning(true);
+    setScanError(null);
+
+    try {
+      const reader = new FileReader();
+      const imageBase64 = await new Promise<string>((resolve, reject) => {
+        reader.onload = () => {
+          const result = reader.result as string;
+          resolve(result.split(",")[1]);
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+
+      const mediaType = file.type as "image/jpeg" | "image/png" | "image/webp";
+
+      const res = await fetch("/api/shopping/scan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ imageBase64, mediaType }),
+      });
+
+      if (!res.ok) {
+        setScanError(t("scan.errorTitle"));
+        return;
+      }
+
+      const data = await res.json();
+      setScanItems(data.items);
+    } catch {
+      setScanError(t("scan.errorTitle"));
+    } finally {
+      setIsScanning(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  }
+
+  async function handleAddAll() {
+    if (!editedScanItems.length || !scanListId) {
+      setScanItems(null);
+      return;
+    }
+
+    setIsAddingAll(true);
+    let hasError = false;
+
+    try {
+      for (const item of editedScanItems) {
+        try {
+          const res = await fetch(`/api/shopping/${scanListId}/items`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              ingredientName: item.name,
+              amount: item.amount,
+              unit: item.unit,
+            }),
+          });
+          if (!res.ok) hasError = true;
+        } catch {
+          hasError = true;
+        }
+      }
+    } finally {
+      setIsAddingAll(false);
+      if (hasError) setScanError(t("scan.addingError"));
+      setScanItems(null);
+      fetchLists();
+    }
+  }
+
   function formatDateRange(start: string, end: string) {
     const s = new Date(start);
     const e = new Date(end);
@@ -553,6 +656,26 @@ export function ShoppingListView() {
                   </p>
                 </div>
                 <div className="flex items-center gap-1 flex-shrink-0 -mr-1">
+                  <button
+                    data-testid="scan-button"
+                    onClick={() => { setScanListId(list.id); fileInputRef.current?.click(); }}
+                    disabled={isScanning}
+                    aria-label={isScanning ? t("scan.loadingButton") : t("scan.button")}
+                    title={isScanning ? t("scan.loadingButton") : t("scan.button")}
+                    className="w-9 h-9 flex items-center justify-center rounded-lg text-stone-400 hover:text-stone-700 hover:bg-stone-50 disabled:opacity-40 transition-colors"
+                  >
+                    {isScanning ? (
+                      <svg className="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none">
+                        <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" className="opacity-20" />
+                        <path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+                      </svg>
+                    ) : (
+                      <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                        <circle cx="12" cy="13" r="4" />
+                      </svg>
+                    )}
+                  </button>
                   <button
                     onClick={() => refreshList(list.id)}
                     disabled={isRefreshing}
@@ -646,6 +769,94 @@ export function ShoppingListView() {
           </div>
         );
       })}
+
+      {/* Hidden file input for camera/file picker */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        className="hidden"
+        onChange={handleScan}
+      />
+
+      {/* Scan preview modal */}
+      {scanItems !== null && (
+        <div
+          data-testid="scan-modal"
+          className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4"
+        >
+          <div className="bg-white rounded-2xl max-w-md w-full max-h-[80vh] overflow-y-auto p-6 space-y-4">
+            <h2 className="text-lg font-semibold text-stone-900">{t("scan.modalTitle")}</h2>
+
+            {editedScanItems.length === 0 ? (
+              <p className="text-stone-500 text-sm">{t("scan.noItems")}</p>
+            ) : (
+              <div className="space-y-2">
+                {editedScanItems.map((item, i) => (
+                  <div key={i} className="flex gap-2 items-center">
+                    <input
+                      value={item.name}
+                      onChange={(e) => updateScanItem(i, "name", e.target.value)}
+                      className="flex-1 border border-stone-200 rounded-lg px-2 py-1.5 text-sm"
+                      placeholder={t("scan.itemName")}
+                    />
+                    <input
+                      type="number"
+                      value={item.amount}
+                      onChange={(e) => updateScanItem(i, "amount", Number(e.target.value))}
+                      className="w-16 border border-stone-200 rounded-lg px-2 py-1.5 text-sm"
+                      placeholder={t("scan.itemAmount")}
+                      min="0"
+                      step="any"
+                    />
+                    <select
+                      value={item.unit}
+                      onChange={(e) => updateScanItem(i, "unit", e.target.value)}
+                      className="border border-stone-200 rounded-lg px-2 py-1.5 text-sm"
+                      aria-label={t("scan.itemUnit")}
+                    >
+                      {UNITS.map((u) => (
+                        <option key={u} value={u}>
+                          {isUnitKey(u) ? tUnits(u) : u}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      onClick={() => removeScanItem(i)}
+                      aria-label={`${item.name} entfernen`}
+                      className="w-8 h-8 flex items-center justify-center rounded-lg text-stone-400 hover:text-red-500 hover:bg-red-50 transition-colors flex-shrink-0"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {scanError && <p className="text-red-500 text-sm">{scanError}</p>}
+
+            <div className="flex gap-2 justify-end pt-2">
+              <button
+                onClick={() => { setScanItems(null); setScanError(null); }}
+                className="px-4 py-2 text-sm text-stone-600 hover:text-stone-900 transition-colors"
+              >
+                {tCommon("cancel")}
+              </button>
+              {editedScanItems.length > 0 && (
+                <button
+                  data-testid="scan-add-all-button"
+                  onClick={handleAddAll}
+                  disabled={isAddingAll}
+                  className="px-4 py-2 text-sm bg-amber-600 text-white rounded-lg hover:bg-amber-700 disabled:opacity-50 transition-colors font-medium"
+                >
+                  {isAddingAll ? t("scan.addingAll") : t("scan.addAll")}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
