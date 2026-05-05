@@ -32,6 +32,41 @@ async function uploadImageToR2(file: File): Promise<string | null> {
   }
 }
 
+async function cropImageToRegion(
+  file: File,
+  region: { x: number; y: number; w: number; h: number }
+): Promise<File | null> {
+  try {
+    const img = await createImageBitmap(file);
+    const cropX = Math.round((region.x / 100) * img.width);
+    const cropY = Math.round((region.y / 100) * img.height);
+    const cropW = Math.round((region.w / 100) * img.width);
+    const cropH = Math.round((region.h / 100) * img.height);
+    img.close();
+
+    if (cropW < 100 || cropH < 100) return null;
+
+    const canvas = document.createElement("canvas");
+    canvas.width = cropW;
+    canvas.height = cropH;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+
+    const imgForDraw = await createImageBitmap(file);
+    ctx.drawImage(imgForDraw, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
+    imgForDraw.close();
+
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, "image/jpeg", 0.85)
+    );
+    if (!blob) return null;
+
+    return new File([blob], "recipe-photo.jpg", { type: "image/jpeg" });
+  } catch {
+    return null;
+  }
+}
+
 export default function ScanRecipePage() {
   const t = useTranslations("recipe");
   const tScan = useTranslations("scan");
@@ -82,7 +117,11 @@ export default function ScanRecipePage() {
           const recipe = await res.json() as GeneratedRecipe;
 
           // Only upload the scan as recipe image if Claude confirmed a food photo is visible
-          const imageUrl = recipe.hasPhoto === true ? await uploadImageToR2(file) : null;
+          let imageUrl: string | null = null;
+          if (recipe.hasPhoto === true && recipe.photoRegion) {
+            const cropped = await cropImageToRegion(file, recipe.photoRegion);
+            if (cropped) imageUrl = await uploadImageToR2(cropped);
+          }
 
           setLoading(false);
           setScanned({ ...recipe, imageUrl: imageUrl ?? undefined });
