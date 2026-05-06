@@ -311,10 +311,9 @@ function AddItemForm({ listId, standards, onAdded }: AddItemFormProps) {
           placeholder="Menge"
           aria-label="Menge"
           type="number"
-          min="0.01"
+          min="0"
           step="any"
           className="w-full border rounded-lg px-3 py-2 text-sm"
-          required
         />
         <select
           value={unit}
