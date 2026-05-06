@@ -248,7 +248,7 @@ function AddItemForm({ listId, standards, onAdded }: AddItemFormProps) {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!name.trim() || !amount) return;
+    if (!name.trim()) return;
     setAdding(true);
     setError(null);
     const res = await fetch(`/api/shopping/${listId}/items`, {
@@ -256,7 +256,7 @@ function AddItemForm({ listId, standards, onAdded }: AddItemFormProps) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         ingredientName: name.trim(),
-        amount: Number(amount),
+        amount: amount ? Number(amount) : 0,
         unit,
       }),
     });
@@ -754,13 +754,15 @@ export function ShoppingListView() {
                           className="w-[18px] h-[18px] rounded accent-amber-500 flex-shrink-0 cursor-pointer"
                         />
                         <span className={`min-w-0 break-words text-sm leading-snug ${item.checked ? "line-through text-stone-400" : "text-stone-800"}`}>
-                          <span className="font-medium">
-                            {Number(item.amount) % 1 === 0
-                              ? Number(item.amount)
-                              : Number(item.amount).toFixed(1)}{" "}
-                            {isUnitKey(item.unit) ? tUnits(item.unit) : item.unit}
-                          </span>
-                          {" "}{item.ingredient.name}
+                          {Number(item.amount) > 0 && (
+                            <span className="font-medium">
+                              {Number(item.amount) % 1 === 0
+                                ? Number(item.amount)
+                                : Number(item.amount).toFixed(1)}{" "}
+                              {isUnitKey(item.unit) ? tUnits(item.unit) : item.unit}{" "}
+                            </span>
+                          )}
+                          {item.ingredient.name}
                         </span>
                       </label>
                       <button

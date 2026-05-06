@@ -44,7 +44,7 @@ export async function PATCH(
 
 const addItemSchema = z.object({
   ingredientName: z.string().min(1),
-  amount: z.number().positive(),
+  amount: z.number().nonnegative(),
   unit: z.enum(["g", "kg", "ml", "l", "stueck", "el", "tl", "prise", "bund", "dose", "packung"]),
   category: z.string().default("Sonstiges"),
 });
