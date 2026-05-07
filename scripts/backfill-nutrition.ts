@@ -1,8 +1,10 @@
 import { PrismaClient } from "@prisma/client";
+import { PrismaPg } from "@prisma/adapter-pg";
 import { estimateNutrition } from "../src/lib/ai";
 import { syncProteinreichTag } from "../src/lib/nutrition-helpers";
 
-const prisma = new PrismaClient();
+const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL! });
+const prisma = new PrismaClient({ adapter, transactionOptions: { maxWait: 10000, timeout: 15000 } });
 
 async function main() {
   const recipes = await prisma.recipe.findMany({
