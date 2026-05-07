@@ -126,6 +126,13 @@ model Recipe {
   imageUrl     String?
   source       RecipeSource @default(manual)
   language     String       @default("de")
+  caloriesPerServing     Decimal?
+  proteinPerServing      Decimal?
+  fatPerServing          Decimal?
+  saturatedFatPerServing Decimal?
+  carbsPerServing        Decimal?
+  sugarPerServing        Decimal?
+  fiberPerServing        Decimal?
   createdAt    DateTime     @default(now())
   updatedAt    DateTime     @updatedAt
 
