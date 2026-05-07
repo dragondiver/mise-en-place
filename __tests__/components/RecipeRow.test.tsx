@@ -26,6 +26,8 @@ const baseRecipe = {
   cookTime: 25,
   tags: [{ tag: { name: "Pasta" } }],
   favorites: [],
+  caloriesPerServing: null,
+  proteinPerServing: null,
 };
 
 describe("RecipeRow", () => {

@@ -16,6 +16,8 @@ type Recipe = {
   cookTime: number | null;
   tags: RecipeTag[];
   favorites: RecipeFavorite[];
+  caloriesPerServing: string | null;
+  proteinPerServing: string | null;
 };
 
 export function RecipeRow({
@@ -64,6 +66,12 @@ export function RecipeRow({
           {firstTag && (
             <span className="text-[10px] font-semibold bg-amber-100 text-amber-800 rounded-full px-2 py-0.5">
               {firstTag}
+            </span>
+          )}
+          {recipe.caloriesPerServing && (
+            <span className="text-[10px] bg-stone-100 text-stone-500 rounded-full px-2 py-0.5 ml-auto flex-shrink-0">
+              ~{Math.round(Number(recipe.caloriesPerServing))} kcal
+              {recipe.proteinPerServing && ` · ${Math.round(Number(recipe.proteinPerServing))} g`}
             </span>
           )}
         </div>

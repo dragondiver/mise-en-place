@@ -17,6 +17,8 @@ type Recipe = {
   cookTime: number | null;
   tags: { tag: { name: string } }[];
   favorites: { userId: string }[];
+  caloriesPerServing: string | null;
+  proteinPerServing: string | null;
 };
 
 const SOURCE_OPTIONS = [
