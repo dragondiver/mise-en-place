@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireFamily, badRequest, unauthorized } from "@/lib/auth-helpers";
 import { createRecipeSchema } from "@/lib/validators";
+import { estimateNutrition } from "@/lib/ai";
+import { syncProteinreichTag } from "@/lib/nutrition-helpers";
 
 const VALID_SOURCES = ["manual", "ai_generated", "scanned"] as const;
 type ValidSource = typeof VALID_SOURCES[number];
@@ -103,5 +105,31 @@ export async function POST(request: NextRequest) {
     });
   });
 
-  return NextResponse.json(recipe, { status: 201 });
+  const ingredientsForNutrition = recipe.ingredients.map((ri) => ({
+    name: ri.ingredient.name,
+    amount: Number(ri.amount),
+    unit: ri.unit,
+  }));
+
+  const nutrition = await estimateNutrition(ingredientsForNutrition, recipe.servings);
+
+  if (nutrition) {
+    await prisma.$transaction(async (tx) => {
+      await tx.recipe.update({
+        where: { id: recipe.id },
+        data: {
+          caloriesPerServing: nutrition.caloriesPerServing,
+          proteinPerServing: nutrition.proteinPerServing,
+          fatPerServing: nutrition.fatPerServing,
+          saturatedFatPerServing: nutrition.saturatedFatPerServing,
+          carbsPerServing: nutrition.carbsPerServing,
+          sugarPerServing: nutrition.sugarPerServing,
+          fiberPerServing: nutrition.fiberPerServing,
+        },
+      });
+      await syncProteinreichTag(recipe.id, nutrition.proteinPerServing, tx);
+    });
+  }
+
+  return NextResponse.json({ ...recipe, ...(nutrition ?? {}) }, { status: 201 });
 }
