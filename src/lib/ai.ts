@@ -352,6 +352,8 @@ export async function estimateNutrition(
   servings: number
 ): Promise<NutritionEstimate | null> {
   try {
+    if (servings <= 0) return null;
+
     const ingredientLines = ingredients
       .map((i) => `- ${i.amount} ${i.unit} ${i.name}`)
       .join("\n");
@@ -387,6 +389,7 @@ Alle Werte in kcal bzw. Gramm, auf eine Dezimalstelle gerundet.`,
     const cleaned = stripMarkdownCodeBlock(text);
     const parsed = JSON.parse(cleaned) as Record<string, unknown>;
 
+    // Missing or non-numeric fields from AI response default to 0 — estimates are soft data
     return {
       caloriesPerServing: roundOne(typeof parsed.caloriesPerServing === "number" ? parsed.caloriesPerServing : 0),
       proteinPerServing: roundOne(typeof parsed.proteinPerServing === "number" ? parsed.proteinPerServing : 0),
