@@ -75,7 +75,14 @@
     "importPdfButton": "PDF hochladen",
     "uploadPdf": "PDF hochladen",
     "importViaJina": "Direktzugriff blockiert — Rezept über Jina Reader importiert",
-    "importNoImage": "Kein Bild"
+    "importNoImage": "Kein Bild",
+    "nutritionCalories": "kcal",
+    "nutritionProtein": "Eiweiß",
+    "nutritionFat": "Fett",
+    "nutritionSaturatedFat": "ges. Fettsäuren",
+    "nutritionCarbs": "Kohlenhydrate",
+    "nutritionSugar": "Zucker",
+    "nutritionFiber": "Ballaststoffe"
   },
   "calendar": {
     "title": "Wochenplan",

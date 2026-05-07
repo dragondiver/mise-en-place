@@ -75,7 +75,14 @@
     "importPdfButton": "Upload PDF",
     "uploadPdf": "Upload PDF",
     "importViaJina": "Direct access blocked — recipe imported via Jina Reader",
-    "importNoImage": "No image"
+    "importNoImage": "No image",
+    "nutritionCalories": "kcal",
+    "nutritionProtein": "Protein",
+    "nutritionFat": "Fat",
+    "nutritionSaturatedFat": "sat. fat",
+    "nutritionCarbs": "Carbs",
+    "nutritionSugar": "Sugar",
+    "nutritionFiber": "Fiber"
   },
   "calendar": {
     "title": "Meal Plan",
