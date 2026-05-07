@@ -24,6 +24,13 @@ type RecipeDetail = {
     ingredient: { name: string };
   }[];
   favorites: { userId: string }[];
+  caloriesPerServing: string | null;
+  proteinPerServing: string | null;
+  fatPerServing: string | null;
+  saturatedFatPerServing: string | null;
+  carbsPerServing: string | null;
+  sugarPerServing: string | null;
+  fiberPerServing: string | null;
 };
 
 export default function RecipeDetailPage() {
@@ -200,6 +207,34 @@ export default function RecipeDetailPage() {
           </span>
         )}
       </div>
+
+      {recipe.caloriesPerServing && (
+        <div className="text-sm text-stone-500 space-y-0.5">
+          <p>
+            ~{Math.round(Number(recipe.caloriesPerServing))} {t("nutritionCalories")}
+            {recipe.proteinPerServing && (
+              <> · {Number(recipe.proteinPerServing).toFixed(1)} g {t("nutritionProtein")}</>
+            )}
+            {recipe.fatPerServing && (
+              <> · {Number(recipe.fatPerServing).toFixed(1)} g {t("nutritionFat")}</>
+            )}
+            {recipe.carbsPerServing && (
+              <> · {Number(recipe.carbsPerServing).toFixed(1)} g {t("nutritionCarbs")}</>
+            )}
+          </p>
+          {(recipe.saturatedFatPerServing || recipe.sugarPerServing || recipe.fiberPerServing) && (
+            <p className="text-stone-400 text-xs">
+              {t("nutritionSaturatedFat")}: {Number(recipe.saturatedFatPerServing ?? 0).toFixed(1)} g
+              {recipe.sugarPerServing && (
+                <> · {t("nutritionSugar")}: {Number(recipe.sugarPerServing).toFixed(1)} g</>
+              )}
+              {recipe.fiberPerServing && (
+                <> · {t("nutritionFiber")}: {Number(recipe.fiberPerServing).toFixed(1)} g</>
+              )}
+            </p>
+          )}
+        </div>
+      )}
 
       <div className="flex flex-wrap gap-1">
         {recipe.tags.map(({ tag }) => (
