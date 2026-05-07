@@ -333,6 +333,74 @@ Respond ONLY with a valid JSON array (no markdown, no explanation). If no items 
   }));
 }
 
+export type NutritionEstimate = {
+  caloriesPerServing: number;
+  proteinPerServing: number;
+  fatPerServing: number;
+  saturatedFatPerServing: number;
+  carbsPerServing: number;
+  sugarPerServing: number;
+  fiberPerServing: number;
+};
+
+function roundOne(n: number): number {
+  return Math.round(n * 10) / 10;
+}
+
+export async function estimateNutrition(
+  ingredients: { name: string; amount: number; unit: string }[],
+  servings: number
+): Promise<NutritionEstimate | null> {
+  try {
+    const ingredientLines = ingredients
+      .map((i) => `- ${i.amount} ${i.unit} ${i.name}`)
+      .join("\n");
+
+    const response = await client.messages.create({
+      model: "claude-sonnet-4-6",
+      max_tokens: 400,
+      messages: [
+        {
+          role: "user",
+          content: `Schätze die Nährwerte pro Portion für dieses Rezept mit ${servings} Portionen.
+
+Zutaten:
+${ingredientLines}
+
+Antworte NUR mit einem JSON-Objekt (kein Markdown, keine Erklärung):
+{
+  "caloriesPerServing": number,
+  "proteinPerServing": number,
+  "fatPerServing": number,
+  "saturatedFatPerServing": number,
+  "carbsPerServing": number,
+  "sugarPerServing": number,
+  "fiberPerServing": number
+}
+
+Alle Werte in kcal bzw. Gramm, auf eine Dezimalstelle gerundet.`,
+        },
+      ],
+    });
+
+    const text = response.content[0].type === "text" ? response.content[0].text : "";
+    const cleaned = stripMarkdownCodeBlock(text);
+    const parsed = JSON.parse(cleaned) as Record<string, unknown>;
+
+    return {
+      caloriesPerServing: roundOne(typeof parsed.caloriesPerServing === "number" ? parsed.caloriesPerServing : 0),
+      proteinPerServing: roundOne(typeof parsed.proteinPerServing === "number" ? parsed.proteinPerServing : 0),
+      fatPerServing: roundOne(typeof parsed.fatPerServing === "number" ? parsed.fatPerServing : 0),
+      saturatedFatPerServing: roundOne(typeof parsed.saturatedFatPerServing === "number" ? parsed.saturatedFatPerServing : 0),
+      carbsPerServing: roundOne(typeof parsed.carbsPerServing === "number" ? parsed.carbsPerServing : 0),
+      sugarPerServing: roundOne(typeof parsed.sugarPerServing === "number" ? parsed.sugarPerServing : 0),
+      fiberPerServing: roundOne(typeof parsed.fiberPerServing === "number" ? parsed.fiberPerServing : 0),
+    };
+  } catch {
+    return null;
+  }
+}
+
 export async function extractRecipesWithAI(html: string): Promise<ScrapedRecipeResult[]> {
   const text = stripHtml(html).slice(0, 12000);
 
