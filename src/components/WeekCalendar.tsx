@@ -185,15 +185,12 @@ export function WeekCalendar() {
               const isWeekend = day.getDay() === 0 || day.getDay() === 6;
               const dayLabel = day.toLocaleDateString(locale, { weekday: "short" });
               return (
-                <div key={dateStr} className="min-w-0">
-                  <p className={`text-xs font-semibold mb-1.5 flex items-center gap-1.5 ${isToday ? "text-amber-700" : "text-stone-900"}`}>
-                    {isToday && <span className="w-1.5 h-1.5 rounded-full bg-amber-500 flex-shrink-0" />}
-                    {dayLabel}
-                    <span className={`font-normal ${isToday ? "text-amber-500" : isWeekend ? "text-stone-400" : "text-stone-400"}`}>
-                      {day.getDate()}.{day.getMonth() + 1}
-                    </span>
-                  </p>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div key={dateStr} className={`border rounded-xl p-3 ${isToday ? "border-amber-200 bg-white" : isWeekend ? "border-stone-200 bg-stone-50/60" : "border-stone-200 bg-white"}`}>
+                  <div className="flex items-baseline justify-between mb-2.5 px-1">
+                    <span className={`text-sm font-semibold ${isToday ? "text-amber-800" : isWeekend ? "text-stone-700" : "text-stone-900"}`}>{dayLabel}</span>
+                    <span className={`text-xs tabular-nums ${isToday ? "text-amber-700" : "text-stone-400"}`}>{day.getDate()}.{day.getMonth() + 1}</span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
                     {MEAL_TYPES.map((mt) => {
                       const meal = meals.find(
                         (m) => formatDate(new Date(m.date)) === dateStr && m.mealType === mt
@@ -224,9 +221,9 @@ export function WeekCalendar() {
                 const dayLabel = day.toLocaleDateString(locale, { weekday: "short" });
 
                 const cardBg = isToday
-                  ? "bg-white border-amber-300"
+                  ? "bg-amber-50/40 border-amber-200"
                   : isWeekend
-                  ? "bg-stone-50 border-stone-200"
+                  ? "bg-stone-50/60 border-stone-200"
                   : "bg-white border-stone-200";
 
                 const labelColor = isToday
@@ -241,9 +238,9 @@ export function WeekCalendar() {
 
                 return (
                   <div key={dateStr} className={`rounded-xl border p-3 space-y-1.5 ${cardBg}`}>
-                    <div className={`text-center pb-2 mb-0.5 border-b ${isToday ? "border-amber-200" : "border-stone-100"}`}>
-                      <p className={`text-xs font-semibold ${labelColor}`}>{dayLabel}</p>
-                      <p className={`text-xs ${dateColor}`}>{day.getDate()}.{day.getMonth() + 1}</p>
+                    <div className={`flex items-baseline justify-between px-1 pb-2 mb-1 border-b ${isToday ? "border-amber-200" : "border-stone-100"}`}>
+                      <span className={`text-sm font-semibold ${labelColor}`}>{dayLabel}</span>
+                      <span className={`text-xs tabular-nums ${dateColor}`}>{day.getDate()}.{day.getMonth() + 1}</span>
                     </div>
                     {MEAL_TYPES.map((mt) => {
                       const meal = meals.find(

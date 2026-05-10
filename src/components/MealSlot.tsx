@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 
@@ -15,50 +14,50 @@ export function MealSlot({
   meal,
   onAdd,
   onRemove,
-  readOnly = false,
 }: {
   mealType: "breakfast" | "lunch" | "dinner" | "snack";
   meal?: Meal;
   onAdd: () => void;
   onRemove: (id: string) => void;
-  readOnly?: boolean;
 }) {
   const t = useTranslations("calendar");
 
   return (
-    <div className={`border rounded-lg p-2 min-h-[64px] overflow-hidden ${readOnly ? "bg-stone-50 border-stone-100" : ""}`}>
-      <p className="text-xs text-stone-400 mb-1 truncate">{t(mealType)}</p>
+    <div className={`group rounded-lg px-2.5 py-2 min-h-[52px] flex flex-col justify-between transition-colors ${
+      meal
+        ? "bg-stone-50 hover:bg-stone-100"
+        : "border border-dashed border-stone-200 hover:border-stone-300 hover:bg-stone-50/50"
+    }`}>
+      <div className="flex items-center justify-between gap-1">
+        <span className="text-[10px] uppercase tracking-wide font-medium text-stone-400">{t(mealType)}</span>
+        {meal && (
+          <button
+            onClick={() => onRemove(meal.id)}
+            aria-label="Entfernen"
+            className="opacity-0 group-hover:opacity-100 text-stone-300 hover:text-stone-600 transition-all"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{width: 10, height: 10}}>
+              <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
+          </button>
+        )}
+      </div>
       {meal ? (
-        <div className="flex items-start gap-1 justify-between">
-          <Link href={`/recipes/${meal.recipe.id}`} className="flex items-center gap-1.5 min-w-0 hover:text-stone-900 transition-colors">
-            {meal.recipe.imageUrl ? (
-              <div className="relative w-6 h-6 flex-shrink-0">
-                <Image src={meal.recipe.imageUrl} alt="" fill className="rounded object-cover" />
-              </div>
-            ) : (
-              <div className="w-6 h-6 rounded bg-stone-100 flex-shrink-0" />
-            )}
-            <span className={`text-xs font-medium truncate leading-tight ${readOnly ? "text-stone-400" : ""}`}>{meal.recipe.title}</span>
-          </Link>
-          {!readOnly && (
-            <button
-              onClick={() => onRemove(meal.id)}
-              aria-label="Remove meal"
-              className="text-stone-300 hover:text-red-500 text-xs flex-shrink-0 ml-0.5 mt-0.5"
-            >
-              ✕
-            </button>
-          )}
-        </div>
-      ) : !readOnly ? (
+        <Link
+          href={`/recipes/${meal.recipe.id}`}
+          className="text-[12px] font-medium text-stone-900 leading-tight mt-1 line-clamp-2 hover:text-amber-800 transition-colors"
+        >
+          {meal.recipe.title}
+        </Link>
+      ) : (
         <button
           onClick={onAdd}
-          aria-label={`Add ${mealType}`}
-          className="text-sm text-stone-300 hover:text-amber-500 w-full text-center transition-colors"
+          aria-label={`${t(mealType)} hinzufügen`}
+          className="text-stone-300 group-hover:text-stone-400 text-base leading-none transition-colors text-left"
         >
           +
         </button>
-      ) : null}
+      )}
     </div>
   );
 }
