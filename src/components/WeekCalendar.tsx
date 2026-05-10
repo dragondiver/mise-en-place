@@ -17,20 +17,17 @@ type Meal = {
 
 const MEAL_TYPES = ["breakfast", "lunch", "dinner", "snack"] as const;
 
-function getWeekStart(date: Date): Date {
-  const d = new Date(date);
-  const day = d.getDay();
-  const diff = d.getDate() - day + (day === 0 ? -6 : 1);
-  d.setDate(diff);
-  d.setHours(0, 0, 0, 0);
-  return d;
-}
-
 function formatDate(d: Date): string {
   const year = d.getFullYear();
   const month = String(d.getMonth() + 1).padStart(2, "0");
   const day = String(d.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
+}
+
+function todayDate(): Date {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  return d;
 }
 
 export function WeekCalendar() {
@@ -40,14 +37,13 @@ export function WeekCalendar() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const addRecipeId = searchParams.get("addRecipe");
-  const [weekStart, setWeekStart] = useState(() => getWeekStart(new Date()));
+  const [windowStart, setWindowStart] = useState(() => todayDate());
   const [meals, setMeals] = useState<Meal[]>([]);
   const [picker, setPicker] = useState<{ date: string; mealType: "breakfast" | "lunch" | "dinner" | "snack" } | null>(null);
   const [error, setError] = useState(false);
   const [loadingMeals, setLoadingMeals] = useState(true);
   const [addRecipeTitle, setAddRecipeTitle] = useState<string | null>(null);
 
-  // Fetch recipe title when addRecipe query param is present
   useEffect(() => {
     if (!addRecipeId) { setAddRecipeTitle(null); return; }
     fetch(`/api/recipes/${addRecipeId}`)
@@ -58,53 +54,57 @@ export function WeekCalendar() {
 
   const today = useMemo(() => formatDate(new Date()), []);
 
-  const weekDays = useMemo(
+  const days = useMemo(
     () =>
       Array.from({ length: 7 }, (_, i) => {
-        const d = new Date(weekStart);
+        const d = new Date(windowStart);
         d.setDate(d.getDate() + i);
         return d;
       }),
-    [weekStart]
+    [windowStart]
   );
 
   const fetchMeals = useCallback(async () => {
     setError(false);
     setLoadingMeals(true);
-    const start = formatDate(weekDays[0]);
-    const end = formatDate(weekDays[6]);
+    const start = formatDate(days[0]);
+    const end = formatDate(days[6]);
     fetch(`/api/calendar?start=${start}&end=${end}`)
       .then((r) => (r.ok ? r.json() : r.text().then((t) => Promise.reject(new Error(`${r.status}: ${t}`)))))
       .then((data) => { setMeals(data); setLoadingMeals(false); })
       .catch((e) => { console.error("[calendar] fetch error:", e); setMeals([]); setError(true); setLoadingMeals(false); });
-  }, [weekDays]);
+  }, [days]);
 
   useEffect(() => {
     fetchMeals();
   }, [fetchMeals]);
 
   function navigate(dir: number) {
-    const d = new Date(weekStart);
-    d.setDate(d.getDate() + dir * 7);
-    setWeekStart(d);
+    setWindowStart((prev) => {
+      const d = new Date(prev);
+      d.setDate(d.getDate() + dir * 7);
+      // Never navigate before today
+      const minDate = todayDate();
+      return d < minDate ? minDate : d;
+    });
   }
+
+  const canGoBack = useMemo(() => {
+    const firstDay = formatDate(days[0]);
+    return firstDay > today;
+  }, [days, today]);
 
   const addMeal = useCallback(async (recipeId: string) => {
     if (!picker) return;
     const res = await fetch("/api/calendar", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        date: picker.date,
-        mealType: picker.mealType,
-        recipeId,
-      }),
+      body: JSON.stringify({ date: picker.date, mealType: picker.mealType, recipeId }),
     });
     if (res.ok) {
       setPicker(null);
       fetchMeals();
     }
-    // If not ok, keep picker open (user can retry or close manually)
   }, [picker, fetchMeals]);
 
   const addRecipeDirectly = useCallback(async (date: string, mealType: string) => {
@@ -115,7 +115,6 @@ export function WeekCalendar() {
       body: JSON.stringify({ date, mealType, recipeId: addRecipeId }),
     });
     if (res.ok) {
-      // Clear the query param
       router.replace("/calendar");
       fetchMeals();
     }
@@ -126,21 +125,27 @@ export function WeekCalendar() {
     fetchMeals();
   }, [fetchMeals]);
 
+  const headerLabel = useMemo(() => {
+    const start = days[0].toLocaleDateString(locale, { day: "numeric", month: "short" });
+    const end = days[6].toLocaleDateString(locale, { day: "numeric", month: "short" });
+    return `${start} – ${end}`;
+  }, [days, locale]);
+
   return (
     <div className="overflow-hidden">
+      {/* Header */}
       <div className="flex items-center gap-2 mb-4">
         <button
           onClick={() => navigate(-1)}
+          disabled={!canGoBack}
           aria-label={t("prevWeek")}
-          className="p-2 border rounded-lg hover:bg-stone-50 text-stone-500 flex-shrink-0"
+          className="p-2 border rounded-lg hover:bg-stone-50 text-stone-500 flex-shrink-0 disabled:opacity-30 disabled:cursor-not-allowed transition-opacity"
         >
           <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
             <path d="M15 18l-6-6 6-6" />
           </svg>
         </button>
-        <h2 className="font-semibold text-sm text-center flex-1 min-w-0">
-          {weekDays[0].toLocaleDateString(locale)} – {weekDays[6].toLocaleDateString(locale)}
-        </h2>
+        <h2 className="font-semibold text-sm text-center flex-1 min-w-0">{headerLabel}</h2>
         <button
           onClick={() => navigate(1)}
           aria-label={t("nextWeek")}
@@ -160,9 +165,7 @@ export function WeekCalendar() {
           <button
             onClick={() => router.replace("/calendar")}
             className="text-amber-400 hover:text-amber-600 text-sm ml-2 flex-shrink-0"
-          >
-            ✕
-          </button>
+          >✕</button>
         </div>
       )}
 
@@ -173,81 +176,95 @@ export function WeekCalendar() {
       {loadingMeals ? (
         <Spinner label={tCommon("loading")} />
       ) : (
-      <>
-        {/* Mobile: days vertical, meals horizontal */}
-        <div className="md:hidden space-y-3">
-          {weekDays.map((day) => {
-            const dateStr = formatDate(day);
-            const isToday = dateStr === today;
-            const dayLabel = day.toLocaleDateString(locale, { weekday: "short" });
-            return (
-              <div key={dateStr} className="min-w-0">
-                <p className={`text-xs font-semibold mb-1.5 flex items-center gap-1.5 ${isToday ? "text-amber-700" : dateStr < today ? "text-stone-300" : "text-stone-900"}`}>
-                  {isToday && <span className="w-1.5 h-1.5 rounded-full bg-amber-500 flex-shrink-0" />}
-                  {dayLabel}
-                  <span className={`font-normal ${isToday ? "text-amber-500" : dateStr < today ? "text-stone-300" : "text-stone-400"}`}>
-                    {day.getDate()}.{day.getMonth() + 1}
-                  </span>
-                </p>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  {MEAL_TYPES.map((mt) => {
-                    const meal = meals.find(
-                      (m) => formatDate(new Date(m.date)) === dateStr && m.mealType === mt
-                    );
-                    return (
-                      <MealSlot
-                        key={mt}
-                        mealType={mt}
-                        meal={meal}
-                        onAdd={() => addRecipeId ? addRecipeDirectly(dateStr, mt) : setPicker({ date: dateStr, mealType: mt })}
-                        onRemove={removeMeal}
-                        readOnly={dateStr < today}
-                      />
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Desktop: 7-column grid */}
-        <div className="hidden md:block overflow-x-auto -mx-4 px-4 pb-2">
-          <div className="grid grid-cols-7 gap-2">
-          {weekDays.map((day) => {
-            const dateStr = formatDate(day);
-            const isToday = dateStr === today;
-            const dayLabel = day.toLocaleDateString(locale, { weekday: "short" });
-            return (
-              <div key={dateStr} className="space-y-1.5 min-w-0">
-                <div className={`text-center pb-1.5 border-b ${isToday ? "border-amber-300" : "border-stone-100"}`}>
-                  <p className={`text-xs font-semibold ${isToday ? "text-amber-700" : "text-stone-700"}`}>
+        <>
+          {/* Mobile: vertical list */}
+          <div className="md:hidden space-y-3">
+            {days.map((day) => {
+              const dateStr = formatDate(day);
+              const isToday = dateStr === today;
+              const isWeekend = day.getDay() === 0 || day.getDay() === 6;
+              const dayLabel = day.toLocaleDateString(locale, { weekday: "short" });
+              return (
+                <div key={dateStr} className="min-w-0">
+                  <p className={`text-xs font-semibold mb-1.5 flex items-center gap-1.5 ${isToday ? "text-amber-700" : "text-stone-900"}`}>
+                    {isToday && <span className="w-1.5 h-1.5 rounded-full bg-amber-500 flex-shrink-0" />}
                     {dayLabel}
+                    <span className={`font-normal ${isToday ? "text-amber-500" : isWeekend ? "text-stone-400" : "text-stone-400"}`}>
+                      {day.getDate()}.{day.getMonth() + 1}
+                    </span>
                   </p>
-                  <p className={`text-xs ${isToday ? "text-amber-500 font-medium" : "text-stone-400"}`}>
-                    {day.getDate()}.{day.getMonth() + 1}
-                  </p>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {MEAL_TYPES.map((mt) => {
+                      const meal = meals.find(
+                        (m) => formatDate(new Date(m.date)) === dateStr && m.mealType === mt
+                      );
+                      return (
+                        <MealSlot
+                          key={mt}
+                          mealType={mt}
+                          meal={meal}
+                          onAdd={() => addRecipeId ? addRecipeDirectly(dateStr, mt) : setPicker({ date: dateStr, mealType: mt })}
+                          onRemove={removeMeal}
+                        />
+                      );
+                    })}
+                  </div>
                 </div>
-                {MEAL_TYPES.map((mt) => {
-                  const meal = meals.find(
-                    (m) => formatDate(new Date(m.date)) === dateStr && m.mealType === mt
-                  );
-                  return (
-                    <MealSlot
-                      key={mt}
-                      mealType={mt}
-                      meal={meal}
-                      onAdd={() => addRecipeId ? addRecipeDirectly(dateStr, mt) : setPicker({ date: dateStr, mealType: mt })}
-                      onRemove={removeMeal}
-                    />
-                  );
-                })}
-              </div>
-            );
-          })}
+              );
+            })}
           </div>
-        </div>
-      </>
+
+          {/* Desktop: 7-column card grid */}
+          <div className="hidden md:block overflow-x-auto -mx-4 px-4 pb-2">
+            <div className="grid grid-cols-7 gap-2" style={{ minWidth: 700 }}>
+              {days.map((day) => {
+                const dateStr = formatDate(day);
+                const isToday = dateStr === today;
+                const isWeekend = day.getDay() === 0 || day.getDay() === 6;
+                const dayLabel = day.toLocaleDateString(locale, { weekday: "short" });
+
+                const cardBg = isToday
+                  ? "bg-white border-amber-300"
+                  : isWeekend
+                  ? "bg-stone-50 border-stone-200"
+                  : "bg-white border-stone-200";
+
+                const labelColor = isToday
+                  ? "text-amber-700"
+                  : isWeekend
+                  ? "text-stone-700"
+                  : "text-stone-900";
+
+                const dateColor = isToday
+                  ? "text-amber-500 font-medium"
+                  : "text-stone-400";
+
+                return (
+                  <div key={dateStr} className={`rounded-xl border p-3 space-y-1.5 ${cardBg}`}>
+                    <div className={`text-center pb-2 mb-0.5 border-b ${isToday ? "border-amber-200" : "border-stone-100"}`}>
+                      <p className={`text-xs font-semibold ${labelColor}`}>{dayLabel}</p>
+                      <p className={`text-xs ${dateColor}`}>{day.getDate()}.{day.getMonth() + 1}</p>
+                    </div>
+                    {MEAL_TYPES.map((mt) => {
+                      const meal = meals.find(
+                        (m) => formatDate(new Date(m.date)) === dateStr && m.mealType === mt
+                      );
+                      return (
+                        <MealSlot
+                          key={mt}
+                          mealType={mt}
+                          meal={meal}
+                          onAdd={() => addRecipeId ? addRecipeDirectly(dateStr, mt) : setPicker({ date: dateStr, mealType: mt })}
+                          onRemove={removeMeal}
+                        />
+                      );
+                    })}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </>
       )}
 
       {picker && (
