@@ -26,6 +26,10 @@ body {
   color: #1c1917;
 }
 
+h1 {
+  font-family: var(--font-display, 'Tenor Sans', Georgia, serif);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.001ms !important;
