@@ -99,6 +99,8 @@
   "shopping": {
     "title": "Shopping List",
     "generate": "Generate from Calendar",
+    "forNextDays": "For the next",
+    "days": "days",
     "from": "From",
     "to": "To",
     "thisWeek": "This week",

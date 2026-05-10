@@ -99,6 +99,8 @@
   "shopping": {
     "title": "Einkaufsliste",
     "generate": "Aus Kalender generieren",
+    "forNextDays": "Für die nächsten",
+    "days": "Tage",
     "from": "Von",
     "to": "Bis",
     "thisWeek": "Diese Woche",

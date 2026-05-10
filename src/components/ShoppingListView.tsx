@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback, useRef, useMemo } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { useTranslations, useLocale } from "next-intl";
 import { Spinner } from "./Spinner";
 
@@ -8,198 +8,6 @@ function fmtIso(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-function DateRangePicker({
-  startDate,
-  endDate,
-  onChange,
-}: {
-  startDate: string;
-  endDate: string;
-  onChange: (start: string, end: string) => void;
-}) {
-  const t = useTranslations("shopping");
-  const locale = useLocale();
-  const [open, setOpen] = useState(false);
-  const [viewDate, setViewDate] = useState(() => new Date());
-  const [picking, setPicking] = useState<"start" | "end">("start");
-  const [hovered, setHovered] = useState<string | null>(null);
-  const ref = useRef<HTMLDivElement>(null);
-
-  const today = useMemo(() => fmtIso(new Date()), []);
-
-  const dowLabels = useMemo(
-    () =>
-      Array.from({ length: 7 }, (_, i) => {
-        const d = new Date(2024, 0, 1 + i); // 1 Jan 2024 = Monday
-        return d.toLocaleDateString(locale, { weekday: "short" }).replace(".", "").slice(0, 2);
-      }),
-    [locale]
-  );
-
-  function getDays(year: number, month: number): (Date | null)[] {
-    const first = new Date(year, month, 1);
-    const last = new Date(year, month + 1, 0);
-    const startDow = first.getDay() === 0 ? 6 : first.getDay() - 1;
-    const days: (Date | null)[] = Array(startDow).fill(null);
-    for (let d = 1; d <= last.getDate(); d++) days.push(new Date(year, month, d));
-    return days;
-  }
-
-  function selectQuick(offset: number) {
-    const now = new Date();
-    const dow = now.getDay();
-    const mondayDiff = dow === 0 ? -6 : 1 - dow;
-    const monday = new Date(now);
-    monday.setDate(now.getDate() + mondayDiff + offset * 7);
-    monday.setHours(0, 0, 0, 0);
-    const sunday = new Date(monday);
-    sunday.setDate(monday.getDate() + 6);
-    // For current week, start from today (not Monday) if today > Monday
-    const start = offset === 0 ? (fmtIso(now) > fmtIso(monday) ? fmtIso(now) : fmtIso(monday)) : fmtIso(monday);
-    onChange(start, fmtIso(sunday));
-    setOpen(false);
-    setPicking("start");
-  }
-
-  function handleDay(day: Date) {
-    const s = fmtIso(day);
-    if (s < today) return; // reject past dates
-    if (picking === "start" || !startDate) {
-      onChange(s, "");
-      setPicking("end");
-    } else {
-      const [a, b] = s < startDate ? [s, startDate] : [startDate, s];
-      onChange(a, b);
-      setOpen(false);
-      setPicking("start");
-      setHovered(null);
-    }
-  }
-
-  useEffect(() => {
-    if (!open) return;
-    function onDown(e: MouseEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) {
-        setOpen(false);
-        setPicking("start");
-      }
-    }
-    document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
-  }, [open]);
-
-  const year = viewDate.getFullYear();
-  const month = viewDate.getMonth();
-  const days = getDays(year, month);
-  const monthLabel = viewDate.toLocaleDateString(locale, { month: "long", year: "numeric" });
-
-  const triggerLabel =
-    startDate && endDate
-      ? `${new Date(startDate + "T00:00").toLocaleDateString(locale, { day: "numeric", month: "short" })} – ${new Date(endDate + "T00:00").toLocaleDateString(locale, { day: "numeric", month: "short" })}`
-      : startDate
-      ? `${new Date(startDate + "T00:00").toLocaleDateString(locale, { day: "numeric", month: "short" })} – …`
-      : t("selectRange");
-
-  return (
-    <div ref={ref} className="relative">
-      <button
-        type="button"
-        onClick={() => { setOpen((v) => !v); if (!open) setPicking("start"); }}
-        className="flex items-center gap-2 w-full border border-stone-200 rounded-lg px-3 py-2 text-sm text-left hover:border-stone-300 transition-colors"
-      >
-        <svg className="w-4 h-4 text-stone-400 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-          <rect x="3" y="4" width="18" height="18" rx="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" />
-        </svg>
-        <span className={`flex-1 ${startDate ? "text-stone-900" : "text-stone-400"}`}>{triggerLabel}</span>
-        <svg className="w-3.5 h-3.5 text-stone-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M6 9l6 6 6-6" /></svg>
-      </button>
-
-      {open && (
-        <div className="absolute z-20 left-0 right-0 top-full mt-1 bg-white border border-stone-200 rounded-xl shadow-lg p-3">
-          {/* Quick buttons */}
-          <div className="flex gap-2 mb-3">
-            {[{ label: t("thisWeek"), offset: 0 }, { label: t("nextWeek"), offset: 1 }].map(({ label, offset }) => (
-              <button
-                key={offset}
-                type="button"
-                onClick={() => selectQuick(offset)}
-                className="flex-1 py-1.5 text-xs font-medium border border-stone-200 rounded-lg hover:bg-stone-50 text-stone-700 transition-colors"
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-
-          {/* Month nav */}
-          <div className="flex items-center justify-between mb-1.5">
-            <button type="button" onClick={() => setViewDate(new Date(year, month - 1, 1))}
-              className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-stone-100 text-stone-500 transition-colors">
-              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M15 18l-6-6 6-6" /></svg>
-            </button>
-            <p className="text-xs font-semibold text-stone-900 capitalize">{monthLabel}</p>
-            <button type="button" onClick={() => setViewDate(new Date(year, month + 1, 1))}
-              className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-stone-100 text-stone-500 transition-colors">
-              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M9 18l6-6-6-6" /></svg>
-            </button>
-          </div>
-
-          {/* DOW headers */}
-          <div className="grid grid-cols-7 mb-0.5">
-            {dowLabels.map((d) => (
-              <div key={d} className="text-center text-[10px] font-medium text-stone-400 py-0.5">{d}</div>
-            ))}
-          </div>
-
-          {/* Days */}
-          <div className="grid grid-cols-7">
-            {days.map((day, i) => {
-              if (!day) return <div key={`e-${i}`} className="h-8" />;
-              const s = fmtIso(day);
-              const isPast = s < today;
-              const isStart = s === startDate;
-              const isEnd = s === endDate && !!endDate;
-              const effectiveEnd = picking === "end" && hovered ? hovered : endDate;
-              const inRange = startDate && effectiveEnd && !isStart && !isEnd
-                ? s > (startDate < effectiveEnd ? startDate : effectiveEnd) &&
-                  s < (startDate < effectiveEnd ? effectiveEnd : startDate)
-                : false;
-              const isToday = s === today;
-
-              return (
-                <button
-                  key={s}
-                  type="button"
-                  disabled={isPast}
-                  onClick={() => handleDay(day)}
-                  onMouseEnter={() => !isPast && picking === "end" && setHovered(s)}
-                  onMouseLeave={() => setHovered(null)}
-                  className={[
-                    "h-8 w-full flex items-center justify-center text-xs transition-colors rounded-lg",
-                    isPast
-                      ? "text-stone-300 cursor-not-allowed"
-                      : isStart || isEnd
-                      ? "bg-amber-500 text-white font-semibold"
-                      : inRange
-                      ? "bg-amber-100 text-amber-900"
-                      : isToday
-                      ? "font-semibold text-amber-700 hover:bg-stone-100"
-                      : "text-stone-700 hover:bg-stone-100",
-                  ].join(" ")}
-                >
-                  {day.getDate()}
-                </button>
-              );
-            })}
-          </div>
-
-          {picking === "end" && startDate && (
-            <p className="text-[11px] text-stone-400 text-center mt-2">{t("selectEndDate")}</p>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
 
 type Ingredient = { id: string; name: string; category: string };
 
@@ -350,8 +158,7 @@ export function ShoppingListView() {
   const locale = useLocale();
   const [lists, setLists] = useState<ShoppingList[]>([]);
   const [initialLoading, setInitialLoading] = useState(true);
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
+  const [days, setDays] = useState(7);
   const [generating, setGenerating] = useState(false);
   const [refreshingId, setRefreshingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -414,10 +221,15 @@ export function ShoppingListView() {
 
   async function generate(e: React.FormEvent) {
     e.preventDefault();
-    if (!startDate || !endDate || generatingRef.current) return;
+    if (generatingRef.current) return;
     generatingRef.current = true;
     setGenerating(true);
     setGenerateError(null);
+    const today = new Date();
+    const startDate = fmtIso(today);
+    const endDay = new Date(today);
+    endDay.setDate(today.getDate() + (days - 1));
+    const endDate = fmtIso(endDay);
     const res = await fetch("/api/shopping", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -599,21 +411,25 @@ export function ShoppingListView() {
 
   return (
     <div className="space-y-6">
-      <form onSubmit={generate} className="space-y-2">
-        <DateRangePicker
-          startDate={startDate}
-          endDate={endDate}
-          onChange={(s, e) => { setStartDate(s); setEndDate(e); }}
+      <form onSubmit={generate} className="flex items-center gap-2">
+        <span className="text-sm text-stone-600 whitespace-nowrap">{t("forNextDays")}</span>
+        <input
+          type="number"
+          min={1}
+          max={60}
+          value={days}
+          onChange={(e) => setDays(Math.max(1, Math.min(60, Number(e.target.value))))}
+          className="w-16 border border-stone-200 rounded-lg px-2 py-2 text-sm text-center tabular-nums focus:outline-none focus:ring-2 focus:ring-amber-500"
         />
+        <span className="text-sm text-stone-600 whitespace-nowrap">{t("days")}</span>
         <button
           type="submit"
-          disabled={generating || !startDate || !endDate}
+          disabled={generating}
           aria-busy={generating}
-          aria-label={generating ? tCommon("loading") : t("generate")}
-          className="w-full bg-stone-900 text-white px-4 py-2 rounded-lg hover:bg-stone-800 disabled:opacity-50 font-medium text-sm"
+          className="ml-auto bg-stone-900 text-white px-4 py-2 rounded-lg hover:bg-stone-800 disabled:opacity-50 font-medium text-sm whitespace-nowrap flex items-center gap-1.5"
         >
           {generating && (
-            <svg className="w-4 h-4 animate-spin inline-block mr-1" viewBox="0 0 24 24" fill="none">
+            <svg className="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none">
               <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" className="opacity-20" />
               <path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
             </svg>
