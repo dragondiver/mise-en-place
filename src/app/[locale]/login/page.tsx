@@ -38,7 +38,7 @@ export default function LoginPage() {
             <path d="M16 14v20M16 14c2 0 4 2 4 5s-2 5-4 5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
             <path d="M48 14v6m0 0v14m0-14h-3m3 0h3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
           </svg>
-          <h1 className="text-2xl font-bold text-stone-900">Mise en Place</h1>
+          <h1 className="text-2xl font-bold text-stone-900" style={{fontFamily: "var(--font-display)"}}>Mise en Place</h1>
           <p className="text-stone-400 text-sm mt-1">Familienrezepte einfach verwalten</p>
         </div>
 

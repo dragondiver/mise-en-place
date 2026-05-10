@@ -56,7 +56,7 @@ export function NavBar() {
           <div className="w-7 h-7 bg-stone-900 rounded-lg flex items-center justify-center text-white text-sm font-bold select-none">
             M
           </div>
-          <span className="font-semibold text-stone-900 tracking-tight">Mise en Place</span>
+          <span className="font-semibold text-stone-900 tracking-tight" style={{fontFamily: "var(--font-display)"}}>Mise en Place</span>
         </Link>
 
         {/* Nav links */}
