@@ -3,7 +3,7 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
-import { RecipeRow } from "@/components/RecipeRow";
+import { RecipeCard } from "@/components/RecipeCard";
 import { TagFilter } from "@/components/TagFilter";
 import { Spinner } from "@/components/Spinner";
 import { PageHelp } from "@/components/PageHelp";
@@ -293,9 +293,9 @@ export default function DashboardPage() {
           </div>
         )
       ) : (
-        <div className="flex flex-col gap-1.5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
           {recipes.map((recipe) => (
-            <RecipeRow
+            <RecipeCard
               key={recipe.id}
               recipe={recipe}
               onToggleFavorite={toggleFavorite}

@@ -1,7 +1,7 @@
 ---
 title: Mise en Place
-version: 1.0
-updated: 2026-04-25
+version: 1.1
+updated: 2026-05-09
 register: product
 north-star: Ein gut geführtes Notizbuch in der Küche
 ---
@@ -56,7 +56,10 @@ north-star: Ein gut geführtes Notizbuch in der Küche
 
 ## Typography
 
-**Font stack:** System UI — `-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`. Keine Web-Fonts geladen. Kommt dem Notizbuch-Charakter zugute: vertraut, instant.
+**Font pairing: Bistro** — `Tenor Sans` (Display, H1, Wordmark) + `DM Sans` (Body, alles andere). Geladen von Google Fonts via `next/font/google`. Fallback: `system-ui, -apple-system, "Segoe UI", Roboto, sans-serif` (Body) / `Cormorant Garamond, Georgia, serif` (Display).
+
+- `--font-sans`: `DM Sans` — geometrisch, freundlich, sehr lesbar in kleinen Größen
+- `--font-display`: `Tenor Sans` — breit, leicht geflart, Bistro/Menükarten-Register
 
 **Rendering:** `-webkit-font-smoothing: antialiased` + `-moz-osx-font-smoothing: grayscale`.
 

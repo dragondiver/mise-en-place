@@ -16,6 +16,8 @@ type Recipe = {
   cookTime: number | null;
   tags: RecipeTag[];
   favorites: RecipeFavorite[];
+  caloriesPerServing?: string | null;
+  proteinPerServing?: string | null;
 };
 
 const ClockIcon = () => (
@@ -55,7 +57,7 @@ export function RecipeCard({
       className="group bg-white rounded-xl border border-stone-200 overflow-hidden hover:shadow-md hover:border-stone-300 transition-all duration-200"
     >
       {recipe.imageUrl ? (
-        <div className="relative w-full h-44 overflow-hidden">
+        <div className="relative w-full aspect-[4/3] overflow-hidden">
           <Image
             src={recipe.imageUrl}
             alt={recipe.title}
@@ -64,7 +66,7 @@ export function RecipeCard({
           />
         </div>
       ) : (
-        <div className="w-full h-44 bg-gradient-to-br from-amber-50 to-stone-100 flex items-center justify-center">
+        <div className="w-full aspect-[4/3] bg-gradient-to-br from-amber-50 to-stone-100 flex items-center justify-center">
           <PlateIcon />
         </div>
       )}
@@ -93,22 +95,27 @@ export function RecipeCard({
               <ClockIcon /> {totalTime} {t("minutes")}
             </span>
           ) : <span />}
-          <div className="flex flex-wrap gap-1 justify-end">
-            {recipe.tags.slice(0, 2).map(({ tag }) => (
-              <span
-                key={tag.name}
-                className="px-2 py-0.5 bg-amber-100 text-amber-800 text-xs rounded-full font-medium"
-              >
-                {tag.name}
+          <div className="flex gap-1 justify-end">
+            {recipe.tags[0] && (
+              <span className="px-2 py-0.5 bg-amber-100 text-amber-800 text-[10px] font-medium rounded-full">
+                {recipe.tags[0].tag.name}
               </span>
-            ))}
-            {recipe.tags.length > 2 && (
-              <span className="px-2 py-0.5 bg-stone-100 text-stone-400 text-xs rounded-full">
-                +{recipe.tags.length - 2}
+            )}
+            {recipe.tags.length > 1 && (
+              <span className="px-2 py-0.5 bg-stone-100 text-stone-400 text-[10px] font-medium rounded-full">
+                +{recipe.tags.length - 1}
               </span>
             )}
           </div>
         </div>
+        {recipe.caloriesPerServing && (
+          <div className="mt-2 pt-2 border-t border-stone-100">
+            <span className="text-[10px] text-stone-400 tabular-nums">
+              ~{Math.round(Number(recipe.caloriesPerServing))} kcal
+              {recipe.proteinPerServing && ` · ${Math.round(Number(recipe.proteinPerServing))} g`}
+            </span>
+          </div>
+        )}
       </div>
     </Link>
   );
