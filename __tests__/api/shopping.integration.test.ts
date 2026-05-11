@@ -20,6 +20,7 @@ vi.mock("@/lib/auth-helpers", () => ({
 // Prevent real AI calls — generateItemsForList returns early if no meals
 vi.mock("@/lib/ai", () => ({
   aggregateShoppingIngredients: vi.fn().mockResolvedValue([]),
+  normalizeIngredientNames: vi.fn().mockResolvedValue([]),
   extractShoppingItemsWithAI: vi.fn().mockResolvedValue([]),
 }));
 
