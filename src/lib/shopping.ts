@@ -116,7 +116,7 @@ export async function generateItemsForList(
   language: string
 ): Promise<void> {
   // Dynamic import: ai.ts instantiates Anthropic at module scope which conflicts with jsdom unit tests.
-  const { aggregateShoppingIngredients } = await import("./ai");
+  const { normalizeIngredientNames } = await import("./ai");
 
   const endOfDay = new Date(endDate);
   endOfDay.setUTCHours(23, 59, 59, 999);
@@ -135,16 +135,30 @@ export async function generateItemsForList(
       name: ri.ingredient.name,
       amount: Number(ri.amount) * (meal.servings / Math.max(meal.recipe.servings, 1)),
       unit: ri.unit as string,
-      recipeName: meal.recipe.title,
     }))
   );
 
   if (rawIngredients.length === 0) return;
 
-  const aggregated = await aggregateShoppingIngredients(rawIngredients, language);
-  const validItems = aggregated.filter((item) => isValidUnit(item.unit));
+  // Phase 1: AI normalizes names and assigns categories (no math)
+  const uniqueNames = [...new Set(rawIngredients.map((i) => i.name))];
+  const normalized = await normalizeIngredientNames(uniqueNames, language);
+  const normMap = new Map(normalized.map((n) => [n.original, n]));
 
-  for (const item of validItems) {
+  // Phase 2: deterministic unit conversion and aggregation
+  const rawItems: RawItem[] = rawIngredients.map((ri) => {
+    const norm = normMap.get(ri.name);
+    return {
+      name: norm?.canonical ?? ri.name,
+      amount: ri.amount,
+      unit: ri.unit,
+      category: norm?.category ?? "Sonstiges",
+    };
+  });
+
+  const aggregated = convertAndAggregate(rawItems);
+
+  for (const item of aggregated) {
     const ingredient = await prisma.ingredient.upsert({
       where: { name: item.name },
       update: { category: item.category },
@@ -155,7 +169,7 @@ export async function generateItemsForList(
         shoppingListId: listId,
         ingredientId: ingredient.id,
         amount: item.amount,
-        unit: item.unit as ValidUnit,
+        unit: item.unit,
         isManual: false,
       },
     });

@@ -404,6 +404,67 @@ Alle Werte in kcal bzw. Gramm, auf eine Dezimalstelle gerundet.`,
   }
 }
 
+export type NormalizedIngredient = {
+  original: string;
+  canonical: string;
+  category: string;
+};
+
+export async function normalizeIngredientNames(
+  names: string[],
+  language: string
+): Promise<NormalizedIngredient[]> {
+  if (names.length === 0) return [];
+
+  const response = await client.messages.create({
+    model: "claude-haiku-4-5-20251001",
+    max_tokens: 2000,
+    messages: [
+      {
+        role: "user",
+        content: `Du bist ein Einkaufslisten-Assistent. Normalisiere diese Zutatennamen.
+
+Regeln:
+- Singular statt Plural: "Tomaten" → "Tomate", "Zwiebeln" → "Zwiebel", "Eier" → "Ei"
+- Synonyme zusammenfassen: "Knoblauchzehe" → "Knoblauch"
+- ${language === "de" ? "Deutsche" : "English"} Bezeichnungen verwenden
+- Weise jede Zutat einer Kategorie zu (NUR diese verwenden): ${CATEGORY_LIST}
+- Mengen und Einheiten NICHT verändern — nur Namen normalisieren
+
+Zutaten:
+${names.map((n, i) => `${i + 1}. ${n}`).join("\n")}
+
+Antworte NUR mit einem JSON-Array (kein Markdown, keine Erklärung):
+[{"original": "Tomaten", "canonical": "Tomate", "category": "Obst & Gemüse"}]`,
+      },
+    ],
+  });
+
+  const text = response.content[0].type === "text" ? response.content[0].text : "[]";
+  const cleaned = stripMarkdownCodeBlock(text);
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(cleaned);
+  } catch {
+    return names.map((n) => ({ original: n, canonical: n, category: "Sonstiges" }));
+  }
+
+  if (!Array.isArray(parsed)) {
+    return names.map((n) => ({ original: n, canonical: n, category: "Sonstiges" }));
+  }
+
+  return (parsed as Record<string, unknown>[]).map((item, i) => ({
+    original: typeof item.original === "string" ? item.original : names[i] ?? "",
+    canonical: typeof item.canonical === "string" ? item.canonical : names[i] ?? "",
+    category:
+      typeof item.category === "string" &&
+      (INGREDIENT_CATEGORIES as readonly string[]).includes(item.category)
+        ? item.category
+        : "Sonstiges",
+  }));
+}
+
 export async function extractRecipesWithAI(html: string): Promise<ScrapedRecipeResult[]> {
   const text = stripHtml(html).slice(0, 12000);
 
