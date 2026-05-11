@@ -34,7 +34,7 @@ export function MealSlot({
           <button
             onClick={(e) => { e.preventDefault(); e.stopPropagation(); onRemove(meal.id); }}
             aria-label="Entfernen"
-            className="opacity-100 md:opacity-0 md:group-hover:opacity-100 -mr-1 flex items-center justify-center w-6 h-6 rounded text-stone-400 hover:text-stone-700 hover:bg-stone-200 transition-all touch-manipulation"
+            className="opacity-100 md:opacity-0 md:group-hover:opacity-100 -mr-1 flex items-center justify-center w-6 h-6 rounded bg-stone-200 md:bg-transparent text-stone-600 hover:text-stone-900 hover:bg-stone-300 transition-all touch-manipulation"
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="w-3 h-3">
               <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
