@@ -1,0 +1,129 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+
+// Mock Prisma and AI before importing the module under test
+vi.mock("@/lib/prisma", () => ({
+  prisma: {
+    mealPlan: { findMany: vi.fn() },
+    ingredient: { upsert: vi.fn() },
+    shoppingItem: { create: vi.fn() },
+  },
+}));
+
+vi.mock("@/lib/ai", () => ({
+  normalizeIngredientNames: vi.fn(),
+}));
+
+import { prisma } from "@/lib/prisma";
+import { normalizeIngredientNames } from "@/lib/ai";
+import { generateItemsForList } from "@/lib/shopping";
+
+const mockPrisma = prisma as {
+  mealPlan: { findMany: ReturnType<typeof vi.fn> };
+  ingredient: { upsert: ReturnType<typeof vi.fn> };
+  shoppingItem: { create: ReturnType<typeof vi.fn> };
+};
+const mockNormalize = normalizeIngredientNames as ReturnType<typeof vi.fn>;
+
+function makeMeal(
+  ingredientName: string,
+  amount: number,
+  unit: string,
+  recipeServings: number,
+  mealServings: number
+) {
+  return {
+    servings: mealServings,
+    recipe: {
+      title: "Test Recipe",
+      servings: recipeServings,
+      ingredients: [
+        {
+          amount,
+          unit,
+          ingredient: { name: ingredientName },
+        },
+      ],
+    },
+  };
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  mockPrisma.ingredient.upsert.mockResolvedValue({ id: "ing-1" });
+  mockPrisma.shoppingItem.create.mockResolvedValue({});
+});
+
+describe("generateItemsForList", () => {
+  it("scales by servings: 200g Mehl for 4 servings, planned for 2 → 100g sent to aggregation", async () => {
+    mockPrisma.mealPlan.findMany.mockResolvedValue([makeMeal("Mehl", 200, "g", 4, 2)]);
+    mockNormalize.mockResolvedValue([{ original: "Mehl", canonical: "Mehl", category: "Nudeln, Reis & Getreide" }]);
+
+    await generateItemsForList("fam1", "list1", new Date(), new Date(), "de");
+
+    expect(mockPrisma.shoppingItem.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ amount: 100, unit: "g" }) })
+    );
+  });
+
+  it("AI synonym merge: Knoblauchzehe + Knoblauch → canonical Knoblauch, amounts summed", async () => {
+    mockPrisma.mealPlan.findMany.mockResolvedValue([
+      makeMeal("Knoblauchzehe", 2, "stueck", 4, 4),
+      makeMeal("Knoblauch", 3, "stueck", 4, 4),
+    ]);
+    mockNormalize.mockResolvedValue([
+      { original: "Knoblauchzehe", canonical: "Knoblauch", category: "Gewürze & Kräuter" },
+      { original: "Knoblauch", canonical: "Knoblauch", category: "Gewürze & Kräuter" },
+    ]);
+
+    await generateItemsForList("fam1", "list1", new Date(), new Date(), "de");
+
+    // Should be merged into one shoppingItem with amount 5
+    expect(mockPrisma.shoppingItem.create).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.shoppingItem.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ amount: 5, unit: "stueck" }) })
+    );
+  });
+
+  it("singular/plural: AI maps Tomaten → Tomate; 3 + 2 stueck = 5 stueck Tomate", async () => {
+    mockPrisma.mealPlan.findMany.mockResolvedValue([
+      makeMeal("Tomaten", 3, "stueck", 4, 4),
+      makeMeal("Tomaten", 2, "stueck", 4, 4),
+    ]);
+    mockNormalize.mockResolvedValue([
+      { original: "Tomaten", canonical: "Tomate", category: "Obst & Gemüse" },
+    ]);
+
+    await generateItemsForList("fam1", "list1", new Date(), new Date(), "de");
+
+    expect(mockPrisma.shoppingItem.create).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.shoppingItem.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ amount: 5, unit: "stueck" }) })
+    );
+    expect(mockPrisma.ingredient.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { name: "Tomate" } })
+    );
+  });
+
+  it("no meals in date range → AI never called, 0 items created", async () => {
+    mockPrisma.mealPlan.findMany.mockResolvedValue([]);
+
+    await generateItemsForList("fam1", "list1", new Date(), new Date(), "de");
+
+    expect(mockNormalize).not.toHaveBeenCalled();
+    expect(mockPrisma.shoppingItem.create).not.toHaveBeenCalled();
+  });
+
+  it("AI returns unknown unit → item stored as stueck, not dropped", async () => {
+    mockPrisma.mealPlan.findMany.mockResolvedValue([makeMeal("Sahne", 1, "Becher", 4, 4)]);
+    mockNormalize.mockResolvedValue([
+      { original: "Sahne", canonical: "Sahne", category: "Milchprodukte & Eier" },
+    ]);
+
+    await generateItemsForList("fam1", "list1", new Date(), new Date(), "de");
+
+    expect(mockPrisma.shoppingItem.create).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.shoppingItem.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ unit: "stueck" }) })
+    );
+  });
+});
