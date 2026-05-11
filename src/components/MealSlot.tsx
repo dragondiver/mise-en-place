@@ -34,7 +34,7 @@ export function MealSlot({
           <button
             onClick={() => onRemove(meal.id)}
             aria-label="Entfernen"
-            className="opacity-0 group-hover:opacity-100 text-stone-300 hover:text-stone-600 transition-all"
+            className="opacity-100 md:opacity-0 md:group-hover:opacity-100 text-stone-300 hover:text-stone-600 transition-all"
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{width: 10, height: 10}}>
               <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
