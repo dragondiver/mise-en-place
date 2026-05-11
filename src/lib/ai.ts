@@ -426,7 +426,11 @@ export async function normalizeIngredientNames(
 
 Regeln:
 - Singular statt Plural: "Tomaten" → "Tomate", "Zwiebeln" → "Zwiebel", "Eier" → "Ei"
-- Synonyme zusammenfassen: "Knoblauchzehe" → "Knoblauch"
+- Echte Synonyme zusammenfassen: "Knoblauchzehe" → "Knoblauch"
+- WICHTIG: Verarbeitungsform beibehalten — frische und verarbeitete Varianten sind verschiedene Produkte:
+  - "Dosentomaten", "Tomatendose", "gehackte Tomaten Dose" → canonical "Dosentomaten" (NICHT "Tomate")
+  - "Kichererbsen (Dose)", "Dose Kichererbsen" → canonical "Kichererbsen (Dose)" (NICHT "Kichererbsen")
+  - Tiefkühlprodukte, Konserven, eingelegte Zutaten behalten ihre Produktform im Namen
 - ${language === "de" ? "Deutsche" : "English"} Bezeichnungen verwenden
 - Weise jede Zutat einer Kategorie zu (NUR diese verwenden): ${CATEGORY_LIST}
 - Mengen und Einheiten NICHT verändern — nur Namen normalisieren

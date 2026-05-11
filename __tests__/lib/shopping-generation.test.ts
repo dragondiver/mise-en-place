@@ -17,7 +17,7 @@ import { prisma } from "@/lib/prisma";
 import { normalizeIngredientNames } from "@/lib/ai";
 import { generateItemsForList } from "@/lib/shopping";
 
-const mockPrisma = prisma as {
+const mockPrisma = prisma as unknown as {
   mealPlan: { findMany: ReturnType<typeof vi.fn> };
   ingredient: { upsert: ReturnType<typeof vi.fn> };
   shoppingItem: { create: ReturnType<typeof vi.fn> };
@@ -111,6 +111,32 @@ describe("generateItemsForList", () => {
 
     expect(mockNormalize).not.toHaveBeenCalled();
     expect(mockPrisma.shoppingItem.create).not.toHaveBeenCalled();
+  });
+
+  it("canned vs fresh: Dosentomaten + Tomatendose stay separate from fresh Tomaten", async () => {
+    mockPrisma.mealPlan.findMany.mockResolvedValue([
+      makeMeal("Dosentomaten", 400, "g", 4, 4),
+      makeMeal("Tomatendose", 400, "g", 4, 4),
+      makeMeal("Tomaten", 800, "g", 4, 4),
+    ]);
+    // AI correctly keeps processing form — canned ≠ fresh
+    mockNormalize.mockResolvedValue([
+      { original: "Dosentomaten", canonical: "Dosentomaten", category: "Konserven & Fertigprodukte" },
+      { original: "Tomatendose", canonical: "Dosentomaten", category: "Konserven & Fertigprodukte" },
+      { original: "Tomaten", canonical: "Tomate", category: "Obst & Gemüse" },
+    ]);
+
+    await generateItemsForList("fam1", "list1", new Date(), new Date(), "de");
+
+    expect(mockPrisma.shoppingItem.create).toHaveBeenCalledTimes(2);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const calls = mockPrisma.shoppingItem.create.mock.calls.map((c: any[]) => c[0].data);
+    expect(calls).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ amount: 800, unit: "g" }), // Dosentomaten (400+400)
+        expect.objectContaining({ amount: 800, unit: "g" }), // Tomate (800, separate)
+      ])
+    );
   });
 
   it("AI returns unknown unit → item stored as stueck, not dropped", async () => {
