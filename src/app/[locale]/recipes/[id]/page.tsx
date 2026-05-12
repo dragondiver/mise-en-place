@@ -78,7 +78,7 @@ export default function RecipeDetailPage() {
     setDeleting(true);
     const res = await fetch(`/api/recipes/${id}`, { method: "DELETE" });
     if (res.ok) {
-      router.push(`/${locale}/recipes`);
+      router.push(`/${locale}`);
     } else {
       setDeleting(false);
       setConfirmDelete(false);
