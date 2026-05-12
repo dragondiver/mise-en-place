@@ -139,7 +139,7 @@
     "discard": "Verwerfen",
     "rateLimitError": "Zu viele Anfragen. Bitte warte eine Minute.",
     "generateError": "Fehler beim Generieren. Bitte versuche es erneut.",
-    "noSuggestionsHint": "Noch keine KI-Vorschläge gespeichert. Generiere ein Rezept oben."
+    "noSuggestionsHint": "Noch keine Vorschläge — generiere ein neues Rezept."
   },
   "scan": {
     "title": "Rezept scannen",

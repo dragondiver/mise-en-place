@@ -19,6 +19,18 @@ type SuggestedRecipe = {
   favorites: { userId: string }[];
 };
 
+function SkeletonCard() {
+  return (
+    <div className="bg-white rounded-xl border overflow-hidden animate-pulse">
+      <div className="aspect-[4/3] bg-stone-100" />
+      <div className="p-3 space-y-2">
+        <div className="h-4 bg-stone-100 rounded w-3/4" />
+        <div className="h-3 bg-stone-100 rounded w-1/2" />
+      </div>
+    </div>
+  );
+}
+
 export default function SuggestionsPage() {
   const t = useTranslations("suggestions");
   const tRecipe = useTranslations("recipe");
@@ -33,6 +45,7 @@ export default function SuggestionsPage() {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [loadingSuggestions, setLoadingSuggestions] = useState(true);
+  const [showGenerateForm, setShowGenerateForm] = useState(false);
   const loadingRef = useRef(false);
 
   useEffect(() => {
@@ -87,13 +100,10 @@ export default function SuggestionsPage() {
         const recipe = await res.json();
         router.push(`/recipes/${recipe.id}`);
       } else {
-        const errBody = await res.json().catch(() => null);
-        console.error("Save failed", res.status, errBody);
-        setSaveError(`Fehler ${res.status}: ${JSON.stringify(errBody)}`);
+        setSaveError(tCommon("saveFailed"));
       }
-    } catch (err) {
-      console.error("Save error", err);
-      setSaveError(String(err));
+    } catch {
+      setSaveError(tCommon("saveFailed"));
     } finally {
       setSaving(false);
     }
@@ -106,120 +116,152 @@ export default function SuggestionsPage() {
         <PageHelp pageKey="suggestions" />
       </div>
 
-      <div className="bg-white rounded-xl border p-6">
-        <h2 className="text-lg font-semibold mb-4">{t("generateNew")}</h2>
-        <form onSubmit={(e) => { e.preventDefault(); generateRecipe(); }} className="space-y-3 mb-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <input
-              value={cuisine}
-              onChange={(e) => setCuisine(e.target.value)}
-              placeholder={t("cuisine")}
-              aria-label={t("cuisine")}
-              className="w-full border border-stone-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-transparent"
-            />
-            <input
-              value={preferences}
-              onChange={(e) => setPreferences(e.target.value)}
-              placeholder={t("preferences")}
-              aria-label={t("preferences")}
-              className="w-full border border-stone-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-transparent"
-            />
-          </div>
-          <button
-            type="submit"
-            disabled={loading}
-            aria-busy={loading}
-            className="w-full bg-stone-900 text-white px-6 py-2 rounded-lg hover:bg-stone-800 disabled:opacity-50 font-medium"
-          >
-            {loading ? tCommon("loading") : t("generate")}
-          </button>
-        </form>
-
-        {loading && <Spinner className="w-10 h-10" label={tCommon("loading")} />}
-
-        {error && <p className="text-red-500 text-sm mb-4">{error}</p>}
-
-        {!loading && generated && (
-          <div className="border-t border-stone-100 pt-5 space-y-5">
-            <div>
-              <h3 className="text-lg font-semibold text-stone-900">{generated.title}</h3>
-              {generated.description && (
-                <p className="text-sm text-stone-500 mt-1 leading-relaxed">{generated.description}</p>
-              )}
-            </div>
-
-            <div>
-              <h4 className="text-sm font-semibold text-stone-700 mb-2">{tRecipe("ingredients")}</h4>
-              <ul className="space-y-1.5">
-                {generated.ingredients.map((ing, i) => (
-                  <li key={i} className="flex items-baseline gap-2 text-sm">
-                    <span className="font-medium text-stone-900 tabular-nums w-10 text-right flex-shrink-0">
-                      {ing.amount}
-                    </span>
-                    <span className="text-stone-400 w-10 flex-shrink-0">{ing.unit}</span>
-                    <span className="text-stone-700">{ing.name}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <div>
-              <h4 className="text-sm font-semibold text-stone-700 mb-3">{tRecipe("instructions")}</h4>
-              <ol className="space-y-3">
-                {generated.instructions.map((step, i) => (
-                  <li key={i} className="flex gap-3">
-                    <span className="flex-shrink-0 w-6 h-6 bg-amber-100 text-amber-800 rounded-full flex items-center justify-center text-xs font-semibold">
-                      {i + 1}
-                    </span>
-                    <p className="text-sm text-stone-700 pt-0.5 leading-relaxed">{step}</p>
-                  </li>
-                ))}
-              </ol>
-            </div>
-
-            {saveError && <p className="text-red-500 text-sm">{saveError}</p>}
-            <div className="flex gap-3 pt-1">
-              <button
-                onClick={saveGenerated}
-                disabled={saving}
-                className="flex items-center gap-2 bg-stone-900 text-white px-4 py-2.5 rounded-lg text-sm font-medium hover:bg-stone-800 disabled:opacity-50 transition-colors"
-              >
-                {saving && (
-                  <svg className="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none">
-                    <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" className="opacity-20" />
-                    <path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
-                  </svg>
-                )}
-                {t("save")}
-              </button>
-              <button
-                onClick={() => setGenerated(null)}
-                className="px-4 py-2.5 border border-stone-200 text-stone-500 rounded-lg text-sm hover:bg-stone-50 transition-colors"
-              >
-                {t("discard")}
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
-
+      {/* Suggestions grid — primary content, visible immediately */}
       {loadingSuggestions ? (
-        <Spinner label={tCommon("loading")} />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <SkeletonCard />
+          <SkeletonCard />
+          <SkeletonCard />
+        </div>
       ) : suggestions.length > 0 ? (
-        <div>
-          <h2 className="text-lg font-semibold mb-3">{t("fromCollection")}</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {suggestions.map((r) => (
-              <RecipeCard
-                key={r.id}
-                recipe={r}
-                onToggleFavorite={() => {}}
-              />
-            ))}
-          </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {suggestions.map((r) => (
+            <RecipeCard
+              key={r.id}
+              recipe={r}
+              onToggleFavorite={() => {}}
+            />
+          ))}
         </div>
       ) : (
         <p className="text-sm text-stone-400 text-center py-8">{t("noSuggestionsHint")}</p>
+      )}
+
+      {/* Generate section — secondary, collapsed by default */}
+      {showGenerateForm ? (
+        <div className="bg-white rounded-xl border p-6">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-base font-semibold">{t("generateNew")}</h2>
+            {!loading && !generated && (
+              <button
+                onClick={() => setShowGenerateForm(false)}
+                aria-label={tCommon("cancel")}
+                className="text-stone-300 hover:text-stone-500 transition-colors"
+              >
+                <svg viewBox="0 0 20 20" fill="currentColor" className="w-5 h-5">
+                  <path d="M6.28 5.22a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.22z" />
+                </svg>
+              </button>
+            )}
+          </div>
+          <form onSubmit={(e) => { e.preventDefault(); generateRecipe(); }} className="space-y-3 mb-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <input
+                value={cuisine}
+                onChange={(e) => setCuisine(e.target.value)}
+                placeholder={t("cuisine")}
+                aria-label={t("cuisine")}
+                className="w-full border border-stone-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-transparent"
+              />
+              <input
+                value={preferences}
+                onChange={(e) => setPreferences(e.target.value)}
+                placeholder={t("preferences")}
+                aria-label={t("preferences")}
+                className="w-full border border-stone-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-transparent"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={loading}
+              aria-busy={loading}
+              className="w-full bg-stone-900 text-white px-6 py-2 rounded-lg hover:bg-stone-800 disabled:opacity-50 font-medium flex items-center justify-center gap-2"
+            >
+              {loading && (
+                <svg className="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none">
+                  <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" className="opacity-20" />
+                  <path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+                </svg>
+              )}
+              {loading ? tCommon("loading") : t("generate")}
+            </button>
+          </form>
+
+          {error && <p className="text-red-500 text-sm mb-4">{error}</p>}
+
+          {!loading && generated && (
+            <div className="border-t border-stone-100 pt-5 space-y-5">
+              <div>
+                <h3 className="text-lg font-semibold text-stone-900">{generated.title}</h3>
+                {generated.description && (
+                  <p className="text-sm text-stone-500 mt-1 leading-relaxed">{generated.description}</p>
+                )}
+              </div>
+
+              <div>
+                <h4 className="text-sm font-semibold text-stone-700 mb-2">{tRecipe("ingredients")}</h4>
+                <ul className="space-y-1.5">
+                  {generated.ingredients.map((ing, i) => (
+                    <li key={i} className="flex items-baseline gap-2 text-sm">
+                      <span className="font-medium text-stone-900 tabular-nums w-10 text-right flex-shrink-0">
+                        {ing.amount}
+                      </span>
+                      <span className="text-stone-400 w-10 flex-shrink-0">{ing.unit}</span>
+                      <span className="text-stone-700">{ing.name}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div>
+                <h4 className="text-sm font-semibold text-stone-700 mb-3">{tRecipe("instructions")}</h4>
+                <ol className="space-y-3">
+                  {generated.instructions.map((step, i) => (
+                    <li key={i} className="flex gap-3">
+                      <span className="flex-shrink-0 w-6 h-6 bg-amber-100 text-amber-800 rounded-full flex items-center justify-center text-xs font-semibold">
+                        {i + 1}
+                      </span>
+                      <p className="text-sm text-stone-700 pt-0.5 leading-relaxed">{step}</p>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+
+              {saveError && <p className="text-red-500 text-sm">{saveError}</p>}
+              <div className="flex gap-3 pt-1">
+                <button
+                  onClick={saveGenerated}
+                  disabled={saving}
+                  className="flex items-center gap-2 bg-stone-900 text-white px-4 py-2.5 rounded-lg text-sm font-medium hover:bg-stone-800 disabled:opacity-50 transition-colors"
+                >
+                  {saving && (
+                    <svg className="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none">
+                      <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" className="opacity-20" />
+                      <path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+                    </svg>
+                  )}
+                  {t("save")}
+                </button>
+                <button
+                  onClick={() => setGenerated(null)}
+                  className="px-4 py-2.5 border border-stone-200 text-stone-500 rounded-lg text-sm hover:bg-stone-50 transition-colors"
+                >
+                  {t("discard")}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      ) : (
+        <button
+          onClick={() => setShowGenerateForm(true)}
+          className="w-full border border-dashed border-stone-200 rounded-xl py-4 text-sm text-stone-400 hover:border-stone-300 hover:text-stone-600 hover:bg-stone-50/50 transition-colors flex items-center justify-center gap-2"
+        >
+          <svg className="w-4 h-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+            <path d="M10 4v12M4 10h12" />
+          </svg>
+          {t("generateNew")}
+        </button>
       )}
     </div>
   );

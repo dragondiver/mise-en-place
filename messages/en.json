@@ -139,7 +139,7 @@
     "discard": "Discard",
     "rateLimitError": "Too many requests. Please wait a minute.",
     "generateError": "Failed to generate. Please try again.",
-    "noSuggestionsHint": "No AI suggestions saved yet. Generate a recipe above."
+    "noSuggestionsHint": "No suggestions yet — generate a new recipe below."
   },
   "scan": {
     "title": "Scan Recipe",
