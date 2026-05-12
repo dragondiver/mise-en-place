@@ -28,6 +28,13 @@ type ShoppingList = {
   items: ShoppingItem[];
 };
 
+type PendingDelete = {
+  listId: string;
+  itemId: string;
+  item: ShoppingItem;
+  timeoutId: ReturnType<typeof setTimeout>;
+};
+
 const UNITS = ["g", "kg", "ml", "l", "stueck", "el", "tl", "prise", "bund", "dose", "packung"] as const;
 type UnitKey = typeof UNITS[number];
 function isUnitKey(u: string): u is UnitKey {
@@ -102,7 +109,7 @@ function AddItemForm({ listId, standards, onAdded }: AddItemFormProps) {
               <li key={s}>
                 <button
                   type="button"
-                  onMouseDown={() => selectStandard(s)}
+                  onPointerDown={() => selectStandard(s)}
                   className="w-full text-left px-3 py-2 text-sm hover:bg-stone-50"
                 >
                   {s}
@@ -166,6 +173,19 @@ export function ShoppingListView() {
   const generatingRef = useRef(false);
   const [categorySortOrder, setCategorySortOrder] = useState<string[] | null>(null);
   const [standards, setStandards] = useState<string[]>([]);
+
+  // Delete safety state
+  const [pendingDeletes, setPendingDeletes] = useState<PendingDelete[]>([]);
+  const [confirmDeleteListId, setConfirmDeleteListId] = useState<string | null>(null);
+  const pendingDeletesRef = useRef(pendingDeletes);
+  pendingDeletesRef.current = pendingDeletes;
+
+  // Cancel all pending delete timers on unmount
+  useEffect(() => {
+    return () => {
+      pendingDeletesRef.current.forEach((p) => clearTimeout(p.timeoutId));
+    };
+  }, []);
 
   // Scan state
   const [scanningListId, setScanningListId] = useState<string | null>(null);
@@ -292,7 +312,12 @@ export function ShoppingListView() {
     [fetchLists]
   );
 
-  const deleteList = useCallback(
+  // Shows inline confirm; actual deletion happens in doDeleteList
+  const deleteList = useCallback((listId: string) => {
+    setConfirmDeleteListId(listId);
+  }, []);
+
+  const doDeleteList = useCallback(
     async (listId: string) => {
       setLists((prev) => prev.filter((l) => l.id !== listId));
       const res = await fetch(`/api/shopping?id=${listId}`, { method: "DELETE" });
@@ -303,25 +328,45 @@ export function ShoppingListView() {
     [fetchLists]
   );
 
+  // Optimistic removal with 5-second undo window
   const deleteItem = useCallback(
-    async (listId: string, itemId: string) => {
-      // Optimistic update
+    (listId: string, item: ShoppingItem) => {
       setLists((prev) =>
         prev.map((list) =>
           list.id !== listId
             ? list
-            : { ...list, items: list.items.filter((item) => item.id !== itemId) }
+            : { ...list, items: list.items.filter((i) => i.id !== item.id) }
         )
       );
-      const res = await fetch(`/api/shopping/${listId}/items?itemId=${itemId}`, {
-        method: "DELETE",
-      });
-      if (!res.ok) {
-        fetchLists();
-      }
+
+      const timeoutId = setTimeout(async () => {
+        setPendingDeletes((prev) => prev.filter((p) => p.itemId !== item.id));
+        const res = await fetch(`/api/shopping/${listId}/items?itemId=${item.id}`, {
+          method: "DELETE",
+        });
+        if (!res.ok) {
+          fetchLists();
+        }
+      }, 5000);
+
+      setPendingDeletes((prev) => [...prev, { listId, itemId: item.id, item, timeoutId }]);
     },
     [fetchLists]
   );
+
+  const undoAllItemDeletes = useCallback(() => {
+    pendingDeletes.forEach((p) => clearTimeout(p.timeoutId));
+    setLists((prev) =>
+      prev.map((list) => {
+        const toRestore = pendingDeletes
+          .filter((p) => p.listId === list.id)
+          .map((p) => p.item);
+        if (toRestore.length === 0) return list;
+        return { ...list, items: [...list.items, ...toRestore] };
+      })
+    );
+    setPendingDeletes([]);
+  }, [pendingDeletes]);
 
   async function handleScan(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -484,6 +529,7 @@ export function ShoppingListView() {
         const remaining = list.items.filter((i) => !i.checked).length;
         const total = list.items.length;
         const isRefreshing = refreshingId === list.id;
+        const isConfirmingDelete = confirmDeleteListId === list.id;
 
         const done = total - remaining;
         const pct = total > 0 ? Math.round((done / total) * 100) : 0;
@@ -500,24 +546,45 @@ export function ShoppingListView() {
                   </p>
                 </div>
                 <div className="flex items-center gap-1 flex-shrink-0 -mr-1">
-                  <button
-                    onClick={() => refreshList(list.id)}
-                    disabled={isRefreshing}
-                    aria-label={t("refresh")}
-                    title={t("refresh")}
-                    className="w-9 h-9 flex items-center justify-center rounded-lg text-stone-400 hover:text-stone-700 hover:bg-stone-50 disabled:opacity-40 transition-colors"
-                  >
-                    <svg className={`w-4 h-4 ${isRefreshing ? "animate-spin" : ""}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                      <path d="M23 4v6h-6" /><path d="M1 20v-6h6" /><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
-                    </svg>
-                  </button>
-                  <button
-                    onClick={() => deleteList(list.id)}
-                    aria-label={tCommon("delete")}
-                    className="w-9 h-9 flex items-center justify-center rounded-lg text-stone-400 hover:text-red-500 hover:bg-red-50 transition-colors text-sm"
-                  >
-                    ✕
-                  </button>
+                  {isConfirmingDelete ? (
+                    // Inline confirm — replaces both action buttons
+                    <div className="flex items-center gap-1">
+                      <span className="text-xs text-stone-500 mr-0.5">Löschen?</span>
+                      <button
+                        onClick={() => { doDeleteList(list.id); setConfirmDeleteListId(null); }}
+                        className="px-2.5 py-1.5 text-xs font-medium bg-red-500 text-white rounded-lg hover:bg-red-600 transition-colors"
+                      >
+                        Ja
+                      </button>
+                      <button
+                        onClick={() => setConfirmDeleteListId(null)}
+                        className="px-2.5 py-1.5 text-xs font-medium text-stone-500 hover:text-stone-800 transition-colors"
+                      >
+                        Nein
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <button
+                        onClick={() => refreshList(list.id)}
+                        disabled={isRefreshing}
+                        aria-label={t("refresh")}
+                        title={t("refresh")}
+                        className="w-9 h-9 flex items-center justify-center rounded-lg text-stone-400 hover:text-stone-700 hover:bg-stone-50 disabled:opacity-40 transition-colors"
+                      >
+                        <svg className={`w-4 h-4 ${isRefreshing ? "animate-spin" : ""}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                          <path d="M23 4v6h-6" /><path d="M1 20v-6h6" /><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
+                        </svg>
+                      </button>
+                      <button
+                        onClick={() => deleteList(list.id)}
+                        aria-label={tCommon("delete")}
+                        className="w-9 h-9 flex items-center justify-center rounded-lg text-stone-400 hover:text-red-500 hover:bg-red-50 transition-colors text-sm"
+                      >
+                        ✕
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
 
@@ -581,8 +648,8 @@ export function ShoppingListView() {
                         </span>
                       </label>
                       <button
-                        onClick={() => deleteItem(list.id, item.id)}
-                        aria-label={t("scan.removeItem")}
+                        onClick={() => deleteItem(list.id, item)}
+                        aria-label={tCommon("delete")}
                         className="w-8 h-8 flex items-center justify-center rounded-lg text-stone-300 hover:text-red-500 hover:bg-red-50 flex-shrink-0 transition-colors"
                       >
                         ✕
@@ -605,6 +672,27 @@ export function ShoppingListView() {
         className="hidden"
         onChange={handleScan}
       />
+
+      {/* Undo toast for item deletes */}
+      {pendingDeletes.length > 0 && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 flex items-center gap-3 bg-stone-900 text-white text-sm px-4 py-3 rounded-xl shadow-lg whitespace-nowrap"
+        >
+          <span>
+            {pendingDeletes.length === 1
+              ? "Zutat entfernt"
+              : `${pendingDeletes.length} Zutaten entfernt`}
+          </span>
+          <button
+            onClick={undoAllItemDeletes}
+            className="font-semibold text-amber-400 hover:text-amber-300 transition-colors"
+          >
+            Rückgängig
+          </button>
+        </div>
+      )}
 
       {/* Scan preview modal */}
       {scanItems !== null && (
