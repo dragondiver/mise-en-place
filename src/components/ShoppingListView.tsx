@@ -728,7 +728,7 @@ export function ShoppingListView() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 flex items-center gap-3 bg-stone-900 text-white text-sm px-4 py-3 rounded-xl shadow-lg whitespace-nowrap"
+          className="fixed bottom-[calc(4rem+env(safe-area-inset-bottom)+1rem)] md:bottom-6 left-1/2 -translate-x-1/2 z-40 flex items-center gap-3 bg-stone-900 text-white text-sm px-4 py-3 rounded-xl shadow-lg whitespace-nowrap"
         >
           <span>
             {pendingDeletes.length === 1
