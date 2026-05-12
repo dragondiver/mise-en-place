@@ -76,8 +76,11 @@ function ProfileSection({
             disabled={saving}
           />
         ) : (
-          <button type="button" onClick={() => startEdit("name")} className="font-medium hover:text-stone-900 cursor-text text-left">
-            {session?.user?.name}
+          <button type="button" onClick={() => startEdit("name")} className="flex items-center gap-1.5 group text-left">
+            <span className="font-medium text-stone-900">{session?.user?.name}</span>
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" className="w-3.5 h-3.5 text-stone-300 group-hover:text-stone-500 transition-colors flex-shrink-0">
+              <path d="M11.013 2.5a1.5 1.5 0 0 1 2.121 2.121l-7.5 7.5a1 1 0 0 1-.44.261l-3 .75a.5.5 0 0 1-.606-.606l.75-3a1 1 0 0 1 .261-.44l7.5-7.5z" />
+            </svg>
           </button>
         )}
       </div>
@@ -98,8 +101,11 @@ function ProfileSection({
             disabled={saving}
           />
         ) : (
-          <button type="button" onClick={() => startEdit("email")} className="text-stone-700 hover:text-stone-900 cursor-text text-left">
-            {session?.user?.email}
+          <button type="button" onClick={() => startEdit("email")} className="flex items-center gap-1.5 group text-left">
+            <span className="text-stone-700">{session?.user?.email}</span>
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" className="w-3.5 h-3.5 text-stone-300 group-hover:text-stone-500 transition-colors flex-shrink-0">
+              <path d="M11.013 2.5a1.5 1.5 0 0 1 2.121 2.121l-7.5 7.5a1 1 0 0 1-.44.261l-3 .75a.5.5 0 0 1-.606-.606l.75-3a1 1 0 0 1 .261-.44l7.5-7.5z" />
+            </svg>
           </button>
         )}
       </div>
@@ -157,8 +163,11 @@ function EditableFamilyName({
           disabled={saving}
         />
       ) : (
-        <button type="button" onClick={() => setEditing(true)} className="text-stone-600 text-sm hover:text-stone-900 cursor-text text-left">
-          {name}
+        <button type="button" onClick={() => setEditing(true)} className="flex items-center gap-1.5 group text-left">
+          <span className="text-stone-800 text-sm font-medium">{name}</span>
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" className="w-3.5 h-3.5 text-stone-300 group-hover:text-stone-500 transition-colors flex-shrink-0">
+            <path d="M11.013 2.5a1.5 1.5 0 0 1 2.121 2.121l-7.5 7.5a1 1 0 0 1-.44.261l-3 .75a.5.5 0 0 1-.606-.606l.75-3a1 1 0 0 1 .261-.44l7.5-7.5z" />
+          </svg>
         </button>
       )}
       {error && <p className="text-xs text-red-500 mt-1">{error}</p>}
@@ -207,6 +216,8 @@ export default function SettingsPage() {
   const [respondingId, setRespondingId] = useState<string | null>(null);
   const [cancelingId, setCancelingId] = useState<string | null>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
+  const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
+  const [confirmCancelId, setConfirmCancelId] = useState<string | null>(null);
 
   const fetchFamily = useCallback(async () => {
     try {
@@ -264,8 +275,9 @@ export default function SettingsPage() {
   }, []);
 
   const removeMember = useCallback(async (id: string) => {
+    setConfirmRemoveId(null);
     setRemovingId(id);
-    await fetch(`/api/family/members/${id}`, { method: "DELETE" });
+    await fetch(`/api/family/members/${id}`, { method: "DELETE" }).catch(() => { /* non-critical */ });
     await fetchFamily();
     setRemovingId(null);
   }, [fetchFamily]);
@@ -366,13 +378,32 @@ export default function SettingsPage() {
                   <p className="text-xs text-stone-400">{member.email}</p>
                 </div>
                 {member.id !== session?.user?.id && (
-                  <button
-                    onClick={() => removeMember(member.id)}
-                    disabled={removingId === member.id}
-                    className="text-xs text-stone-400 hover:text-red-500 transition-colors disabled:opacity-50"
-                  >
-                    {t("removeMember")}
-                  </button>
+                  confirmRemoveId === member.id ? (
+                    <div className="flex items-center gap-1">
+                      <span className="text-xs text-stone-500">Entfernen?</span>
+                      <button
+                        onClick={() => removeMember(member.id)}
+                        disabled={removingId === member.id}
+                        className="px-2 py-0.5 text-xs font-medium bg-red-500 text-white rounded-md hover:bg-red-600 disabled:opacity-50 transition-colors"
+                      >
+                        Ja
+                      </button>
+                      <button
+                        onClick={() => setConfirmRemoveId(null)}
+                        className="px-2 py-0.5 text-xs text-stone-400 hover:text-stone-700 transition-colors"
+                      >
+                        Nein
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      onClick={() => setConfirmRemoveId(member.id)}
+                      disabled={removingId === member.id}
+                      className="text-xs text-stone-400 hover:text-red-500 transition-colors disabled:opacity-50"
+                    >
+                      {t("removeMember")}
+                    </button>
+                  )
                 )}
               </li>
             ))}
@@ -417,13 +448,32 @@ export default function SettingsPage() {
                     {inv.inviteeName && <p className="text-sm font-medium">{inv.inviteeName}</p>}
                     <p className="text-xs text-stone-400">{inv.inviteeEmail}</p>
                   </div>
-                  <button
-                    onClick={() => cancelInvitation(inv.id)}
-                    disabled={cancelingId === inv.id}
-                    className="text-xs text-stone-400 hover:text-red-500 disabled:opacity-50 transition-colors shrink-0"
-                  >
-                    {t("cancelInvitation")}
-                  </button>
+                  {confirmCancelId === inv.id ? (
+                    <div className="flex items-center gap-1 shrink-0">
+                      <span className="text-xs text-stone-500">Absagen?</span>
+                      <button
+                        onClick={() => { setCancelingId(inv.id); cancelInvitation(inv.id); setConfirmCancelId(null); }}
+                        disabled={cancelingId === inv.id}
+                        className="px-2 py-0.5 text-xs font-medium bg-red-500 text-white rounded-md hover:bg-red-600 disabled:opacity-50 transition-colors"
+                      >
+                        Ja
+                      </button>
+                      <button
+                        onClick={() => setConfirmCancelId(null)}
+                        className="px-2 py-0.5 text-xs text-stone-400 hover:text-stone-700 transition-colors"
+                      >
+                        Nein
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      onClick={() => setConfirmCancelId(inv.id)}
+                      disabled={cancelingId === inv.id}
+                      className="text-xs text-stone-400 hover:text-red-500 disabled:opacity-50 transition-colors shrink-0"
+                    >
+                      {t("cancelInvitation")}
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>
