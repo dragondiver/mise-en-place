@@ -177,6 +177,9 @@ export function ShoppingListView() {
   // Delete safety state
   const [pendingDeletes, setPendingDeletes] = useState<PendingDelete[]>([]);
   const [confirmDeleteListId, setConfirmDeleteListId] = useState<string | null>(null);
+
+  // Add form collapse state (expanded for one list at a time)
+  const [expandedAddFormId, setExpandedAddFormId] = useState<string | null>(null);
   const pendingDeletesRef = useRef(pendingDeletes);
   pendingDeletesRef.current = pendingDeletes;
 
@@ -239,8 +242,7 @@ export function ShoppingListView() {
       .catch(() => { /* non-critical */ });
   }, []);
 
-  async function generate(e: React.FormEvent) {
-    e.preventDefault();
+  async function doGenerate() {
     if (generatingRef.current) return;
     generatingRef.current = true;
     setGenerating(true);
@@ -267,6 +269,11 @@ export function ShoppingListView() {
     } else {
       setGenerateError(tCommon("saveFailed"));
     }
+  }
+
+  function generate(e: React.FormEvent) {
+    e.preventDefault();
+    doGenerate();
   }
 
   const refreshList = useCallback(
@@ -456,51 +463,60 @@ export function ShoppingListView() {
 
   return (
     <div className="space-y-6">
-      <form onSubmit={generate} className="flex items-center gap-2">
-        <span className="text-sm text-stone-600 whitespace-nowrap">{t("forNextDays")}</span>
-        <input
-          type="number"
-          min={1}
-          max={60}
-          value={days}
-          onChange={(e) => setDays(Math.max(1, Math.min(60, Number(e.target.value))))}
-          className="w-16 border border-stone-200 rounded-lg px-2 py-2 text-sm text-center tabular-nums focus:outline-none focus:ring-2 focus:ring-amber-500"
-        />
-        <span className="text-sm text-stone-600 whitespace-nowrap">{t("days")}</span>
-        <button
-          type="submit"
-          disabled={generating}
-          aria-busy={generating}
-          className="ml-auto bg-stone-900 text-white px-4 py-2 rounded-lg hover:bg-stone-800 disabled:opacity-50 font-medium text-sm whitespace-nowrap flex items-center gap-1.5"
-        >
-          {generating && (
-            <svg className="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none">
-              <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" className="opacity-20" />
-              <path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
-            </svg>
-          )}
-          {generating ? tCommon("loading") : t("generate")}
-        </button>
-      </form>
-
-      {generateError && <p className="text-red-500 text-sm">{generateError}</p>}
-      {error && <p className="text-red-500 text-sm">{error}</p>}
-
-      {lists.length > 0 && (
-        <div className="flex justify-end">
+      {/* Generation controls: full form when no list, quiet link row when list exists */}
+      {lists.length === 0 || generating ? (
+        <form onSubmit={generate} className="flex items-center gap-2">
+          <span className="text-sm text-stone-600 whitespace-nowrap">{t("forNextDays")}</span>
+          <input
+            type="number"
+            min={1}
+            max={60}
+            value={days}
+            onChange={(e) => setDays(Math.max(1, Math.min(60, Number(e.target.value))))}
+            className="w-16 border border-stone-200 rounded-lg px-2 py-2 text-sm text-center tabular-nums focus:outline-none focus:ring-2 focus:ring-amber-500"
+          />
+          <span className="text-sm text-stone-600 whitespace-nowrap">{t("days")}</span>
           <button
-            data-testid="scan-button"
-            onClick={() => { setScanListId(lists[0].id); fileInputRef.current?.click(); }}
-            disabled={scanningListId !== null}
-            className="flex items-center gap-2 bg-white border border-stone-200 px-4 py-2 rounded-lg text-sm text-stone-600 hover:bg-stone-50 disabled:opacity-50 transition-colors"
+            type="submit"
+            disabled={generating}
+            aria-busy={generating}
+            className="ml-auto bg-stone-900 text-white px-4 py-2 rounded-lg hover:bg-stone-800 disabled:opacity-50 font-medium text-sm whitespace-nowrap flex items-center gap-1.5"
           >
-            {scanningListId !== null ? (
+            {generating && (
               <svg className="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none">
                 <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" className="opacity-20" />
                 <path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
               </svg>
+            )}
+            {generating ? tCommon("loading") : t("generate")}
+          </button>
+        </form>
+      ) : (
+        /* Condensed row when list exists */
+        <div className="flex items-center gap-3">
+          <button
+            onClick={doGenerate}
+            className="flex items-center gap-1.5 text-sm text-stone-400 hover:text-stone-600 transition-colors"
+          >
+            <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+              <path d="M23 4v6h-6" /><path d="M1 20v-6h6" /><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
+            </svg>
+            {t("generate")}
+          </button>
+          <span className="text-stone-200 select-none">·</span>
+          <button
+            data-testid="scan-button"
+            onClick={() => { setScanListId(lists[0].id); fileInputRef.current?.click(); }}
+            disabled={scanningListId !== null}
+            className="flex items-center gap-1.5 text-sm text-stone-400 hover:text-stone-600 disabled:opacity-50 transition-colors"
+          >
+            {scanningListId !== null ? (
+              <svg className="w-3.5 h-3.5 animate-spin" viewBox="0 0 24 24" fill="none">
+                <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" className="opacity-20" />
+                <path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+              </svg>
             ) : (
-              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+              <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
                 <circle cx="12" cy="13" r="4" />
               </svg>
@@ -509,6 +525,9 @@ export function ShoppingListView() {
           </button>
         </div>
       )}
+
+      {generateError && <p className="text-red-500 text-sm">{generateError}</p>}
+      {error && <p className="text-red-500 text-sm">{error}</p>}
 
       {initialLoading ? (
         <Spinner label={tCommon("loading")} />
@@ -604,11 +623,6 @@ export function ShoppingListView() {
               )}
             </div>
 
-            {/* Add item form */}
-            <div className="px-4 pb-3 border-t border-stone-100">
-              <AddItemForm listId={list.id} standards={standards} onAdded={fetchLists} />
-            </div>
-
             {/* Items grouped by category */}
             <div className="border-t border-stone-100">
             {Object.entries(grouped)
@@ -658,6 +672,42 @@ export function ShoppingListView() {
                   ))}
                 </div>
               ))}
+            </div>
+
+            {/* Completion band */}
+            {done === total && total > 0 && (
+              <div
+                className="px-4 py-3 bg-amber-50 border-t border-amber-100 flex items-center gap-2"
+                style={{ animation: "fadeIn 0.4s ease-out" }}
+              >
+                <svg className="w-4 h-4 text-amber-600 flex-shrink-0" viewBox="0 0 20 20" fill="currentColor">
+                  <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+                </svg>
+                <span className="text-sm font-medium text-amber-800">Alles erledigt</span>
+              </div>
+            )}
+
+            {/* Add item — collapsed by default, expands on tap */}
+            <div className="border-t border-stone-100">
+              {expandedAddFormId === list.id ? (
+                <div className="px-4 py-3">
+                  <AddItemForm
+                    listId={list.id}
+                    standards={standards}
+                    onAdded={fetchLists}
+                  />
+                </div>
+              ) : (
+                <button
+                  onClick={() => setExpandedAddFormId(list.id)}
+                  className="w-full flex items-center gap-2 px-4 py-3 text-sm text-stone-400 hover:text-stone-600 hover:bg-stone-50 transition-colors"
+                >
+                  <svg className="w-4 h-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+                    <path d="M10 4v12M4 10h12" />
+                  </svg>
+                  Zutat hinzufügen
+                </button>
+              )}
             </div>
           </div>
         );
