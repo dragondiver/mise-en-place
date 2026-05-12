@@ -157,7 +157,7 @@ export default function DashboardPage() {
       <div className="flex items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-xl font-bold text-stone-900 tracking-tight">{t("title")}</h1>
+            <h1 className="text-2xl font-semibold text-stone-900">{t("title")}</h1>
             <PageHelp pageKey="recipes" />
           </div>
           {recipes.length > 0 && (

@@ -7,7 +7,7 @@ export default async function ShoppingPage() {
   return (
     <div>
       <div className="flex items-center gap-2 mb-6">
-        <h1 className="text-2xl font-bold">{t("title")}</h1>
+        <h1 className="text-2xl font-semibold">{t("title")}</h1>
         <PageHelp pageKey="shopping" />
       </div>
       <ShoppingListView />

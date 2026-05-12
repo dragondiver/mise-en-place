@@ -315,7 +315,7 @@ export default function SettingsPage() {
   return (
     <div className="max-w-lg space-y-6">
       <div className="flex items-center gap-2">
-        <h1 className="text-2xl font-bold">{t("title")}</h1>
+        <h1 className="text-2xl font-semibold">{t("title")}</h1>
         <PageHelp pageKey="settings" />
       </div>
 

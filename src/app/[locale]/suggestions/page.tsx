@@ -102,7 +102,7 @@ export default function SuggestionsPage() {
   return (
     <div className="space-y-8">
       <div className="flex items-center gap-2">
-        <h1 className="text-xl font-semibold text-stone-900 tracking-tight">{t("title")}</h1>
+        <h1 className="text-2xl font-semibold text-stone-900">{t("title")}</h1>
         <PageHelp pageKey="suggestions" />
       </div>
 
