@@ -361,18 +361,18 @@ export function ShoppingListView() {
     [fetchLists]
   );
 
-  const undoAllItemDeletes = useCallback(() => {
-    pendingDeletes.forEach((p) => clearTimeout(p.timeoutId));
+  const undoItemDelete = useCallback((itemId: string) => {
+    const pending = pendingDeletes.find((p) => p.itemId === itemId);
+    if (!pending) return;
+    clearTimeout(pending.timeoutId);
     setLists((prev) =>
-      prev.map((list) => {
-        const toRestore = pendingDeletes
-          .filter((p) => p.listId === list.id)
-          .map((p) => p.item);
-        if (toRestore.length === 0) return list;
-        return { ...list, items: [...list.items, ...toRestore] };
-      })
+      prev.map((list) =>
+        list.id !== pending.listId
+          ? list
+          : { ...list, items: [...list.items, pending.item] }
+      )
     );
-    setPendingDeletes([]);
+    setPendingDeletes((prev) => prev.filter((p) => p.itemId !== itemId));
   }, [pendingDeletes]);
 
   async function handleScan(e: React.ChangeEvent<HTMLInputElement>) {
@@ -674,8 +674,28 @@ export function ShoppingListView() {
               ))}
             </div>
 
-            {/* Completion band */}
-            {done === total && total > 0 && (
+            {/* Pending deleted items — stay visible for cart verification */}
+            {pendingDeletes.filter((p) => p.listId === list.id).length > 0 && (
+              <div className="border-t border-stone-100">
+                {pendingDeletes.filter((p) => p.listId === list.id).map((pending) => (
+                  <div key={pending.itemId} className="flex items-center gap-3 px-4 py-2.5 min-h-[44px]">
+                    <div className="w-[18px] h-[18px] flex-shrink-0" />
+                    <span className="flex-1 text-sm line-through text-stone-300 min-w-0 break-words leading-snug">
+                      {pending.item.ingredient.name}
+                    </span>
+                    <button
+                      onClick={() => undoItemDelete(pending.itemId)}
+                      className="text-xs text-stone-300 hover:text-amber-600 transition-colors flex-shrink-0"
+                    >
+                      ↩ Rückgängig
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Completion band — only when list is done and no pending removals */}
+            {done === total && total > 0 && pendingDeletes.filter((p) => p.listId === list.id).length === 0 && (
               <div
                 className="px-4 py-3 bg-amber-50 border-t border-amber-100 flex items-center gap-2"
                 style={{ animation: "fadeIn 0.4s ease-out" }}
@@ -722,27 +742,6 @@ export function ShoppingListView() {
         className="hidden"
         onChange={handleScan}
       />
-
-      {/* Undo toast for item deletes */}
-      {pendingDeletes.length > 0 && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed bottom-[calc(4rem+env(safe-area-inset-bottom)+1rem)] md:bottom-6 left-1/2 -translate-x-1/2 z-40 flex items-center gap-3 bg-stone-900 text-white text-sm px-4 py-3 rounded-xl shadow-lg whitespace-nowrap"
-        >
-          <span>
-            {pendingDeletes.length === 1
-              ? "Zutat entfernt"
-              : `${pendingDeletes.length} Zutaten entfernt`}
-          </span>
-          <button
-            onClick={undoAllItemDeletes}
-            className="font-semibold text-amber-400 hover:text-amber-300 transition-colors"
-          >
-            Rückgängig
-          </button>
-        </div>
-      )}
 
       {/* Scan preview modal */}
       {scanItems !== null && (
