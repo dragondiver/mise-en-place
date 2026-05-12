@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useTranslations, useLocale } from "next-intl";
 import Link from "next/link";
 import Image from "next/image";
 import { ServingsAdjuster } from "@/components/ServingsAdjuster";
@@ -36,6 +36,7 @@ type RecipeDetail = {
 export default function RecipeDetailPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
+  const locale = useLocale();
   const t = useTranslations("recipe");
   const tCommon = useTranslations("common");
   const tUnits = useTranslations("units");
@@ -44,6 +45,8 @@ export default function RecipeDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState("");
   const [uploading, setUploading] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -72,9 +75,14 @@ export default function RecipeDetailPage() {
   }
 
   async function handleDelete() {
-    if (!confirm(t("deleteConfirm"))) return;
-    await fetch(`/api/recipes/${id}`, { method: "DELETE" });
-    router.push("/");
+    setDeleting(true);
+    const res = await fetch(`/api/recipes/${id}`, { method: "DELETE" });
+    if (res.ok) {
+      router.push(`/${locale}/recipes`);
+    } else {
+      setDeleting(false);
+      setConfirmDelete(false);
+    }
   }
 
   async function handlePhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
@@ -297,12 +305,31 @@ export default function RecipeDetailPage() {
         >
           {t("addToCalendar")}
         </Link>
-        <button
-          onClick={handleDelete}
-          className="px-4 py-2 text-red-600 border border-red-200 rounded-lg text-sm hover:bg-red-50"
-        >
-          {t("delete")}
-        </button>
+        {confirmDelete ? (
+          <div className="flex items-center gap-2">
+            <span className="text-sm text-stone-500">{t("deleteConfirm")}</span>
+            <button
+              onClick={handleDelete}
+              disabled={deleting}
+              className="px-3 py-1.5 bg-red-600 text-white rounded-lg text-sm font-medium hover:bg-red-700 disabled:opacity-50 transition-colors"
+            >
+              {deleting ? tCommon("loading") : tCommon("delete")}
+            </button>
+            <button
+              onClick={() => setConfirmDelete(false)}
+              className="px-3 py-1.5 border border-stone-200 text-stone-500 rounded-lg text-sm hover:bg-stone-50 transition-colors"
+            >
+              {tCommon("cancel")}
+            </button>
+          </div>
+        ) : (
+          <button
+            onClick={() => setConfirmDelete(true)}
+            className="px-4 py-2 text-red-600 border border-red-200 rounded-lg text-sm hover:bg-red-50 transition-colors"
+          >
+            {t("delete")}
+          </button>
+        )}
       </div>
     </div>
   );
