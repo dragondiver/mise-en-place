@@ -176,6 +176,7 @@ export function ShoppingListView() {
 
   // Delete safety state
   const [pendingDeletes, setPendingDeletes] = useState<PendingDelete[]>([]);
+  const [removedItems, setRemovedItems] = useState<Omit<PendingDelete, "timeoutId">[]>([]);
   const [confirmDeleteListId, setConfirmDeleteListId] = useState<string | null>(null);
 
   // Add form collapse state (expanded for one list at a time)
@@ -348,6 +349,7 @@ export function ShoppingListView() {
 
       const timeoutId = setTimeout(async () => {
         setPendingDeletes((prev) => prev.filter((p) => p.itemId !== item.id));
+        setRemovedItems((prev) => [...prev, { listId, itemId: item.id, item }]);
         const res = await fetch(`/api/shopping/${listId}/items?itemId=${item.id}`, {
           method: "DELETE",
         });
@@ -674,8 +676,9 @@ export function ShoppingListView() {
               ))}
             </div>
 
-            {/* Pending deleted items — stay visible for cart verification */}
-            {pendingDeletes.filter((p) => p.listId === list.id).length > 0 && (
+            {/* Deleted items — stay visible with strikethrough for cart verification */}
+            {(pendingDeletes.filter((p) => p.listId === list.id).length > 0 ||
+              removedItems.filter((p) => p.listId === list.id).length > 0) && (
               <div className="border-t border-stone-100">
                 {pendingDeletes.filter((p) => p.listId === list.id).map((pending) => (
                   <div key={pending.itemId} className="flex items-center gap-3 px-4 py-2.5 min-h-[44px]">
@@ -689,6 +692,14 @@ export function ShoppingListView() {
                     >
                       ↩ Rückgängig
                     </button>
+                  </div>
+                ))}
+                {removedItems.filter((p) => p.listId === list.id).map((removed) => (
+                  <div key={removed.itemId} className="flex items-center gap-3 px-4 py-2.5 min-h-[44px]">
+                    <div className="w-[18px] h-[18px] flex-shrink-0" />
+                    <span className="flex-1 text-sm line-through text-stone-300 min-w-0 break-words leading-snug">
+                      {removed.item.ingredient.name}
+                    </span>
                   </div>
                 ))}
               </div>

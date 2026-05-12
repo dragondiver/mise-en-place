@@ -116,28 +116,7 @@ export default function SuggestionsPage() {
         <PageHelp pageKey="suggestions" />
       </div>
 
-      {/* Suggestions grid — primary content, visible immediately */}
-      {loadingSuggestions ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          <SkeletonCard />
-          <SkeletonCard />
-          <SkeletonCard />
-        </div>
-      ) : suggestions.length > 0 ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {suggestions.map((r) => (
-            <RecipeCard
-              key={r.id}
-              recipe={r}
-              onToggleFavorite={() => {}}
-            />
-          ))}
-        </div>
-      ) : (
-        <p className="text-sm text-stone-400 text-center py-8">{t("noSuggestionsHint")}</p>
-      )}
-
-      {/* Generate section — secondary, collapsed by default */}
+      {/* Generate section */}
       {showGenerateForm ? (
         <div className="bg-white rounded-xl border p-6">
           <div className="flex items-center justify-between mb-4">
@@ -262,6 +241,29 @@ export default function SuggestionsPage() {
           </svg>
           {t("generateNew")}
         </button>
+      )}
+
+      {/* Suggestions grid */}
+      {loadingSuggestions ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <SkeletonCard />
+          <SkeletonCard />
+          <SkeletonCard />
+        </div>
+      ) : suggestions.length > 0 ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {suggestions.map((r) => (
+            <RecipeCard
+              key={r.id}
+              recipe={r}
+              onToggleFavorite={() => {}}
+            />
+          ))}
+        </div>
+      ) : (
+        !showGenerateForm && (
+          <p className="text-sm text-stone-400 text-center py-8">{t("noSuggestionsHint")}</p>
+        )
       )}
     </div>
   );
