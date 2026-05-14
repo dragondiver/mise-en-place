@@ -165,6 +165,14 @@ describe("POST /api/shopping — manual items persist", () => {
     await prisma.shoppingList.deleteMany({ where: { familyId: ctx.familyId } });
   });
 
+  afterAll(async () => {
+    await prisma.ingredient.deleteMany({
+      where: {
+        name: { in: ["Milch-test-persist", "Kaffee-test-checked", "Butter-test-yesterday", "Mehl-test-generated"] },
+      },
+    });
+  });
+
   it("preserves today's unchecked manual items across regeneration", async () => {
     // 1. Create initial list
     const req1 = makeRequest("POST", "/api/shopping", { name: "Liste A", ...RANGE });
