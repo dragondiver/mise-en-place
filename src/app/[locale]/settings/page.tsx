@@ -322,36 +322,6 @@ export default function SettingsPage() {
       {/* Profile */}
       <ProfileSection session={session} t={t} tCommon={tCommon} />
 
-      {/* Pending Invitations */}
-      {pendingInvitations.length > 0 && (
-        <div className="bg-amber-50 border border-amber-200 rounded-xl p-6 space-y-3">
-          <h2 className="font-semibold">{t("pendingInvitations")}</h2>
-          {pendingInvitations.map((inv) => (
-            <div key={inv.id} className="flex items-center justify-between gap-3">
-              <p className="text-sm">
-                {t("invitedBy", { name: inv.inviterName, family: inv.familyName })}
-              </p>
-              <div className="flex gap-2 flex-shrink-0">
-                <button
-                  onClick={() => respondToInvitation(inv.id, "accept")}
-                  disabled={respondingId === inv.id}
-                  className="bg-stone-900 text-white px-3 py-1 rounded-lg text-sm font-medium hover:bg-stone-800 disabled:opacity-50 transition-colors"
-                >
-                  {t("accept")}
-                </button>
-                <button
-                  onClick={() => respondToInvitation(inv.id, "decline")}
-                  disabled={respondingId === inv.id}
-                  className="bg-stone-200 text-stone-600 px-3 py-1 rounded-lg text-sm hover:bg-stone-300 disabled:opacity-50"
-                >
-                  {t("decline")}
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
       {/* Language */}
       <div className="bg-white rounded-xl border p-6 space-y-3">
         <h2 className="font-semibold">{t("language")}</h2>
@@ -363,6 +333,36 @@ export default function SettingsPage() {
         <h2 className="font-semibold">{t("family")}</h2>
         {family && (
           <EditableFamilyName name={family.name} onSaved={(name) => setFamily((f) => f ? { ...f, name } : f)} tCommon={tCommon} />
+        )}
+
+        {/* Pending invitations — inline within family card */}
+        {pendingInvitations.length > 0 && (
+          <div className="rounded-lg bg-amber-50 border border-amber-200 p-3 space-y-2">
+            <p className="text-xs font-medium text-amber-800">{t("pendingInvitations")}</p>
+            {pendingInvitations.map((inv) => (
+              <div key={inv.id} className="flex items-center justify-between gap-3">
+                <p className="text-sm text-stone-700 leading-snug">
+                  {t("invitedBy", { name: inv.inviterName, family: inv.familyName })}
+                </p>
+                <div className="flex gap-2 flex-shrink-0">
+                  <button
+                    onClick={() => respondToInvitation(inv.id, "accept")}
+                    disabled={respondingId === inv.id}
+                    className="bg-stone-900 text-white px-3 py-1 rounded-lg text-sm font-medium hover:bg-stone-800 disabled:opacity-50 transition-colors"
+                  >
+                    {t("accept")}
+                  </button>
+                  <button
+                    onClick={() => respondToInvitation(inv.id, "decline")}
+                    disabled={respondingId === inv.id}
+                    className="bg-stone-200 text-stone-600 px-3 py-1 rounded-lg text-sm hover:bg-stone-300 disabled:opacity-50 transition-colors"
+                  >
+                    {t("decline")}
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
         )}
 
         <div>

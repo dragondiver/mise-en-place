@@ -94,8 +94,7 @@ export function CategorySortOrder({ initialOrder }: Props) {
   }
 
   return (
-    <div className="space-y-2">
-      <p className="text-xs text-stone-400">{t("categoryOrderHint")}</p>
+    <div className="space-y-1">
       <ul className="space-y-1">
         {categories.map((cat, index) => (
           <li
@@ -105,10 +104,9 @@ export function CategorySortOrder({ initialOrder }: Props) {
             onDragEnter={() => handleDragEnter(index)}
             onDragEnd={handleDragEnd}
             onDragOver={(e) => e.preventDefault()}
-            className="flex items-center gap-2 bg-stone-50 rounded-lg px-3 py-2 cursor-grab active:cursor-grabbing border border-transparent hover:border-stone-200 select-none"
+            className="group flex items-center gap-2 bg-stone-50 rounded-lg px-3 py-2 cursor-grab active:cursor-grabbing border border-transparent hover:border-stone-200 select-none"
           >
-            {/* Drag handle */}
-            <svg className="w-4 h-4 text-stone-400 flex-shrink-0" viewBox="0 0 24 24" fill="currentColor">
+            <svg className="w-4 h-4 text-stone-300 group-hover:text-stone-400 flex-shrink-0 transition-colors" viewBox="0 0 24 24" fill="currentColor">
               <circle cx="9" cy="6" r="1.5" />
               <circle cx="15" cy="6" r="1.5" />
               <circle cx="9" cy="12" r="1.5" />
@@ -117,7 +115,7 @@ export function CategorySortOrder({ initialOrder }: Props) {
               <circle cx="15" cy="18" r="1.5" />
             </svg>
             <span className="flex-1 text-sm">{cat}</span>
-            <div className="flex gap-1">
+            <div className="flex gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
               <button
                 type="button"
                 disabled={index === 0}
@@ -144,9 +142,9 @@ export function CategorySortOrder({ initialOrder }: Props) {
           </li>
         ))}
       </ul>
-      {saving && <p className="text-xs text-stone-400">{tCommon("loading")}</p>}
-      {saved && <p className="text-xs text-green-600">{t("categoryOrderSaved")}</p>}
-      {error && <p className="text-xs text-red-500">{error}</p>}
+      {saving && <p className="text-xs text-stone-400 mt-1">{tCommon("loading")}</p>}
+      {saved && <p className="text-xs text-green-600 mt-1">{t("categoryOrderSaved")}</p>}
+      {error && <p className="text-xs text-red-500 mt-1">{error}</p>}
     </div>
   );
 }

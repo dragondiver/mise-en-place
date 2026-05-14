@@ -4,7 +4,6 @@ import { useEffect, useState, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { RecipeCard } from "@/components/RecipeCard";
-import { Spinner } from "@/components/Spinner";
 import { PageHelp } from "@/components/PageHelp";
 import type { GeneratedRecipe } from "@/lib/ai";
 
@@ -26,6 +25,40 @@ function SkeletonCard() {
       <div className="p-3 space-y-2">
         <div className="h-4 bg-stone-100 rounded w-3/4" />
         <div className="h-3 bg-stone-100 rounded w-1/2" />
+      </div>
+    </div>
+  );
+}
+
+function GeneratingSkeleton() {
+  return (
+    <div className="border-t border-stone-100 pt-5 space-y-5 animate-pulse">
+      <div className="space-y-2">
+        <div className="h-5 bg-stone-100 rounded w-2/3" />
+        <div className="h-3 bg-stone-100 rounded w-full" />
+        <div className="h-3 bg-stone-100 rounded w-4/5" />
+      </div>
+      <div className="space-y-2">
+        <div className="h-3 bg-stone-100 rounded w-1/4 mb-3" />
+        {[80, 60, 70, 55, 65].map((w, i) => (
+          <div key={i} className="flex gap-2">
+            <div className="h-3 bg-stone-100 rounded w-10 flex-shrink-0" />
+            <div className="h-3 bg-stone-100 rounded w-10 flex-shrink-0" />
+            <div className={`h-3 bg-stone-100 rounded`} style={{ width: `${w}%` }} />
+          </div>
+        ))}
+      </div>
+      <div className="space-y-3">
+        <div className="h-3 bg-stone-100 rounded w-1/4" />
+        {[90, 75, 85].map((w, i) => (
+          <div key={i} className="flex gap-3">
+            <div className="w-6 h-6 bg-stone-100 rounded-full flex-shrink-0" />
+            <div className="flex-1 space-y-1.5 pt-0.5">
+              <div className={`h-3 bg-stone-100 rounded`} style={{ width: `${w}%` }} />
+              <div className="h-3 bg-stone-100 rounded w-1/2" />
+            </div>
+          </div>
+        ))}
       </div>
     </div>
   );
@@ -154,19 +187,15 @@ export default function SuggestionsPage() {
               type="submit"
               disabled={loading}
               aria-busy={loading}
-              className="w-full bg-stone-900 text-white px-6 py-2 rounded-lg hover:bg-stone-800 disabled:opacity-50 font-medium flex items-center justify-center gap-2"
+              className="w-full bg-stone-900 text-white px-6 py-2 rounded-lg hover:bg-stone-800 disabled:opacity-50 font-medium"
             >
-              {loading && (
-                <svg className="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none">
-                  <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" className="opacity-20" />
-                  <path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
-                </svg>
-              )}
-              {loading ? tCommon("loading") : t("generate")}
+              {t("generate")}
             </button>
           </form>
 
           {error && <p className="text-red-500 text-sm mb-4">{error}</p>}
+
+          {loading && <GeneratingSkeleton />}
 
           {!loading && generated && (
             <div className="border-t border-stone-100 pt-5 space-y-5">
