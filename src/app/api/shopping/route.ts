@@ -54,6 +54,21 @@ export async function POST(request: NextRequest) {
   const startDate = new Date(parsed.data.startDate);
   const endDate = new Date(parsed.data.endDate);
 
+  // Collect today's unchecked manual items from the current list (if any)
+  const todayUtc = new Date();
+  todayUtc.setUTCHours(0, 0, 0, 0);
+
+  const currentList = await prisma.shoppingList.findFirst({
+    where: { familyId: user.familyId },
+    include: {
+      items: {
+        where: { isManual: true, checked: false, createdAt: { gte: todayUtc } },
+        select: { ingredientId: true, amount: true, unit: true },
+      },
+    },
+  });
+  const manualItemsToKeep = currentList?.items ?? [];
+
   // Enforce one list per family — delete all existing lists (items cascade) in a transaction
   const list = await prisma.$transaction(async (tx) => {
     await tx.shoppingList.deleteMany({ where: { familyId: user.familyId } });
@@ -75,6 +90,19 @@ export async function POST(request: NextRequest) {
     endDate,
     body.language || "de"
   );
+
+  // Re-insert today's manual items into the new list
+  if (manualItemsToKeep.length > 0) {
+    await prisma.shoppingItem.createMany({
+      data: manualItemsToKeep.map((item) => ({
+        shoppingListId: list.id,
+        ingredientId: item.ingredientId,
+        amount: item.amount,
+        unit: item.unit,
+        isManual: true,
+      })),
+    });
+  }
 
   return NextResponse.json(list, { status: 201 });
 }

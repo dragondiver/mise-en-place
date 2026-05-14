@@ -159,3 +159,139 @@ describe("POST /api/shopping/scan", () => {
     expect(res.status).toBe(502);
   });
 });
+
+describe("POST /api/shopping — manual items persist", () => {
+  afterEach(async () => {
+    await prisma.shoppingList.deleteMany({ where: { familyId: ctx.familyId } });
+  });
+
+  it("preserves today's unchecked manual items across regeneration", async () => {
+    // 1. Create initial list
+    const req1 = makeRequest("POST", "/api/shopping", { name: "Liste A", ...RANGE });
+    const res1 = await POST(req1 as any);
+    expect(res1.status).toBe(201);
+    const { id: listId } = await res1.json() as { id: string };
+
+    // 2. Add a manual item directly via Prisma
+    const ingredient = await prisma.ingredient.upsert({
+      where: { name: "Milch-test-persist" },
+      update: {},
+      create: { name: "Milch-test-persist", category: "Milchprodukte" },
+    });
+    await prisma.shoppingItem.create({
+      data: {
+        shoppingListId: listId,
+        ingredientId: ingredient.id,
+        amount: 2,
+        unit: "l",
+        isManual: true,
+        // createdAt defaults to now() — today
+      },
+    });
+
+    // 3. Regenerate list
+    const req2 = makeRequest("POST", "/api/shopping", { name: "Liste B", ...RANGE });
+    const res2 = await POST(req2 as any);
+    expect(res2.status).toBe(201);
+    const { id: newListId } = await res2.json() as { id: string };
+
+    // 4. Manual item must be in new list
+    const items = await prisma.shoppingItem.findMany({
+      where: { shoppingListId: newListId, isManual: true },
+      include: { ingredient: true },
+    });
+    expect(items).toHaveLength(1);
+    expect(items[0].ingredient.name).toBe("Milch-test-persist");
+    expect(Number(items[0].amount)).toBe(2);
+    expect(items[0].unit).toBe("l");
+  });
+
+  it("does not preserve checked manual items", async () => {
+    const req1 = makeRequest("POST", "/api/shopping", { name: "Liste A", ...RANGE });
+    const res1 = await POST(req1 as any);
+    const { id: listId } = await res1.json() as { id: string };
+
+    const ingredient = await prisma.ingredient.upsert({
+      where: { name: "Kaffee-test-checked" },
+      update: {},
+      create: { name: "Kaffee-test-checked", category: "Sonstiges" },
+    });
+    await prisma.shoppingItem.create({
+      data: {
+        shoppingListId: listId,
+        ingredientId: ingredient.id,
+        amount: 1,
+        unit: "packung",
+        isManual: true,
+        checked: true,
+      },
+    });
+
+    const req2 = makeRequest("POST", "/api/shopping", { name: "Liste B", ...RANGE });
+    const res2 = await POST(req2 as any);
+    const { id: newListId } = await res2.json() as { id: string };
+
+    const items = await prisma.shoppingItem.findMany({
+      where: { shoppingListId: newListId, isManual: true },
+    });
+    expect(items).toHaveLength(0);
+  });
+
+  it("does not preserve manual items from yesterday", async () => {
+    const req1 = makeRequest("POST", "/api/shopping", { name: "Liste A", ...RANGE });
+    const res1 = await POST(req1 as any);
+    const { id: listId } = await res1.json() as { id: string };
+
+    const yesterday = new Date();
+    yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+    const ingredient = await prisma.ingredient.upsert({
+      where: { name: "Butter-test-yesterday" },
+      update: {},
+      create: { name: "Butter-test-yesterday", category: "Milchprodukte" },
+    });
+    // createdAt is @default(now()) and not writable via Prisma client — use raw SQL
+    await prisma.$executeRawUnsafe(
+      `INSERT INTO "ShoppingItem" (id, "shoppingListId", "ingredientId", amount, unit, "isManual", checked, "createdAt") VALUES (gen_random_uuid(), $1, $2, 250, 'g'::"Unit", true, false, $3)`,
+      listId, ingredient.id, yesterday
+    );
+
+    const req2 = makeRequest("POST", "/api/shopping", { name: "Liste B", ...RANGE });
+    const res2 = await POST(req2 as any);
+    const { id: newListId } = await res2.json() as { id: string };
+
+    const items = await prisma.shoppingItem.findMany({
+      where: { shoppingListId: newListId, isManual: true },
+    });
+    expect(items).toHaveLength(0);
+  });
+
+  it("does not preserve generated (non-manual) items", async () => {
+    const req1 = makeRequest("POST", "/api/shopping", { name: "Liste A", ...RANGE });
+    const res1 = await POST(req1 as any);
+    const { id: listId } = await res1.json() as { id: string };
+
+    const ingredient = await prisma.ingredient.upsert({
+      where: { name: "Mehl-test-generated" },
+      update: {},
+      create: { name: "Mehl-test-generated", category: "Backzutaten" },
+    });
+    await prisma.shoppingItem.create({
+      data: {
+        shoppingListId: listId,
+        ingredientId: ingredient.id,
+        amount: 500,
+        unit: "g",
+        isManual: false,
+      },
+    });
+
+    const req2 = makeRequest("POST", "/api/shopping", { name: "Liste B", ...RANGE });
+    const res2 = await POST(req2 as any);
+    const { id: newListId } = await res2.json() as { id: string };
+
+    const items = await prisma.shoppingItem.findMany({
+      where: { shoppingListId: newListId, ingredient: { name: "Mehl-test-generated" } },
+    });
+    expect(items).toHaveLength(0);
+  });
+});
