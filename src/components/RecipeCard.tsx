@@ -34,9 +34,8 @@ const StarIcon = ({ filled }: { filled: boolean }) => (
 );
 
 const PlateIcon = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="w-10 h-10 text-stone-300">
-    <circle cx="12" cy="12" r="9" />
-    <path d="M8 12h8M12 8v8" />
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="w-8 h-8 text-stone-300">
+    <path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h1v5a1 1 0 0 0 2 0V2z" />
   </svg>
 );
 
@@ -54,7 +53,7 @@ export function RecipeCard({
   return (
     <Link
       href={`/recipes/${recipe.id}`}
-      className="group bg-white rounded-xl border border-stone-200 overflow-hidden hover:shadow-md hover:border-stone-300 transition-all duration-200"
+      className="group bg-white rounded-xl border border-stone-200 overflow-hidden hover:shadow-md hover:border-stone-300 transition-[box-shadow,border-color] duration-200"
     >
       {recipe.imageUrl ? (
         <div className="relative w-full aspect-[4/3] overflow-hidden">
@@ -78,14 +77,14 @@ export function RecipeCard({
               e.preventDefault();
               onToggleFavorite(recipe.id, isFavorite);
             }}
-            className={`flex-shrink-0 transition-colors ${isFavorite ? "text-amber-500" : "text-stone-300 hover:text-amber-400"}`}
+            className={`flex-shrink-0 -mr-1.5 -mt-1 w-9 h-9 flex items-center justify-center rounded-lg transition-colors ${isFavorite ? "text-amber-500" : "text-stone-300 hover:text-amber-400"}`}
             aria-label={isFavorite ? "Remove from favorites" : "Add to favorites"}
           >
             <StarIcon filled={isFavorite} />
           </button>
         </div>
         {recipe.description && (
-          <p className="text-stone-400 text-sm mt-1 line-clamp-2 leading-relaxed">
+          <p className="text-stone-500 text-sm mt-1 line-clamp-2 leading-relaxed">
             {recipe.description}
           </p>
         )}
@@ -109,12 +108,10 @@ export function RecipeCard({
           </div>
         </div>
         {recipe.caloriesPerServing && (
-          <div className="mt-2 pt-2 border-t border-stone-100">
-            <span className="text-[10px] text-stone-400 tabular-nums">
-              ~{Math.round(Number(recipe.caloriesPerServing))} kcal
-              {recipe.proteinPerServing && ` · ${Math.round(Number(recipe.proteinPerServing))} g`}
-            </span>
-          </div>
+          <p className="text-[10px] text-stone-400 tabular-nums mt-2">
+            ~{Math.round(Number(recipe.caloriesPerServing))} kcal
+            {recipe.proteinPerServing && ` · ${Math.round(Number(recipe.proteinPerServing))} g`}
+          </p>
         )}
       </div>
     </Link>
