@@ -100,6 +100,7 @@ export default function DashboardPage() {
   const [sourceFilter, setSourceFilter] = useState<string | null>(null);
   const [allTags, setAllTags] = useState<string[]>([]);
   const [loadingRecipes, setLoadingRecipes] = useState(true);
+  const [showFilters, setShowFilters] = useState(false);
 
   useEffect(() => {
     fetch("/api/tags")
@@ -141,15 +142,6 @@ export default function DashboardPage() {
   }, []);
 
   const hasActiveFilters = Boolean(search || selectedTag || favoritesOnly || sourceFilter);
-
-  // Cycle through source filter options on each click
-  const cycleSourceFilter = useCallback(() => {
-    const currentIndex = SOURCE_OPTIONS.findIndex((o) => o.value === sourceFilter);
-    const next = SOURCE_OPTIONS[(currentIndex + 1) % SOURCE_OPTIONS.length];
-    setSourceFilter(next.value);
-  }, [sourceFilter]);
-
-  const activeSourceLabel = SOURCE_OPTIONS.find((o) => o.value === sourceFilter);
 
   return (
     <div className="space-y-4">
@@ -212,7 +204,7 @@ export default function DashboardPage() {
       </div>
 
       {/* Toolbar */}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex items-center gap-2">
         {/* Search */}
         <div className="flex-1 min-w-0 flex items-center gap-2 bg-white border border-stone-200 rounded-lg px-3 py-2">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 text-stone-400 flex-shrink-0">
@@ -230,7 +222,8 @@ export default function DashboardPage() {
         {/* Favorites toggle */}
         <button
           onClick={() => setFavoritesOnly(!favoritesOnly)}
-          className={`px-3 py-2 text-sm font-medium rounded-lg whitespace-nowrap transition-colors flex-shrink-0 ${
+          aria-pressed={favoritesOnly}
+          className={`px-3 py-2 text-sm rounded-lg transition-colors flex-shrink-0 ${
             favoritesOnly
               ? "bg-amber-100 text-amber-800"
               : "bg-white border border-stone-200 text-stone-500 hover:bg-stone-50"
@@ -239,22 +232,49 @@ export default function DashboardPage() {
           ⭐
         </button>
 
-        {/* Source filter (cycles) */}
+        {/* Filter toggle */}
         <button
-          onClick={cycleSourceFilter}
-          className={`px-3 py-2 text-sm font-medium rounded-lg whitespace-nowrap transition-colors flex-shrink-0 ${
-            sourceFilter !== null
-              ? "bg-amber-100 text-amber-800"
+          onClick={() => setShowFilters(!showFilters)}
+          aria-expanded={showFilters}
+          className={`flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-lg transition-colors flex-shrink-0 ${
+            showFilters || selectedTag || sourceFilter
+              ? "bg-indigo-600 text-white"
               : "bg-white border border-stone-200 text-stone-500 hover:bg-stone-50"
           }`}
         >
-          {activeSourceLabel ? tRecipe(activeSourceLabel.labelKey) : tRecipe("allSources")}
+          <svg viewBox="0 0 16 16" fill="currentColor" className="w-3.5 h-3.5">
+            <path d="M1.5 3.5A.5.5 0 0 1 2 3h12a.5.5 0 0 1 0 1H2a.5.5 0 0 1-.5-.5zM3 7.5A.5.5 0 0 1 3.5 7h9a.5.5 0 0 1 0 1h-9A.5.5 0 0 1 3 7.5zm2 4A.5.5 0 0 1 5.5 11h5a.5.5 0 0 1 0 1h-5a.5.5 0 0 1-.5-.5z"/>
+          </svg>
+          {selectedTag || sourceFilter
+            ? [selectedTag, sourceFilter && tRecipe(SOURCE_OPTIONS.find(o => o.value === sourceFilter)!.labelKey)].filter(Boolean).join(", ")
+            : "Filter"}
         </button>
       </div>
 
-      {/* Tag filter */}
-      {allTags.length > 0 && (
-        <TagFilter tags={allTags} selected={selectedTag} onSelect={setSelectedTag} />
+      {/* Inline filter panel */}
+      {showFilters && (
+        <div className="space-y-2">
+          {/* Source options */}
+          <div className="flex flex-wrap gap-1.5">
+            {SOURCE_OPTIONS.map((opt) => (
+              <button
+                key={String(opt.value)}
+                onClick={() => setSourceFilter(opt.value)}
+                className={`px-3 py-1.5 text-xs font-medium rounded-full transition-colors ${
+                  sourceFilter === opt.value
+                    ? "bg-indigo-600 text-white"
+                    : "bg-stone-100 text-stone-600 hover:bg-stone-200"
+                }`}
+              >
+                {tRecipe(opt.labelKey)}
+              </button>
+            ))}
+          </div>
+          {/* Tag pills */}
+          {allTags.length > 0 && (
+            <TagFilter tags={allTags} selected={selectedTag} onSelect={setSelectedTag} />
+          )}
+        </div>
       )}
 
       {/* Recipe list */}
