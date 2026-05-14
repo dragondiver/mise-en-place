@@ -239,11 +239,12 @@ model VerificationToken {
 }
 
 model ShoppingItem {
-  id       String  @id @default(uuid())
-  amount   Decimal
-  unit     Unit
-  checked  Boolean @default(false)
-  isManual Boolean @default(false)
+  id        String   @id @default(uuid())
+  amount    Decimal
+  unit      Unit
+  checked   Boolean  @default(false)
+  isManual  Boolean  @default(false)
+  createdAt DateTime @default(now())
 
   shoppingListId String
   shoppingList   ShoppingList @relation(fields: [shoppingListId], references: [id], onDelete: Cascade)
