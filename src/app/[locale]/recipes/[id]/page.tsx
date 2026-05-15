@@ -31,6 +31,13 @@ type RecipeDetail = {
   carbsPerServing: string | null;
   sugarPerServing: string | null;
   fiberPerServing: string | null;
+  rating: number | null;
+  notes: {
+    id: string;
+    text: string;
+    createdAt: string;
+    user: { name: string };
+  }[];
 };
 
 export default function RecipeDetailPage() {
@@ -47,6 +54,12 @@ export default function RecipeDetailPage() {
   const [uploading, setUploading] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [rating, setRating] = useState<number | null>(null);
+  const [ratingHover, setRatingHover] = useState<number | null>(null);
+  const [notes, setNotes] = useState<RecipeDetail["notes"]>([]);
+  const [noteText, setNoteText] = useState("");
+  const [addingNote, setAddingNote] = useState(false);
+  const [deletingNoteId, setDeletingNoteId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -55,7 +68,13 @@ export default function RecipeDetailPage() {
         if (!r.ok) { setError("not_found"); return; }
         return r.json();
       })
-      .then((data) => { if (data) setRecipe(data); })
+      .then((data) => {
+        if (data) {
+          setRecipe(data);
+          setRating(data.rating);
+          setNotes(data.notes ?? []);
+        }
+      })
       .catch(() => setError("load_failed"));
   }, [id]);
 
@@ -133,6 +152,38 @@ export default function RecipeDetailPage() {
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
     }
+  }
+
+  async function handleRating(value: number) {
+    setRating(value);
+    await fetch(`/api/recipes/${id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ rating: value }),
+    });
+  }
+
+  async function handleAddNote() {
+    if (!noteText.trim()) return;
+    setAddingNote(true);
+    const res = await fetch(`/api/recipes/${id}/notes`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: noteText.trim() }),
+    });
+    if (res.ok) {
+      const newNote = await res.json() as RecipeDetail["notes"][number];
+      setNotes((prev) => [newNote, ...prev]);
+      setNoteText("");
+    }
+    setAddingNote(false);
+  }
+
+  async function handleDeleteNote(noteId: string) {
+    setDeletingNoteId(noteId);
+    const res = await fetch(`/api/recipes/${id}/notes/${noteId}`, { method: "DELETE" });
+    if (res.ok) setNotes((prev) => prev.filter((n) => n.id !== noteId));
+    setDeletingNoteId(null);
   }
 
   return (
@@ -290,6 +341,72 @@ export default function RecipeDetailPage() {
             </li>
           ))}
         </ol>
+      </div>
+
+      {/* Rating */}
+      <div className="space-y-1.5">
+        <p className="text-sm font-medium text-stone-700">{t("rating")}</p>
+        <div className="flex gap-1">
+          {[1, 2, 3, 4, 5].map((star) => (
+            <button
+              key={star}
+              type="button"
+              onClick={() => handleRating(star)}
+              onMouseEnter={() => setRatingHover(star)}
+              onMouseLeave={() => setRatingHover(null)}
+              aria-label={`${star} ${t("rating")}`}
+              className="transition-colors"
+            >
+              <svg viewBox="0 0 24 24" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="w-7 h-7"
+                fill={(ratingHover ?? rating ?? 0) >= star ? "currentColor" : "none"}
+                stroke="currentColor"
+                style={{ color: (ratingHover ?? rating ?? 0) >= star ? "#f59e0b" : "#d6d3d1" }}>
+                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+              </svg>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Notes */}
+      <div className="space-y-3">
+        <h2 className="text-xl font-semibold">{t("notes")}</h2>
+        {notes.map((note) => (
+          <div key={note.id} className="bg-stone-50 rounded-lg p-3 space-y-1">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs text-stone-400">
+                {note.user.name} · {new Date(note.createdAt).toLocaleDateString()}
+              </p>
+              <button
+                onClick={() => handleDeleteNote(note.id)}
+                disabled={deletingNoteId === note.id}
+                aria-label={t("deleteNote")}
+                className="text-stone-300 hover:text-red-400 transition-colors disabled:opacity-50"
+              >
+                <svg viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4">
+                  <path d="M6.28 5.22a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.22z" />
+                </svg>
+              </button>
+            </div>
+            <p className="text-sm text-stone-700 leading-relaxed">{note.text}</p>
+          </div>
+        ))}
+        <div className="flex gap-2">
+          <textarea
+            value={noteText}
+            onChange={(e) => setNoteText(e.target.value)}
+            placeholder={t("notePlaceholder")}
+            rows={2}
+            className="flex-1 border border-stone-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-transparent resize-none"
+          />
+          <button
+            onClick={handleAddNote}
+            disabled={addingNote || !noteText.trim()}
+            className="px-4 py-2 bg-stone-900 text-white rounded-lg text-sm font-medium hover:bg-stone-800 disabled:opacity-50 transition-colors self-end"
+          >
+            {t("addNote")}
+          </button>
+        </div>
       </div>
 
       <div className="flex flex-wrap gap-3 pt-4 border-t">
