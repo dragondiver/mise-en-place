@@ -82,7 +82,13 @@
     "nutritionSaturatedFat": "ges. Fettsäuren",
     "nutritionCarbs": "Kohlenhydrate",
     "nutritionSugar": "Zucker",
-    "nutritionFiber": "Ballaststoffe"
+    "nutritionFiber": "Ballaststoffe",
+    "rating": "Bewertung",
+    "ratingUnset": "Noch nicht bewertet",
+    "notes": "Notizen",
+    "addNote": "Notiz hinzufügen",
+    "notePlaceholder": "Deine Notiz…",
+    "deleteNote": "Notiz löschen"
   },
   "calendar": {
     "title": "Wochenplan",

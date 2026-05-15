@@ -82,7 +82,13 @@
     "nutritionSaturatedFat": "sat. fat",
     "nutritionCarbs": "Carbs",
     "nutritionSugar": "Sugar",
-    "nutritionFiber": "Fiber"
+    "nutritionFiber": "Fiber",
+    "rating": "Rating",
+    "ratingUnset": "Not yet rated",
+    "notes": "Notes",
+    "addNote": "Add note",
+    "notePlaceholder": "Your note…",
+    "deleteNote": "Delete note"
   },
   "calendar": {
     "title": "Meal Plan",
