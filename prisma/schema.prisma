@@ -36,6 +36,7 @@ model User {
   recipes             Recipe[]
   mealPlans           MealPlan[]
   favorites           UserFavorite[]
+  recipeNotes         RecipeNote[]
   accounts            Account[]
   sessions            Session[]
   sentInvitations     Invitation[] @relation("InvitationSender")
@@ -126,6 +127,7 @@ model Recipe {
   imageUrl     String?
   source       RecipeSource @default(manual)
   language     String       @default("de")
+  rating       Int?
   caloriesPerServing     Decimal?
   proteinPerServing      Decimal?
   fatPerServing          Decimal?
@@ -145,6 +147,7 @@ model Recipe {
   tags        RecipeTag[]
   mealPlans   MealPlan[]
   favorites   UserFavorite[]
+  notes       RecipeNote[]
 
   @@index([familyId])
   @@index([createdById])
@@ -236,6 +239,19 @@ model VerificationToken {
   expires    DateTime
 
   @@unique([identifier, token])
+}
+
+model RecipeNote {
+  id        String   @id @default(uuid())
+  text      String
+  createdAt DateTime @default(now())
+
+  recipeId String
+  recipe   Recipe @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  userId   String
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([recipeId])
 }
 
 model ShoppingItem {
