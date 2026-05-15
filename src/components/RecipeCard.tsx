@@ -18,6 +18,7 @@ type Recipe = {
   favorites: RecipeFavorite[];
   caloriesPerServing?: string | null;
   proteinPerServing?: string | null;
+  rating?: number | null;
 };
 
 const ClockIcon = () => (
@@ -31,6 +32,19 @@ const StarIcon = ({ filled }: { filled: boolean }) => (
     fill={filled ? "currentColor" : "none"} stroke="currentColor">
     <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
   </svg>
+);
+
+const MiniStars = ({ rating }: { rating: number }) => (
+  <div className="flex gap-0.5">
+    {[1, 2, 3, 4, 5].map((s) => (
+      <svg key={s} viewBox="0 0 24 24" strokeWidth="1.5" className="w-3 h-3"
+        fill={rating >= s ? "currentColor" : "none"}
+        stroke="currentColor"
+        style={{ color: rating >= s ? "#f59e0b" : "#d6d3d1" }}>
+        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+      </svg>
+    ))}
+  </div>
 );
 
 const PlateIcon = () => (
@@ -72,6 +86,7 @@ export function RecipeCard({
       <div className="p-4">
         <div className="flex justify-between items-start gap-2">
           <h3 className="font-semibold text-stone-900 leading-snug line-clamp-2">{recipe.title}</h3>
+            {recipe.rating && <MiniStars rating={recipe.rating} />}
           <button
             onClick={(e) => {
               e.preventDefault();
