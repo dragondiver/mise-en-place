@@ -254,6 +254,34 @@ export default function RecipeDetailPage() {
         <p className="text-stone-600">{recipe.description}</p>
       )}
 
+      {/* Rating */}
+      <div className="space-y-2">
+        <div className="flex items-center gap-3">
+          <p className="text-sm font-medium text-stone-700">{t("rating")}</p>
+          {!rating && <p className="text-xs text-stone-400">{t("ratingUnset")}</p>}
+        </div>
+        <div className="flex gap-1">
+          {[1, 2, 3, 4, 5].map((star) => (
+            <button
+              key={star}
+              type="button"
+              onClick={() => handleRating(star)}
+              onMouseEnter={() => setRatingHover(star)}
+              onMouseLeave={() => setRatingHover(null)}
+              aria-label={`${star} ${t("rating")}`}
+              className="p-1 -m-1 rounded transition-transform hover:scale-110"
+            >
+              <svg viewBox="0 0 24 24" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="w-7 h-7"
+                fill={(ratingHover ?? rating ?? 0) >= star ? "currentColor" : "none"}
+                stroke="currentColor"
+                style={{ color: (ratingHover ?? rating ?? 0) >= star ? "#f59e0b" : "#d6d3d1", transition: "color 0.1s" }}>
+                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+              </svg>
+            </button>
+          ))}
+        </div>
+      </div>
+
       <div className="flex flex-wrap gap-4 text-sm text-stone-400">
         {recipe.prepTime && (
           <span>
@@ -341,34 +369,6 @@ export default function RecipeDetailPage() {
             </li>
           ))}
         </ol>
-      </div>
-
-      {/* Rating */}
-      <div className="space-y-2">
-        <div className="flex items-center gap-3">
-          <p className="text-sm font-medium text-stone-700">{t("rating")}</p>
-          {!rating && <p className="text-xs text-stone-400">{t("ratingUnset")}</p>}
-        </div>
-        <div className="flex gap-1">
-          {[1, 2, 3, 4, 5].map((star) => (
-            <button
-              key={star}
-              type="button"
-              onClick={() => handleRating(star)}
-              onMouseEnter={() => setRatingHover(star)}
-              onMouseLeave={() => setRatingHover(null)}
-              aria-label={`${star} ${t("rating")}`}
-              className="p-1 -m-1 rounded transition-transform hover:scale-110"
-            >
-              <svg viewBox="0 0 24 24" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="w-7 h-7"
-                fill={(ratingHover ?? rating ?? 0) >= star ? "currentColor" : "none"}
-                stroke="currentColor"
-                style={{ color: (ratingHover ?? rating ?? 0) >= star ? "#f59e0b" : "#d6d3d1", transition: "color 0.1s" }}>
-                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-              </svg>
-            </button>
-          ))}
-        </div>
       </div>
 
       {/* Notes */}
