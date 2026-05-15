@@ -11,7 +11,7 @@ export async function DELETE(
   const { id, noteId } = await params;
 
   const note = await prisma.recipeNote.findFirst({
-    where: { id: noteId, recipeId: id },
+    where: { id: noteId, recipeId: id, recipe: { familyId: user.familyId } },
   });
   if (!note) return NextResponse.json({ error: "Not found" }, { status: 404 });
   if (note.userId !== user.id) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
