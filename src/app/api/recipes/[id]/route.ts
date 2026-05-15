@@ -20,6 +20,10 @@ export async function GET(
       ingredients: { include: { ingredient: true } },
       favorites: { where: { userId: user.id } },
       createdBy: { select: { name: true } },
+      notes: {
+        include: { user: { select: { name: true } } },
+        orderBy: { createdAt: "desc" as const },
+      },
     },
   });
 

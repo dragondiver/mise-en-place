@@ -79,6 +79,7 @@ export async function cleanupTestFamily(prisma: PrismaClient, familyId: string):
     await prisma.recipeIngredient.deleteMany({ where: { recipeId: { in: recipeIds } } });
     await prisma.userFavorite.deleteMany({ where: { recipeId: { in: recipeIds } } });
     await prisma.mealPlan.deleteMany({ where: { recipeId: { in: recipeIds } } });
+    await prisma.recipeNote.deleteMany({ where: { recipeId: { in: recipeIds } } });
     // 3. Now recipes themselves can be deleted (User FK is RESTRICT)
     await prisma.recipe.deleteMany({ where: { familyId } });
   }
@@ -94,7 +95,7 @@ export async function cleanupTestFamily(prisma: PrismaClient, familyId: string):
 
 /** Builds a NextRequest for a route handler, no real HTTP needed. */
 export function makeRequest(
-  method: "GET" | "POST" | "PATCH" | "DELETE",
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
   path: string,
   body?: unknown,
   searchParams?: Record<string, string>
