@@ -344,8 +344,11 @@ export default function RecipeDetailPage() {
       </div>
 
       {/* Rating */}
-      <div className="space-y-1.5">
-        <p className="text-sm font-medium text-stone-700">{t("rating")}</p>
+      <div className="space-y-2">
+        <div className="flex items-center gap-3">
+          <p className="text-sm font-medium text-stone-700">{t("rating")}</p>
+          {!rating && <p className="text-xs text-stone-400">{t("ratingUnset")}</p>}
+        </div>
         <div className="flex gap-1">
           {[1, 2, 3, 4, 5].map((star) => (
             <button
@@ -355,12 +358,12 @@ export default function RecipeDetailPage() {
               onMouseEnter={() => setRatingHover(star)}
               onMouseLeave={() => setRatingHover(null)}
               aria-label={`${star} ${t("rating")}`}
-              className="transition-colors"
+              className="p-1 -m-1 rounded transition-transform hover:scale-110"
             >
               <svg viewBox="0 0 24 24" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="w-7 h-7"
                 fill={(ratingHover ?? rating ?? 0) >= star ? "currentColor" : "none"}
                 stroke="currentColor"
-                style={{ color: (ratingHover ?? rating ?? 0) >= star ? "#f59e0b" : "#d6d3d1" }}>
+                style={{ color: (ratingHover ?? rating ?? 0) >= star ? "#f59e0b" : "#d6d3d1", transition: "color 0.1s" }}>
                 <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
               </svg>
             </button>
@@ -372,7 +375,7 @@ export default function RecipeDetailPage() {
       <div className="space-y-3">
         <h2 className="text-xl font-semibold">{t("notes")}</h2>
         {notes.map((note) => (
-          <div key={note.id} className="bg-stone-50 rounded-lg p-3 space-y-1">
+          <div key={note.id} className="group bg-stone-50 rounded-lg p-3 space-y-1 hover:bg-stone-100 transition-colors">
             <div className="flex items-center justify-between gap-2">
               <p className="text-xs text-stone-400">
                 {note.user.name} · {new Date(note.createdAt).toLocaleDateString()}
@@ -381,7 +384,7 @@ export default function RecipeDetailPage() {
                 onClick={() => handleDeleteNote(note.id)}
                 disabled={deletingNoteId === note.id}
                 aria-label={t("deleteNote")}
-                className="text-stone-300 hover:text-red-400 transition-colors disabled:opacity-50"
+                className="opacity-0 group-hover:opacity-100 text-stone-300 hover:text-red-400 transition-all disabled:opacity-50"
               >
                 <svg viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4">
                   <path d="M6.28 5.22a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.22z" />
@@ -402,7 +405,7 @@ export default function RecipeDetailPage() {
           <button
             onClick={handleAddNote}
             disabled={addingNote || !noteText.trim()}
-            className="px-4 py-2 bg-stone-900 text-white rounded-lg text-sm font-medium hover:bg-stone-800 disabled:opacity-50 transition-colors self-end"
+            className="px-4 py-2 bg-amber-600 text-white rounded-lg text-sm font-medium hover:bg-amber-700 disabled:opacity-50 transition-colors self-end"
           >
             {t("addNote")}
           </button>

@@ -35,7 +35,7 @@ const StarIcon = ({ filled }: { filled: boolean }) => (
 );
 
 const MiniStars = ({ rating }: { rating: number }) => (
-  <div className="flex gap-0.5">
+  <div className="flex gap-0.5 mt-1">
     {[1, 2, 3, 4, 5].map((s) => (
       <svg key={s} viewBox="0 0 24 24" strokeWidth="1.5" className="w-3 h-3"
         fill={rating >= s ? "currentColor" : "none"}
@@ -86,7 +86,6 @@ export function RecipeCard({
       <div className="p-4">
         <div className="flex justify-between items-start gap-2">
           <h3 className="font-semibold text-stone-900 leading-snug line-clamp-2">{recipe.title}</h3>
-            {recipe.rating && <MiniStars rating={recipe.rating} />}
           <button
             onClick={(e) => {
               e.preventDefault();
@@ -98,6 +97,7 @@ export function RecipeCard({
             <StarIcon filled={isFavorite} />
           </button>
         </div>
+        {recipe.rating != null && <MiniStars rating={recipe.rating} />}
         {recipe.description && (
           <p className="text-stone-500 text-sm mt-1 line-clamp-2 leading-relaxed">
             {recipe.description}
