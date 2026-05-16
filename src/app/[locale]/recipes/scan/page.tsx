@@ -74,7 +74,7 @@ export default function ScanRecipePage() {
   const t = useTranslations("recipe");
   const tScan = useTranslations("scan");
   const tCommon = useTranslations("common");
-  const [scanned, setScanned] = useState<(GeneratedRecipe & { imageUrl?: string }) | null>(null);
+  const [scanned, setScanned] = useState<(GeneratedRecipe & { imageUrl?: string; sourceUrl?: string }) | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const fileRef = useRef<File | null>(null);
@@ -119,6 +119,9 @@ export default function ScanRecipePage() {
         if (res.ok) {
           const recipe = await res.json() as GeneratedRecipe;
 
+          // Upload original scan to R2 as source reference
+          const sourceUrl = await uploadImageToR2(file);
+
           // Only upload the scan as recipe image if Claude confirmed a food photo is visible
           let imageUrl: string | null = null;
           if (recipe.hasPhoto === true && recipe.photoRegion) {
@@ -127,7 +130,7 @@ export default function ScanRecipePage() {
           }
 
           setLoading(false);
-          setScanned({ ...recipe, imageUrl: imageUrl ?? undefined });
+          setScanned({ ...recipe, imageUrl: imageUrl ?? undefined, sourceUrl: sourceUrl ?? undefined });
         } else if (res.status === 429) {
           setLoading(false);
           setError(tScan("rateLimitError"));
