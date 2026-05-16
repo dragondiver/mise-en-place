@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, beforeAll, afterAll } from "vitest";
 import { NextRequest } from "next/server";
 
 vi.mock("@/lib/auth-helpers", () => ({
@@ -27,6 +27,98 @@ vi.stubGlobal("fetch", mockFetch);
 vi.mock("@/lib/pdf-images", () => ({
   extractFirstImageFromPdf: vi.fn().mockResolvedValue(null),
 }));
+
+// ── Integration: Prisma + real DB ────────────────────────────────────────────
+
+vi.mock("@/lib/prisma", async () => {
+  const { PrismaClient } = await import("@prisma/client");
+  const { PrismaPg } = await import("@prisma/adapter-pg");
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new Error("DATABASE_URL not set for integration tests");
+  const adapter = new PrismaPg({ connectionString: url });
+  const prisma = new PrismaClient({
+    adapter,
+    transactionOptions: { maxWait: 10000, timeout: 30000 },
+  });
+  return { prisma };
+});
+
+import {
+  createTestPrisma,
+  seedTestFamily,
+  cleanupTestFamily,
+  makeRequest,
+  type TestContext,
+} from "../helpers/integration";
+import { requireFamily } from "@/lib/auth-helpers";
+
+const testPrisma = createTestPrisma();
+
+describe("POST /api/recipes — sourceUrl stored", () => {
+  let ctx: TestContext;
+
+  beforeAll(async () => {
+    mockFetch.mockReset();
+    ctx = await seedTestFamily(testPrisma);
+    vi.mocked(requireFamily).mockResolvedValue(ctx.user);
+  });
+
+  afterAll(async () => {
+    await cleanupTestFamily(testPrisma, ctx.familyId);
+    await testPrisma.$disconnect();
+  });
+
+  it("stores sourceUrl when provided", async () => {
+    const { POST } = await import("@/app/api/recipes/route");
+    const req = makeRequest("POST", "/api/recipes", {
+      title: "Quellenrezept",
+      servings: 2,
+      instructions: ["Kochen"],
+      ingredients: [{ name: "Wasser", amount: 1, unit: "l", category: "Sonstiges" }],
+      sourceUrl: "https://example.com/rezept",
+    });
+    const res = await POST(req as any);
+    expect(res.status).toBe(201);
+    const body = await res.json() as { id: string; sourceUrl?: string };
+    expect(body.sourceUrl).toBe("https://example.com/rezept");
+  });
+
+  it("sourceUrl is null when not provided", async () => {
+    const { POST } = await import("@/app/api/recipes/route");
+    const req = makeRequest("POST", "/api/recipes", {
+      title: "Ohne Quelle",
+      servings: 2,
+      instructions: ["Kochen"],
+      ingredients: [{ name: "Wasser", amount: 1, unit: "l", category: "Sonstiges" }],
+    });
+    const res = await POST(req as any);
+    const body = await res.json() as { id: string; sourceUrl?: string | null };
+    expect(body.sourceUrl ?? null).toBeNull();
+  });
+
+  it("sourceUrl cannot be overwritten via PUT", async () => {
+    const { PUT } = await import("@/app/api/recipes/[id]/route");
+    const { POST } = await import("@/app/api/recipes/route");
+    const createRes = await POST(makeRequest("POST", "/api/recipes", {
+      title: "Mit Quelle",
+      servings: 2,
+      instructions: ["Kochen"],
+      ingredients: [{ name: "Wasser", amount: 1, unit: "l", category: "Sonstiges" }],
+      sourceUrl: "https://original.com",
+    }) as any);
+    const { id } = await createRes.json() as { id: string };
+
+    const putRes = await PUT(makeRequest("PUT", `/api/recipes/${id}`, {
+      sourceUrl: "https://hacked.com",
+    }) as any, { params: Promise.resolve({ id }) });
+    expect(putRes.status).toBe(200);
+
+    const recipe = await testPrisma.recipe.findUnique({ where: { id } });
+    expect(recipe?.sourceUrl).toBe("https://original.com");
+  });
+});
+
+// ── PDF import describe block (existing) ─────────────────────────────────────
 
 describe("POST /api/recipes/import/pdf — sourceUrl", () => {
   beforeEach(() => {

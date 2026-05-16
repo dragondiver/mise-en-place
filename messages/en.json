@@ -90,7 +90,8 @@
     "notePlaceholder": "Your note…",
     "deleteNote": "Delete note",
     "sourceUrl": "Source (optional)",
-    "sourceUrlPlaceholder": "https://... or e.g. \"Ottolenghi Simple\" p. 42"
+    "sourceUrlPlaceholder": "https://... or e.g. \"Ottolenghi Simple\" p. 42",
+    "sourceUrlLabel": "Original source"
   },
   "calendar": {
     "title": "Meal Plan",
