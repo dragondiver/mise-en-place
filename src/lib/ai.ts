@@ -483,15 +483,33 @@ export async function extractRecipesWithAI(html: string): Promise<ScrapedRecipeR
 
   const response = await client.messages.create({
     model: "claude-sonnet-4-6",
-    max_tokens: 2000,
+    max_tokens: 3000,
     messages: [
       {
         role: "user",
-        content: `Extract all recipes from this web page text. Return a JSON array.
-Each recipe: { title: string, description?: string, servings?: number, prepTime?: number, cookTime?: number, instructions: string[], ingredients: { name: string, amount?: number, unit?: string }[] }
-Times are in minutes. If no recipes found, return [].
+        content: `Du siehst den Text einer Rezeptseite (aus einer Website oder einem PDF).
+Extrahiere alle Rezepte so vollständig und exakt, dass jemand sie anhand deiner Ausgabe nachkochen kann.
 
-Page text:
+Für das Feld "instructions" gilt:
+- Lies die Schritte in der Reihenfolge wie sie im Text stehen (von oben nach unten).
+- Die Reihenfolge muss logisch nachkochbar sein.
+- Jeder Schritt ist eine vollständige, eigenständige Aktion.
+- Füge keinen Schritt ein der nur durch einen Lesefehler doppelt erscheint — echte Wiederholungen die das Rezept vorsieht sind korrekt.
+- Erfinde keine Schritte die im Text nicht vorhanden sind.
+
+Antworte NUR mit einem JSON-Array (kein Markdown, keine Erklärung). Wenn keine Rezepte vorhanden: [].
+Jedes Rezept:
+{
+  "title": "string",
+  "description": "string (optional)",
+  "servings": number (optional),
+  "prepTime": number (Minuten, optional),
+  "cookTime": number (Minuten, optional),
+  "instructions": ["schritt 1", "schritt 2", ...],
+  "ingredients": [{"name": "string", "amount": number (optional), "unit": "g|kg|ml|l|stueck|el|tl|prise|bund|dose|packung (optional)"}]
+}
+
+Seitentext:
 ${text}`,
       },
     ],
