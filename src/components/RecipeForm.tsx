@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useTranslations, useLocale } from "next-intl";
 import { IngredientInput, type IngredientRow } from "./IngredientInput";
 import { InstructionEditor } from "./InstructionEditor";
 import { ImageUpload } from "./ImageUpload";
@@ -43,6 +43,7 @@ export function RecipeForm({
 }) {
   const t = useTranslations("recipe");
   const router = useRouter();
+  const locale = useLocale();
   const [data, setData] = useState<RecipeData>({ ...defaultData, ...initial });
   const [tagInput, setTagInput] = useState("");
   const [allTagNames, setAllTagNames] = useState<string[]>([]);
@@ -99,7 +100,7 @@ export function RecipeForm({
     setLoading(false);
     if (res.ok) {
       const recipe = await res.json();
-      router.push(`/recipes/${recipe.id}`);
+      router.push(`/${locale}/recipes/${recipe.id}`);
       router.refresh();
     } else {
       const body = await res.json();
