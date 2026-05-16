@@ -21,6 +21,7 @@ export type TestContext = {
     name: string;
     familyId: string;
     locale: string;
+    role: string;
   };
 };
 
@@ -49,6 +50,7 @@ export async function seedTestFamily(prisma: PrismaClient): Promise<TestContext>
       name: user.name,
       familyId: family.id,
       locale: "de",
+      role: "user",
     },
   };
 }

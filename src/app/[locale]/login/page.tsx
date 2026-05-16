@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { signIn } from "next-auth/react";
+import { useSearchParams } from "next/navigation";
 
 function GoogleIcon() {
   return (
@@ -18,6 +19,8 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
   const [loading, setLoading] = useState(false);
+  const searchParams = useSearchParams();
+  const isNotInvited = searchParams.get("error") === "NotInvited";
 
   async function handleMagicLink(e: React.FormEvent) {
     e.preventDefault();
@@ -43,6 +46,11 @@ export default function LoginPage() {
         </div>
 
         <div className="bg-white rounded-2xl shadow-sm border border-stone-200 p-8 space-y-4">
+          {isNotInvited && (
+            <div className="bg-amber-50 border border-amber-200 text-amber-800 text-sm rounded-xl px-4 py-3 text-center">
+              Dieses Konto ist nicht eingeladen. Bitte wende dich an einen Admin.
+            </div>
+          )}
           {sent ? (
             <div className="text-center space-y-2 py-2">
               <p className="text-stone-700 font-medium">Link verschickt!</p>

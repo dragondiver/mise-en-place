@@ -71,10 +71,19 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
   ],
   callbacks: {
     async signIn({ user }) {
+      const email = user.email?.toLowerCase();
+      if (!email) return false;
+
+      const adminEmails = (process.env.ADMIN_EMAILS ?? "")
+        .split(",")
+        .map((e) => e.trim().toLowerCase())
+        .filter(Boolean);
+
       if (user.id) {
+        // Returning user — always allow, keep role in sync
         const dbUser = await prisma.user.findUnique({
           where: { id: user.id },
-          select: { familyId: true, name: true, email: true },
+          select: { familyId: true, name: true, email: true, role: true },
         });
         if (dbUser && !dbUser.familyId) {
           const firstName = dbUser.name?.split(" ")[0] ?? "Meine";
@@ -86,27 +95,44 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
             data: { familyId: family.id },
           });
         }
-        // Wire up any email-based invitations to this user's account
         if (dbUser?.email) {
           await prisma.invitation.updateMany({
             where: { inviteeEmail: dbUser.email, inviteeId: null, status: "pending" },
             data: { inviteeId: user.id, inviteeEmail: null },
           });
         }
+        // Sync admin role if email is in ADMIN_EMAILS
+        const shouldBeAdmin = adminEmails.includes(email);
+        if (shouldBeAdmin && dbUser?.role !== "admin") {
+          await prisma.user.update({ where: { id: user.id }, data: { role: "admin" } });
+        }
+        return true;
       }
+
+      // New user — admins always allowed
+      if (adminEmails.includes(email)) return true;
+
+      // New user — must have a valid site invite
+      const invite = await prisma.siteInvite.findUnique({
+        where: { email },
+      });
+      if (!invite || invite.usedAt) return "/login?error=NotInvited";
+
+      await prisma.siteInvite.update({ where: { email }, data: { usedAt: new Date() } });
       return true;
     },
     async jwt({ token, user, trigger }) {
       if (user || trigger === "update" || !token.familyId) {
         const dbUser = await prisma.user.findUnique({
           where: { id: token.sub! },
-          select: { name: true, email: true, familyId: true, locale: true },
+          select: { name: true, email: true, familyId: true, locale: true, role: true },
         });
         if (dbUser) {
           token.name = dbUser.name;
           token.email = dbUser.email;
           token.familyId = dbUser.familyId;
           token.locale = dbUser.locale;
+          token.role = dbUser.role;
         }
       }
       return token;
@@ -117,6 +143,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       session.user.email = token.email as string;
       session.user.familyId = token.familyId as string;
       session.user.locale = token.locale as string;
+      session.user.role = (token.role as string) ?? "user";
       return session;
     },
   },

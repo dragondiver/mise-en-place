@@ -8,7 +8,7 @@ export async function requireAuth() {
 
   const dbUser = await prisma.user.findUnique({
     where: { id: session.user.id },
-    select: { id: true, email: true, name: true, familyId: true, locale: true },
+    select: { id: true, email: true, name: true, familyId: true, locale: true, role: true },
   });
   if (!dbUser) return null;
 
@@ -18,7 +18,14 @@ export async function requireAuth() {
     name: string;
     familyId: string;
     locale: string;
+    role: string;
   };
+}
+
+export async function requireAdmin() {
+  const user = await requireAuth();
+  if (!user || user.role !== "admin") return null;
+  return user;
 }
 
 export async function requireFamily() {

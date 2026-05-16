@@ -8,6 +8,7 @@ declare module "next-auth" {
       name: string;
       familyId: string;
       locale: string;
+      role: string;
     };
   }
 }

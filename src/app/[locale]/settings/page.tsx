@@ -10,6 +10,120 @@ import { CategorySortOrder } from "@/components/CategorySortOrder";
 import { ShoppingStandards } from "@/components/ShoppingStandards";
 import { PageHelp } from "@/components/PageHelp";
 
+type SiteUser = { id: string; name: string; email: string; role: string; createdAt: string };
+type SiteInvite = { id: string; email: string; createdAt: string; usedAt: string | null };
+
+function AdminSection() {
+  const [users, setUsers] = useState<SiteUser[]>([]);
+  const [invites, setInvites] = useState<SiteInvite[]>([]);
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteStatus, setInviteStatus] = useState<"idle" | "loading" | "done" | "error">("idle");
+  const [inviteError, setInviteError] = useState("");
+
+  const loadData = useCallback(async () => {
+    const [usersRes, invitesRes] = await Promise.all([
+      fetch("/api/admin/users"),
+      fetch("/api/admin/invitations"),
+    ]);
+    if (usersRes.ok) setUsers(await usersRes.json() as SiteUser[]);
+    if (invitesRes.ok) setInvites(await invitesRes.json() as SiteInvite[]);
+  }, []);
+
+  useEffect(() => { loadData(); }, [loadData]);
+
+  async function sendInvite(e: React.FormEvent) {
+    e.preventDefault();
+    setInviteStatus("loading");
+    setInviteError("");
+    const res = await fetch("/api/admin/invitations", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: inviteEmail }),
+    });
+    if (res.ok) {
+      setInviteStatus("done");
+      setInviteEmail("");
+      loadData();
+    } else {
+      const data = await res.json() as { error?: string };
+      setInviteError(data.error ?? "Fehler");
+      setInviteStatus("error");
+    }
+  }
+
+  async function revokeInvite(id: string) {
+    await fetch(`/api/admin/invitations/${id}`, { method: "DELETE" });
+    setInvites((prev) => prev.filter((i) => i.id !== id));
+  }
+
+  return (
+    <div className="bg-white rounded-xl border border-amber-200 p-6 space-y-5">
+      <h2 className="font-semibold text-stone-900">Admin</h2>
+
+      {/* Users */}
+      <div className="space-y-2">
+        <h3 className="text-sm font-medium text-stone-500">Nutzer ({users.length})</h3>
+        <ul className="divide-y divide-stone-100">
+          {users.map((u) => (
+            <li key={u.id} className="py-2 flex items-center gap-2">
+              <div className="w-7 h-7 rounded-full bg-stone-100 flex items-center justify-center text-stone-600 text-xs font-bold flex-shrink-0">
+                {u.name.charAt(0).toUpperCase()}
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium text-stone-900 truncate">{u.name}</p>
+                <p className="text-xs text-stone-400 truncate">{u.email}</p>
+              </div>
+              {u.role === "admin" && (
+                <span className="text-[10px] font-semibold px-1.5 py-0.5 bg-amber-100 text-amber-700 rounded-full flex-shrink-0">Admin</span>
+              )}
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      {/* Invites */}
+      <div className="space-y-2 pt-3 border-t">
+        <h3 className="text-sm font-medium text-stone-500">Einladungen</h3>
+        <form onSubmit={sendInvite} className="flex gap-2">
+          <input
+            type="email"
+            value={inviteEmail}
+            onChange={(e) => { setInviteEmail(e.target.value); setInviteStatus("idle"); }}
+            placeholder="neue@email.de"
+            required
+            className="flex-1 border border-stone-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
+          />
+          <button
+            type="submit"
+            disabled={inviteStatus === "loading"}
+            className="bg-stone-900 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-stone-800 disabled:opacity-50 transition-colors"
+          >
+            Einladen
+          </button>
+        </form>
+        {inviteStatus === "done" && <p className="text-green-600 text-xs">Einladung gespeichert.</p>}
+        {inviteStatus === "error" && <p className="text-red-500 text-xs">{inviteError}</p>}
+
+        {invites.length > 0 && (
+          <ul className="space-y-1 mt-2">
+            {invites.map((inv) => (
+              <li key={inv.id} className="flex items-center gap-2 text-sm">
+                <span className={`flex-1 truncate ${inv.usedAt ? "text-stone-400 line-through" : "text-stone-700"}`}>
+                  {inv.email}
+                </span>
+                {inv.usedAt
+                  ? <span className="text-[10px] text-stone-400">verwendet</span>
+                  : <button onClick={() => revokeInvite(inv.id)} className="text-xs text-stone-300 hover:text-red-500 transition-colors flex-shrink-0">entfernen</button>
+                }
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function ProfileSection({
   session,
   t,
@@ -496,6 +610,9 @@ export default function SettingsPage() {
           <p className="text-sm text-stone-400">{tCommon("loading")}</p>
         )}
       </div>
+
+      {/* Admin section — only visible to admins */}
+      {session?.user?.role === "admin" && <AdminSection />}
 
       {/* FAQ */}
       <Link

@@ -28,6 +28,7 @@ model User {
   image         String?
   emailVerified DateTime?
   locale        String   @default("de")
+  role          String   @default("user") // "user" | "admin"
   createdAt    DateTime @default(now())
 
   familyId String?
@@ -269,3 +270,10 @@ model ShoppingItem {
   ingredient     Ingredient   @relation(fields: [ingredientId], references: [id])
 }
 
+
+model SiteInvite {
+  id        String    @id @default(uuid())
+  email     String    @unique
+  createdAt DateTime  @default(now())
+  usedAt    DateTime?
+}
