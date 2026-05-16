@@ -99,6 +99,7 @@ export default function ImportPage() {
 
   const [importingIndex, setImportingIndex] = useState<number | null>(null);
   const [importError, setImportError] = useState("");
+  const [pdfSourceUrl, setPdfSourceUrl] = useState<string | undefined>(undefined);
 
   async function doUrlPreview(targetUrl: string) {
     if (!targetUrl) return;
@@ -142,8 +143,9 @@ export default function ImportPage() {
       return;
     }
 
-    const data = await res.json() as { recipes: ScrapedRecipe[] };
+    const data = await res.json() as { recipes: ScrapedRecipe[]; sourceUrl?: string };
     setPdfRecipes(data.recipes);
+    setPdfSourceUrl(data.sourceUrl);
     setPdfStatus("done");
   }
 
@@ -179,6 +181,7 @@ export default function ImportPage() {
       imageUrl: recipe.imageUrl || undefined,
       source: "imported" as const,
       language: "de",
+      sourceUrl: tab === "url" ? url : pdfSourceUrl,
     };
 
     const res = await fetch("/api/recipes", {
