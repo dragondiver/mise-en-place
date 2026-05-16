@@ -32,9 +32,9 @@ export function MealSlot({
         <button
           onClick={(e) => { e.preventDefault(); e.stopPropagation(); onRemove(meal.id); }}
           aria-label="Entfernen"
-          className="absolute top-0.5 right-0.5 flex items-center justify-center w-6 h-6 opacity-100 [@media(pointer:fine)]:opacity-0 [@media(pointer:fine)]:group-hover:opacity-100 text-stone-300 hover:text-red-500 transition-all touch-manipulation"
+          className="absolute top-0 right-0 flex items-center justify-center w-11 h-11 opacity-100 [@media(pointer:fine)]:opacity-0 [@media(pointer:fine)]:group-hover:opacity-100 text-stone-300 hover:text-red-500 transition-all touch-manipulation"
         >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="w-3 h-3">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="w-3.5 h-3.5">
             <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
           </svg>
         </button>
@@ -45,7 +45,7 @@ export function MealSlot({
       {meal ? (
         <Link
           href={`/recipes/${meal.recipe.id}`}
-          className="text-[12px] font-medium text-stone-900 leading-tight mt-1 line-clamp-2 hover:text-amber-800 transition-colors"
+          className="text-[12px] font-medium text-stone-900 leading-tight mt-1 line-clamp-2 hover:text-amber-800 transition-colors pr-10"
         >
           {meal.recipe.title}
         </Link>
@@ -53,7 +53,7 @@ export function MealSlot({
         <button
           onClick={onAdd}
           aria-label={`${t(mealType)} hinzufügen`}
-          className="text-stone-300 group-hover:text-stone-400 text-base leading-none transition-colors text-left"
+          className="absolute inset-0 flex items-end justify-start px-2.5 pb-2 text-stone-300 hover:text-indigo-600 text-base leading-none transition-colors touch-manipulation"
         >
           +
         </button>
