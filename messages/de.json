@@ -88,7 +88,9 @@
     "notes": "Notizen",
     "addNote": "Notiz hinzufügen",
     "notePlaceholder": "Deine Notiz…",
-    "deleteNote": "Notiz löschen"
+    "deleteNote": "Notiz löschen",
+    "sourceUrl": "Quelle (optional)",
+    "sourceUrlPlaceholder": "https://... oder z.B. \"Ottolenghi Simple\" S. 42"
   },
   "calendar": {
     "title": "Wochenplan",
