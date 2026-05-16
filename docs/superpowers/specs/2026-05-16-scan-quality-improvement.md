@@ -38,7 +38,8 @@ Extrahiere das Rezept so vollständig und exakt, dass jemand es anhand deiner Au
   // (von oben nach unten; bei Spalten-Layout erst linke Spalte, dann rechte).
   // Die Reihenfolge muss logisch nachkochbar sein.
   // Jeder Schritt ist eine vollständige, eigenständige Aktion.
-  // Kein Schritt darf wiederholt werden.
+  // Füge keinen Schritt ein der nur durch einen Lesefehler doppelt erscheint —
+  // echte Wiederholungen die das Rezept explizit vorsieht sind korrekt und bleiben.
   // Erfinde keine Schritte die im Bild nicht sichtbar sind —
   // ist ein Schritt abgeschnitten, übernimm was lesbar ist.
   "schritt 1", "schritt 2", ...
