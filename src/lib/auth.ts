@@ -122,17 +122,27 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       return true;
     },
     async jwt({ token, user, trigger }) {
-      if (user || trigger === "update" || !token.familyId) {
+      if (user || trigger === "update" || !token.familyId || !token.role) {
         const dbUser = await prisma.user.findUnique({
           where: { id: token.sub! },
           select: { name: true, email: true, familyId: true, locale: true, role: true },
         });
         if (dbUser) {
+          // Sync admin role from ADMIN_EMAILS env var (works for existing sessions too)
+          const adminEmails = (process.env.ADMIN_EMAILS ?? "")
+            .split(",")
+            .map((e) => e.trim().toLowerCase())
+            .filter(Boolean);
+          let role = dbUser.role;
+          if (adminEmails.includes(dbUser.email?.toLowerCase() ?? "") && role !== "admin") {
+            await prisma.user.update({ where: { id: token.sub! }, data: { role: "admin" } });
+            role = "admin";
+          }
           token.name = dbUser.name;
           token.email = dbUser.email;
           token.familyId = dbUser.familyId;
           token.locale = dbUser.locale;
-          token.role = dbUser.role;
+          token.role = role;
         }
       }
       return token;
