@@ -141,7 +141,7 @@ export async function scanRecipeFromImage(
 ): Promise<GeneratedRecipe> {
   const response = await client.messages.create({
     model: "claude-sonnet-4-6",
-    max_tokens: 2000,
+    max_tokens: 3000,
     messages: [
       {
         role: "user",
@@ -152,19 +152,28 @@ export async function scanRecipeFromImage(
           },
           {
             type: "text",
-            text: `Extract the recipe from this image. Translate to ${language === "de" ? "German" : "English"} if needed.
+            text: `Du siehst ein Foto einer Rezeptseite aus einem Kochbuch oder einer Zeitschrift.
+Extrahiere das Rezept so vollständig und exakt, dass jemand es anhand deiner Ausgabe nachkochen kann.
+Übersetze ins ${language === "de" ? "Deutsche" : "Englische"} falls nötig.
 
-Respond ONLY with a JSON object matching this exact schema (no markdown, no explanation):
+Für das Feld "instructions" gilt:
+- Lies die Schritte in der Reihenfolge wie sie auf der Seite stehen (von oben nach unten; bei Spalten-Layout erst linke Spalte, dann rechte).
+- Die Reihenfolge muss logisch nachkochbar sein.
+- Jeder Schritt ist eine vollständige, eigenständige Aktion.
+- Füge keinen Schritt ein der nur durch einen Lesefehler doppelt erscheint — echte Wiederholungen die das Rezept vorsieht sind korrekt.
+- Erfinde keine Schritte die im Bild nicht sichtbar sind. Ist ein Schritt abgeschnitten, übernimm was lesbar ist.
+
+Antworte NUR mit einem JSON-Objekt exakt nach diesem Schema (kein Markdown, keine Erklärung):
 {
   "title": "string",
   "description": "string",
   "servings": number,
-  "prepTime": number (minutes, estimate if not shown),
-  "cookTime": number (minutes, estimate if not shown),
-  "instructions": ["step 1", "step 2", ...],
+  "prepTime": number (Minuten, schätzen wenn nicht angegeben),
+  "cookTime": number (Minuten, schätzen wenn nicht angegeben),
+  "instructions": ["schritt 1", "schritt 2", ...],
   "ingredients": [{"name": "string", "amount": number, "unit": "g|kg|ml|l|stueck|el|tl|prise|bund|dose|packung", "category": "${CATEGORY_LIST}"}],
   "tags": ["tag1", "tag2"],
-  "hasPhoto": boolean (true if a photo of the prepared dish is visible in this image, not just text or blank paper),
+  "hasPhoto": boolean (true wenn ein Foto des fertigen Gerichts sichtbar ist, nicht nur Text oder leeres Papier),
   "photoRegion": { "x": number, "y": number, "w": number, "h": number } (nur wenn hasPhoto true — Koordinaten des Gericht-Fotos in Prozent 0-100 des Originalbilds, x/y = linke obere Ecke, w/h = Breite/Höhe)
 }`,
           },

@@ -11,7 +11,7 @@ vi.mock("@anthropic-ai/sdk", () => {
   return { default: Anthropic };
 });
 
-import { validateGeneratedRecipe, stripMarkdownCodeBlock, extractShoppingItemsWithAI } from "@/lib/ai";
+import { validateGeneratedRecipe, stripMarkdownCodeBlock, extractShoppingItemsWithAI, scanRecipeFromImage } from "@/lib/ai";
 
 const validRecipe = {
   title: "Pasta Carbonara",
@@ -230,5 +230,39 @@ describe("stripMarkdownCodeBlock", () => {
   it("trims surrounding whitespace", () => {
     const input = "  \n  {\"title\":\"Test\"}  \n  ";
     expect(stripMarkdownCodeBlock(input)).toBe('{"title":"Test"}');
+  });
+});
+
+describe("scanRecipeFromImage prompt", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockCreate.mockResolvedValue({
+      content: [{ type: "text", text: JSON.stringify({
+        title: "Test",
+        description: "",
+        servings: 2,
+        prepTime: 10,
+        cookTime: 20,
+        instructions: ["Schritt 1"],
+        ingredients: [{ name: "Salz", amount: 1, unit: "prise", category: "Sonstiges" }],
+        tags: [],
+        hasPhoto: false,
+      })}],
+    });
+  });
+
+  it("sends prompt that instructs nachkochbar step order", async () => {
+    await scanRecipeFromImage("base64data", "image/jpeg", "de");
+    const call = mockCreate.mock.calls[0][0];
+    const promptText = call.messages[0].content[1].text as string;
+    expect(promptText).toMatch(/nachkochen/i);
+    expect(promptText).toMatch(/oben nach unten/i);
+    expect(promptText).toMatch(/Lesefehler/i);
+  });
+
+  it("uses max_tokens of at least 3000", async () => {
+    await scanRecipeFromImage("base64data", "image/jpeg", "de");
+    const call = mockCreate.mock.calls[0][0];
+    expect(call.max_tokens).toBeGreaterThanOrEqual(3000);
   });
 });
