@@ -64,7 +64,28 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    return NextResponse.json({ recipes });
+    // Upload PDF to R2 so user can view the original source
+    let pdfSourceUrl: string | undefined;
+    try {
+      const uploadRes = await fetch(new URL("/api/upload", req.url).toString(), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contentType: "application/pdf", fileSize: file.size }),
+      });
+      if (uploadRes.ok) {
+        const { signedUrl, publicUrl } = await uploadRes.json() as { signedUrl: string; publicUrl: string };
+        const putRes = await fetch(signedUrl, {
+          method: "PUT",
+          body: buffer,
+          headers: { "Content-Type": "application/pdf" },
+        });
+        if (putRes.ok) pdfSourceUrl = publicUrl;
+      }
+    } catch (uploadErr) {
+      console.error("PDF source upload failed (non-fatal):", uploadErr);
+    }
+
+    return NextResponse.json({ recipes, sourceUrl: pdfSourceUrl });
   } catch (err) {
     const message = err instanceof Error ? err.message : "PDF konnte nicht verarbeitet werden";
     return NextResponse.json({ error: message }, { status: 502 });
