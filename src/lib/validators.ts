@@ -39,11 +39,12 @@ export const createRecipeSchema = z.object({
   tags: z.array(z.string().min(1)).default([]),
   ingredients: z.array(recipeIngredientSchema).min(1),
   imageUrl: z.string().url().optional(),
+  sourceUrl: z.string().optional(),
   source: z.enum(["manual", "ai_generated", "scanned", "imported"]).default("manual"),
   language: z.enum(["de", "en"]).default("de"),
 });
 
-export const updateRecipeSchema = createRecipeSchema.partial().extend({
+export const updateRecipeSchema = createRecipeSchema.omit({ sourceUrl: true }).partial().extend({
   rating: z.number().int().min(1).max(5).nullable().optional(),
 });
 
