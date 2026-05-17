@@ -14,11 +14,14 @@ type SiteUser = { id: string; name: string; email: string; role: string; created
 type SiteInvite = { id: string; email: string; createdAt: string; usedAt: string | null };
 
 function AdminSection() {
+  const { data: session } = useSession();
   const [users, setUsers] = useState<SiteUser[]>([]);
   const [invites, setInvites] = useState<SiteInvite[]>([]);
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteStatus, setInviteStatus] = useState<"idle" | "loading" | "done" | "error">("idle");
   const [inviteError, setInviteError] = useState("");
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
     const [usersRes, invitesRes] = await Promise.all([
@@ -56,6 +59,14 @@ function AdminSection() {
     setInvites((prev) => prev.filter((i) => i.id !== id));
   }
 
+  async function deleteUser(id: string) {
+    setDeletingId(id);
+    setConfirmDeleteId(null);
+    await fetch(`/api/admin/users/${id}`, { method: "DELETE" });
+    setUsers((prev) => prev.filter((u) => u.id !== id));
+    setDeletingId(null);
+  }
+
   return (
     <div className="bg-white rounded-xl border border-amber-200 p-6 space-y-5">
       <h2 className="font-semibold text-stone-900">Admin</h2>
@@ -75,6 +86,34 @@ function AdminSection() {
               </div>
               {u.role === "admin" && (
                 <span className="text-[10px] font-semibold px-1.5 py-0.5 bg-amber-100 text-amber-700 rounded-full flex-shrink-0">Admin</span>
+              )}
+              {u.id !== session?.user?.id && (
+                confirmDeleteId === u.id ? (
+                  <div className="flex items-center gap-1 flex-shrink-0">
+                    <span className="text-xs text-stone-500">Löschen?</span>
+                    <button
+                      onClick={() => deleteUser(u.id)}
+                      disabled={deletingId === u.id}
+                      className="px-2 py-0.5 text-xs font-medium bg-red-500 text-white rounded-md hover:bg-red-600 disabled:opacity-50 transition-colors"
+                    >
+                      Ja
+                    </button>
+                    <button
+                      onClick={() => setConfirmDeleteId(null)}
+                      className="px-2 py-0.5 text-xs text-stone-400 hover:text-stone-700 transition-colors"
+                    >
+                      Nein
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    onClick={() => setConfirmDeleteId(u.id)}
+                    disabled={deletingId === u.id}
+                    className="text-xs text-stone-300 hover:text-red-500 transition-colors flex-shrink-0 disabled:opacity-50"
+                  >
+                    löschen
+                  </button>
+                )
               )}
             </li>
           ))}
