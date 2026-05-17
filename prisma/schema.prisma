@@ -190,7 +190,7 @@ model RecipeIngredient {
   ingredientId String
   ingredient   Ingredient @relation(fields: [ingredientId], references: [id])
 
-  @@unique([recipeId, ingredientId])
+  @@index([recipeId])
 }
 
 model UserFavorite {
