@@ -5,7 +5,7 @@ import { createRecipeSchema } from "@/lib/validators";
 import { estimateNutrition } from "@/lib/ai";
 import { syncProteinreichTag } from "@/lib/nutrition-helpers";
 
-const VALID_SOURCES = ["manual", "ai_generated", "scanned"] as const;
+const VALID_SOURCES = ["manual", "ai_generated", "scanned", "imported"] as const;
 type ValidSource = typeof VALID_SOURCES[number];
 const isValidSource = (s: string | null): s is ValidSource =>
   s !== null && (VALID_SOURCES as readonly string[]).includes(s);
