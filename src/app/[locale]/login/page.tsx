@@ -19,6 +19,7 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [sendError, setSendError] = useState("");
   const searchParams = useSearchParams();
   const isNotInvited = searchParams.get("error") === "NotInvited";
 
@@ -26,8 +27,13 @@ export default function LoginPage() {
     e.preventDefault();
     if (!email.trim()) return;
     setLoading(true);
-    await signIn("resend", { email, redirect: false, callbackUrl: "/" });
+    setSendError("");
+    const result = await signIn("resend", { email, redirect: false, callbackUrl: "/" });
     setLoading(false);
+    if (result?.error) {
+      setSendError("Diese E-Mail ist nicht eingeladen. Bitte wende dich an einen Admin.");
+      return;
+    }
     setSent(true);
   }
 
@@ -46,9 +52,9 @@ export default function LoginPage() {
         </div>
 
         <div className="bg-white rounded-2xl shadow-sm border border-stone-200 p-8 space-y-4">
-          {isNotInvited && (
+          {(isNotInvited || sendError) && (
             <div className="bg-amber-50 border border-amber-200 text-amber-800 text-sm rounded-xl px-4 py-3 text-center">
-              Dieses Konto ist nicht eingeladen. Bitte wende dich an einen Admin.
+              {sendError || "Dieses Konto ist nicht eingeladen. Bitte wende dich an einen Admin."}
             </div>
           )}
           {sent ? (

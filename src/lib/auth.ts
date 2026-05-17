@@ -79,43 +79,33 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         .map((e) => e.trim().toLowerCase())
         .filter(Boolean);
 
-      if (user.id) {
-        // Returning user — always allow, keep role in sync
-        const dbUser = await prisma.user.findUnique({
-          where: { id: user.id },
-          select: { familyId: true, name: true, email: true, role: true },
-        });
-        if (dbUser && !dbUser.familyId) {
-          const firstName = dbUser.name?.split(" ")[0] ?? "Meine";
+      // Admins always allowed
+      if (adminEmails.includes(email)) return true;
+
+      // Look up user by email — reliable for both OAuth and Magic Link
+      const dbUser = await prisma.user.findUnique({
+        where: { email },
+        select: { id: true, familyId: true, name: true, role: true },
+      });
+
+      if (dbUser) {
+        // Returning user — create family if missing, wire up pending invitations
+        if (!dbUser.familyId) {
+          const firstName = user.name?.split(" ")[0] ?? "Meine";
           const family = await prisma.family.create({
             data: { name: `${firstName} Familie` },
           });
-          await prisma.user.update({
-            where: { id: user.id },
-            data: { familyId: family.id },
-          });
+          await prisma.user.update({ where: { id: dbUser.id }, data: { familyId: family.id } });
         }
-        if (dbUser?.email) {
-          await prisma.invitation.updateMany({
-            where: { inviteeEmail: dbUser.email, inviteeId: null, status: "pending" },
-            data: { inviteeId: user.id, inviteeEmail: null },
-          });
-        }
-        // Sync admin role if email is in ADMIN_EMAILS
-        const shouldBeAdmin = adminEmails.includes(email);
-        if (shouldBeAdmin && dbUser?.role !== "admin") {
-          await prisma.user.update({ where: { id: user.id }, data: { role: "admin" } });
-        }
+        await prisma.invitation.updateMany({
+          where: { inviteeEmail: email, inviteeId: null, status: "pending" },
+          data: { inviteeId: dbUser.id, inviteeEmail: null },
+        });
         return true;
       }
 
-      // New user — admins always allowed
-      if (adminEmails.includes(email)) return true;
-
       // New user — must have a valid site invite
-      const invite = await prisma.siteInvite.findUnique({
-        where: { email },
-      });
+      const invite = await prisma.siteInvite.findUnique({ where: { email } });
       if (!invite || invite.usedAt) return "/login?error=NotInvited";
 
       await prisma.siteInvite.update({ where: { email }, data: { usedAt: new Date() } });
