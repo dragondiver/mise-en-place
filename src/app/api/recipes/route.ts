@@ -75,18 +75,26 @@ export async function POST(request: NextRequest) {
       tagRecords.push({ tagId: tag.id });
     }
 
-    const ingredientRecords = [];
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const ingredientRecords: any[] = [];
+    const seenIngredientIds = new Map<string, number>(); // ingredientId → index in ingredientRecords
     for (const ing of ingredients) {
       const ingredient = await tx.ingredient.upsert({
         where: { name: ing.name },
         update: {},
         create: { name: ing.name, category: ing.category },
       });
-      ingredientRecords.push({
-        amount: ing.amount,
-        unit: ing.unit,
-        ingredientId: ingredient.id,
-      });
+      const existingIdx = seenIngredientIds.get(ingredient.id);
+      if (existingIdx !== undefined) {
+        // Merge: add amounts when units match, otherwise keep first occurrence
+        const existing = ingredientRecords[existingIdx];
+        if (existing.unit === ing.unit && existing.amount != null && ing.amount != null) {
+          existing.amount += ing.amount;
+        }
+      } else {
+        seenIngredientIds.set(ingredient.id, ingredientRecords.length);
+        ingredientRecords.push({ amount: ing.amount, unit: ing.unit, ingredientId: ingredient.id });
+      }
     }
 
     return tx.recipe.create({
