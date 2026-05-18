@@ -61,44 +61,41 @@ export async function POST(request: NextRequest) {
 
   const { tags, ingredients, ...recipeData } = parsed.data;
 
-  const recipe = await prisma.$transaction(async (tx) => {
-    // Sequential upserts — concurrent queries on a single transaction
-    // connection cause serialization overhead and timeout with many items.
-    const tagRecords = [];
-    for (const tagName of tags) {
-      const normalizedName = tagName.trim().toLowerCase();
-      const tag = await tx.tag.upsert({
-        where: { name: normalizedName },
-        update: {},
-        create: { name: normalizedName },
-      });
-      tagRecords.push({ tagId: tag.id });
-    }
-
-    const ingredientRecords = [];
-    for (const ing of ingredients) {
-      const ingredient = await tx.ingredient.upsert({
-        where: { name: ing.name },
-        update: {},
-        create: { name: ing.name, category: ing.category },
-      });
-      ingredientRecords.push({ amount: ing.amount, unit: ing.unit, ingredientId: ingredient.id });
-    }
-
-    return tx.recipe.create({
-      data: {
-        ...recipeData,
-        instructions: recipeData.instructions as string[],
-        createdById: user.id,
-        familyId: user.familyId,
-        tags: { create: tagRecords },
-        ingredients: { create: ingredientRecords },
-      },
-      include: {
-        tags: { include: { tag: true } },
-        ingredients: { include: { ingredient: true } },
-      },
+  // Upsert shared lookup data outside the transaction to avoid timeout with many items
+  const tagRecords = [];
+  for (const tagName of tags) {
+    const normalizedName = tagName.trim().toLowerCase();
+    const tag = await prisma.tag.upsert({
+      where: { name: normalizedName },
+      update: {},
+      create: { name: normalizedName },
     });
+    tagRecords.push({ tagId: tag.id });
+  }
+
+  const ingredientRecords = [];
+  for (const ing of ingredients) {
+    const ingredient = await prisma.ingredient.upsert({
+      where: { name: ing.name },
+      update: {},
+      create: { name: ing.name, category: ing.category },
+    });
+    ingredientRecords.push({ amount: ing.amount, unit: ing.unit, ingredientId: ingredient.id });
+  }
+
+  const recipe = await prisma.recipe.create({
+    data: {
+      ...recipeData,
+      instructions: recipeData.instructions as string[],
+      createdById: user.id,
+      familyId: user.familyId,
+      tags: { create: tagRecords },
+      ingredients: { create: ingredientRecords },
+    },
+    include: {
+      tags: { include: { tag: true } },
+      ingredients: { include: { ingredient: true } },
+    },
   });
 
   const ingredientsForNutrition = recipe.ingredients.map((ri) => ({
