@@ -86,7 +86,7 @@ export function RecipePicker({
               >
                 {r.imageUrl ? (
                   <div className="relative w-10 h-10 flex-shrink-0">
-                    <Image src={r.imageUrl} alt="" fill className="rounded object-cover" />
+                    <Image src={r.imageUrl} alt="" fill unoptimized className="rounded object-cover" />
                   </div>
                 ) : (
                   <div className="w-10 h-10 rounded bg-amber-50 flex items-center justify-center flex-shrink-0">

@@ -157,6 +157,10 @@ export default function ImportPage() {
   }, []);
 
   async function handleImport(recipe: ScrapedRecipe, index: number) {
+    const t0 = performance.now();
+    const log = (msg: string) => console.log(`[import-client] +${Math.round(performance.now() - t0)}ms ${msg}`);
+    log("handleImport START");
+
     setImportingIndex(index);
     setImportError("");
 
@@ -184,16 +188,19 @@ export default function ImportPage() {
       sourceUrl: tab === "url" ? url : pdfSourceUrl,
     };
 
+    log("fetch POST /api/recipes START");
     const res = await fetch("/api/recipes", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
+    log(`fetch done — status=${res.status}`);
 
     setImportingIndex(null);
 
     if (res.ok) {
       const created = await res.json() as { id: string };
+      log(`redirecting to recipe ${created.id}`);
       router.push(`/${locale}/recipes/${created.id}`);
     } else {
       const data = await res.json().catch(() => ({})) as { error?: string };

@@ -202,6 +202,7 @@ export default function RecipeDetailPage() {
               src={recipe.imageUrl}
               alt={recipe.title}
               fill
+              unoptimized
               className="object-cover"
             />
             <div className="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition-colors flex items-center justify-center">

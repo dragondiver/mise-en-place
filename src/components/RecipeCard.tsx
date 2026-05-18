@@ -75,6 +75,7 @@ export function RecipeCard({
             src={recipe.imageUrl}
             alt={recipe.title}
             fill
+            unoptimized
             className="object-cover group-hover:scale-105 transition-transform duration-300"
           />
         </div>

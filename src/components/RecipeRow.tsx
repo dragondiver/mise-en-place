@@ -44,6 +44,7 @@ export function RecipeRow({
             src={recipe.imageUrl}
             alt={recipe.title}
             fill
+            unoptimized
             className="object-cover rounded-lg"
           />
         </div>
