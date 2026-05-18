@@ -60,6 +60,9 @@ export async function POST(request: NextRequest) {
   }
 
   const { tags, ingredients, ...recipeData } = parsed.data;
+  const t0 = Date.now();
+  const tlog = (msg: string) => console.log(`[post-recipes] +${Date.now() - t0}ms ${msg}`);
+  tlog(`START — ${tags.length} tags, ${ingredients.length} ingredients`);
 
   // Upsert shared lookup data outside the transaction to avoid timeout with many items
   const tagRecords = [];
@@ -72,6 +75,7 @@ export async function POST(request: NextRequest) {
     });
     tagRecords.push({ tagId: tag.id });
   }
+  tlog(`tags upserted (${tags.length})`);
 
   const ingredientRecords = [];
   for (const ing of ingredients) {
@@ -82,6 +86,7 @@ export async function POST(request: NextRequest) {
     });
     ingredientRecords.push({ amount: ing.amount, unit: ing.unit, ingredientId: ingredient.id });
   }
+  tlog(`ingredients upserted (${ingredients.length})`);
 
   // Create recipe without nested writes to avoid implicit transaction timeout
   const recipe = await prisma.recipe.create({
@@ -93,11 +98,13 @@ export async function POST(request: NextRequest) {
       tags: { create: tagRecords },
     },
   });
+  tlog(`recipe created`);
 
   // Insert ingredients separately — createMany is a single statement, no transaction needed
   await prisma.recipeIngredient.createMany({
     data: ingredientRecords.map((r) => ({ ...r, recipeId: recipe.id })),
   });
+  tlog(`recipeIngredients created`);
 
   const ingredientsForNutrition = ingredients.map((ing) => ({
     name: ing.name,
@@ -105,9 +112,8 @@ export async function POST(request: NextRequest) {
     unit: ing.unit as string,
   }));
 
-  const nutritionStart = Date.now();
   const nutrition = await estimateNutrition(ingredientsForNutrition, recipe.servings);
-  console.log(`[import] estimateNutrition took ${Date.now() - nutritionStart}ms`);
+  tlog(`estimateNutrition done`);
 
   if (nutrition) {
     await prisma.$transaction(async (tx) => {
@@ -125,6 +131,7 @@ export async function POST(request: NextRequest) {
       });
       await syncProteinreichTag(recipe.id, nutrition.proteinPerServing, tx);
     });
+    tlog(`nutrition transaction done`);
   }
 
   const created = await prisma.recipe.findUnique({
@@ -134,6 +141,7 @@ export async function POST(request: NextRequest) {
       ingredients: { include: { ingredient: true } },
     },
   });
+  tlog(`DONE`);
 
   return NextResponse.json({ ...created, ...(nutrition ?? {}) }, { status: 201 });
 }
