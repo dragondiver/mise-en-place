@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireFamily, badRequest, unauthorized } from "@/lib/auth-helpers";
 import { createRecipeSchema } from "@/lib/validators";
@@ -116,27 +116,28 @@ export async function POST(request: NextRequest) {
     unit: ing.unit as string,
   }));
 
-  const nutrition = await estimateNutrition(ingredientsForNutrition, recipe.servings);
-  tlog(`estimateNutrition done`);
-
-  if (nutrition) {
-    await prisma.$transaction(async (tx) => {
-      await tx.recipe.update({
-        where: { id: recipe.id },
-        data: {
-          caloriesPerServing: nutrition.caloriesPerServing,
-          proteinPerServing: nutrition.proteinPerServing,
-          fatPerServing: nutrition.fatPerServing,
-          saturatedFatPerServing: nutrition.saturatedFatPerServing,
-          carbsPerServing: nutrition.carbsPerServing,
-          sugarPerServing: nutrition.sugarPerServing,
-          fiberPerServing: nutrition.fiberPerServing,
-        },
+  // Fire-and-forget: Nährwerte nach Response berechnen
+  after(async () => {
+    const nutrition = await estimateNutrition(ingredientsForNutrition, recipe.servings);
+    if (nutrition) {
+      await prisma.$transaction(async (tx) => {
+        await tx.recipe.update({
+          where: { id: recipe.id },
+          data: {
+            caloriesPerServing: nutrition.caloriesPerServing,
+            proteinPerServing: nutrition.proteinPerServing,
+            fatPerServing: nutrition.fatPerServing,
+            saturatedFatPerServing: nutrition.saturatedFatPerServing,
+            carbsPerServing: nutrition.carbsPerServing,
+            sugarPerServing: nutrition.sugarPerServing,
+            fiberPerServing: nutrition.fiberPerServing,
+          },
+        });
+        await syncProteinreichTag(recipe.id, nutrition.proteinPerServing, tx);
       });
-      await syncProteinreichTag(recipe.id, nutrition.proteinPerServing, tx);
-    });
-    tlog(`nutrition transaction done`);
-  }
+      tlog(`nutrition done (background)`);
+    }
+  });
 
   const created = await prisma.recipe.findUnique({
     where: { id: recipe.id },
@@ -147,5 +148,5 @@ export async function POST(request: NextRequest) {
   });
   tlog(`DONE`);
 
-  return NextResponse.json({ ...created, ...(nutrition ?? {}) }, { status: 201 });
+  return NextResponse.json(created, { status: 201 });
 }
