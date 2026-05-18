@@ -5,7 +5,7 @@ import { Pool } from "pg";
 function createPrismaClient() {
   const pool = new Pool({
     connectionString: process.env.DATABASE_URL,
-    max: 10,
+    max: 5, // Node.js event loop: real DB concurrency is low despite many in-flight requests
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 5_000,
   });
