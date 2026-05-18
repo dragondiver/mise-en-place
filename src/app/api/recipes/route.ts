@@ -64,29 +64,33 @@ export async function POST(request: NextRequest) {
   const tlog = (msg: string) => console.log(`[post-recipes] +${Date.now() - t0}ms ${msg}`);
   tlog(`START — ${tags.length} tags, ${ingredients.length} ingredients`);
 
-  // Upsert shared lookup data outside the transaction to avoid timeout with many items
-  const tagRecords = [];
-  for (const tagName of tags) {
-    const normalizedName = tagName.trim().toLowerCase();
-    const tag = await prisma.tag.upsert({
-      where: { name: normalizedName },
-      update: {},
-      create: { name: normalizedName },
-    });
-    tagRecords.push({ tagId: tag.id });
+  // Batch-upsert: createMany(skipDuplicates) + findMany = 2 queries statt N
+  const tagNames = tags.map((t) => t.trim().toLowerCase());
+  if (tagNames.length > 0) {
+    await prisma.tag.createMany({ data: tagNames.map((name) => ({ name })), skipDuplicates: true });
   }
-  tlog(`tags upserted (${tags.length})`);
+  const tagRows = tagNames.length > 0
+    ? await prisma.tag.findMany({ where: { name: { in: tagNames } }, select: { id: true } })
+    : [];
+  const tagRecords = tagRows.map((t) => ({ tagId: t.id }));
+  tlog(`tags done (${tagNames.length})`);
 
-  const ingredientRecords = [];
-  for (const ing of ingredients) {
-    const ingredient = await prisma.ingredient.upsert({
-      where: { name: ing.name },
-      update: {},
-      create: { name: ing.name, category: ing.category },
-    });
-    ingredientRecords.push({ amount: ing.amount, unit: ing.unit, ingredientId: ingredient.id });
-  }
-  tlog(`ingredients upserted (${ingredients.length})`);
+  const ingredientNames = ingredients.map((i) => i.name);
+  await prisma.ingredient.createMany({
+    data: ingredients.map((i) => ({ name: i.name, category: i.category })),
+    skipDuplicates: true,
+  });
+  const ingredientRows = await prisma.ingredient.findMany({
+    where: { name: { in: ingredientNames } },
+    select: { id: true, name: true },
+  });
+  const ingredientById = new Map(ingredientRows.map((r) => [r.name, r.id]));
+  const ingredientRecords = ingredients.map((i) => ({
+    amount: i.amount,
+    unit: i.unit,
+    ingredientId: ingredientById.get(i.name)!,
+  }));
+  tlog(`ingredients done (${ingredients.length})`);
 
   // Create recipe without nested writes to avoid implicit transaction timeout
   const recipe = await prisma.recipe.create({
