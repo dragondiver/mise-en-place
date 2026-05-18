@@ -57,54 +57,44 @@ export async function PUT(
 
   const { tags, ingredients, ...recipeData } = parsed.data;
 
+  // Upsert shared lookup data outside any transaction to avoid timeout
+  let newTagRecords: { tagId: string }[] | undefined;
+  if (tags !== undefined) {
+    newTagRecords = [];
+    for (const tagName of tags) {
+      const tag = await prisma.tag.upsert({
+        where: { name: tagName.trim().toLowerCase() },
+        update: {},
+        create: { name: tagName.trim().toLowerCase() },
+      });
+      newTagRecords.push({ tagId: tag.id });
+    }
+  }
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  let newIngredientRecords: any[] | undefined;
+  if (ingredients !== undefined) {
+    newIngredientRecords = [];
+    for (const ing of ingredients) {
+      const ingredient = await prisma.ingredient.upsert({
+        where: { name: ing.name },
+        update: {},
+        create: { name: ing.name, category: ing.category },
+      });
+      newIngredientRecords.push({ amount: ing.amount, unit: ing.unit, ingredientId: ingredient.id });
+    }
+  }
+
+  // Only atomic writes inside the transaction
   const recipe = await prisma.$transaction(async (tx) => {
-    if (tags !== undefined) {
-      await tx.recipeTag.deleteMany({ where: { recipeId: id } });
-    }
-    if (ingredients !== undefined) {
-      await tx.recipeIngredient.deleteMany({ where: { recipeId: id } });
-    }
-
-    const newTagRecords =
-      tags !== undefined
-        ? await Promise.all(
-            tags.map(async (tagName) => {
-              const normalizedName = tagName.trim().toLowerCase();
-              const tag = await tx.tag.upsert({
-                where: { name: normalizedName },
-                update: {},
-                create: { name: normalizedName },
-              });
-              return { tagId: tag.id };
-            })
-          )
-        : undefined;
-
-    const newIngredientRecords =
-      ingredients !== undefined
-        ? await Promise.all(
-            ingredients.map(async (ing) => {
-              const ingredient = await tx.ingredient.upsert({
-                where: { name: ing.name },
-                update: {},
-                create: { name: ing.name, category: ing.category },
-              });
-              return {
-                amount: ing.amount,
-                unit: ing.unit,
-                ingredientId: ingredient.id,
-              };
-            })
-          )
-        : undefined;
+    if (tags !== undefined) await tx.recipeTag.deleteMany({ where: { recipeId: id } });
+    if (ingredients !== undefined) await tx.recipeIngredient.deleteMany({ where: { recipeId: id } });
 
     return tx.recipe.update({
       where: { id },
       data: {
         ...recipeData,
-        ...(recipeData.instructions && {
-          instructions: recipeData.instructions as string[],
-        }),
+        ...(recipeData.instructions && { instructions: recipeData.instructions as string[] }),
         ...(newTagRecords && { tags: { create: newTagRecords } }),
         ...(newIngredientRecords && { ingredients: { create: newIngredientRecords } }),
       },

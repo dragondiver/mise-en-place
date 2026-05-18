@@ -30,31 +30,15 @@ export async function DELETE(
     );
   }
 
-  // Remove user from family
-  await prisma.user.update({
-    where: { id },
-    data: { familyId: null },
-  });
+  await prisma.$transaction(async (tx) => {
+    await tx.user.update({ where: { id }, data: { familyId: null } });
+    await tx.invitation.deleteMany({ where: { familyId: user.familyId, inviteeId: id } });
 
-  // Delete any pending invitations for this user
-  await prisma.invitation.deleteMany({
-    where: {
-      familyId: user.familyId,
-      inviteeId: id,
-    },
+    const remainingMemberCount = await tx.user.count({ where: { familyId: user.familyId } });
+    if (remainingMemberCount === 0) {
+      await tx.family.delete({ where: { id: user.familyId } });
+    }
   });
-
-  // Check if family is now empty
-  const remainingMemberCount = await prisma.user.count({
-    where: { familyId: user.familyId },
-  });
-
-  // If family is empty, delete it
-  if (remainingMemberCount === 0) {
-    await prisma.family.delete({
-      where: { id: user.familyId },
-    });
-  }
 
   return NextResponse.json({ ok: true });
 }

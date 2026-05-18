@@ -158,20 +158,23 @@ export async function generateItemsForList(
 
   const aggregated = convertAndAggregate(rawItems);
 
+  const ingredientIds = new Map<string, string>();
   for (const item of aggregated) {
     const ingredient = await prisma.ingredient.upsert({
       where: { name: item.name },
       update: { category: item.category },
       create: { name: item.name, category: item.category },
     });
-    await prisma.shoppingItem.create({
-      data: {
-        shoppingListId: listId,
-        ingredientId: ingredient.id,
-        amount: item.amount,
-        unit: item.unit,
-        isManual: false,
-      },
-    });
+    ingredientIds.set(item.name, ingredient.id);
   }
+
+  await prisma.shoppingItem.createMany({
+    data: aggregated.map((item) => ({
+      shoppingListId: listId,
+      ingredientId: ingredientIds.get(item.name)!,
+      amount: item.amount,
+      unit: item.unit,
+      isManual: false,
+    })),
+  });
 }
