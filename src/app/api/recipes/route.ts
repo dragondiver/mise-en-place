@@ -60,10 +60,6 @@ export async function POST(request: NextRequest) {
   }
 
   const { tags, ingredients, ...recipeData } = parsed.data;
-  const t0 = Date.now();
-  const tlog = (msg: string) => console.log(`[post-recipes] +${Date.now() - t0}ms ${msg}`);
-  tlog(`START — ${tags.length} tags, ${ingredients.length} ingredients`);
-
   // Batch-upsert: createMany(skipDuplicates) + findMany = 2 queries statt N
   const tagNames = tags.map((t) => t.trim().toLowerCase());
   if (tagNames.length > 0) {
@@ -73,8 +69,6 @@ export async function POST(request: NextRequest) {
     ? await prisma.tag.findMany({ where: { name: { in: tagNames } }, select: { id: true } })
     : [];
   const tagRecords = tagRows.map((t) => ({ tagId: t.id }));
-  tlog(`tags done (${tagNames.length})`);
-
   const ingredientNames = ingredients.map((i) => i.name);
   await prisma.ingredient.createMany({
     data: ingredients.map((i) => ({ name: i.name, category: i.category })),
@@ -90,7 +84,6 @@ export async function POST(request: NextRequest) {
     unit: i.unit,
     ingredientId: ingredientById.get(i.name)!,
   }));
-  tlog(`ingredients done (${ingredients.length})`);
 
   // Create recipe without nested writes to avoid implicit transaction timeout
   const recipe = await prisma.recipe.create({
@@ -102,14 +95,10 @@ export async function POST(request: NextRequest) {
       tags: { create: tagRecords },
     },
   });
-  tlog(`recipe created`);
-
   // Insert ingredients separately — createMany is a single statement, no transaction needed
   await prisma.recipeIngredient.createMany({
     data: ingredientRecords.map((r) => ({ ...r, recipeId: recipe.id })),
   });
-  tlog(`recipeIngredients created`);
-
   const ingredientsForNutrition = ingredients.map((ing) => ({
     name: ing.name,
     amount: Number(ing.amount),
@@ -135,7 +124,6 @@ export async function POST(request: NextRequest) {
         });
         await syncProteinreichTag(recipe.id, nutrition.proteinPerServing, tx);
       });
-      tlog(`nutrition done (background)`);
     }
   });
 
@@ -146,7 +134,5 @@ export async function POST(request: NextRequest) {
       ingredients: { include: { ingredient: true } },
     },
   });
-  tlog(`DONE`);
-
   return NextResponse.json(created, { status: 201 });
 }

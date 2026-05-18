@@ -151,12 +151,6 @@ function extractImageFromMarkdown(markdown: string): string | undefined {
 }
 
 export async function scrapeRecipesFromUrl(url: string): Promise<ScrapeResult> {
-  const t0 = Date.now();
-  const log = (msg: string) => console.log(`[import] +${Date.now() - t0}ms ${msg}`);
-
-  log(`START url=${url}`);
-
-  const fetchStart = Date.now();
   const res = await fetch(url, {
     headers: {
       "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
@@ -172,53 +166,36 @@ export async function scrapeRecipesFromUrl(url: string): Promise<ScrapeResult> {
     },
     signal: AbortSignal.timeout(10_000),
   });
-  log(`direct fetch done — status=${res.status} (${Date.now() - fetchStart}ms)`);
-
-  const textStart = Date.now();
   const html = await res.text().catch(() => "");
-  log(`res.text() done — ${html.length} chars (${Date.now() - textStart}ms)`);
-
   const ogImage = extractOgImage(html);
 
   if (!res.ok) {
     const fromLd = extractRecipesFromHtml(html);
     if (fromLd.length > 0) {
       injectOgImage(fromLd, ogImage);
-      log(`DONE via ld+json (non-ok response) — ${fromLd.length} recipes`);
       return { recipes: fromLd, via: "direct" };
     }
     if (res.status >= 400 && res.status < 500 && html.length > 100) {
-      log(`trying AI extraction (4xx, html available)`);
-      const aiStart = Date.now();
       const { extractRecipesWithAI } = await import("@/lib/ai");
       const fromAI = await extractRecipesWithAI(html).catch(() => []);
-      log(`AI extraction done — ${fromAI.length} recipes (${Date.now() - aiStart}ms)`);
       if (fromAI.length > 0) {
         injectOgImage(fromAI, ogImage);
-        log(`DONE via AI (direct html)`);
         return { recipes: fromAI, via: "direct" };
       }
     }
     // Jina-Fallback: letzter Versuch
     try {
-      log(`trying Jina fallback`);
-      const jinaStart = Date.now();
       const jinaRes = await fetch(`https://r.jina.ai/${encodeURIComponent(url)}`, {
         headers: { "Accept": "text/markdown", "X-No-Cache": "true" },
         signal: AbortSignal.timeout(15_000),
       });
-      log(`Jina fetch done — status=${jinaRes.status} (${Date.now() - jinaStart}ms)`);
       if (jinaRes.ok) {
         const markdown = await jinaRes.text();
-        log(`Jina text done — ${markdown.length} chars`);
         const { extractRecipesWithAI } = await import("@/lib/ai");
-        const jinaAiStart = Date.now();
         const fromJina = await extractRecipesWithAI(markdown).catch(() => []);
-        log(`Jina AI extraction done — ${fromJina.length} recipes (${Date.now() - jinaAiStart}ms)`);
         if (fromJina.length > 0) {
           const jinaImage = extractImageFromMarkdown(markdown);
           injectOgImage(fromJina, jinaImage);
-          log(`DONE via Jina+AI`);
           return { recipes: fromJina, via: "jina" };
         }
       }
@@ -233,16 +210,11 @@ export async function scrapeRecipesFromUrl(url: string): Promise<ScrapeResult> {
   const hasUsableInstructions = fromLd.some((r) => r.instructions.length > 0);
   if (fromLd.length > 0 && hasUsableInstructions) {
     injectOgImage(fromLd, ogImage);
-    log(`DONE via ld+json — ${fromLd.length} recipes`);
     return { recipes: fromLd, via: "direct" };
   }
 
-  log(`no usable ld+json (found=${fromLd.length}, hasInstructions=${hasUsableInstructions}), trying AI`);
   const { extractRecipesWithAI } = await import("@/lib/ai");
-  const aiStart = Date.now();
   const fromAI = await extractRecipesWithAI(html);
-  log(`AI extraction done — ${fromAI.length} recipes (${Date.now() - aiStart}ms)`);
   injectOgImage(fromAI, ogImage);
-  log(`DONE via AI (direct html)`);
   return { recipes: fromAI, via: "direct" };
 }
