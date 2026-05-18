@@ -105,7 +105,9 @@ export async function POST(request: NextRequest) {
     unit: ing.unit as string,
   }));
 
+  const nutritionStart = Date.now();
   const nutrition = await estimateNutrition(ingredientsForNutrition, recipe.servings);
+  console.log(`[import] estimateNutrition took ${Date.now() - nutritionStart}ms`);
 
   if (nutrition) {
     await prisma.$transaction(async (tx) => {
