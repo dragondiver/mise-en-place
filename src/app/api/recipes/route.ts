@@ -125,5 +125,13 @@ export async function POST(request: NextRequest) {
     });
   }
 
-  return NextResponse.json({ ...recipe, ...(nutrition ?? {}) }, { status: 201 });
+  const created = await prisma.recipe.findUnique({
+    where: { id: recipe.id },
+    include: {
+      tags: { include: { tag: true } },
+      ingredients: { include: { ingredient: true } },
+    },
+  });
+
+  return NextResponse.json({ ...created, ...(nutrition ?? {}) }, { status: 201 });
 }
