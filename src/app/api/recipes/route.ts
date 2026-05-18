@@ -83,6 +83,7 @@ export async function POST(request: NextRequest) {
     ingredientRecords.push({ amount: ing.amount, unit: ing.unit, ingredientId: ingredient.id });
   }
 
+  // Create recipe without nested writes to avoid implicit transaction timeout
   const recipe = await prisma.recipe.create({
     data: {
       ...recipeData,
@@ -90,18 +91,18 @@ export async function POST(request: NextRequest) {
       createdById: user.id,
       familyId: user.familyId,
       tags: { create: tagRecords },
-      ingredients: { create: ingredientRecords },
-    },
-    include: {
-      tags: { include: { tag: true } },
-      ingredients: { include: { ingredient: true } },
     },
   });
 
-  const ingredientsForNutrition = recipe.ingredients.map((ri) => ({
-    name: ri.ingredient.name,
-    amount: Number(ri.amount),
-    unit: ri.unit,
+  // Insert ingredients separately — createMany is a single statement, no transaction needed
+  await prisma.recipeIngredient.createMany({
+    data: ingredientRecords.map((r) => ({ ...r, recipeId: recipe.id })),
+  });
+
+  const ingredientsForNutrition = ingredients.map((ing) => ({
+    name: ing.name,
+    amount: Number(ing.amount),
+    unit: ing.unit as string,
   }));
 
   const nutrition = await estimateNutrition(ingredientsForNutrition, recipe.servings);
