@@ -106,8 +106,10 @@ export async function POST(request: NextRequest) {
   }));
 
   // Fire-and-forget: Nährwerte nach Response berechnen
-  after(async () => {
-    const nutrition = await estimateNutrition(ingredientsForNutrition, recipe.servings);
+  // try/catch weil `after()` außerhalb des Request-Scopes (z.B. Integration-Tests) wirft
+  try {
+    after(async () => {
+      const nutrition = await estimateNutrition(ingredientsForNutrition, recipe.servings);
     if (nutrition) {
       await prisma.$transaction(async (tx) => {
         await tx.recipe.update({
@@ -125,7 +127,8 @@ export async function POST(request: NextRequest) {
         await syncProteinreichTag(recipe.id, nutrition.proteinPerServing, tx);
       });
     }
-  });
+    });
+  } catch { /* outside request scope (e.g. tests) — skip nutrition */ }
 
   const created = await prisma.recipe.findUnique({
     where: { id: recipe.id },

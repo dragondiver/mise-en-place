@@ -5,7 +5,7 @@ vi.mock("@/lib/prisma", () => ({
   prisma: {
     mealPlan: { findMany: vi.fn() },
     ingredient: { upsert: vi.fn() },
-    shoppingItem: { create: vi.fn() },
+    shoppingItem: { createMany: vi.fn() },
   },
 }));
 
@@ -20,7 +20,7 @@ import { generateItemsForList } from "@/lib/shopping";
 const mockPrisma = prisma as unknown as {
   mealPlan: { findMany: ReturnType<typeof vi.fn> };
   ingredient: { upsert: ReturnType<typeof vi.fn> };
-  shoppingItem: { create: ReturnType<typeof vi.fn> };
+  shoppingItem: { createMany: ReturnType<typeof vi.fn> };
 };
 const mockNormalize = normalizeIngredientNames as ReturnType<typeof vi.fn>;
 
@@ -50,7 +50,7 @@ function makeMeal(
 beforeEach(() => {
   vi.clearAllMocks();
   mockPrisma.ingredient.upsert.mockResolvedValue({ id: "ing-1" });
-  mockPrisma.shoppingItem.create.mockResolvedValue({});
+  mockPrisma.shoppingItem.createMany.mockResolvedValue({ count: 0 });
 });
 
 describe("generateItemsForList", () => {
@@ -60,8 +60,8 @@ describe("generateItemsForList", () => {
 
     await generateItemsForList("fam1", "list1", new Date(), new Date(), "de");
 
-    expect(mockPrisma.shoppingItem.create).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ amount: 100, unit: "g" }) })
+    expect(mockPrisma.shoppingItem.createMany).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.arrayContaining([expect.objectContaining({ amount: 100, unit: "g" })]) })
     );
   });
 
@@ -78,9 +78,10 @@ describe("generateItemsForList", () => {
     await generateItemsForList("fam1", "list1", new Date(), new Date(), "de");
 
     // Should be merged into one shoppingItem with amount 5
-    expect(mockPrisma.shoppingItem.create).toHaveBeenCalledTimes(1);
-    expect(mockPrisma.shoppingItem.create).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ amount: 5, unit: "stueck" }) })
+    expect(mockPrisma.shoppingItem.createMany).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.shoppingItem.createMany.mock.calls[0][0].data).toHaveLength(1);
+    expect(mockPrisma.shoppingItem.createMany).toHaveBeenCalledWith(
+      expect.objectContaining({ data: [expect.objectContaining({ amount: 5, unit: "stueck" })] })
     );
   });
 
@@ -95,9 +96,10 @@ describe("generateItemsForList", () => {
 
     await generateItemsForList("fam1", "list1", new Date(), new Date(), "de");
 
-    expect(mockPrisma.shoppingItem.create).toHaveBeenCalledTimes(1);
-    expect(mockPrisma.shoppingItem.create).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ amount: 5, unit: "stueck" }) })
+    expect(mockPrisma.shoppingItem.createMany).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.shoppingItem.createMany.mock.calls[0][0].data).toHaveLength(1);
+    expect(mockPrisma.shoppingItem.createMany).toHaveBeenCalledWith(
+      expect.objectContaining({ data: [expect.objectContaining({ amount: 5, unit: "stueck" })] })
     );
     expect(mockPrisma.ingredient.upsert).toHaveBeenCalledWith(
       expect.objectContaining({ where: { name: "Tomate" } })
@@ -110,7 +112,7 @@ describe("generateItemsForList", () => {
     await generateItemsForList("fam1", "list1", new Date(), new Date(), "de");
 
     expect(mockNormalize).not.toHaveBeenCalled();
-    expect(mockPrisma.shoppingItem.create).not.toHaveBeenCalled();
+    expect(mockPrisma.shoppingItem.createMany).not.toHaveBeenCalled();
   });
 
   it("canned vs fresh: Dosentomaten + Tomatendose stay separate from fresh Tomaten", async () => {
@@ -128,10 +130,10 @@ describe("generateItemsForList", () => {
 
     await generateItemsForList("fam1", "list1", new Date(), new Date(), "de");
 
-    expect(mockPrisma.shoppingItem.create).toHaveBeenCalledTimes(2);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const calls = mockPrisma.shoppingItem.create.mock.calls.map((c: any[]) => c[0].data);
-    expect(calls).toEqual(
+    expect(mockPrisma.shoppingItem.createMany).toHaveBeenCalledTimes(1);
+    const data = mockPrisma.shoppingItem.createMany.mock.calls[0][0].data;
+    expect(data).toHaveLength(2);
+    expect(data).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ amount: 800, unit: "g" }), // Dosentomaten (400+400)
         expect.objectContaining({ amount: 800, unit: "g" }), // Tomate (800, separate)
@@ -147,9 +149,9 @@ describe("generateItemsForList", () => {
 
     await generateItemsForList("fam1", "list1", new Date(), new Date(), "de");
 
-    expect(mockPrisma.shoppingItem.create).toHaveBeenCalledTimes(1);
-    expect(mockPrisma.shoppingItem.create).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ unit: "stueck" }) })
+    expect(mockPrisma.shoppingItem.createMany).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.shoppingItem.createMany).toHaveBeenCalledWith(
+      expect.objectContaining({ data: [expect.objectContaining({ unit: "stueck" })] })
     );
   });
 });
