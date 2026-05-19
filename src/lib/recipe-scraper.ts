@@ -218,6 +218,55 @@ export function extractRecipesFromHtml(html: string): ScrapedRecipe[] {
   return recipes;
 }
 
+// Heuristic: title suggests the recipe has multiple components (e.g. "X mit Y", "X & Y")
+function titleSuggestsMultipleComponents(title: string): boolean {
+  const lower = title.toLowerCase();
+  return /\s+mit\s+\S+\s+\S+/.test(lower) || / & |\s\+\s| und /.test(lower);
+}
+
+// For each recipe in the list, if no components were detected from the LD+JSON
+// structure but the title and ingredient count suggest multiple components,
+// ask Claude to split the flat ingredient list. Mutates recipes in place.
+async function classifyComponentsIfNeeded(recipes: ScrapedRecipe[]): Promise<void> {
+  const candidates = recipes
+    .map((r, i) => ({ recipe: r, index: i }))
+    .filter(
+      ({ recipe }) =>
+        !recipe.components &&
+        recipe.ingredients.length >= 6 &&
+        titleSuggestsMultipleComponents(recipe.title)
+    );
+
+  if (candidates.length === 0) return;
+
+  const { classifyComponentsWithAI } = await import("@/lib/ai");
+
+  await Promise.all(
+    candidates.map(async ({ recipe }) => {
+      try {
+        const classified = await classifyComponentsWithAI(
+          recipe.title,
+          recipe.ingredients,
+          recipe.instructions
+        );
+        if (!classified) return;
+
+        const components: ScrapedComponent[] = classified.map((c) => ({
+          name: c.name,
+          ingredients: c.ingredientIndices
+            .map((idx) => recipe.ingredients[idx])
+            .filter((ing): ing is NonNullable<typeof ing> => ing !== undefined),
+          instructions: [],
+        }));
+        assignInstructionsToComponents(recipe.instructions, components);
+        recipe.components = components;
+      } catch (err) {
+        console.error("[recipe-scraper] AI component classification failed:", err);
+      }
+    })
+  );
+}
+
 function injectOgImage(recipes: ScrapedRecipe[], ogImage: string | undefined): void {
   if (!ogImage) return;
   for (const recipe of recipes) {
@@ -253,6 +302,7 @@ export async function scrapeRecipesFromUrl(url: string): Promise<ScrapeResult> {
     const fromLd = extractRecipesFromHtml(html);
     if (fromLd.length > 0) {
       injectOgImage(fromLd, ogImage);
+      await classifyComponentsIfNeeded(fromLd);
       return { recipes: fromLd, via: "direct" };
     }
     if (res.status >= 400 && res.status < 500 && html.length > 100) {
@@ -260,6 +310,7 @@ export async function scrapeRecipesFromUrl(url: string): Promise<ScrapeResult> {
       const fromAI = await extractRecipesWithAI(html).catch(() => []);
       if (fromAI.length > 0) {
         injectOgImage(fromAI, ogImage);
+        await classifyComponentsIfNeeded(fromAI);
         return { recipes: fromAI, via: "direct" };
       }
     }
@@ -276,6 +327,7 @@ export async function scrapeRecipesFromUrl(url: string): Promise<ScrapeResult> {
         if (fromJina.length > 0) {
           const jinaImage = extractImageFromMarkdown(markdown);
           injectOgImage(fromJina, jinaImage);
+          await classifyComponentsIfNeeded(fromJina);
           return { recipes: fromJina, via: "jina" };
         }
       }
@@ -290,11 +342,13 @@ export async function scrapeRecipesFromUrl(url: string): Promise<ScrapeResult> {
   const hasUsableInstructions = fromLd.some((r) => r.instructions.length > 0);
   if (fromLd.length > 0 && hasUsableInstructions) {
     injectOgImage(fromLd, ogImage);
+    await classifyComponentsIfNeeded(fromLd);
     return { recipes: fromLd, via: "direct" };
   }
 
   const { extractRecipesWithAI } = await import("@/lib/ai");
   const fromAI = await extractRecipesWithAI(html);
   injectOgImage(fromAI, ogImage);
+  await classifyComponentsIfNeeded(fromAI);
   return { recipes: fromAI, via: "direct" };
 }

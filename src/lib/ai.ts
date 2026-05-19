@@ -483,6 +483,79 @@ Antworte NUR mit einem JSON-Array (kein Markdown, keine Erklärung):
   }));
 }
 
+// Splits a flat ingredient list into components by asking Claude to group them.
+// Returns null if the AI determines the recipe is single-component.
+export async function classifyComponentsWithAI(
+  title: string,
+  ingredients: Array<{ name: string; amount?: number; unit?: string }>,
+  instructions: string[]
+): Promise<Array<{ name: string; ingredientIndices: number[] }> | null> {
+  const ingredientLines = ingredients
+    .map((i, idx) => {
+      const amt = i.amount != null ? `${i.amount}` : "";
+      const unit = i.unit ?? "";
+      return `${idx + 1}. ${[amt, unit, i.name].filter(Boolean).join(" ")}`;
+    })
+    .join("\n");
+
+  const instructionContext = instructions.length > 0
+    ? `\nZubereitungs-Schritte (zur Kontext-Hilfe):\n${instructions.map((s, i) => `${i + 1}. ${s}`).join("\n")}`
+    : "";
+
+  const response = await client.messages.create({
+    model: "claude-sonnet-4-6",
+    max_tokens: 800,
+    messages: [
+      {
+        role: "user",
+        content: `Du bekommst ein Rezept, dessen Zutaten alle in einer flachen Liste stehen. Vermutlich besteht das Rezept aber aus mehreren benannten Komponenten (z.B. "Hähnchen-Spieße + Quinoa-Taboulé + Minz-Raita").
+
+Titel: ${title}
+
+Zutaten:
+${ingredientLines}${instructionContext}
+
+Teile die Zutaten in 2-4 Komponenten auf. Achte auf den Titel — wenn dort "X mit Y" oder "X & Y" steht, sind das die Komponenten.
+
+Antworte NUR mit JSON-Array (kein Markdown):
+[{"name": "Hähnchen-Spieße", "ingredientIndices": [11, 12, 13]}, {"name": "Quinoa-Taboulé", "ingredientIndices": [1, 2, 3, 4, 5, 6, 7, 8]}]
+
+- ingredientIndices sind 1-basiert wie oben
+- Jede Zutat muss genau einer Komponente zugeordnet werden
+- Komponenten-Namen kurz und präzise (max 4 Wörter)
+- Falls keine sinnvolle Aufteilung möglich (Rezept ist wirklich nur eine Sache): []`,
+      },
+    ],
+  });
+
+  const text = response.content[0].type === "text" ? response.content[0].text : "[]";
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(stripMarkdownCodeBlock(text));
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(parsed) || parsed.length < 2) return null;
+
+  const result: Array<{ name: string; ingredientIndices: number[] }> = [];
+  for (const item of parsed) {
+    if (!item || typeof item !== "object") return null;
+    const obj = item as Record<string, unknown>;
+    if (typeof obj.name !== "string" || !Array.isArray(obj.ingredientIndices)) return null;
+    const indices = (obj.ingredientIndices as unknown[])
+      .filter((n): n is number => typeof n === "number" && n >= 1 && n <= ingredients.length)
+      .map((n) => n - 1);
+    if (indices.length === 0) return null;
+    result.push({ name: obj.name, ingredientIndices: indices });
+  }
+
+  // Sanity check: every ingredient should be assigned exactly once
+  const assigned = new Set(result.flatMap((c) => c.ingredientIndices));
+  if (assigned.size < ingredients.length * 0.8) return null; // 80% threshold, allow minor drops
+
+  return result;
+}
+
 export async function extractRecipesWithAI(html: string): Promise<ScrapedRecipeResult[]> {
   const text = stripHtml(html).slice(0, 12000);
 
