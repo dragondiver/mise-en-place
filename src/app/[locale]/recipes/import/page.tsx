@@ -29,20 +29,57 @@ function normalizeUnit(u: string | undefined | null): string {
   return (VALID_UNITS as readonly string[]).includes(mapped) ? mapped : "stueck";
 }
 
+function guessEmoji(title: string): string {
+  const lower = title.toLowerCase();
+  if (/hähnchen|huhn|chicken|geflügel|pute|ente/.test(lower)) return "🍗";
+  if (/quinoa|taboulé|tabbouleh|salat|cous/.test(lower)) return "🥗";
+  if (/raita|sauce|dip|chutney|tzatziki|joghurt/.test(lower)) return "🥣";
+  if (/reis|pilaf|pilau|fried rice/.test(lower)) return "🍚";
+  if (/naan|brot|flatbread|pita/.test(lower)) return "🫓";
+  if (/suppe|eintopf|curry/.test(lower)) return "🍲";
+  if (/fleisch|beef|lamm|rind|schwein/.test(lower)) return "🥩";
+  if (/fisch|lachs|thunfisch|garnele/.test(lower)) return "🐟";
+  if (/gemüse|veggie|vegan/.test(lower)) return "🥦";
+  return "🍽️";
+}
+
 function RecipeCards({
   recipes,
   importingIndex,
+  importingMeal,
   onImport,
+  onImportAsMeal,
   t,
 }: {
   recipes: ScrapedRecipe[];
   importingIndex: number | null;
+  importingMeal: boolean;
   onImport: (recipe: ScrapedRecipe, index: number) => void;
+  onImportAsMeal: (recipes: ScrapedRecipe[]) => void;
   t: ReturnType<typeof useTranslations>;
 }) {
   return (
     <div className="space-y-3">
       <p className="text-sm text-stone-500">{t("importFoundRecipes", { count: recipes.length })}</p>
+
+      {recipes.length > 1 && (
+        <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 flex items-center justify-between gap-4">
+          <div>
+            <p className="text-sm font-medium text-amber-900">Als Mahlzeit importieren</p>
+            <p className="text-xs text-amber-700 mt-0.5">
+              {recipes.map((r) => `${guessEmoji(r.title)} ${r.title}`).join(" · ")}
+            </p>
+          </div>
+          <button
+            onClick={() => onImportAsMeal(recipes)}
+            disabled={importingMeal}
+            className="bg-amber-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-amber-700 disabled:opacity-50 transition-colors flex-shrink-0"
+          >
+            {importingMeal ? "Importieren…" : "Zusammen importieren"}
+          </button>
+        </div>
+      )}
+
       {recipes.map((recipe, i) => (
         <div key={i} className="bg-white rounded-xl border border-stone-200 p-5 flex items-start justify-between gap-4">
           <div className="flex-1 min-w-0">
@@ -63,7 +100,7 @@ function RecipeCards({
           </div>
           <button
             onClick={() => onImport(recipe, i)}
-            disabled={importingIndex === i}
+            disabled={importingIndex === i || importingMeal}
             className="bg-amber-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-amber-700 disabled:opacity-50 transition-colors flex-shrink-0"
           >
             {importingIndex === i ? t("importImporting") : t("importRecipeButton")}
@@ -98,6 +135,7 @@ export default function ImportPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [importingIndex, setImportingIndex] = useState<number | null>(null);
+  const [importingMeal, setImportingMeal] = useState(false);
   const [importError, setImportError] = useState("");
   const [pdfSourceUrl, setPdfSourceUrl] = useState<string | undefined>(undefined);
 
@@ -201,6 +239,61 @@ export default function ImportPage() {
     }
   }
 
+  async function handleImportAsMeal(recipes: ScrapedRecipe[]) {
+    setImportingMeal(true);
+    setImportError("");
+
+    const components = recipes.map((r) => ({
+      name: r.title,
+      emoji: guessEmoji(r.title),
+      ingredients: r.ingredients.map((i) => ({ name: i.name, amount: i.amount, unit: i.unit })),
+      instructions: r.instructions.filter((s) => s.trim().length > 0),
+    }));
+
+    const allIngredients = recipes.flatMap((r) =>
+      r.ingredients.length > 0
+        ? r.ingredients.map((i) => ({ name: i.name, amount: i.amount ?? 1, unit: normalizeUnit(i.unit), category: "Sonstiges" as const }))
+        : []
+    );
+    const deduped = allIngredients.filter((ing, idx, arr) =>
+      arr.findIndex((x) => x.name.toLowerCase() === ing.name.toLowerCase()) === idx
+    );
+
+    const first = recipes[0];
+    const body = {
+      title: first.title,
+      description: first.description,
+      servings: first.servings ?? 4,
+      prepTime: recipes.reduce((s, r) => s + (r.prepTime ?? 0), 0) || undefined,
+      cookTime: recipes.reduce((s, r) => s + (r.cookTime ?? 0), 0) || undefined,
+      instructions: first.instructions.filter((s) => s.trim().length > 0).length > 0
+        ? first.instructions.filter((s) => s.trim().length > 0)
+        : ["Zubereitung"],
+      ingredients: deduped.length > 0 ? deduped : [{ name: "Zutat", amount: 1, unit: "stueck" as const, category: "Sonstiges" }],
+      components,
+      imageUrl: recipes.find((r) => r.imageUrl)?.imageUrl || undefined,
+      source: "imported" as const,
+      language: "de",
+      sourceUrl: tab === "url" ? url : pdfSourceUrl,
+    };
+
+    const res = await fetch("/api/recipes", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+
+    setImportingMeal(false);
+
+    if (res.ok) {
+      const created = await res.json() as { id: string };
+      router.push(`/${locale}/recipes/${created.id}`);
+    } else {
+      const data = await res.json().catch(() => ({})) as { error?: string };
+      setImportError(data.error ?? "Importieren fehlgeschlagen.");
+    }
+  }
+
   const activeRecipes = tab === "url" ? urlRecipes : pdfRecipes;
 
   return (
@@ -269,7 +362,7 @@ export default function ImportPage() {
             </div>
           )}
           {urlRecipes.length > 0 && (
-            <RecipeCards recipes={urlRecipes} importingIndex={importingIndex} onImport={handleImport} t={t} />
+            <RecipeCards recipes={urlRecipes} importingIndex={importingIndex} importingMeal={importingMeal} onImport={handleImport} onImportAsMeal={handleImportAsMeal} t={t} />
           )}
         </div>
       )}
@@ -328,7 +421,7 @@ export default function ImportPage() {
             <p className="text-stone-400 text-sm">{t("importNoRecipes")}</p>
           )}
           {pdfRecipes.length > 0 && (
-            <RecipeCards recipes={pdfRecipes} importingIndex={importingIndex} onImport={handleImport} t={t} />
+            <RecipeCards recipes={pdfRecipes} importingIndex={importingIndex} importingMeal={importingMeal} onImport={handleImport} onImportAsMeal={handleImportAsMeal} t={t} />
           )}
         </div>
       )}

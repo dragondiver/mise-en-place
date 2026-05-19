@@ -29,6 +29,17 @@ export const recipeIngredientSchema = z.object({
   }).pipe(unitEnum),
 });
 
+export const recipeComponentSchema = z.object({
+  name: z.string().min(1),
+  emoji: z.string().optional(),
+  ingredients: z.array(z.object({
+    name: z.string().min(1),
+    amount: z.number().optional(),
+    unit: z.string().optional(),
+  })),
+  instructions: z.array(z.string()),
+});
+
 export const createRecipeSchema = z.object({
   title: z.string().min(1).max(200),
   description: z.string().optional(),
@@ -38,6 +49,7 @@ export const createRecipeSchema = z.object({
   instructions: z.array(z.string().min(1)),
   tags: z.array(z.string().min(1)).default([]),
   ingredients: z.array(recipeIngredientSchema).min(1),
+  components: z.array(recipeComponentSchema).optional(),
   imageUrl: z.string().url().optional(),
   sourceUrl: z.string().optional(),
   source: z.enum(["manual", "ai_generated", "scanned", "imported"]).default("manual"),

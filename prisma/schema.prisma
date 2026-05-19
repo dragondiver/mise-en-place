@@ -128,6 +128,7 @@ model Recipe {
   prepTime     Int?
   cookTime     Int?
   instructions Json
+  components   Json?
   imageUrl     String?
   source       RecipeSource @default(manual)
   language     String       @default("de")

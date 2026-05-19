@@ -58,7 +58,7 @@ export async function POST(request: NextRequest) {
     return badRequest(JSON.stringify(parsed.error.flatten().fieldErrors));
   }
 
-  const { tags, ingredients, ...recipeData } = parsed.data;
+  const { tags, ingredients, components, ...recipeData } = parsed.data;
   // Batch-upsert: createMany(skipDuplicates) + findMany = 2 queries statt N
   const tagNames = tags.map((t) => t.trim().toLowerCase());
   if (tagNames.length > 0) {
@@ -89,6 +89,7 @@ export async function POST(request: NextRequest) {
     data: {
       ...recipeData,
       instructions: recipeData.instructions as string[],
+      components: components ?? undefined,
       createdById: user.id,
       familyId: user.familyId,
       tags: { create: tagRecords },

@@ -7,6 +7,13 @@ import Link from "next/link";
 import Image from "next/image";
 import { ServingsAdjuster } from "@/components/ServingsAdjuster";
 
+type RecipeComponent = {
+  name: string;
+  emoji?: string;
+  ingredients: Array<{ name: string; amount?: number; unit?: string }>;
+  instructions: string[];
+};
+
 type RecipeDetail = {
   id: string;
   title: string;
@@ -16,6 +23,7 @@ type RecipeDetail = {
   prepTime: number | null;
   cookTime: number | null;
   instructions: string[];
+  components: RecipeComponent[] | null;
   tags: { tag: { name: string } }[];
   ingredients: {
     id: string;
@@ -60,6 +68,7 @@ export default function RecipeDetailPage() {
   const [notes, setNotes] = useState<RecipeDetail["notes"]>([]);
   const [noteText, setNoteText] = useState("");
   const [addingNote, setAddingNote] = useState(false);
+  const [activeComponent, setActiveComponent] = useState<number | "alle">("alle");
   const [deletingNoteId, setDeletingNoteId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -355,37 +364,142 @@ export default function RecipeDetailPage() {
         onChange={setMultiplier}
       />
 
-      <div>
-        <h2 className="text-xl font-semibold mb-3">{t("ingredients")}</h2>
-        <ul className="space-y-1">
-          {recipe.ingredients.map((ri) => {
-            const scaled = Number(ri.amount) * multiplier;
-            const display =
-              scaled % 1 === 0 ? scaled.toFixed(0) : scaled.toFixed(1);
-            return (
-              <li key={ri.id} className="flex gap-2">
-                <span className="font-medium w-12 text-right">{display}</span>
-                <span className="text-stone-400 w-12">{tUnits(ri.unit as Parameters<typeof tUnits>[0])}</span>
-                <span>{ri.ingredient.name}</span>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
+      {recipe.components && recipe.components.length > 1 ? (
+        <div>
+          {/* Pill-Tab-Navigation */}
+          <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1 scrollbar-none">
+            {recipe.components.map((comp, i) => (
+              <button
+                key={i}
+                onClick={() => setActiveComponent(i)}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium whitespace-nowrap transition-colors flex-shrink-0 ${
+                  activeComponent === i
+                    ? "bg-amber-100 text-amber-800 border border-amber-300"
+                    : "bg-stone-100 text-stone-500 hover:text-stone-700 border border-transparent"
+                }`}
+              >
+                {comp.emoji && <span>{comp.emoji}</span>}
+                {comp.name}
+              </button>
+            ))}
+            <button
+              onClick={() => setActiveComponent("alle")}
+              className={`flex items-center px-3 py-1.5 rounded-full text-sm font-medium whitespace-nowrap transition-colors flex-shrink-0 ${
+                activeComponent === "alle"
+                  ? "bg-amber-100 text-amber-800 border border-amber-300"
+                  : "bg-stone-100 text-stone-500 hover:text-stone-700 border border-transparent"
+              }`}
+            >
+              Alle
+            </button>
+          </div>
 
-      <div>
-        <h2 className="text-xl font-semibold mb-3">{t("instructions")}</h2>
-        <ol className="space-y-3">
-          {recipe.instructions.map((step, i) => (
-            <li key={i} className="flex gap-3">
-              <span className="flex-shrink-0 w-7 h-7 bg-amber-100 text-amber-800 rounded-full flex items-center justify-center text-sm font-medium">
-                {i + 1}
-              </span>
-              <p className="pt-0.5">{step}</p>
-            </li>
-          ))}
-        </ol>
-      </div>
+          {/* Tab-Inhalt: einzelne Komponente */}
+          {activeComponent !== "alle" && (() => {
+            const comp = recipe.components![activeComponent];
+            return (
+              <div className="mt-4 space-y-5">
+                {comp.ingredients.length > 0 && (
+                  <div>
+                    <h2 className="text-base font-semibold text-stone-500 uppercase tracking-wide text-xs mb-2">{t("ingredients")}</h2>
+                    <ul className="space-y-1">
+                      {comp.ingredients.map((ing, j) => {
+                        const scaled = (ing.amount ?? 1) * multiplier;
+                        const display = scaled % 1 === 0 ? scaled.toFixed(0) : scaled.toFixed(1);
+                        return (
+                          <li key={j} className="flex gap-2">
+                            <span className="font-medium w-12 text-right">{ing.amount != null ? display : ""}</span>
+                            <span className="text-stone-400 w-12">{ing.unit ? tUnits(ing.unit as Parameters<typeof tUnits>[0]) : ""}</span>
+                            <span>{ing.name}</span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                )}
+                {comp.instructions.filter(Boolean).length > 0 && (
+                  <div>
+                    <h2 className="text-base font-semibold text-stone-500 uppercase tracking-wide text-xs mb-2">{t("instructions")}</h2>
+                    <ol className="space-y-3">
+                      {comp.instructions.filter(Boolean).map((step, j) => (
+                        <li key={j} className="flex gap-3">
+                          <span className="flex-shrink-0 w-7 h-7 bg-amber-100 text-amber-800 rounded-full flex items-center justify-center text-sm font-medium">
+                            {j + 1}
+                          </span>
+                          <p className="pt-0.5">{step}</p>
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
+          {/* Tab-Inhalt: Alle Komponenten */}
+          {activeComponent === "alle" && (
+            <div className="mt-4 space-y-6">
+              {recipe.components.map((comp, i) => (
+                <div key={i}>
+                  <h3 className="font-semibold text-stone-800 flex items-center gap-1.5 mb-3">
+                    {comp.emoji && <span>{comp.emoji}</span>}
+                    {comp.name}
+                  </h3>
+                  {comp.ingredients.length > 0 && (
+                    <ul className="space-y-1 mb-4">
+                      {comp.ingredients.map((ing, j) => {
+                        const scaled = (ing.amount ?? 1) * multiplier;
+                        const display = scaled % 1 === 0 ? scaled.toFixed(0) : scaled.toFixed(1);
+                        return (
+                          <li key={j} className="flex gap-2 text-sm">
+                            <span className="font-medium w-12 text-right">{ing.amount != null ? display : ""}</span>
+                            <span className="text-stone-400 w-12">{ing.unit ? tUnits(ing.unit as Parameters<typeof tUnits>[0]) : ""}</span>
+                            <span>{ing.name}</span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : (
+        <>
+          <div>
+            <h2 className="text-xl font-semibold mb-3">{t("ingredients")}</h2>
+            <ul className="space-y-1">
+              {recipe.ingredients.map((ri) => {
+                const scaled = Number(ri.amount) * multiplier;
+                const display =
+                  scaled % 1 === 0 ? scaled.toFixed(0) : scaled.toFixed(1);
+                return (
+                  <li key={ri.id} className="flex gap-2">
+                    <span className="font-medium w-12 text-right">{display}</span>
+                    <span className="text-stone-400 w-12">{tUnits(ri.unit as Parameters<typeof tUnits>[0])}</span>
+                    <span>{ri.ingredient.name}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+
+          <div>
+            <h2 className="text-xl font-semibold mb-3">{t("instructions")}</h2>
+            <ol className="space-y-3">
+              {recipe.instructions.map((step, i) => (
+                <li key={i} className="flex gap-3">
+                  <span className="flex-shrink-0 w-7 h-7 bg-amber-100 text-amber-800 rounded-full flex items-center justify-center text-sm font-medium">
+                    {i + 1}
+                  </span>
+                  <p className="pt-0.5">{step}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </>
+      )}
 
       {/* Notes */}
       <div className="space-y-3">
