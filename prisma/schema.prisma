@@ -214,7 +214,7 @@ model MealPlan {
   servings Int      @default(4)
 
   recipeId String
-  recipe   Recipe @relation(fields: [recipeId], references: [id])
+  recipe   Recipe @relation(fields: [recipeId], references: [id], onDelete: Cascade)
   userId   String
   user     User   @relation(fields: [userId], references: [id])
   familyId String

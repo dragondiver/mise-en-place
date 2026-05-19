@@ -1,3 +1,9 @@
+export type ScrapedComponent = {
+  name: string;
+  ingredients: Array<{ name: string; amount?: number; unit?: string }>;
+  instructions: string[];
+};
+
 export type ScrapedRecipe = {
   title: string;
   description?: string;
@@ -6,6 +12,7 @@ export type ScrapedRecipe = {
   cookTime?: number;
   instructions: string[];
   ingredients: Array<{ name: string; amount?: number; unit?: string }>;
+  components?: ScrapedComponent[];
   imageUrl?: string;
 };
 
@@ -101,6 +108,12 @@ function mapRecipe(r: Record<string, any>): ScrapedRecipe {
     if (!imageUrl.startsWith("http://") && !imageUrl.startsWith("https://")) imageUrl = undefined;
   }
 
+  const ingredients = (r.recipeIngredient ?? []).map((s: string) => parseIngredient(s));
+  const components = detectComponentsInIngredients(ingredients);
+  if (components) {
+    assignInstructionsToComponents(instructions, components);
+  }
+
   return {
     title: decodeHtmlEntities(String(r.name ?? "").trim()),
     description: r.description ? decodeHtmlEntities(String(r.description).trim()) : undefined,
@@ -108,9 +121,76 @@ function mapRecipe(r: Record<string, any>): ScrapedRecipe {
     prepTime: parseDuration(r.prepTime),
     cookTime: parseDuration(r.cookTime),
     instructions,
-    ingredients: (r.recipeIngredient ?? []).map((s: string) => parseIngredient(s)),
+    ingredients,
+    components: components ?? undefined,
     imageUrl,
   };
+}
+
+// Detect section headers in ingredient names (e.g. "Für die Marinade:", "Taboulé:").
+// Returns the clean section name, or null if not a header.
+function detectSectionHeader(name: string): string | null {
+  const trimmed = name.trim();
+  if (trimmed.length === 0 || trimmed.length > 60) return null;
+
+  // "Für die Marinade", "Für das Taboulé", "Für den Salat" (with optional ":")
+  const m = trimmed.match(/^für\s+(?:die|das|den|de[rn])\s+(.+?):?$/i);
+  if (m) return m[1].trim();
+
+  // Bare label with colon: "Marinade:", "Quinoa-Taboulé:"
+  if (trimmed.endsWith(":") && !/\d/.test(trimmed)) {
+    const label = trimmed.slice(0, -1).trim();
+    if (label.length > 0 && label.length < 50) return label;
+  }
+
+  return null;
+}
+
+// Split a flat ingredient list into components based on section headers.
+// Returns null if fewer than 2 sections are found.
+function detectComponentsInIngredients(
+  ingredients: ScrapedRecipe["ingredients"]
+): ScrapedComponent[] | null {
+  const sections: ScrapedComponent[] = [];
+  let current: ScrapedComponent | null = null;
+
+  for (const ing of ingredients) {
+    const header = ing.amount === undefined && ing.unit === undefined
+      ? detectSectionHeader(ing.name)
+      : null;
+
+    if (header) {
+      current = { name: header, ingredients: [], instructions: [] };
+      sections.push(current);
+    } else if (current) {
+      current.ingredients.push(ing);
+    }
+  }
+
+  // Require at least 2 sections, each with at least one ingredient
+  if (sections.length >= 2 && sections.every((s) => s.ingredients.length > 0)) {
+    return sections;
+  }
+  return null;
+}
+
+// Try to match instructions to components by looking for the component name
+// in the first words of each step. Falls back to leaving instructions empty
+// per-component (the caller still shows the flat instruction list as fallback).
+function assignInstructionsToComponents(
+  instructions: string[],
+  components: ScrapedComponent[]
+): void {
+  let currentIdx = -1;
+  for (const step of instructions) {
+    const lower = step.toLowerCase();
+    // Find which component this step most likely belongs to
+    const matchedIdx = components.findIndex((c) =>
+      c.name.toLowerCase().split(/[\s-]+/).some((word) => word.length > 3 && lower.includes(word))
+    );
+    if (matchedIdx !== -1) currentIdx = matchedIdx;
+    if (currentIdx !== -1) components[currentIdx].instructions.push(step);
+  }
 }
 
 export function extractRecipesFromHtml(html: string): ScrapedRecipe[] {

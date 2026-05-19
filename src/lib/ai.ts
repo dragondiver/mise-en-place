@@ -254,6 +254,11 @@ type ScrapedRecipeResult = {
   cookTime?: number;
   instructions: string[];
   ingredients: Array<{ name: string; amount?: number; unit?: string }>;
+  components?: Array<{
+    name: string;
+    ingredients: Array<{ name: string; amount?: number; unit?: string }>;
+    instructions: string[];
+  }>;
   imageUrl?: string;
 };
 
@@ -497,6 +502,14 @@ Für das Feld "instructions" gilt:
 - Füge keinen Schritt ein der nur durch einen Lesefehler doppelt erscheint — echte Wiederholungen die das Rezept vorsieht sind korrekt.
 - Erfinde keine Schritte die im Text nicht vorhanden sind.
 
+WICHTIG zu Mahlzeiten aus mehreren Komponenten:
+Wenn das Rezept aus mehreren benannten Komponenten besteht (z.B. "Hähnchen-Spieße + Quinoa-Taboulé + Raita", oder Abschnitte wie "Für die Marinade", "Für die Sauce"), gib zusätzlich ein Feld "components" zurück mit je Komponente einem Eintrag {name, ingredients, instructions}.
+- "ingredients" pro Komponente: nur die zur Komponente gehörenden Zutaten
+- "instructions" pro Komponente: die Schritte die zur Komponente gehören
+- Der Top-Level "ingredients" enthält trotzdem alle Zutaten flach (für die Einkaufsliste)
+- Der Top-Level "instructions" enthält trotzdem alle Schritte in Reihenfolge
+- Nur wenn das Rezept aus 2+ klar abgegrenzten Komponenten besteht — sonst kein components-Feld
+
 Antworte NUR mit einem JSON-Array (kein Markdown, keine Erklärung). Wenn keine Rezepte vorhanden: [].
 Jedes Rezept:
 {
@@ -506,7 +519,8 @@ Jedes Rezept:
   "prepTime": number (Minuten, optional),
   "cookTime": number (Minuten, optional),
   "instructions": ["schritt 1", "schritt 2", ...],
-  "ingredients": [{"name": "string", "amount": number (optional), "unit": "g|kg|ml|l|stueck|el|tl|prise|bund|dose|packung (optional)"}]
+  "ingredients": [{"name": "string", "amount": number (optional), "unit": "g|kg|ml|l|stueck|el|tl|prise|bund|dose|packung (optional)"}],
+  "components": [{"name": "string", "ingredients": [...], "instructions": [...]}] (optional, nur bei Mehr-Komponenten-Mahlzeiten)
 }
 
 Seitentext:

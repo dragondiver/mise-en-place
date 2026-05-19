@@ -63,6 +63,7 @@ export default function RecipeDetailPage() {
   const [uploading, setUploading] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
   const [rating, setRating] = useState<number | null>(null);
   const [ratingHover, setRatingHover] = useState<number | null>(null);
   const [notes, setNotes] = useState<RecipeDetail["notes"]>([]);
@@ -109,6 +110,8 @@ export default function RecipeDetailPage() {
     if (res.ok) {
       router.push(`/${locale}`);
     } else {
+      const data = await res.json().catch(() => ({})) as { error?: string };
+      setDeleteError(data.error ?? `Löschen fehlgeschlagen (HTTP ${res.status})`);
       setDeleting(false);
       setConfirmDelete(false);
     }
@@ -581,6 +584,7 @@ export default function RecipeDetailPage() {
           </button>
         )}
       </div>
+      {deleteError && <p className="text-red-500 text-sm">{deleteError}</p>}
     </div>
   );
 }

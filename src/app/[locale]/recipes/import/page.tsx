@@ -97,6 +97,11 @@ function RecipeCards({
               {recipe.prepTime ? ` · ${recipe.prepTime} min Vorbereitung` : ""}
               {recipe.cookTime ? ` · ${recipe.cookTime} min Kochen` : ""}
             </p>
+            {recipe.components && recipe.components.length > 1 && (
+              <p className="text-xs text-amber-700 bg-amber-50 inline-block px-2 py-0.5 rounded mt-1.5">
+                ✨ {recipe.components.length} Komponenten erkannt: {recipe.components.map((c) => c.name).join(" · ")}
+              </p>
+            )}
           </div>
           <button
             onClick={() => onImport(recipe, i)}
@@ -200,6 +205,20 @@ export default function ImportPage() {
 
     const cleanInstructions = recipe.instructions.filter((s) => s.trim().length > 0);
 
+    // Filter out section-header pseudo-ingredients (no amount, no unit, name ends with ":" or starts with "Für")
+    const realIngredients = recipe.ingredients.filter((i) =>
+      !(i.amount === undefined && i.unit === undefined && (/:$/.test(i.name) || /^für\s+(die|das|den)\s+/i.test(i.name)))
+    );
+
+    const components = recipe.components && recipe.components.length > 1
+      ? recipe.components.map((c) => ({
+          name: c.name,
+          emoji: guessEmoji(c.name),
+          ingredients: c.ingredients.map((i) => ({ name: i.name, amount: i.amount, unit: i.unit })),
+          instructions: c.instructions.filter((s) => s.trim().length > 0),
+        }))
+      : undefined;
+
     const body = {
       title: recipe.title,
       description: recipe.description,
@@ -208,14 +227,15 @@ export default function ImportPage() {
       cookTime: recipe.cookTime ?? undefined,
       instructions: cleanInstructions.length > 0 ? cleanInstructions : ["Zubereitung"],
       ingredients:
-        recipe.ingredients.length > 0
-          ? recipe.ingredients.map((i) => ({
+        realIngredients.length > 0
+          ? realIngredients.map((i) => ({
               name: i.name,
               amount: i.amount ?? 1,
               unit: normalizeUnit(i.unit),
               category: "Sonstiges",
             }))
           : [{ name: "Zutat", amount: 1, unit: "stueck", category: "Sonstiges" }],
+      components,
       imageUrl: recipe.imageUrl || undefined,
       source: "imported" as const,
       language: "de",
