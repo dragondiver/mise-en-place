@@ -37,7 +37,6 @@ export async function GET(request: NextRequest) {
     },
     include: {
       tags: { include: { tag: true } },
-      ingredients: { include: { ingredient: true } },
       favorites: { where: { userId: user.id } },
       createdBy: { select: { name: true } },
     },

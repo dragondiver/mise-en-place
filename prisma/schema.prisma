@@ -287,3 +287,12 @@ model SiteInvite {
   createdAt DateTime  @default(now())
   usedAt    DateTime?
 }
+
+model RateLimitLog {
+  id        String   @id @default(cuid())
+  userId    String
+  action    String
+  createdAt DateTime @default(now())
+
+  @@index([userId, action, createdAt])
+}

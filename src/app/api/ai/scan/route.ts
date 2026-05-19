@@ -1,18 +1,25 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireFamily, unauthorized, badRequest } from "@/lib/auth-helpers";
 import { scanRecipeFromImage } from "@/lib/ai";
+import { prisma } from "@/lib/prisma";
 
-const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
+const RATE_LIMIT_ACTION = "ai_scan";
+const RATE_LIMIT_WINDOW_MS = 60_000; // 1 minute
+const RATE_LIMIT_MAX = 5; // max 5 requests per window (vision is expensive)
 
-function checkRateLimit(userId: string): boolean {
-  const now = Date.now();
-  const entry = rateLimitMap.get(userId);
-  if (!entry || entry.resetAt < now) {
-    rateLimitMap.set(userId, { count: 1, resetAt: now + 60_000 });
-    return true;
-  }
-  if (entry.count >= 5) return false; // Lower limit for vision (more expensive)
-  entry.count++;
+async function checkRateLimit(userId: string): Promise<boolean> {
+  const windowStart = new Date(Date.now() - RATE_LIMIT_WINDOW_MS);
+  const count = await prisma.rateLimitLog.count({
+    where: {
+      userId,
+      action: RATE_LIMIT_ACTION,
+      createdAt: { gte: windowStart },
+    },
+  });
+  if (count >= RATE_LIMIT_MAX) return false;
+  await prisma.rateLimitLog.create({
+    data: { userId, action: RATE_LIMIT_ACTION },
+  });
   return true;
 }
 
@@ -23,7 +30,7 @@ export async function POST(request: NextRequest) {
   const user = await requireFamily();
   if (!user) return unauthorized();
 
-  if (!checkRateLimit(user.id)) {
+  if (!(await checkRateLimit(user.id))) {
     return NextResponse.json({ error: "Rate limit exceeded" }, { status: 429 });
   }
 
