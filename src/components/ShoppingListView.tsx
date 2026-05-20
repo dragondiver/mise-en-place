@@ -652,12 +652,12 @@ export function ShoppingListView() {
                           className="w-[18px] h-[18px] rounded accent-amber-500 flex-shrink-0 cursor-pointer"
                         />
                         <span className={`min-w-0 break-words text-sm leading-snug ${item.checked ? "line-through text-stone-400" : "text-stone-800"}`}>
-                          {Number(item.amount) > 0 && (
+                          {Number(item.amount) > 0 && !(item.unit === "stueck" && Number(item.amount) === 1) && (
                             <span className="font-medium">
                               {Number(item.amount) % 1 === 0
                                 ? Number(item.amount)
                                 : Number(item.amount).toFixed(1)}{" "}
-                              {isUnitKey(item.unit) ? tUnits(item.unit) : item.unit}{" "}
+                              {item.unit === "stueck" ? "" : (isUnitKey(item.unit) ? tUnits(item.unit) : item.unit) + " "}
                             </span>
                           )}
                           {item.ingredient.name}
