@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useRouter, useSearchParams, useParams } from "next/navigation";
 import Link from "next/link";
 import type { ScrapedRecipe } from "@/lib/recipe-scraper";
+import { guessComponentEmoji } from "@/lib/component-emoji";
 
 type Tab = "url" | "pdf";
 
@@ -27,20 +28,6 @@ function normalizeUnit(u: string | undefined | null): string {
   const lower = u.toLowerCase().trim().replace(/\.$/, "");
   const mapped = UNIT_ALIASES[lower] ?? lower;
   return (VALID_UNITS as readonly string[]).includes(mapped) ? mapped : "stueck";
-}
-
-function guessEmoji(title: string): string {
-  const lower = title.toLowerCase();
-  if (/hähnchen|huhn|chicken|geflügel|pute|ente/.test(lower)) return "🍗";
-  if (/quinoa|taboulé|tabbouleh|salat|cous/.test(lower)) return "🥗";
-  if (/raita|sauce|dip|chutney|tzatziki|joghurt/.test(lower)) return "🥣";
-  if (/reis|pilaf|pilau|fried rice/.test(lower)) return "🍚";
-  if (/naan|brot|flatbread|pita/.test(lower)) return "🫓";
-  if (/suppe|eintopf|curry/.test(lower)) return "🍲";
-  if (/fleisch|beef|lamm|rind|schwein/.test(lower)) return "🥩";
-  if (/fisch|lachs|thunfisch|garnele/.test(lower)) return "🐟";
-  if (/gemüse|veggie|vegan/.test(lower)) return "🥦";
-  return "🍽️";
 }
 
 function RecipeCards({
@@ -67,7 +54,7 @@ function RecipeCards({
           <div>
             <p className="text-sm font-medium text-amber-900">Als Mahlzeit importieren</p>
             <p className="text-xs text-amber-700 mt-0.5">
-              {recipes.map((r) => `${guessEmoji(r.title)} ${r.title}`).join(" · ")}
+              {recipes.map((r) => `${guessComponentEmoji(r.title)} ${r.title}`).join(" · ")}
             </p>
           </div>
           <button
@@ -213,7 +200,7 @@ export default function ImportPage() {
     const components = recipe.components && recipe.components.length > 1
       ? recipe.components.map((c) => ({
           name: c.name,
-          emoji: guessEmoji(c.name),
+          emoji: guessComponentEmoji(c.name),
           ingredients: c.ingredients.map((i) => ({ name: i.name, amount: i.amount, unit: i.unit })),
           instructions: c.instructions.filter((s) => s.trim().length > 0),
         }))
@@ -265,7 +252,7 @@ export default function ImportPage() {
 
     const components = recipes.map((r) => ({
       name: r.title,
-      emoji: guessEmoji(r.title),
+      emoji: guessComponentEmoji(r.title),
       ingredients: r.ingredients.map((i) => ({ name: i.name, amount: i.amount, unit: i.unit })),
       instructions: r.instructions.filter((s) => s.trim().length > 0),
     }));

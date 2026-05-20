@@ -58,7 +58,35 @@ export async function POST(request: NextRequest) {
     return badRequest(JSON.stringify(parsed.error.flatten().fieldErrors));
   }
 
-  const { tags, ingredients, components, ...recipeData } = parsed.data;
+  const { tags, ingredients, components: clientComponents, ...recipeData } = parsed.data;
+
+  // Auto-classify components if client didn't send any and title/structure suggests multi-component meal
+  let components = clientComponents;
+  const titleSuggestsMulti = /\s+mit\s+\S+\s+\S+|\s+&\s+|\s+\+\s+|\s+und\s+/i.test(recipeData.title);
+  if (!components && titleSuggestsMulti && ingredients.length >= 6) {
+    try {
+      const { classifyComponentsWithAI } = await import("@/lib/ai");
+      const classified = await classifyComponentsWithAI(
+        recipeData.title,
+        ingredients.map((i) => ({ name: i.name, amount: i.amount, unit: i.unit })),
+        recipeData.instructions as string[]
+      );
+      if (classified) {
+        const { guessComponentEmoji } = await import("@/lib/component-emoji");
+        components = classified.map((c) => ({
+          name: c.name,
+          emoji: guessComponentEmoji(c.name),
+          ingredients: c.ingredientIndices
+            .map((idx) => ingredients[idx])
+            .filter(Boolean)
+            .map((i) => ({ name: i.name, amount: i.amount, unit: i.unit })),
+          instructions: [],
+        }));
+      }
+    } catch (err) {
+      console.error("[POST /api/recipes] component classification failed:", err);
+    }
+  }
   // Batch-upsert: createMany(skipDuplicates) + findMany = 2 queries statt N
   const tagNames = tags.map((t) => t.trim().toLowerCase());
   if (tagNames.length > 0) {
