@@ -652,14 +652,21 @@ export function ShoppingListView() {
                           className="w-[18px] h-[18px] rounded accent-amber-500 flex-shrink-0 cursor-pointer"
                         />
                         <span className={`min-w-0 break-words text-sm leading-snug ${item.checked ? "line-through text-stone-400" : "text-stone-800"}`}>
-                          {Number(item.amount) > 0 && !(item.unit === "stueck" && Number(item.amount) === 1) && (
-                            <span className="font-medium">
-                              {Number(item.amount) % 1 === 0
-                                ? Number(item.amount)
-                                : Number(item.amount).toFixed(1)}{" "}
-                              {item.unit === "stueck" ? "" : (isUnitKey(item.unit) ? tUnits(item.unit) : item.unit) + " "}
-                            </span>
-                          )}
+                          {(() => {
+                            const amount = Number(item.amount);
+                            if (amount <= 0) return null;
+                            // Bei "1 Stück <nicht zählbar>" Menge ganz weglassen (Salz, Pfeffer, Olivenöl)
+                            const uncountableCategories = ["Gewürze & Kräuter", "Öle & Essig"];
+                            const isUncountable = item.unit === "stueck" && amount === 1 &&
+                              uncountableCategories.includes(item.ingredient.category);
+                            if (isUncountable) return null;
+                            return (
+                              <span className="font-medium">
+                                {amount % 1 === 0 ? amount : amount.toFixed(1)}{" "}
+                                {item.unit === "stueck" ? "" : (isUnitKey(item.unit) ? tUnits(item.unit) : item.unit) + " "}
+                              </span>
+                            );
+                          })()}
                           {item.ingredient.name}
                         </span>
                       </label>
