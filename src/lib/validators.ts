@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { UNIT_ALIASES } from "./units";
 
 export const loginSchema = z.object({
   email: z.string().email(),
@@ -9,13 +10,6 @@ export const registerSchema = loginSchema.extend({
   name: z.string().min(1).max(100),
   familyName: z.string().min(1).max(100),
 });
-
-const UNIT_ALIASES: Record<string, string> = {
-  stück: "stueck", stueck: "stueck", piece: "stueck", pieces: "stueck",
-  tablespoon: "el", tablespoons: "el", tbsp: "el",
-  teaspoon: "tl", teaspoons: "tl", tsp: "tl",
-  pinch: "prise", bunch: "bund", can: "dose", package: "packung", pack: "packung",
-};
 
 const unitEnum = z.enum(["g", "kg", "ml", "l", "stueck", "el", "tl", "prise", "bund", "dose", "packung"]);
 
@@ -82,3 +76,8 @@ export const checkItemSchema = z.object({
   itemId: z.string().uuid(),
   checked: z.boolean(),
 });
+
+export const VALID_RECIPE_SOURCES = ["manual", "ai_generated", "scanned", "imported"] as const;
+export type RecipeSource = typeof VALID_RECIPE_SOURCES[number];
+export const isValidRecipeSource = (s: string | null): s is RecipeSource =>
+  s !== null && (VALID_RECIPE_SOURCES as readonly string[]).includes(s);

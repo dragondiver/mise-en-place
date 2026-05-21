@@ -57,32 +57,34 @@ export async function PUT(
 
   const { tags, ingredients, ...recipeData } = parsed.data;
 
-  // Upsert shared lookup data outside any transaction to avoid timeout
   let newTagRecords: { tagId: string }[] | undefined;
   if (tags !== undefined) {
-    newTagRecords = [];
-    for (const tagName of tags) {
-      const tag = await prisma.tag.upsert({
-        where: { name: tagName.trim().toLowerCase() },
-        update: {},
-        create: { name: tagName.trim().toLowerCase() },
-      });
-      newTagRecords.push({ tagId: tag.id });
+    const tagNames = tags.map((t) => t.trim().toLowerCase());
+    if (tagNames.length > 0) {
+      await prisma.tag.createMany({ data: tagNames.map((name) => ({ name })), skipDuplicates: true });
     }
+    const tagRows = tagNames.length > 0
+      ? await prisma.tag.findMany({ where: { name: { in: tagNames } }, select: { id: true } })
+      : [];
+    newTagRecords = tagRows.map((t) => ({ tagId: t.id }));
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let newIngredientRecords: any[] | undefined;
+  let newIngredientRecords: Array<{ amount: number; unit: string; ingredientId: string }> | undefined;
   if (ingredients !== undefined) {
-    newIngredientRecords = [];
-    for (const ing of ingredients) {
-      const ingredient = await prisma.ingredient.upsert({
-        where: { name: ing.name },
-        update: {},
-        create: { name: ing.name, category: ing.category },
-      });
-      newIngredientRecords.push({ amount: ing.amount, unit: ing.unit, ingredientId: ingredient.id });
-    }
+    await prisma.ingredient.createMany({
+      data: ingredients.map((i) => ({ name: i.name, category: i.category })),
+      skipDuplicates: true,
+    });
+    const ingredientRows = await prisma.ingredient.findMany({
+      where: { name: { in: ingredients.map((i) => i.name) } },
+      select: { id: true, name: true },
+    });
+    const ingredientById = new Map(ingredientRows.map((r) => [r.name, r.id]));
+    newIngredientRecords = ingredients.map((i) => ({
+      amount: i.amount,
+      unit: i.unit,
+      ingredientId: ingredientById.get(i.name)!,
+    }));
   }
 
   // Only atomic writes inside the transaction
@@ -147,13 +149,12 @@ export async function DELETE(
   if (!user) return unauthorized();
   const { id } = await params;
 
-  const existing = await prisma.recipe.findFirst({
+  const { count } = await prisma.recipe.deleteMany({
     where: { id, familyId: user.familyId },
   });
-  if (!existing) {
+  if (count === 0) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
-  await prisma.recipe.delete({ where: { id } });
   return NextResponse.json({ ok: true });
 }

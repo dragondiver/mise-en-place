@@ -219,7 +219,7 @@ export function extractRecipesFromHtml(html: string): ScrapedRecipe[] {
 }
 
 // Heuristic: title suggests the recipe has multiple components (e.g. "X mit Y", "X & Y")
-function titleSuggestsMultipleComponents(title: string): boolean {
+export function titleSuggestsMultipleComponents(title: string): boolean {
   const lower = title.toLowerCase();
   return /\s+mit\s+\S+\s+\S+/.test(lower) || / & |\s\+\s| und /.test(lower);
 }

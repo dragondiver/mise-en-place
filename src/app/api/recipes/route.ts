@@ -1,14 +1,10 @@
 import { NextRequest, NextResponse, after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireFamily, badRequest, unauthorized } from "@/lib/auth-helpers";
-import { createRecipeSchema } from "@/lib/validators";
+import { createRecipeSchema, isValidRecipeSource } from "@/lib/validators";
 import { estimateNutrition } from "@/lib/ai";
 import { syncProteinreichTag } from "@/lib/nutrition-helpers";
-
-const VALID_SOURCES = ["manual", "ai_generated", "scanned", "imported"] as const;
-type ValidSource = typeof VALID_SOURCES[number];
-const isValidSource = (s: string | null): s is ValidSource =>
-  s !== null && (VALID_SOURCES as readonly string[]).includes(s);
+import { titleSuggestsMultipleComponents } from "@/lib/recipe-scraper";
 
 export async function GET(request: NextRequest) {
   const user = await requireFamily();
@@ -33,7 +29,7 @@ export async function GET(request: NextRequest) {
       ...(favoritesOnly && {
         favorites: { some: { userId: user.id } },
       }),
-      ...(isValidSource(source) && { source }),
+      ...(isValidRecipeSource(source) && { source }),
     },
     include: {
       tags: { include: { tag: true } },
@@ -62,7 +58,7 @@ export async function POST(request: NextRequest) {
 
   // Auto-classify components if client didn't send any and title/structure suggests multi-component meal
   let components = clientComponents;
-  const titleSuggestsMulti = /\s+mit\s+\S+\s+\S+|\s+&\s+|\s+\+\s+|\s+und\s+/i.test(recipeData.title);
+  const titleSuggestsMulti = titleSuggestsMultipleComponents(recipeData.title);
   if (!components && titleSuggestsMulti && ingredients.length >= 6) {
     try {
       const { classifyComponentsWithAI } = await import("@/lib/ai");
@@ -138,23 +134,23 @@ export async function POST(request: NextRequest) {
   try {
     after(async () => {
       const nutrition = await estimateNutrition(ingredientsForNutrition, recipe.servings);
-    if (nutrition) {
-      await prisma.$transaction(async (tx) => {
-        await tx.recipe.update({
-          where: { id: recipe.id },
-          data: {
-            caloriesPerServing: nutrition.caloriesPerServing,
-            proteinPerServing: nutrition.proteinPerServing,
-            fatPerServing: nutrition.fatPerServing,
-            saturatedFatPerServing: nutrition.saturatedFatPerServing,
-            carbsPerServing: nutrition.carbsPerServing,
-            sugarPerServing: nutrition.sugarPerServing,
-            fiberPerServing: nutrition.fiberPerServing,
-          },
+      if (nutrition) {
+        await prisma.$transaction(async (tx) => {
+          await tx.recipe.update({
+            where: { id: recipe.id },
+            data: {
+              caloriesPerServing: nutrition.caloriesPerServing,
+              proteinPerServing: nutrition.proteinPerServing,
+              fatPerServing: nutrition.fatPerServing,
+              saturatedFatPerServing: nutrition.saturatedFatPerServing,
+              carbsPerServing: nutrition.carbsPerServing,
+              sugarPerServing: nutrition.sugarPerServing,
+              fiberPerServing: nutrition.fiberPerServing,
+            },
+          });
+          await syncProteinreichTag(recipe.id, nutrition.proteinPerServing, tx);
         });
-        await syncProteinreichTag(recipe.id, nutrition.proteinPerServing, tx);
-      });
-    }
+      }
     });
   } catch { /* outside request scope (e.g. tests) — skip nutrition */ }
 

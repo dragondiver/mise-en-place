@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth, unauthorized } from "@/lib/auth-helpers";
+import { titleSuggestsMultipleComponents } from "@/lib/recipe-scraper";
 
 export async function POST(req: NextRequest) {
   const user = await requireAuth();
@@ -35,7 +36,7 @@ export async function POST(req: NextRequest) {
     // For each AI-extracted recipe, classify components if the title suggests multiple
     await Promise.all(
       recipes
-        .filter((r) => !r.components && r.ingredients.length >= 6 && /\s+mit\s+\S+\s+\S+|\s+&\s+|\s+\+\s+|\s+und\s+/i.test(r.title))
+        .filter((r) => !r.components && r.ingredients.length >= 6 && titleSuggestsMultipleComponents(r.title))
         .map(async (recipe) => {
           try {
             const classified = await classifyComponentsWithAI(recipe.title, recipe.ingredients, recipe.instructions);

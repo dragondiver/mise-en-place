@@ -1,4 +1,5 @@
 import { prisma } from "./prisma";
+import { ValidUnit, isValidUnit, getUnitFamily, toBaseUnit, fromBaseUnit } from "./units";
 
 export type IngredientItem = {
   ingredientId: string;
@@ -22,11 +23,6 @@ export function aggregateIngredients(items: IngredientItem[]): IngredientItem[] 
   return [...map.values()];
 }
 
-const VALID_UNITS = ["g", "kg", "ml", "l", "stueck", "el", "tl", "prise", "bund", "dose", "packung"] as const;
-export type ValidUnit = typeof VALID_UNITS[number];
-export const isValidUnit = (u: string): u is ValidUnit =>
-  (VALID_UNITS as readonly string[]).includes(u);
-
 export type RawItem = {
   name: string;
   amount: number;
@@ -34,44 +30,12 @@ export type RawItem = {
   category: string;
 };
 
-type UnitFamily = "weight" | "volume" | "discrete";
-
-function getFamily(unit: ValidUnit): UnitFamily {
-  if (unit === "g" || unit === "kg") return "weight";
-  if (unit === "ml" || unit === "l") return "volume";
-  return "discrete";
-}
-
-function toBase(amount: number, unit: ValidUnit): number {
-  if (unit === "kg") return amount * 1000;
-  if (unit === "l") return amount * 1000;
-  return amount;
-}
-
-function fromBase(
-  amount: number,
-  family: UnitFamily,
-  discreteUnit: ValidUnit
-): { amount: number; unit: ValidUnit } {
-  if (family === "weight") {
-    return amount >= 1000
-      ? { amount: amount / 1000, unit: "kg" }
-      : { amount, unit: "g" };
-  }
-  if (family === "volume") {
-    return amount >= 1000
-      ? { amount: amount / 1000, unit: "l" }
-      : { amount, unit: "ml" };
-  }
-  return { amount, unit: discreteUnit };
-}
-
 export function convertAndAggregate(
   items: RawItem[]
 ): Array<{ name: string; amount: number; unit: ValidUnit; category: string }> {
   type Entry = {
     baseAmount: number;
-    family: UnitFamily;
+    family: ReturnType<typeof getUnitFamily>;
     discreteUnit: ValidUnit;
     category: string;
     name: string;
@@ -80,14 +44,14 @@ export function convertAndAggregate(
 
   for (const item of items) {
     const unit: ValidUnit = isValidUnit(item.unit) ? item.unit : "stueck";
-    const family = getFamily(unit);
+    const family = getUnitFamily(unit);
     // Weight and volume group by family (enables cross-unit merging);
     // discrete groups by specific unit so el and tl stay separate.
     const key =
       family === "discrete"
         ? `${item.name}::${unit}`
         : `${item.name}::${family}`;
-    const base = toBase(item.amount, unit);
+    const base = toBaseUnit(item.amount, unit);
     const existing = map.get(key);
     if (existing) {
       existing.baseAmount += base;
@@ -103,7 +67,7 @@ export function convertAndAggregate(
   }
 
   return [...map.values()].map(({ baseAmount, family, discreteUnit, category, name }) => {
-    const { amount, unit } = fromBase(baseAmount, family, discreteUnit);
+    const { amount, unit } = fromBaseUnit(baseAmount, family, discreteUnit);
     return { name, amount, unit, category };
   });
 }
@@ -158,15 +122,16 @@ export async function generateItemsForList(
 
   const aggregated = convertAndAggregate(rawItems);
 
-  const ingredientIds = new Map<string, string>();
-  for (const item of aggregated) {
-    const ingredient = await prisma.ingredient.upsert({
-      where: { name: item.name },
-      update: { category: item.category },
-      create: { name: item.name, category: item.category },
-    });
-    ingredientIds.set(item.name, ingredient.id);
-  }
+  await prisma.ingredient.createMany({
+    data: aggregated.map((item) => ({ name: item.name, category: item.category })),
+    skipDuplicates: true,
+  });
+
+  const ingredientRows = await prisma.ingredient.findMany({
+    where: { name: { in: aggregated.map((i) => i.name) } },
+    select: { id: true, name: true },
+  });
+  const ingredientIds = new Map(ingredientRows.map((r) => [r.name, r.id]));
 
   await prisma.shoppingItem.createMany({
     data: aggregated.map((item) => ({
