@@ -173,6 +173,9 @@ WICHTIG — das Foto kann gedreht sein (Buch liegt flach, Seite seitwärts):
 - Erkenne die Leserichtung an der Schrift und rotiere das Bild mental.
 - Lies auch in diesem Fall sorgfältig jede Zeile.
 
+Beschreibung — Regel:
+- Schreibe 1–2 eigene Sätze die das Gericht zusammenfassen: was ist es, was macht es besonders. Eigene Worte, kein Zitat aus dem Buchtext (auch keine teilweisen). Wenn der Buchtext einen schönen Kerngedanken enthält ("heilende Wirkung", "Großmutters Rezept", "ligurische Spezialität"), nimm den auf, aber formuliere selbst.
+
 Zutaten — strikte Regeln:
 - Lies JEDE einzelne Position der Zutatenliste der Reihe nach. Auch sehr kurze ("Salz", "Pfeffer") zählen.
 - Erfinde keine Zutat, die nicht auf der Seite steht (auch wenn sie für das Rezept logisch wäre).
