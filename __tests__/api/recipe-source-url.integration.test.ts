@@ -17,6 +17,7 @@ vi.mock("@/lib/ai", () => ({
   extractRecipesWithAI: vi.fn().mockResolvedValue([
     { title: "Test PDF Rezept", ingredients: [{ name: "Mehl", amount: 200, unit: "g" }], instructions: ["Alles mischen."] },
   ]),
+  classifyComponentsWithAI: vi.fn().mockResolvedValue(null),
   estimateNutrition: vi.fn().mockResolvedValue(null),
   normalizeIngredientNames: vi.fn().mockResolvedValue([]),
 }));
