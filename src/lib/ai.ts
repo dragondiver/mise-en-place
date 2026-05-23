@@ -210,18 +210,19 @@ ${schema}`,
           { type: "image", source: { type: "base64", media_type: mediaType, data: imageBase64 } },
           {
             type: "text",
-            text: `Du hast soeben das folgende Rezept aus diesem Bild extrahiert:
+            text: `Validiere diese Extraktion stillschweigend gegen das Bild und gib das korrigierte vollständige JSON zurück.
 
+Vorherige Extraktion:
 ${JSON.stringify(firstParsed, null, 2)}
 
-Prüfe Position für Position gegen das Bild. Stelle drei Fragen:
-1. **Fehlt eine Zutat oder ein Schritt?** Häufig vergessen: ganz kurze Positionen, Flüssigkeiten die nur im Anleitungstext stehen, Toppings, Salz/Pfeffer.
-2. **Ist eine Zutat oder ein Schritt erfunden?** Wenn etwas nicht zweifelsfrei auf der Seite steht — raus damit.
-3. **Sind Mengen, Einheiten, Zeiten korrekt?** Häufige Lesefehler: 1,7 ↔ 1,5; 1 ½ ↔ 1,5; 9 Std. ↔ 90 Min.
+Prüfe gegen das Bild:
+- Fehlt eine Zutat oder ein Schritt? (Häufig vergessen: kurze Positionen wie Salz, Flüssigkeiten die nur im Anleitungstext stehen)
+- Ist etwas erfunden, das nicht auf der Seite steht? → raus damit.
+- Mengen/Einheiten/Zeiten korrekt? (Häufige Lesefehler: 1,7↔1,5; 1½↔1,5; 9Std↔90Min)
 
-Gib das KORRIGIERTE vollständige JSON zurück (gleiches Schema, kein Markdown, keine Erklärung). Wenn alles korrekt ist, gib es unverändert zurück. Übersetze ins ${langName} falls nötig.
+Sprache: ${langName}.
 
-Schema:
+WICHTIG: Antworte AUSSCHLIESSLICH mit dem JSON-Objekt nach folgendem Schema. Kein Vorwort, keine Erklärung, kein Markdown-Codeblock — beginne direkt mit "{" und ende mit "}":
 ${schema}`,
           },
         ],
@@ -230,8 +231,13 @@ ${schema}`,
   });
 
   const verifyText = verifyPass.content[0].type === "text" ? verifyPass.content[0].text : "";
-  const verifyParsed = JSON.parse(stripMarkdownCodeBlock(verifyText));
-  return validateGeneratedRecipe(verifyParsed);
+  try {
+    const verifyParsed = JSON.parse(stripMarkdownCodeBlock(verifyText));
+    return validateGeneratedRecipe(verifyParsed);
+  } catch (err) {
+    console.error("[scan] verify pass returned non-JSON, falling back to pass 1:", err);
+    return validateGeneratedRecipe(firstParsed);
+  }
 }
 
 export type AggregatedIngredient = {
