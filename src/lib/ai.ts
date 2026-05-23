@@ -147,7 +147,7 @@ const SCAN_SCHEMA = `{
   "ingredients": [{"name": "string", "amount": number, "unit": "g|kg|ml|l|stueck|el|tl|prise|bund|dose|packung", "category": "CATEGORY"}],
   "tags": ["tag1", "tag2"],
   "hasPhoto": boolean (true wenn ein Foto des fertigen Gerichts sichtbar ist, nicht nur Text oder leeres Papier),
-  "photoRegion": { "x": number, "y": number, "w": number, "h": number } (nur wenn hasPhoto true — Koordinaten des Gericht-Fotos in Prozent 0-100 des Originalbilds, x/y = linke obere Ecke, w/h = Breite/Höhe),
+  "photoRegion": { "x": number, "y": number, "w": number, "h": number } (nur wenn hasPhoto true — Koordinaten des Gericht-Fotos in Prozent 0-100 des Originalbilds, x/y = linke obere Ecke, w/h = Breite/Höhe. WICHTIG: Schneide SO ENG wie möglich um das eigentliche Gericht — KEIN Buchrand, KEIN Tisch, KEIN Whitespace außerhalb des Fotos. Wenn die Buchseite mehrere Fotos zeigt, wähle das größte/zentralste. Wenn das Foto selbst viel leeren Tellerrand zeigt, ist das ok — den Rand des Fotos meine ich, nicht den Tellerrand.),
   "pageRotation": 0 | 90 | 180 | 270 (Grad im Uhrzeigersinn, um die du das Bild drehen müsstest, damit die Schrift normal lesbar steht. 0 = bereits aufrecht. Beispiel: Buch liegt flach, Schrift läuft von unten nach oben → 90)
 }`;
 
