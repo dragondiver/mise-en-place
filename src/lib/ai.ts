@@ -134,58 +134,104 @@ Respond ONLY with a JSON object matching this exact schema (no markdown, no expl
   return validateGeneratedRecipe(parsed);
 }
 
-export async function scanRecipeFromImage(
-  imageBase64: string,
-  mediaType: "image/jpeg" | "image/png" | "image/webp",
-  language: string
-): Promise<GeneratedRecipe> {
-  const response = await client.messages.create({
-    model: "claude-sonnet-4-6",
-    max_tokens: 3000,
-    messages: [
-      {
-        role: "user",
-        content: [
-          {
-            type: "image",
-            source: { type: "base64", media_type: mediaType, data: imageBase64 },
-          },
-          {
-            type: "text",
-            text: `Du siehst ein Foto einer Rezeptseite aus einem Kochbuch oder einer Zeitschrift.
-Extrahiere das Rezept so vollständig und exakt, dass jemand es anhand deiner Ausgabe nachkochen kann.
-Übersetze ins ${language === "de" ? "Deutsche" : "Englische"} falls nötig.
-
-Für das Feld "instructions" gilt:
-- Lies die Schritte in der Reihenfolge wie sie auf der Seite stehen (von oben nach unten; bei Spalten-Layout erst linke Spalte, dann rechte).
-- Die Reihenfolge muss logisch nachkochbar sein.
-- Jeder Schritt ist eine vollständige, eigenständige Aktion.
-- Füge keinen Schritt ein der nur durch einen Lesefehler doppelt erscheint — echte Wiederholungen die das Rezept vorsieht sind korrekt.
-- Erfinde keine Schritte die im Bild nicht sichtbar sind. Ist ein Schritt abgeschnitten, übernimm was lesbar ist.
-
-Antworte NUR mit einem JSON-Objekt exakt nach diesem Schema (kein Markdown, keine Erklärung):
-{
+const SCAN_SCHEMA = `{
   "title": "string",
   "description": "string",
   "servings": number,
   "prepTime": number (Minuten, schätzen wenn nicht angegeben),
   "cookTime": number (Minuten, schätzen wenn nicht angegeben),
   "instructions": ["schritt 1", "schritt 2", ...],
-  "ingredients": [{"name": "string", "amount": number, "unit": "g|kg|ml|l|stueck|el|tl|prise|bund|dose|packung", "category": "${CATEGORY_LIST}"}],
+  "ingredients": [{"name": "string", "amount": number, "unit": "g|kg|ml|l|stueck|el|tl|prise|bund|dose|packung", "category": "CATEGORY"}],
   "tags": ["tag1", "tag2"],
   "hasPhoto": boolean (true wenn ein Foto des fertigen Gerichts sichtbar ist, nicht nur Text oder leeres Papier),
   "photoRegion": { "x": number, "y": number, "w": number, "h": number } (nur wenn hasPhoto true — Koordinaten des Gericht-Fotos in Prozent 0-100 des Originalbilds, x/y = linke obere Ecke, w/h = Breite/Höhe)
-}`,
+}`;
+
+export async function scanRecipeFromImage(
+  imageBase64: string,
+  mediaType: "image/jpeg" | "image/png" | "image/webp",
+  language: string
+): Promise<GeneratedRecipe> {
+  const langName = language === "de" ? "Deutsche" : "Englische";
+  const schema = SCAN_SCHEMA.replace("CATEGORY", CATEGORY_LIST);
+
+  // Pass 1: extract
+  const firstPass = await client.messages.create({
+    model: "claude-sonnet-4-6",
+    max_tokens: 3000,
+    messages: [
+      {
+        role: "user",
+        content: [
+          { type: "image", source: { type: "base64", media_type: mediaType, data: imageBase64 } },
+          {
+            type: "text",
+            text: `Du siehst ein Foto einer Rezeptseite aus einem Kochbuch oder einer Zeitschrift.
+Extrahiere das Rezept so vollständig und exakt, dass jemand es anhand deiner Ausgabe nachkochen kann.
+Übersetze ins ${langName} falls nötig.
+
+WICHTIG — das Foto kann gedreht sein (Buch liegt flach, Seite seitwärts):
+- Erkenne die Leserichtung an der Schrift und rotiere das Bild mental.
+- Lies auch in diesem Fall sorgfältig jede Zeile.
+
+Zutaten — strikte Regeln:
+- Lies JEDE einzelne Position der Zutatenliste der Reihe nach. Auch sehr kurze ("Salz", "Pfeffer") zählen.
+- Erfinde keine Zutat, die nicht auf der Seite steht (auch wenn sie für das Rezept logisch wäre).
+- Lass keine Position weg — wenn etwas unleserlich ist, übernimm was du siehst, schätze nicht aus dem Kontext.
+- Mengen exakt übernehmen — keine Rundung, keine Schätzung, wenn das Original eine Zahl angibt.
+- Wenn die Anleitung eine Flüssigkeit/Brühe mit konkreter Menge nennt, die nicht in der Zutatenliste steht: ergänze sie als Zutat mit DIESER Menge.
+- Vorsicht bei Brüchen wie "1 ½ l", "1 1/3 l" — lies sorgfältig, das sind häufige OCR-Fehlerquellen.
+
+Anleitung — Regeln:
+- Lies die Schritte in der Reihenfolge wie sie auf der Seite stehen (von oben nach unten; bei Spalten-Layout erst linke Spalte, dann rechte).
+- Jeder Schritt ist eine vollständige, eigenständige Aktion in nachkochbarer Reihenfolge.
+- Erfinde keine Schritte. Übernimm bei Abschnitten was lesbar ist.
+- Zeitangaben präzise übernehmen — keine Halluzinationen wie "8 bis 9,5 Std." aus Lesefehlern.
+
+Antworte NUR mit einem JSON-Objekt exakt nach diesem Schema (kein Markdown, keine Erklärung):
+${schema}`,
           },
         ],
       },
     ],
   });
 
-  const text = response.content[0].type === "text" ? response.content[0].text : "";
-  const cleaned = stripMarkdownCodeBlock(text);
-  const parsed = JSON.parse(cleaned);
-  return validateGeneratedRecipe(parsed);
+  const firstText = firstPass.content[0].type === "text" ? firstPass.content[0].text : "";
+  const firstParsed = JSON.parse(stripMarkdownCodeBlock(firstText));
+
+  // Pass 2: verify/correct against the original image
+  const verifyPass = await client.messages.create({
+    model: "claude-sonnet-4-6",
+    max_tokens: 3000,
+    messages: [
+      {
+        role: "user",
+        content: [
+          { type: "image", source: { type: "base64", media_type: mediaType, data: imageBase64 } },
+          {
+            type: "text",
+            text: `Du hast soeben das folgende Rezept aus diesem Bild extrahiert:
+
+${JSON.stringify(firstParsed, null, 2)}
+
+Prüfe Position für Position gegen das Bild. Stelle drei Fragen:
+1. **Fehlt eine Zutat oder ein Schritt?** Häufig vergessen: ganz kurze Positionen, Flüssigkeiten die nur im Anleitungstext stehen, Toppings, Salz/Pfeffer.
+2. **Ist eine Zutat oder ein Schritt erfunden?** Wenn etwas nicht zweifelsfrei auf der Seite steht — raus damit.
+3. **Sind Mengen, Einheiten, Zeiten korrekt?** Häufige Lesefehler: 1,7 ↔ 1,5; 1 ½ ↔ 1,5; 9 Std. ↔ 90 Min.
+
+Gib das KORRIGIERTE vollständige JSON zurück (gleiches Schema, kein Markdown, keine Erklärung). Wenn alles korrekt ist, gib es unverändert zurück. Übersetze ins ${langName} falls nötig.
+
+Schema:
+${schema}`,
+          },
+        ],
+      },
+    ],
+  });
+
+  const verifyText = verifyPass.content[0].type === "text" ? verifyPass.content[0].text : "";
+  const verifyParsed = JSON.parse(stripMarkdownCodeBlock(verifyText));
+  return validateGeneratedRecipe(verifyParsed);
 }
 
 export type AggregatedIngredient = {

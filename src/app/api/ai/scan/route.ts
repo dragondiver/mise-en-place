@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
+import sharp from "sharp";
 import { requireFamily, unauthorized, badRequest } from "@/lib/auth-helpers";
 import { scanRecipeFromImage } from "@/lib/ai";
 import { prisma } from "@/lib/prisma";
+
+export const runtime = "nodejs";
 
 const RATE_LIMIT_ACTION = "ai_scan";
 const RATE_LIMIT_WINDOW_MS = 60_000; // 1 minute
@@ -48,9 +51,19 @@ export async function POST(request: NextRequest) {
   }
 
   try {
+    // Preprocess: respect EXIF orientation (phones photographed sideways),
+    // normalize to JPEG, cap size to keep vision API responsive.
+    const rawBuffer = Buffer.from(body.image, "base64");
+    const processedBuffer = await sharp(rawBuffer)
+      .rotate() // honors EXIF orientation tag
+      .resize({ width: 2000, height: 2000, fit: "inside", withoutEnlargement: true })
+      .jpeg({ quality: 85 })
+      .toBuffer();
+    const processedBase64 = processedBuffer.toString("base64");
+
     const recipe = await scanRecipeFromImage(
-      body.image,
-      body.mediaType as AllowedMediaType,
+      processedBase64,
+      "image/jpeg",
       user.locale || "de"
     );
     return NextResponse.json(recipe);
