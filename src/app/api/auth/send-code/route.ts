@@ -6,8 +6,11 @@ const WINDOW_MS = 60 * 60 * 1000; // 1 hour
 const MAX_PER_WINDOW = 3;
 
 function otpEmail(code: string) {
-  const subject = `${code} ist dein Code für Mise en Place`;
-  const text = `Dein Code: ${code}\n\nGib diesen Code in der App ein. Er ist 10 Minuten gültig.\n\nFalls du den Code nicht angefordert hast, kannst du diese Email ignorieren.`;
+  // Subject + body keep "Code: 123456" as a single text run for iOS QuickType autofill.
+  // Avoid letter-spacing/font-variant on the digits — iOS NSDataDetector is most reliable
+  // when the code sits directly next to the keyword "Code:".
+  const subject = `Mise en Place Code: ${code}`;
+  const text = `Dein Mise en Place Code: ${code}\n\nGib den Code in der App ein. Er ist 10 Minuten gültig.\n\nFalls du den Code nicht angefordert hast, kannst du diese Email ignorieren.`;
   const html = `<!DOCTYPE html>
 <html lang="de"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
 <body style="margin:0;padding:0;background:#fafaf9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif">
@@ -18,11 +21,8 @@ function otpEmail(code: string) {
           <p style="margin:0;font-size:24px;font-weight:700;color:#1c1917">Mise en Place</p>
           <p style="margin:4px 0 0;font-size:14px;color:#a8a29e">Familienrezepte einfach verwalten</p>
         </td></tr>
-        <tr><td align="center" style="padding-bottom:24px">
-          <p style="margin:0;font-size:15px;color:#44403c;line-height:1.6">Dein Code:</p>
-        </td></tr>
         <tr><td align="center" style="padding-bottom:32px">
-          <p style="margin:0;font-size:40px;font-weight:700;letter-spacing:0.25em;color:#d97706;font-variant-numeric:tabular-nums">${code}</p>
+          <p style="margin:0;font-size:18px;color:#44403c;line-height:1.6">Dein Code: <strong style="font-size:32px;color:#d97706">${code}</strong></p>
         </td></tr>
         <tr><td align="center" style="padding-bottom:24px">
           <p style="margin:0;font-size:13px;color:#78716c;line-height:1.6">Gib diesen Code in der App ein. Gültig 10 Minuten.</p>
