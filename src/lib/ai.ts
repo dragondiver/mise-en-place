@@ -179,7 +179,7 @@ Zutaten — strikte Regeln:
 - Erfinde keine Zutat, die nicht auf der Seite steht (auch wenn sie für das Rezept logisch wäre).
 - Lass keine Position weg — wenn etwas unleserlich ist, übernimm was du siehst, schätze nicht aus dem Kontext.
 - Mengen exakt übernehmen — keine Rundung, keine Schätzung, wenn das Original eine Zahl angibt.
-- Wenn die Anleitung eine Flüssigkeit/Brühe mit konkreter Menge nennt, die nicht in der Zutatenliste steht: ergänze sie als Zutat mit DIESER Menge.
+- **Wenn eine separate Zutatenliste existiert, übernimm AUSSCHLIESSLICH was dort steht.** Ergänze NICHTS aus dem Anleitungstext — auch nicht Brühen, Wasser, oder andere Flüssigkeiten. Solche Mengen im Anleitungstext sind oft Zwischenergebnisse (z.B. "1,7 l Brühe entsteht beim Kochen"), nicht Einkaufszutaten.
 - Vorsicht bei Brüchen wie "1 ½ l", "1 1/3 l" — lies sorgfältig, das sind häufige OCR-Fehlerquellen.
 
 Anleitung — Regeln:
@@ -216,8 +216,9 @@ Vorherige Extraktion:
 ${JSON.stringify(firstParsed, null, 2)}
 
 Prüfe gegen das Bild:
-- Fehlt eine Zutat oder ein Schritt? (Häufig vergessen: kurze Positionen wie Salz, Flüssigkeiten die nur im Anleitungstext stehen)
+- Fehlt eine Zutat aus der separaten Zutatenliste oder ein Schritt? (Häufig vergessen: kurze Positionen wie Salz)
 - Ist etwas erfunden, das nicht auf der Seite steht? → raus damit.
+- **Wenn eine separate Zutatenliste existiert: ergänze NICHTS aus dem Anleitungstext (Brühen, Wasser, etc. sind dort meist Zwischenergebnisse, nicht Einkaufszutaten).**
 - Mengen/Einheiten/Zeiten korrekt? (Häufige Lesefehler: 1,7↔1,5; 1½↔1,5; 9Std↔90Min)
 
 Sprache: ${langName}.
