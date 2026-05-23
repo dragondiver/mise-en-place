@@ -34,7 +34,8 @@ async function uploadImageToR2(file: File): Promise<string | null> {
 
 async function cropImageToRegion(
   file: File,
-  region: { x: number; y: number; w: number; h: number }
+  region: { x: number; y: number; w: number; h: number },
+  rotation: 0 | 90 | 180 | 270 = 0
 ): Promise<File | null> {
   try {
     const img = await createImageBitmap(file);
@@ -47,14 +48,19 @@ async function cropImageToRegion(
     if (cropW < 100 || cropH < 100) return null;
 
     const canvas = document.createElement("canvas");
-    canvas.width = cropW;
-    canvas.height = cropH;
+    // Swap width/height for 90°/270° rotations
+    const swap = rotation === 90 || rotation === 270;
+    canvas.width = swap ? cropH : cropW;
+    canvas.height = swap ? cropW : cropH;
     const ctx = canvas.getContext("2d");
     if (!ctx) return null;
 
+    ctx.translate(canvas.width / 2, canvas.height / 2);
+    ctx.rotate((rotation * Math.PI) / 180);
+
     const imgForDraw = await createImageBitmap(file);
     try {
-      ctx.drawImage(imgForDraw, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
+      ctx.drawImage(imgForDraw, cropX, cropY, cropW, cropH, -cropW / 2, -cropH / 2, cropW, cropH);
     } finally {
       imgForDraw.close();
     }
@@ -128,7 +134,7 @@ export default function ScanRecipePage() {
           // Only upload the scan as recipe image if Claude confirmed a food photo is visible
           let imageUrl: string | null = null;
           if (recipe.hasPhoto === true && recipe.photoRegion) {
-            const cropped = await cropImageToRegion(file, recipe.photoRegion);
+            const cropped = await cropImageToRegion(file, recipe.photoRegion, recipe.pageRotation ?? 0);
             if (cropped) imageUrl = await uploadImageToR2(cropped);
           }
 

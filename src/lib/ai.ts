@@ -36,6 +36,7 @@ export type GeneratedRecipe = {
   tags: string[];
   hasPhoto?: boolean;
   photoRegion?: { x: number; y: number; w: number; h: number };
+  pageRotation?: 0 | 90 | 180 | 270;
 };
 
 // Strip markdown code block wrappers from AI responses
@@ -89,6 +90,8 @@ export function validateGeneratedRecipe(data: unknown): GeneratedRecipe {
       typeof (d.photoRegion as Record<string, unknown>).w === "number" &&
       typeof (d.photoRegion as Record<string, unknown>).h === "number"
     ) ? (d.photoRegion as { x: number; y: number; w: number; h: number }) : undefined,
+    pageRotation:
+      d.pageRotation === 90 || d.pageRotation === 180 || d.pageRotation === 270 ? d.pageRotation : 0,
   };
 }
 
@@ -144,7 +147,8 @@ const SCAN_SCHEMA = `{
   "ingredients": [{"name": "string", "amount": number, "unit": "g|kg|ml|l|stueck|el|tl|prise|bund|dose|packung", "category": "CATEGORY"}],
   "tags": ["tag1", "tag2"],
   "hasPhoto": boolean (true wenn ein Foto des fertigen Gerichts sichtbar ist, nicht nur Text oder leeres Papier),
-  "photoRegion": { "x": number, "y": number, "w": number, "h": number } (nur wenn hasPhoto true — Koordinaten des Gericht-Fotos in Prozent 0-100 des Originalbilds, x/y = linke obere Ecke, w/h = Breite/Höhe)
+  "photoRegion": { "x": number, "y": number, "w": number, "h": number } (nur wenn hasPhoto true — Koordinaten des Gericht-Fotos in Prozent 0-100 des Originalbilds, x/y = linke obere Ecke, w/h = Breite/Höhe),
+  "pageRotation": 0 | 90 | 180 | 270 (Grad im Uhrzeigersinn, um die du das Bild drehen müsstest, damit die Schrift normal lesbar steht. 0 = bereits aufrecht. Beispiel: Buch liegt flach, Schrift läuft von unten nach oben → 90)
 }`;
 
 export async function scanRecipeFromImage(
