@@ -45,6 +45,15 @@ It only works when `ALLOW_TEST_AUTH=true`. Never set this in production.
 
 The `/api/auth/test-cleanup?email=<email>` route (DELETE) removes the test user and all their data. The `authedPage` fixture in `e2e/fixtures.ts` calls this automatically in teardown.
 
+If a run is aborted before teardown, leftover users (`e2e-worker-*`, `e2e-remove-target-*`, `*@test.example`) stay in the DB. Clean them out with:
+
+```bash
+# Dry-run against prod (Railway)
+railway run --service Postgres sh -c \
+  'DATABASE_URL="$DATABASE_PUBLIC_URL" npx tsx scripts/cleanup-e2e-users.ts'
+# Add --apply to actually delete
+```
+
 ## Design Context
 
 - **PRODUCT.md** — Strategie: Zielgruppe, Zweck, Markenpersönlichkeit, 5 Design-Prinzipien. Register: `product`.
