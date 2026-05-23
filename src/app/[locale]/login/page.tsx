@@ -15,26 +15,88 @@ function GoogleIcon() {
   );
 }
 
+type Step = "email" | "code";
+
 export default function LoginPage() {
   const [email, setEmail] = useState("");
-  const [sent, setSent] = useState(false);
+  const [code, setCode] = useState("");
+  const [step, setStep] = useState<Step>("email");
   const [loading, setLoading] = useState(false);
-  const [sendError, setSendError] = useState("");
+  const [error, setError] = useState("");
   const searchParams = useSearchParams();
   const isNotInvited = searchParams.get("error") === "NotInvited";
 
-  async function handleMagicLink(e: React.FormEvent) {
+  async function handleRequestCode(e: React.FormEvent) {
     e.preventDefault();
     if (!email.trim()) return;
     setLoading(true);
-    setSendError("");
-    const result = await signIn("resend", { email, redirect: false, callbackUrl: "/" });
+    setError("");
+    const res = await fetch("/api/auth/send-code", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: email.trim() }),
+    });
     setLoading(false);
-    if (result?.error) {
-      setSendError("Diese E-Mail ist nicht eingeladen. Bitte wende dich an einen Admin.");
+    if (res.status === 429) {
+      setError("Zu viele Anfragen. Bitte versuche es in einer Stunde erneut.");
       return;
     }
-    setSent(true);
+    if (!res.ok) {
+      setError("Code konnte nicht gesendet werden. Bitte erneut versuchen.");
+      return;
+    }
+    setStep("code");
+  }
+
+  async function submitCode(value: string) {
+    setLoading(true);
+    setError("");
+    const result = await signIn("email-otp", {
+      email: email.trim().toLowerCase(),
+      code: value,
+      redirect: false,
+      callbackUrl: "/",
+    });
+    setLoading(false);
+    if (result?.error) {
+      setError("Code ungültig oder abgelaufen. Bitte erneut anfordern.");
+      setCode("");
+      return;
+    }
+    window.location.href = result?.url ?? "/";
+  }
+
+  function handleCodeChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const digits = e.target.value.replace(/\D/g, "").slice(0, 6);
+    setCode(digits);
+    setError("");
+    if (digits.length === 6) {
+      submitCode(digits);
+    }
+  }
+
+  async function handleCodeSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (code.length !== 6) return;
+    submitCode(code);
+  }
+
+  async function handleResend() {
+    setLoading(true);
+    setError("");
+    const res = await fetch("/api/auth/send-code", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: email.trim() }),
+    });
+    setLoading(false);
+    if (res.status === 429) {
+      setError("Zu viele Anfragen. Bitte versuche es in einer Stunde erneut.");
+      return;
+    }
+    if (!res.ok) {
+      setError("Code konnte nicht gesendet werden.");
+    }
   }
 
   return (
@@ -52,18 +114,14 @@ export default function LoginPage() {
         </div>
 
         <div className="bg-white rounded-2xl shadow-sm border border-stone-200 p-8 space-y-4">
-          {(isNotInvited || sendError) && (
+          {(isNotInvited || error) && (
             <div className="bg-amber-50 border border-amber-200 text-amber-800 text-sm rounded-xl px-4 py-3 text-center">
-              {sendError || "Dieses Konto ist nicht eingeladen. Bitte wende dich an einen Admin."}
+              {error || "Dieses Konto ist nicht eingeladen. Bitte wende dich an einen Admin."}
             </div>
           )}
-          {sent ? (
-            <div className="text-center space-y-2 py-2">
-              <p className="text-stone-700 font-medium">Link verschickt!</p>
-              <p className="text-stone-400 text-sm">Schau in dein Postfach — der Link ist 24 Stunden gültig.</p>
-            </div>
-          ) : (
-            <form onSubmit={handleMagicLink} className="space-y-3">
+
+          {step === "email" ? (
+            <form onSubmit={handleRequestCode} className="space-y-3">
               <input
                 type="email"
                 name="email"
@@ -80,8 +138,54 @@ export default function LoginPage() {
                 disabled={loading}
                 className="w-full bg-amber-600 text-white rounded-xl px-4 py-3 text-sm font-medium hover:bg-amber-700 transition-colors disabled:opacity-50"
               >
-                {loading ? "Wird gesendet…" : "Magic Link senden"}
+                {loading ? "Wird gesendet…" : "Code anfordern"}
               </button>
+            </form>
+          ) : (
+            <form onSubmit={handleCodeSubmit} className="space-y-3">
+              <p className="text-stone-700 text-sm text-center">
+                Code gesendet an <span className="font-medium">{email}</span>
+              </p>
+              <input
+                type="text"
+                name="code"
+                aria-label="6-stelliger Code"
+                autoComplete="one-time-code"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                maxLength={6}
+                value={code}
+                onChange={handleCodeChange}
+                placeholder="000000"
+                autoFocus
+                required
+                className="w-full border border-stone-200 rounded-xl px-4 py-3 text-center text-2xl font-mono tracking-[0.5em] text-stone-700 placeholder-stone-200 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent"
+                style={{ fontVariantNumeric: "tabular-nums" }}
+              />
+              <button
+                type="submit"
+                disabled={loading || code.length !== 6}
+                className="w-full bg-amber-600 text-white rounded-xl px-4 py-3 text-sm font-medium hover:bg-amber-700 transition-colors disabled:opacity-50"
+              >
+                {loading ? "Prüfe…" : "Anmelden"}
+              </button>
+              <div className="flex justify-between text-xs text-stone-400 pt-1">
+                <button
+                  type="button"
+                  onClick={() => { setStep("email"); setCode(""); setError(""); }}
+                  className="hover:text-stone-600"
+                >
+                  ← Andere Email
+                </button>
+                <button
+                  type="button"
+                  onClick={handleResend}
+                  disabled={loading}
+                  className="hover:text-stone-600 disabled:opacity-50"
+                >
+                  Code erneut senden
+                </button>
+              </div>
             </form>
           )}
 
