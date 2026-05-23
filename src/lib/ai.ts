@@ -155,9 +155,8 @@ export async function scanRecipeFromImage(
   const langName = language === "de" ? "Deutsche" : "Englische";
   const schema = SCAN_SCHEMA.replace("CATEGORY", CATEGORY_LIST);
 
-  // Pass 1: extract
-  const firstPass = await client.messages.create({
-    model: "claude-sonnet-4-6",
+  const response = await client.messages.create({
+    model: "claude-opus-4-7",
     max_tokens: 3000,
     messages: [
       {
@@ -196,49 +195,9 @@ ${schema}`,
     ],
   });
 
-  const firstText = firstPass.content[0].type === "text" ? firstPass.content[0].text : "";
-  const firstParsed = JSON.parse(stripMarkdownCodeBlock(firstText));
-
-  // Pass 2: verify/correct against the original image
-  const verifyPass = await client.messages.create({
-    model: "claude-sonnet-4-6",
-    max_tokens: 3000,
-    messages: [
-      {
-        role: "user",
-        content: [
-          { type: "image", source: { type: "base64", media_type: mediaType, data: imageBase64 } },
-          {
-            type: "text",
-            text: `Validiere diese Extraktion stillschweigend gegen das Bild und gib das korrigierte vollständige JSON zurück.
-
-Vorherige Extraktion:
-${JSON.stringify(firstParsed, null, 2)}
-
-Prüfe gegen das Bild:
-- Fehlt eine Zutat aus der separaten Zutatenliste oder ein Schritt? (Häufig vergessen: kurze Positionen wie Salz)
-- Ist etwas erfunden, das nicht auf der Seite steht? → raus damit.
-- **Wenn eine separate Zutatenliste existiert: ergänze NICHTS aus dem Anleitungstext (Brühen, Wasser, etc. sind dort meist Zwischenergebnisse, nicht Einkaufszutaten).**
-- Mengen/Einheiten/Zeiten korrekt? (Häufige Lesefehler: 1,7↔1,5; 1½↔1,5; 9Std↔90Min)
-
-Sprache: ${langName}.
-
-WICHTIG: Antworte AUSSCHLIESSLICH mit dem JSON-Objekt nach folgendem Schema. Kein Vorwort, keine Erklärung, kein Markdown-Codeblock — beginne direkt mit "{" und ende mit "}":
-${schema}`,
-          },
-        ],
-      },
-    ],
-  });
-
-  const verifyText = verifyPass.content[0].type === "text" ? verifyPass.content[0].text : "";
-  try {
-    const verifyParsed = JSON.parse(stripMarkdownCodeBlock(verifyText));
-    return validateGeneratedRecipe(verifyParsed);
-  } catch (err) {
-    console.error("[scan] verify pass returned non-JSON, falling back to pass 1:", err);
-    return validateGeneratedRecipe(firstParsed);
-  }
+  const text = response.content[0].type === "text" ? response.content[0].text : "";
+  const parsed = JSON.parse(stripMarkdownCodeBlock(text));
+  return validateGeneratedRecipe(parsed);
 }
 
 export type AggregatedIngredient = {
@@ -613,7 +572,7 @@ export async function extractRecipesWithAI(html: string): Promise<ScrapedRecipeR
   const text = stripHtml(html).slice(0, 12000);
 
   const response = await client.messages.create({
-    model: "claude-sonnet-4-6",
+    model: "claude-opus-4-7",
     max_tokens: 3000,
     messages: [
       {
