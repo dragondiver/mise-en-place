@@ -77,6 +77,7 @@ export default function ScanRecipePage() {
   const [scanned, setScanned] = useState<(GeneratedRecipe & { imageUrl?: string; sourceUrl?: string }) | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const fileRef = useRef<File | null>(null);
 
   async function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
@@ -94,6 +95,8 @@ export default function ScanRecipePage() {
     }
 
     fileRef.current = file;
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    setPreviewUrl(URL.createObjectURL(file));
     setLoading(true);
     setError("");
 
@@ -178,29 +181,37 @@ export default function ScanRecipePage() {
 
       {error && <p className="text-red-500 text-sm">{error}</p>}
 
-      <label className="block cursor-pointer">
-        <div className="border-2 border-dashed border-stone-200 rounded-xl p-12 hover:border-amber-400 transition-colors">
-          {loading ? (
-            <p className="text-stone-500">{tScan("scanning")}</p>
-          ) : (
-            <>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-10 h-10 mx-auto mb-2 text-stone-400">
-                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" /><circle cx="12" cy="13" r="4" />
-              </svg>
-              <p className="text-stone-500">{tScan("selectPhoto")}</p>
-              <p className="text-xs text-stone-400 mt-1">{tScan("fileHint")}</p>
-            </>
-          )}
+      {loading && previewUrl ? (
+        <div className="relative rounded-xl overflow-hidden border border-stone-200 bg-stone-100">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={previewUrl} alt="" className="w-full max-h-[60vh] object-contain" />
+          <div className="absolute inset-0 bg-stone-900/40 flex flex-col items-center justify-center gap-3 backdrop-blur-[2px]">
+            <svg viewBox="0 0 24 24" className="w-10 h-10 text-white animate-spin" fill="none" stroke="currentColor" strokeWidth="2">
+              <circle cx="12" cy="12" r="10" opacity="0.25" />
+              <path d="M22 12a10 10 0 0 1-10 10" strokeLinecap="round" />
+            </svg>
+            <p className="text-white text-sm font-medium drop-shadow">{tScan("scanning")}</p>
+          </div>
         </div>
-        <input
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          onChange={handleFileSelect}
-          className="hidden"
-          disabled={loading}
-          aria-label={tCommon("loading")}
-        />
-      </label>
+      ) : (
+        <label className="block cursor-pointer">
+          <div className="border-2 border-dashed border-stone-200 rounded-xl p-12 hover:border-amber-400 transition-colors">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-10 h-10 mx-auto mb-2 text-stone-400">
+              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" /><circle cx="12" cy="13" r="4" />
+            </svg>
+            <p className="text-stone-500">{tScan("selectPhoto")}</p>
+            <p className="text-xs text-stone-400 mt-1">{tScan("fileHint")}</p>
+          </div>
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={handleFileSelect}
+            className="hidden"
+            disabled={loading}
+            aria-label={tCommon("loading")}
+          />
+        </label>
+      )}
     </div>
   );
 }
