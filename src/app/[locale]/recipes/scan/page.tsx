@@ -4,6 +4,7 @@ import { useState, useRef } from "react";
 import { useTranslations } from "next-intl";
 import { RecipeForm } from "@/components/RecipeForm";
 import { PageHelp } from "@/components/PageHelp";
+import { PhotoCropper } from "@/components/PhotoCropper";
 import type { GeneratedRecipe } from "@/lib/ai";
 
 async function uploadImageToR2(file: File): Promise<string | null> {
@@ -32,50 +33,6 @@ async function uploadImageToR2(file: File): Promise<string | null> {
   }
 }
 
-async function cropImageToRegion(
-  file: File,
-  region: { x: number; y: number; w: number; h: number },
-  rotation: 0 | 90 | 180 | 270 = 0
-): Promise<File | null> {
-  try {
-    const img = await createImageBitmap(file);
-    const cropX = Math.round((region.x / 100) * img.width);
-    const cropY = Math.round((region.y / 100) * img.height);
-    const cropW = Math.round((region.w / 100) * img.width);
-    const cropH = Math.round((region.h / 100) * img.height);
-    img.close();
-
-    if (cropW < 100 || cropH < 100) return null;
-
-    const canvas = document.createElement("canvas");
-    // Swap width/height for 90°/270° rotations
-    const swap = rotation === 90 || rotation === 270;
-    canvas.width = swap ? cropH : cropW;
-    canvas.height = swap ? cropW : cropH;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return null;
-
-    ctx.translate(canvas.width / 2, canvas.height / 2);
-    ctx.rotate((rotation * Math.PI) / 180);
-
-    const imgForDraw = await createImageBitmap(file);
-    try {
-      ctx.drawImage(imgForDraw, cropX, cropY, cropW, cropH, -cropW / 2, -cropH / 2, cropW, cropH);
-    } finally {
-      imgForDraw.close();
-    }
-
-    const blob = await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob(resolve, "image/jpeg", 0.85)
-    );
-    if (!blob) return null;
-
-    return new File([blob], "recipe-photo.jpg", { type: "image/jpeg" });
-  } catch {
-    return null;
-  }
-}
-
 export default function ScanRecipePage() {
   const t = useTranslations("recipe");
   const tScan = useTranslations("scan");
@@ -84,6 +41,7 @@ export default function ScanRecipePage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [pendingCrop, setPendingCrop] = useState<{ recipe: GeneratedRecipe; sourceUrl: string | null } | null>(null);
   const fileRef = useRef<File | null>(null);
 
   async function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
@@ -127,19 +85,13 @@ export default function ScanRecipePage() {
         });
         if (res.ok) {
           const recipe = await res.json() as GeneratedRecipe;
-
-          // Upload original scan to R2 as source reference
           const sourceUrl = await uploadImageToR2(file);
-
-          // Only upload the scan as recipe image if Claude confirmed a food photo is visible
-          let imageUrl: string | null = null;
-          if (recipe.hasPhoto === true && recipe.photoRegion) {
-            const cropped = await cropImageToRegion(file, recipe.photoRegion, recipe.pageRotation ?? 0);
-            if (cropped) imageUrl = await uploadImageToR2(cropped);
-          }
-
           setLoading(false);
-          setScanned({ ...recipe, imageUrl: imageUrl ?? undefined, sourceUrl: sourceUrl ?? undefined });
+          if (recipe.hasPhoto === true) {
+            setPendingCrop({ recipe, sourceUrl });
+          } else {
+            setScanned({ ...recipe, sourceUrl: sourceUrl ?? undefined });
+          }
         } else if (res.status === 429) {
           setLoading(false);
           setError(tScan("rateLimitError"));
@@ -153,6 +105,37 @@ export default function ScanRecipePage() {
       }
     };
     reader.readAsDataURL(file);
+  }
+
+  async function handleCropConfirm(croppedFile: File) {
+    if (!pendingCrop) return;
+    const imageUrl = await uploadImageToR2(croppedFile);
+    setScanned({
+      ...pendingCrop.recipe,
+      imageUrl: imageUrl ?? undefined,
+      sourceUrl: pendingCrop.sourceUrl ?? undefined,
+    });
+    setPendingCrop(null);
+  }
+
+  function handleCropSkip() {
+    if (!pendingCrop) return;
+    setScanned({ ...pendingCrop.recipe, sourceUrl: pendingCrop.sourceUrl ?? undefined });
+    setPendingCrop(null);
+  }
+
+  if (pendingCrop && fileRef.current) {
+    return (
+      <div className="max-w-xl mx-auto py-6">
+        <PhotoCropper
+          file={fileRef.current}
+          initialRegion={pendingCrop.recipe.photoRegion}
+          rotation={pendingCrop.recipe.pageRotation ?? 0}
+          onConfirm={handleCropConfirm}
+          onSkip={handleCropSkip}
+        />
+      </div>
+    );
   }
 
   if (scanned) {
