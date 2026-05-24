@@ -6,6 +6,7 @@ import { useTranslations, useLocale } from "next-intl";
 import Link from "next/link";
 import Image from "next/image";
 import { ServingsAdjuster } from "@/components/ServingsAdjuster";
+import { useWakeLock } from "@/hooks/useWakeLock";
 
 type RecipeComponent = {
   name: string;
@@ -88,6 +89,21 @@ export default function RecipeDetailPage() {
       })
       .catch(() => setError("load_failed"));
   }, [id]);
+
+  const [wakeLockOn, setWakeLockOn] = useState(false);
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      setWakeLockOn(localStorage.getItem("recipe-wake-lock") === "true");
+    }
+  }, []);
+  const { supported: wakeLockSupported } = useWakeLock(wakeLockOn);
+  function toggleWakeLock() {
+    setWakeLockOn((on) => {
+      const next = !on;
+      if (typeof window !== "undefined") localStorage.setItem("recipe-wake-lock", String(next));
+      return next;
+    });
+  }
 
   if (error) return <p className="text-red-500">{tCommon("error")}</p>;
   if (!recipe) {
@@ -252,16 +268,38 @@ export default function RecipeDetailPage() {
 
       <div className="flex items-start justify-between gap-4">
         <h1 className="text-3xl font-bold">{recipe.title}</h1>
-        <button
-          onClick={toggleFav}
-          className={`flex-shrink-0 transition-colors ${isFav ? "text-amber-500" : "text-stone-300 hover:text-amber-400"}`}
-          aria-label={isFav ? "Remove from favorites" : "Add to favorites"}
-        >
-          <svg viewBox="0 0 24 24" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="w-6 h-6"
-            fill={isFav ? "currentColor" : "none"} stroke="currentColor">
-            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-          </svg>
-        </button>
+        <div className="flex items-center gap-2 flex-shrink-0">
+          {wakeLockSupported && (
+            <button
+              onClick={toggleWakeLock}
+              className={`transition-colors ${wakeLockOn ? "text-amber-500" : "text-stone-300 hover:text-amber-400"}`}
+              aria-label={wakeLockOn ? "Bildschirm darf wieder ausgehen" : "Bildschirm beim Kochen offen halten"}
+              title={wakeLockOn ? "Bildschirm bleibt an" : "Bildschirm offen halten"}
+            >
+              {wakeLockOn ? (
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="w-6 h-6">
+                  <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
+                  <circle cx="12" cy="12" r="3" fill="currentColor" />
+                </svg>
+              ) : (
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="w-6 h-6">
+                  <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+              )}
+            </button>
+          )}
+          <button
+            onClick={toggleFav}
+            className={`transition-colors ${isFav ? "text-amber-500" : "text-stone-300 hover:text-amber-400"}`}
+            aria-label={isFav ? "Remove from favorites" : "Add to favorites"}
+          >
+            <svg viewBox="0 0 24 24" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="w-6 h-6"
+              fill={isFav ? "currentColor" : "none"} stroke="currentColor">
+              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+            </svg>
+          </button>
+        </div>
       </div>
 
       {recipe.description && (
