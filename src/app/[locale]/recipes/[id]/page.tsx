@@ -526,20 +526,27 @@ export default function RecipeDetailPage() {
             </ul>
           </div>
 
-          <div>
-            <h2 className="text-xl font-semibold mb-3">{t("instructions")}</h2>
-            <ol className="space-y-3">
-              {recipe.instructions.map((step, i) => (
-                <li key={i} className="flex gap-3">
-                  <span className="flex-shrink-0 w-7 h-7 bg-amber-100 text-amber-800 rounded-full flex items-center justify-center text-sm font-medium">
-                    {i + 1}
-                  </span>
-                  <p className="pt-0.5">{step}</p>
-                </li>
-              ))}
-            </ol>
-          </div>
         </>
+      )}
+
+      {/* Top-level instructions — rendered for both flat recipes and component-based
+          recipes (where the auto-classifier leaves per-component instructions empty
+          and the original steps live here). Per-component instructions, when present,
+          render inside the component view above. */}
+      {recipe.instructions.length > 0 && (
+        <div>
+          <h2 className="text-xl font-semibold mb-3">{t("instructions")}</h2>
+          <ol className="space-y-3">
+            {recipe.instructions.map((step, i) => (
+              <li key={i} className="flex gap-3">
+                <span className="flex-shrink-0 w-7 h-7 bg-amber-100 text-amber-800 rounded-full flex items-center justify-center text-sm font-medium">
+                  {i + 1}
+                </span>
+                <p className="pt-0.5">{step}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
       )}
 
       {/* Notes */}
