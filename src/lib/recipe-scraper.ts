@@ -279,7 +279,7 @@ function extractImageFromMarkdown(markdown: string): string | undefined {
   return m?.[1];
 }
 
-export async function scrapeRecipesFromUrl(url: string): Promise<ScrapeResult> {
+export async function scrapeRecipesFromUrl(url: string, targetLanguage: string = "de"): Promise<ScrapeResult> {
   const res = await fetch(url, {
     headers: {
       "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
@@ -307,7 +307,7 @@ export async function scrapeRecipesFromUrl(url: string): Promise<ScrapeResult> {
     }
     if (res.status >= 400 && res.status < 500 && html.length > 100) {
       const { extractRecipesWithAI } = await import("@/lib/ai");
-      const fromAI = await extractRecipesWithAI(html).catch(() => []);
+      const fromAI = await extractRecipesWithAI(html, targetLanguage).catch(() => []);
       if (fromAI.length > 0) {
         injectOgImage(fromAI, ogImage);
         await classifyComponentsIfNeeded(fromAI);
@@ -323,7 +323,7 @@ export async function scrapeRecipesFromUrl(url: string): Promise<ScrapeResult> {
       if (jinaRes.ok) {
         const markdown = await jinaRes.text();
         const { extractRecipesWithAI } = await import("@/lib/ai");
-        const fromJina = await extractRecipesWithAI(markdown).catch(() => []);
+        const fromJina = await extractRecipesWithAI(markdown, targetLanguage).catch(() => []);
         if (fromJina.length > 0) {
           const jinaImage = extractImageFromMarkdown(markdown);
           injectOgImage(fromJina, jinaImage);
@@ -347,7 +347,7 @@ export async function scrapeRecipesFromUrl(url: string): Promise<ScrapeResult> {
   }
 
   const { extractRecipesWithAI } = await import("@/lib/ai");
-  const fromAI = await extractRecipesWithAI(html);
+  const fromAI = await extractRecipesWithAI(html, targetLanguage);
   injectOgImage(fromAI, ogImage);
   await classifyComponentsIfNeeded(fromAI);
   return { recipes: fromAI, via: "direct" };

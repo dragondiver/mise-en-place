@@ -265,7 +265,7 @@ Antworte NUR mit einem JSON-Array (kein Markdown, keine Erklärung):
   }));
 }
 
-type ScrapedRecipeResult = {
+export type ScrapedRecipeResult = {
   title: string;
   description?: string;
   servings?: number;
@@ -575,8 +575,9 @@ Antworte NUR mit JSON-Array (kein Markdown):
   return result;
 }
 
-export async function extractRecipesWithAI(html: string): Promise<ScrapedRecipeResult[]> {
+export async function extractRecipesWithAI(html: string, targetLanguage: string = "de"): Promise<ScrapedRecipeResult[]> {
   const text = stripHtml(html).slice(0, 12000);
+  const langName = targetLanguage === "en" ? "English" : "Deutsch";
 
   const response = await client.messages.create({
     model: "claude-opus-4-7",
@@ -586,6 +587,8 @@ export async function extractRecipesWithAI(html: string): Promise<ScrapedRecipeR
         role: "user",
         content: `Du siehst den Text einer Rezeptseite (aus einer Website oder einem PDF).
 Extrahiere alle Rezepte so vollständig und exakt, dass jemand sie anhand deiner Ausgabe nachkochen kann.
+
+Sprache: Gib alle Felder (title, description, ingredients, instructions, components) auf ${langName} aus. Wenn das Original in einer anderen Sprache ist, übersetze es. Eigennamen (z.B. "Pad Thai", "Tarte Tatin") bleiben unverändert.
 
 Für das Feld "instructions" gilt:
 - Lies die Schritte in der Reihenfolge wie sie im Text stehen (von oben nach unten).
@@ -629,5 +632,35 @@ ${text}`,
     return Array.isArray(parsed) ? (parsed as ScrapedRecipeResult[]) : [];
   } catch {
     return [];
+  }
+}
+
+export async function translateRecipe(
+  recipe: ScrapedRecipeResult,
+  targetLanguage: string = "de"
+): Promise<ScrapedRecipeResult> {
+  const langName = targetLanguage === "en" ? "English" : "Deutsch";
+  const response = await client.messages.create({
+    model: "claude-opus-4-7",
+    max_tokens: 3000,
+    messages: [
+      {
+        role: "user",
+        content: `Übersetze dieses Rezept-JSON nach ${langName}. Eigennamen ("Pad Thai", "Tarte Tatin", Eigennamen von Gerichten/Marken/Personen) bleiben unverändert. Mengen, Einheiten, Zahlen unverändert. Struktur (Schlüssel-Namen, Reihenfolge, Anzahl der Einträge) identisch lassen. Falls bereits in ${langName}: unverändert zurückgeben.
+
+Antworte AUSSCHLIESSLICH mit dem JSON-Objekt — kein Vorwort, kein Markdown:
+
+${JSON.stringify(recipe)}`,
+      },
+    ],
+  });
+
+  const content = response.content[0];
+  if (content.type !== "text") return recipe;
+  try {
+    const parsed = JSON.parse(stripMarkdownCodeBlock(content.text));
+    return parsed as ScrapedRecipeResult;
+  } catch {
+    return recipe;
   }
 }

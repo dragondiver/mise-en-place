@@ -30,7 +30,7 @@ export async function POST(req: NextRequest) {
     }
 
     const { extractRecipesWithAI, classifyComponentsWithAI } = await import("@/lib/ai");
-    const recipes = await extractRecipesWithAI(text);
+    const recipes = await extractRecipesWithAI(text, user.locale || "de");
 
     // For each AI-extracted recipe, classify components if the title suggests multiple
     await Promise.all(

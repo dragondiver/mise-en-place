@@ -34,15 +34,19 @@ function RecipeCards({
   recipes,
   importingIndex,
   importingMeal,
+  translatingIndex,
   onImport,
   onImportAsMeal,
+  onTranslate,
   t,
 }: {
   recipes: ScrapedRecipe[];
   importingIndex: number | null;
   importingMeal: boolean;
+  translatingIndex: number | null;
   onImport: (recipe: ScrapedRecipe, index: number) => void;
   onImportAsMeal: (recipes: ScrapedRecipe[]) => void;
+  onTranslate: (index: number) => void;
   t: ReturnType<typeof useTranslations>;
 }) {
   return (
@@ -90,13 +94,22 @@ function RecipeCards({
               </p>
             )}
           </div>
-          <button
-            onClick={() => onImport(recipe, i)}
-            disabled={importingIndex === i || importingMeal}
-            className="bg-amber-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-amber-700 disabled:opacity-50 transition-colors flex-shrink-0"
-          >
-            {importingIndex === i ? t("importImporting") : t("importRecipeButton")}
-          </button>
+          <div className="flex flex-col gap-2 flex-shrink-0">
+            <button
+              onClick={() => onImport(recipe, i)}
+              disabled={importingIndex === i || importingMeal || translatingIndex === i}
+              className="bg-amber-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-amber-700 disabled:opacity-50 transition-colors"
+            >
+              {importingIndex === i ? t("importImporting") : t("importRecipeButton")}
+            </button>
+            <button
+              onClick={() => onTranslate(i)}
+              disabled={translatingIndex !== null || importingIndex !== null || importingMeal}
+              className="border border-stone-200 text-stone-600 px-4 py-1.5 rounded-lg text-xs font-medium hover:bg-stone-50 disabled:opacity-50 transition-colors"
+            >
+              {translatingIndex === i ? "Übersetze…" : "🌐 Übersetzen"}
+            </button>
+          </div>
         </div>
       ))}
     </div>
@@ -128,8 +141,35 @@ export default function ImportPage() {
 
   const [importingIndex, setImportingIndex] = useState<number | null>(null);
   const [importingMeal, setImportingMeal] = useState(false);
+  const [translatingIndex, setTranslatingIndex] = useState<number | null>(null);
   const [importError, setImportError] = useState("");
   const [pdfSourceUrl, setPdfSourceUrl] = useState<string | undefined>(undefined);
+
+  async function doTranslate(index: number) {
+    const source = tab === "url" ? urlRecipes : pdfRecipes;
+    const setter = tab === "url" ? setUrlRecipes : setPdfRecipes;
+    const recipe = source[index];
+    if (!recipe) return;
+    setTranslatingIndex(index);
+    setImportError("");
+    try {
+      const res = await fetch("/api/recipes/import/translate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ recipe }),
+      });
+      if (!res.ok) {
+        setImportError("Übersetzung fehlgeschlagen");
+        return;
+      }
+      const data = (await res.json()) as { recipe: ScrapedRecipe };
+      const updated = [...source];
+      updated[index] = { ...data.recipe, imageUrl: recipe.imageUrl };
+      setter(updated);
+    } finally {
+      setTranslatingIndex(null);
+    }
+  }
 
   async function doUrlPreview(targetUrl: string) {
     if (!targetUrl) return;
@@ -399,7 +439,7 @@ export default function ImportPage() {
             </div>
           )}
           {urlRecipes.length > 0 && (
-            <RecipeCards recipes={urlRecipes} importingIndex={importingIndex} importingMeal={importingMeal} onImport={handleImport} onImportAsMeal={handleImportAsMeal} t={t} />
+            <RecipeCards recipes={urlRecipes} importingIndex={importingIndex} importingMeal={importingMeal} translatingIndex={translatingIndex} onImport={handleImport} onImportAsMeal={handleImportAsMeal} onTranslate={doTranslate} t={t} />
           )}
         </div>
       )}
@@ -458,7 +498,7 @@ export default function ImportPage() {
             <p className="text-stone-400 text-sm">{t("importNoRecipes")}</p>
           )}
           {pdfRecipes.length > 0 && (
-            <RecipeCards recipes={pdfRecipes} importingIndex={importingIndex} importingMeal={importingMeal} onImport={handleImport} onImportAsMeal={handleImportAsMeal} t={t} />
+            <RecipeCards recipes={pdfRecipes} importingIndex={importingIndex} importingMeal={importingMeal} translatingIndex={translatingIndex} onImport={handleImport} onImportAsMeal={handleImportAsMeal} onTranslate={doTranslate} t={t} />
           )}
         </div>
       )}
