@@ -186,6 +186,36 @@ export default function ImportPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Page-wide paste: accept a PDF from clipboard and import it directly.
+  // Ignored when focus is inside an editable input/textarea/contenteditable.
+  useEffect(() => {
+    function handlePaste(e: ClipboardEvent) {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      const files = e.clipboardData?.files;
+      if (!files) return;
+      for (const file of Array.from(files)) {
+        if (file.type === "application/pdf") {
+          e.preventDefault();
+          setTab("pdf");
+          setPdfFile(file);
+          doPdfUpload(file);
+          return;
+        }
+      }
+    }
+    window.addEventListener("paste", handlePaste);
+    return () => window.removeEventListener("paste", handlePaste);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   async function handleImport(recipe: ScrapedRecipe, index: number) {
     setImportingIndex(index);
     setImportError("");
@@ -401,7 +431,7 @@ export default function ImportPage() {
             ) : (
               <>
                 <p className="text-sm font-medium text-stone-600">{t("importPdfHint")}</p>
-                <p className="text-xs text-stone-400 mt-1">oder hierher ziehen · max. 10 MB</p>
+                <p className="text-xs text-stone-400 mt-1">ziehen · einfügen (⌘V) · max. 10 MB</p>
               </>
             )}
           </div>
