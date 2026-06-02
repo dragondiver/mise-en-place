@@ -19,8 +19,13 @@ async function getSession(request: NextRequest): Promise<boolean> {
 export default async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // Allow NextAuth API routes and health check through without middleware processing
-  if (pathname.startsWith("/api/auth") || pathname === "/api/health") {
+  // Allow NextAuth API routes, health check, and agent endpoints through without middleware processing
+  // (agent endpoints use their own Bearer token auth)
+  if (
+    pathname.startsWith("/api/auth") ||
+    pathname === "/api/health" ||
+    pathname.startsWith("/api/agent/")
+  ) {
     return NextResponse.next();
   }
 
