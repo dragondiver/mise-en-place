@@ -581,7 +581,7 @@ export async function extractRecipesWithAI(html: string, targetLanguage: string 
 
   const response = await client.messages.create({
     model: "claude-opus-4-7",
-    max_tokens: 3000,
+    max_tokens: 8000,
     messages: [
       {
         role: "user",
@@ -642,7 +642,7 @@ export async function translateRecipe(
   const langName = targetLanguage === "en" ? "English" : "Deutsch";
   const response = await client.messages.create({
     model: "claude-opus-4-7",
-    max_tokens: 3000,
+    max_tokens: 8000,
     messages: [
       {
         role: "user",
