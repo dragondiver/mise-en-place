@@ -54,6 +54,7 @@ export async function POST(request: NextRequest) {
   if (!recipe) return badRequest("Recipe not found");
 
   const mealDate = new Date(parsed.data.date);
+  const servings = parsed.data.servings ?? recipe.servings;
 
   const meal = await prisma.mealPlan.upsert({
     where: {
@@ -65,13 +66,13 @@ export async function POST(request: NextRequest) {
     },
     update: {
       recipeId: parsed.data.recipeId,
-      servings: parsed.data.servings,
+      servings,
     },
     create: {
       date: mealDate,
       mealType: parsed.data.mealType,
       recipeId: parsed.data.recipeId,
-      servings: parsed.data.servings,
+      servings,
       userId: user.id,
       familyId: user.familyId,
     },
