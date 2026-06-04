@@ -54,15 +54,12 @@ export async function POST(request: NextRequest) {
   const startDate = new Date(parsed.data.startDate);
   const endDate = new Date(parsed.data.endDate);
 
-  // Collect today's unchecked manual items from the current list (if any)
-  const todayUtc = new Date();
-  todayUtc.setUTCHours(0, 0, 0, 0);
-
+  // Collect all unchecked manual items from the current list (if any)
   const currentList = await prisma.shoppingList.findFirst({
     where: { familyId: user.familyId },
     include: {
       items: {
-        where: { isManual: true, checked: false, createdAt: { gte: todayUtc } },
+        where: { isManual: true, checked: false },
         select: { ingredientId: true, amount: true, unit: true },
       },
     },
