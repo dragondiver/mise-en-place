@@ -592,13 +592,13 @@ export default function RecipeDetailPage() {
 
       <div className="flex flex-wrap gap-3 pt-4 border-t">
         <Link
-          href={`/recipes/${id}/edit`}
+          href={`/${locale}/recipes/${id}/edit`}
           className="px-4 py-2 bg-white border border-stone-200 text-stone-600 rounded-lg text-sm hover:bg-stone-50 transition-colors"
         >
           {t("edit")}
         </Link>
         <Link
-          href={`/calendar?addRecipe=${id}`}
+          href={`/${locale}/calendar?addRecipe=${id}`}
           className="px-4 py-2 bg-stone-900 text-white rounded-lg text-sm font-medium hover:bg-stone-800 transition-colors"
         >
           {t("addToCalendar")}
