@@ -443,11 +443,22 @@ export type NormalizedIngredient = {
   category: string;
 };
 
+const NORMALIZE_CHUNK_SIZE = 40;
+
 export async function normalizeIngredientNames(
   names: string[],
   language: string
 ): Promise<NormalizedIngredient[]> {
   if (names.length === 0) return [];
+
+  if (names.length > NORMALIZE_CHUNK_SIZE) {
+    const chunks: string[][] = [];
+    for (let i = 0; i < names.length; i += NORMALIZE_CHUNK_SIZE) {
+      chunks.push(names.slice(i, i + NORMALIZE_CHUNK_SIZE));
+    }
+    const results = await Promise.all(chunks.map((c) => normalizeIngredientNames(c, language)));
+    return results.flat();
+  }
 
   const response = await client.messages.create({
     model: "claude-haiku-4-5-20251001",
