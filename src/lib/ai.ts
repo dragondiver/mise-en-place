@@ -499,15 +499,31 @@ Antworte NUR mit einem JSON-Array (kein Markdown, keine Erklärung):
     return names.map((n) => ({ original: n, canonical: n, category: "Sonstiges" }));
   }
 
-  return (parsed as Record<string, unknown>[]).map((item, i) => ({
-    original: typeof item.original === "string" ? item.original : names[i] ?? "",
-    canonical: typeof item.canonical === "string" ? item.canonical : names[i] ?? "",
-    category:
-      typeof item.category === "string" &&
-      (INGREDIENT_CATEGORIES as readonly string[]).includes(item.category)
-        ? item.category
-        : "Sonstiges",
-  }));
+  const normalizeForMatch = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
+  const categoryByKey = new Map(
+    INGREDIENT_CATEGORIES.map((c) => [normalizeForMatch(c), c] as const)
+  );
+  const unmatched: string[] = [];
+  const result = (parsed as Record<string, unknown>[]).map((item, i) => {
+    let category: string = "Sonstiges";
+    if (typeof item.category === "string") {
+      const matched = categoryByKey.get(normalizeForMatch(item.category));
+      if (matched) {
+        category = matched;
+      } else {
+        unmatched.push(item.category);
+      }
+    }
+    return {
+      original: typeof item.original === "string" ? item.original : names[i] ?? "",
+      canonical: typeof item.canonical === "string" ? item.canonical : names[i] ?? "",
+      category,
+    };
+  });
+  if (unmatched.length > 0) {
+    console.warn("[normalizeIngredientNames] unmapped categories", unmatched);
+  }
+  return result;
 }
 
 // Splits a flat ingredient list into components by asking Claude to group them.
