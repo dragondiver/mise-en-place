@@ -451,7 +451,7 @@ export async function normalizeIngredientNames(
 
   const response = await client.messages.create({
     model: "claude-haiku-4-5-20251001",
-    max_tokens: 2000,
+    max_tokens: 4000,
     messages: [
       {
         role: "user",
@@ -483,11 +483,19 @@ Antworte NUR mit einem JSON-Array (kein Markdown, keine Erklärung):
   let parsed: unknown;
   try {
     parsed = JSON.parse(cleaned);
-  } catch {
+  } catch (e) {
+    console.error("[normalizeIngredientNames] JSON parse failed", {
+      stopReason: response.stop_reason,
+      count: names.length,
+      textLen: text.length,
+      tail: text.slice(-200),
+      err: e instanceof Error ? e.message : String(e),
+    });
     return names.map((n) => ({ original: n, canonical: n, category: "Sonstiges" }));
   }
 
   if (!Array.isArray(parsed)) {
+    console.error("[normalizeIngredientNames] response not an array", { stopReason: response.stop_reason });
     return names.map((n) => ({ original: n, canonical: n, category: "Sonstiges" }));
   }
 
