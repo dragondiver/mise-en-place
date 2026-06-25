@@ -54,8 +54,12 @@ export default async function middleware(request: NextRequest) {
     if (!isAuthenticated) {
       // Preserve locale and the original destination so login can return here
       // (e.g. a shared recipe URL on /recipes/import survives the sign-in).
+      // Build the origin from forwarded headers so we never redirect to the
+      // proxy's internal host (e.g. localhost:8080 on Railway).
       const locale = pathname.match(/^\/(de|en)/)?.[1] ?? "de";
-      const loginUrl = new URL(`/${locale}/login`, request.url);
+      const proto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() || request.nextUrl.protocol.replace(":", "");
+      const host = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim() || request.headers.get("host") || request.nextUrl.host;
+      const loginUrl = new URL(`/${locale}/login`, `${proto}://${host}`);
       loginUrl.searchParams.set("callbackUrl", `${pathname}${request.nextUrl.search}`);
       return NextResponse.redirect(loginUrl);
     }
