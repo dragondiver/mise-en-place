@@ -7,7 +7,7 @@ import Link from "next/link";
 import type { ScrapedRecipe } from "@/lib/recipe-scraper";
 import { guessComponentEmoji } from "@/lib/component-emoji";
 
-type Tab = "url" | "pdf";
+type Tab = "url" | "pdf" | "text";
 
 const VALID_UNITS = ["g", "kg", "ml", "l", "stueck", "el", "tl", "prise", "bund", "dose", "packung"] as const;
 const UNIT_ALIASES: Record<string, string> = {
@@ -139,6 +139,12 @@ export default function ImportPage() {
   const [pdfRecipes, setPdfRecipes] = useState<ScrapedRecipe[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // Text tab state
+  const [textInput, setTextInput] = useState(searchParams.get("text") ?? "");
+  const [textStatus, setTextStatus] = useState<"idle" | "loading" | "done" | "error">("idle");
+  const [textError, setTextError] = useState("");
+  const [textRecipes, setTextRecipes] = useState<ScrapedRecipe[]>([]);
+
   const [importingIndex, setImportingIndex] = useState<number | null>(null);
   const [importingMeal, setImportingMeal] = useState(false);
   const [translatingIndex, setTranslatingIndex] = useState<number | null>(null);
@@ -146,8 +152,8 @@ export default function ImportPage() {
   const [pdfSourceUrl, setPdfSourceUrl] = useState<string | undefined>(undefined);
 
   async function doTranslate(index: number) {
-    const source = tab === "url" ? urlRecipes : pdfRecipes;
-    const setter = tab === "url" ? setUrlRecipes : setPdfRecipes;
+    const source = tab === "url" ? urlRecipes : tab === "pdf" ? pdfRecipes : textRecipes;
+    const setter = tab === "url" ? setUrlRecipes : tab === "pdf" ? setPdfRecipes : setTextRecipes;
     const recipe = source[index];
     if (!recipe) return;
     setTranslatingIndex(index);
@@ -251,10 +257,47 @@ export default function ImportPage() {
     setPdfStatus("done");
   }
 
+  async function doTextExtract(text: string) {
+    if (text.trim().length < 20) return;
+    setTextStatus("loading");
+    setTextError("");
+    setNeedsAuth(false);
+    setTextRecipes([]);
+
+    const res = await fetch("/api/recipes/import/text", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text }),
+    });
+
+    if (res.status === 401) {
+      setNeedsAuth(true);
+      setTextStatus("error");
+      return;
+    }
+
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({})) as { error?: string };
+      setTextError(data.error ?? t("importFetchError"));
+      setTextStatus("error");
+      return;
+    }
+
+    const data = await res.json() as { recipes: ScrapedRecipe[] };
+    setTextRecipes(data.recipes);
+    setTextStatus("done");
+  }
+
   // Auto-trigger when arriving from share sheet or FAB deep link
   useEffect(() => {
     const sharedUrl = searchParams.get("url");
-    if (sharedUrl) doUrlPreview(sharedUrl);
+    const sharedText = searchParams.get("text");
+    if (sharedUrl) {
+      doUrlPreview(sharedUrl);
+    } else if (sharedText) {
+      setTab("text");
+      doTextExtract(sharedText);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -328,7 +371,7 @@ export default function ImportPage() {
       imageUrl: recipe.imageUrl || undefined,
       source: "imported" as const,
       language: "de",
-      sourceUrl: tab === "url" ? url : pdfSourceUrl,
+      sourceUrl: tab === "url" ? url : tab === "pdf" ? pdfSourceUrl : undefined,
     };
 
     const res = await fetch("/api/recipes", {
@@ -383,7 +426,7 @@ export default function ImportPage() {
       imageUrl: recipes.find((r) => r.imageUrl)?.imageUrl || undefined,
       source: "imported" as const,
       language: "de",
-      sourceUrl: tab === "url" ? url : pdfSourceUrl,
+      sourceUrl: tab === "url" ? url : tab === "pdf" ? pdfSourceUrl : undefined,
     };
 
     const res = await fetch("/api/recipes", {
@@ -403,7 +446,7 @@ export default function ImportPage() {
     }
   }
 
-  const activeRecipes = tab === "url" ? urlRecipes : pdfRecipes;
+  const activeRecipes = tab === "url" ? urlRecipes : tab === "pdf" ? pdfRecipes : textRecipes;
 
   return (
     <div className="max-w-2xl space-y-6">
@@ -446,6 +489,14 @@ export default function ImportPage() {
           }`}
         >
           {t("importTabPdf")}
+        </button>
+        <button
+          onClick={() => setTab("text")}
+          className={`px-4 py-1.5 text-sm font-medium rounded-md transition-colors ${
+            tab === "text" ? "bg-white text-stone-900 shadow-sm" : "text-stone-500 hover:text-stone-700"
+          }`}
+        >
+          Text
         </button>
       </div>
 
@@ -558,6 +609,39 @@ export default function ImportPage() {
           )}
           {pdfRecipes.length > 0 && (
             <RecipeCards recipes={pdfRecipes} importingIndex={importingIndex} importingMeal={importingMeal} translatingIndex={translatingIndex} onImport={handleImport} onImportAsMeal={handleImportAsMeal} onTranslate={doTranslate} t={t} />
+          )}
+        </div>
+      )}
+
+      {/* Text tab */}
+      {tab === "text" && (
+        <div className="space-y-4">
+          <form
+            onSubmit={(e) => { e.preventDefault(); doTextExtract(textInput); }}
+            className="space-y-3"
+          >
+            <textarea
+              value={textInput}
+              onChange={(e) => setTextInput(e.target.value)}
+              placeholder="Rezept-Text hier einfügen – z. B. aus der Claude-App geteilt oder kopiert. Die KI erkennt Zutaten und Schritte automatisch."
+              rows={10}
+              className="w-full border border-stone-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent resize-y"
+            />
+            <button
+              type="submit"
+              disabled={textStatus === "loading" || textInput.trim().length < 20}
+              className="bg-amber-600 text-white px-5 py-3 rounded-xl text-sm font-medium hover:bg-amber-700 disabled:opacity-50 transition-colors"
+            >
+              {textStatus === "loading" ? t("importLoading") : "Rezept erkennen"}
+            </button>
+          </form>
+
+          {textStatus === "error" && <p className="text-red-500 text-sm">{textError}</p>}
+          {textStatus === "done" && textRecipes.length === 0 && (
+            <p className="text-stone-400 text-sm">{t("importNoRecipes")}</p>
+          )}
+          {textRecipes.length > 0 && (
+            <RecipeCards recipes={textRecipes} importingIndex={importingIndex} importingMeal={importingMeal} translatingIndex={translatingIndex} onImport={handleImport} onImportAsMeal={handleImportAsMeal} onTranslate={doTranslate} t={t} />
           )}
         </div>
       )}
