@@ -25,6 +25,7 @@ export default function LoginPage() {
   const [error, setError] = useState("");
   const searchParams = useSearchParams();
   const isNotInvited = searchParams.get("error") === "NotInvited";
+  const callbackUrl = searchParams.get("callbackUrl") || "/";
 
   async function handleRequestCode(e: React.FormEvent) {
     e.preventDefault();
@@ -55,7 +56,7 @@ export default function LoginPage() {
       email: email.trim().toLowerCase(),
       code: value,
       redirect: false,
-      callbackUrl: "/",
+      callbackUrl,
     });
     setLoading(false);
     if (result?.error) {
@@ -63,7 +64,7 @@ export default function LoginPage() {
       setCode("");
       return;
     }
-    window.location.href = result?.url ?? "/";
+    window.location.href = result?.url ?? callbackUrl;
   }
 
   function handleCodeChange(e: React.ChangeEvent<HTMLInputElement>) {
@@ -197,7 +198,7 @@ export default function LoginPage() {
           </div>
 
           <button
-            onClick={() => signIn("google", { callbackUrl: "/" })}
+            onClick={() => signIn("google", { callbackUrl })}
             className="w-full flex items-center justify-center gap-3 border border-stone-200 rounded-xl px-4 py-3 text-sm font-medium text-stone-700 hover:bg-stone-50 transition-colors"
           >
             <GoogleIcon />
