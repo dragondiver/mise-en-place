@@ -19,11 +19,15 @@ async function getSession(request: NextRequest): Promise<boolean> {
 export default async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // Allow NextAuth API routes, health check, and agent endpoints through without middleware processing
+  // Allow NextAuth API routes, health check, agent endpoints, and the share
+  // entry point through without auth. /api/share only validates a URL and
+  // redirects to the import page, so it must be reachable while signed out
+  // (e.g. opened from the iOS share Shortcut in a fresh Safari session).
   // (agent endpoints use their own Bearer token auth)
   if (
     pathname.startsWith("/api/auth") ||
     pathname === "/api/health" ||
+    pathname === "/api/share" ||
     pathname.startsWith("/api/agent/")
   ) {
     return NextResponse.next();
@@ -48,9 +52,11 @@ export default async function middleware(request: NextRequest) {
   if (!isPublic) {
     const isAuthenticated = await getSession(request);
     if (!isAuthenticated) {
-      // Preserve locale in redirect
+      // Preserve locale and the original destination so login can return here
+      // (e.g. a shared recipe URL on /recipes/import survives the sign-in).
       const locale = pathname.match(/^\/(de|en)/)?.[1] ?? "de";
       const loginUrl = new URL(`/${locale}/login`, request.url);
+      loginUrl.searchParams.set("callbackUrl", `${pathname}${request.nextUrl.search}`);
       return NextResponse.redirect(loginUrl);
     }
   }
