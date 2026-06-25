@@ -172,6 +172,12 @@ export default function ImportPage() {
   }
 
   const [pasteHint, setPasteHint] = useState("");
+  const [needsAuth, setNeedsAuth] = useState(false);
+
+  function goToLogin() {
+    const callbackUrl = `${window.location.pathname}${window.location.search}`;
+    router.push(`/${locale}/login?callbackUrl=${encodeURIComponent(callbackUrl)}`);
+  }
 
   async function pasteFromClipboard() {
     setPasteHint("");
@@ -194,6 +200,7 @@ export default function ImportPage() {
     if (!targetUrl) return;
     setUrlStatus("loading");
     setUrlError("");
+    setNeedsAuth(false);
     setUrlRecipes([]);
 
     const res = await fetch("/api/recipes/import/preview", {
@@ -201,6 +208,12 @@ export default function ImportPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ url: targetUrl }),
     });
+
+    if (res.status === 401) {
+      setNeedsAuth(true);
+      setUrlStatus("error");
+      return;
+    }
 
     if (!res.ok) {
       const data = await res.json().catch(() => ({})) as { error?: string };
@@ -400,6 +413,21 @@ export default function ImportPage() {
         </Link>
         <h1 className="text-xl font-bold text-stone-900">{t("importFromUrl")}</h1>
       </div>
+
+      {needsAuth && (
+        <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 space-y-2">
+          <p className="text-sm font-medium text-amber-900">Zum Importieren bitte anmelden</p>
+          <p className="text-xs text-amber-700">
+            In diesem Browser bist du noch nicht angemeldet. Nach dem Login geht es hier automatisch weiter.
+          </p>
+          <button
+            onClick={goToLogin}
+            className="mt-1 bg-amber-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-amber-700 transition-colors"
+          >
+            Anmelden
+          </button>
+        </div>
+      )}
 
       {/* Tabs */}
       <div className="flex gap-1 p-1 bg-stone-100 rounded-lg w-fit">
