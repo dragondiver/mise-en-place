@@ -17,15 +17,29 @@ function publicOrigin(req: NextRequest): string {
 
 export async function GET(req: NextRequest) {
   const { searchParams } = req.nextUrl;
-  const url = searchParams.get("url") ?? searchParams.get("text") ?? "";
+  const url = searchParams.get("url") ?? "";
+  const text = searchParams.get("text") ?? "";
   const origin = publicOrigin(req);
 
-  const isValidUrl = url.startsWith("http://") || url.startsWith("https://");
-  if (!isValidUrl) {
-    return NextResponse.redirect(new URL("/de/recipes", origin));
+  // A shared web link → scrape it. The iOS Shortcut passes whatever is shared
+  // as ?url=, so the value may actually be plain text (e.g. a recipe shared
+  // from the Claude app, which shares text, not a URL). Detect that and route
+  // it to the text importer instead.
+  const isValidUrl = (s: string) => s.startsWith("http://") || s.startsWith("https://");
+
+  if (isValidUrl(url)) {
+    const target = new URL("/de/recipes/import", origin);
+    target.searchParams.set("url", url);
+    return NextResponse.redirect(target);
   }
 
-  const target = new URL("/de/recipes/import", origin);
-  target.searchParams.set("url", url);
-  return NextResponse.redirect(target);
+  // Otherwise treat any shared content as recipe text for AI extraction.
+  const shared = text || url;
+  if (shared.trim().length >= 20) {
+    const target = new URL("/de/recipes/import", origin);
+    target.searchParams.set("text", shared);
+    return NextResponse.redirect(target);
+  }
+
+  return NextResponse.redirect(new URL("/de/recipes", origin));
 }
