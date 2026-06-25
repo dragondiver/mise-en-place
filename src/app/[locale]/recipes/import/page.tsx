@@ -171,6 +171,25 @@ export default function ImportPage() {
     }
   }
 
+  const [pasteHint, setPasteHint] = useState("");
+
+  async function pasteFromClipboard() {
+    setPasteHint("");
+    try {
+      const text = (await navigator.clipboard.readText()).trim();
+      const match = text.match(/https?:\/\/\S+/);
+      if (!match) {
+        setPasteHint("Kein Link in der Zwischenablage gefunden.");
+        return;
+      }
+      const found = match[0];
+      setUrl(found);
+      doUrlPreview(found);
+    } catch {
+      setPasteHint("Zwischenablage konnte nicht gelesen werden. Bitte Link manuell einfügen.");
+    }
+  }
+
   async function doUrlPreview(targetUrl: string) {
     if (!targetUrl) return;
     setUrlStatus("loading");
@@ -425,6 +444,18 @@ export default function ImportPage() {
               {urlStatus === "loading" ? t("importLoading") : t("importPreview")}
             </button>
           </form>
+
+          <button
+            type="button"
+            onClick={pasteFromClipboard}
+            className="flex items-center gap-1.5 text-sm text-amber-700 hover:text-amber-800 font-medium"
+          >
+            <svg viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4">
+              <path d="M9 2a1 1 0 0 0-1 1v1H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2V3a1 1 0 0 0-1-1H9zm0 2h2v1H9V4z" />
+            </svg>
+            Link aus Zwischenablage einfügen
+          </button>
+          {pasteHint && <p className="text-stone-400 text-xs">{pasteHint}</p>}
 
           {urlStatus === "error" && <p className="text-red-500 text-sm">{urlError}</p>}
           {urlStatus === "done" && urlRecipes.length === 0 && (
