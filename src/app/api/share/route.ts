@@ -34,7 +34,10 @@ export async function GET(req: NextRequest) {
   }
 
   // Otherwise treat any shared content as recipe text for AI extraction.
-  const shared = text || url;
+  // Cap the length before it goes into the redirect URL: an oversized query
+  // string can blow past Next/Railway header limits, and the AI extractor
+  // ignores anything past ~12000 chars anyway.
+  const shared = (text || url).slice(0, 12000);
   if (shared.trim().length >= 20) {
     const target = new URL("/de/recipes/import", origin);
     target.searchParams.set("text", shared);
