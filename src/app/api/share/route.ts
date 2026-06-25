@@ -44,5 +44,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.redirect(target);
   }
 
-  return NextResponse.redirect(new URL("/de/recipes", origin));
+  // Nothing usable was shared — land on the import page (which exists) rather
+  // than a non-existent /de/recipes, so the user can still paste manually.
+  return NextResponse.redirect(new URL("/de/recipes/import", origin));
 }
