@@ -6,7 +6,7 @@ import { BottomNav } from "./BottomNav";
 
 export function NavWrapper() {
   const pathname = usePathname();
-  const isAuth = /\/(login|register)$/.test(pathname);
+  const isAuth = /\/(login|register|demo)$/.test(pathname);
   if (isAuth) return null;
   return (
     <>
