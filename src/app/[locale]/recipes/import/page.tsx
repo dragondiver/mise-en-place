@@ -30,6 +30,21 @@ function normalizeUnit(u: string | undefined | null): string {
   return (VALID_UNITS as readonly string[]).includes(mapped) ? mapped : "stueck";
 }
 
+// A shared file (e.g. "Drucken → PDF teilen") gets coerced to text by the
+// Shortcut and lands here as a filename or binary noise rather than a recipe.
+// Detect that so we can point the user at the PDF tab instead of wasting an
+// AI call on un-importable input.
+function looksLikeFileNotRecipe(text: string): boolean {
+  const t = text.trim();
+  // A short filename/path ending in a document or image extension.
+  if (/\.(pdf|docx?|pages|rtf|jpe?g|png|heic|webp|gif)\b/i.test(t) && t.split(/\s+/).length <= 5) {
+    return true;
+  }
+  // Mostly non-letters → binary noise, not prose.
+  const letters = (t.match(/\p{L}/gu) ?? []).length;
+  return t.length >= 20 && letters / t.length < 0.5;
+}
+
 function RecipeCards({
   recipes,
   importingIndex,
@@ -144,6 +159,7 @@ export default function ImportPage() {
   const [textStatus, setTextStatus] = useState<"idle" | "loading" | "done" | "error">("idle");
   const [textError, setTextError] = useState("");
   const [textRecipes, setTextRecipes] = useState<ScrapedRecipe[]>([]);
+  const [needsPdfHint, setNeedsPdfHint] = useState(false);
 
   const [importingIndex, setImportingIndex] = useState<number | null>(null);
   const [importingMeal, setImportingMeal] = useState(false);
@@ -259,6 +275,13 @@ export default function ImportPage() {
 
   async function doTextExtract(text: string) {
     if (text.trim().length < 20) return;
+    if (looksLikeFileNotRecipe(text)) {
+      setNeedsPdfHint(true);
+      setTextStatus("idle");
+      setTextRecipes([]);
+      return;
+    }
+    setNeedsPdfHint(false);
     setTextStatus("loading");
     setTextError("");
     setNeedsAuth(false);
@@ -622,7 +645,7 @@ export default function ImportPage() {
           >
             <textarea
               value={textInput}
-              onChange={(e) => setTextInput(e.target.value)}
+              onChange={(e) => { setTextInput(e.target.value); setNeedsPdfHint(false); }}
               placeholder="Rezept-Text hier einfügen – z. B. aus der Claude-App geteilt oder kopiert. Die KI erkennt Zutaten und Schritte automatisch."
               rows={10}
               className="w-full border border-stone-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent resize-y"
@@ -636,6 +659,20 @@ export default function ImportPage() {
             </button>
           </form>
 
+          {needsPdfHint && (
+            <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 space-y-2">
+              <p className="text-sm font-medium text-amber-900">Das sieht nach einer Datei aus</p>
+              <p className="text-xs text-amber-700">
+                PDFs oder Bilder lassen sich nicht als Text importieren. Nutze dafür den PDF-Tab.
+              </p>
+              <button
+                onClick={() => setTab("pdf")}
+                className="mt-1 bg-amber-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-amber-700 transition-colors"
+              >
+                Zum PDF-Tab
+              </button>
+            </div>
+          )}
           {textStatus === "error" && <p className="text-red-500 text-sm">{textError}</p>}
           {textStatus === "done" && textRecipes.length === 0 && (
             <p className="text-stone-400 text-sm">{t("importNoRecipes")}</p>
