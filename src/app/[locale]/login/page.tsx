@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { signIn } from "next-auth/react";
 import { useSearchParams } from "next/navigation";
+import Link from "next/link";
 
 function GoogleIcon() {
   return (
@@ -112,6 +113,9 @@ export default function LoginPage() {
           </svg>
           <h1 className="text-2xl font-bold text-stone-900" style={{fontFamily: "var(--font-display)"}}>Mise en Place</h1>
           <p className="text-stone-400 text-sm mt-1">Familienrezepte einfach verwalten</p>
+          <Link href="/demo" className="inline-block text-amber-700 text-sm mt-2 hover:text-amber-800">
+            Neu hier? Sieh dir die Demo an →
+          </Link>
         </div>
 
         <div className="bg-white rounded-2xl shadow-sm border border-stone-200 p-8 space-y-4">

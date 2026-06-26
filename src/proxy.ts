@@ -5,7 +5,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 const intlMiddleware = createIntlMiddleware(routing);
 
-const publicPaths = ["/login", "/register"];
+const publicPaths = ["/login", "/register", "/demo"];
 
 async function getSession(request: NextRequest): Promise<boolean> {
   // Use protocol-aware cookie name to match auth.js behavior
