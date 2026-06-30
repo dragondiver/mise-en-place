@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { RecipeForm } from "@/components/RecipeForm";
 import { PageHelp } from "@/components/PageHelp";
@@ -42,7 +42,7 @@ export default function ScanRecipePage() {
   const [error, setError] = useState("");
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [pendingCrop, setPendingCrop] = useState<{ recipe: GeneratedRecipe; sourceUrl: string | null } | null>(null);
-  const fileRef = useRef<File | null>(null);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
 
   async function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -58,7 +58,7 @@ export default function ScanRecipePage() {
       return;
     }
 
-    fileRef.current = file;
+    setSelectedFile(file);
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     setPreviewUrl(URL.createObjectURL(file));
     setLoading(true);
@@ -124,11 +124,11 @@ export default function ScanRecipePage() {
     setPendingCrop(null);
   }
 
-  if (pendingCrop && fileRef.current) {
+  if (pendingCrop && selectedFile) {
     return (
       <div className="max-w-xl mx-auto py-6">
         <PhotoCropper
-          file={fileRef.current}
+          file={selectedFile}
           initialRegion={pendingCrop.recipe.photoRegion}
           rotation={pendingCrop.recipe.pageRotation ?? 0}
           onConfirm={handleCropConfirm}

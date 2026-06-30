@@ -200,12 +200,12 @@ export function extractRecipesFromHtml(html: string): ScrapedRecipe[] {
 
   while ((match = scriptRegex.exec(html)) !== null) {
     try {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      /* eslint-disable @typescript-eslint/no-explicit-any -- untyped external JSON-LD */
       const data = JSON.parse(match[1]) as Record<string, any>;
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const items: Record<string, any>[] = data["@graph"]
         ? (data["@graph"] as Record<string, any>[])
         : [data];
+      /* eslint-enable @typescript-eslint/no-explicit-any */
       for (const item of items) {
         const type = item["@type"];
         if ((type === "Recipe" || (Array.isArray(type) && type.includes("Recipe"))) && item.name) {

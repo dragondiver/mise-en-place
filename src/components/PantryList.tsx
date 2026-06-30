@@ -34,8 +34,9 @@ export function PantryList() {
   const [adding, setAdding] = useState(false);
   const [loadingItems, setLoadingItems] = useState(true);
 
+  // Fetch only — caller is responsible for setLoadingItems(true) beforehand
+  // (kept out of here so the mount effect below never calls setState synchronously).
   const fetchItems = useCallback(async () => {
-    setLoadingItems(true);
     fetch("/api/pantry")
       .then((r) => (r.ok ? r.json() : Promise.reject(r)))
       .then((data: PantryItem[]) => {
@@ -61,6 +62,7 @@ export function PantryList() {
     });
     if (res.ok) {
       setName("");
+      setLoadingItems(true);
       fetchItems();
     } else {
       setError(tCommon("saveFailed"));
@@ -72,6 +74,7 @@ export function PantryList() {
     async (id: string) => {
       const res = await fetch(`/api/pantry?id=${id}`, { method: "DELETE" });
       if (res.ok) {
+        setLoadingItems(true);
         fetchItems();
       } else {
         setError(tCommon("loadFailed"));

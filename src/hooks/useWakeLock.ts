@@ -1,6 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
+
+const noopSubscribe = () => () => {};
+const getSupportedSnapshot = () => typeof navigator !== "undefined" && "wakeLock" in navigator;
+const getSupportedServerSnapshot = () => false;
 
 type WakeLockSentinel = {
   released: boolean;
@@ -17,11 +21,7 @@ type NavigatorWithWakeLock = Navigator & {
 // (browsers drop the lock on tab hide).
 export function useWakeLock(enabled: boolean) {
   const sentinelRef = useRef<WakeLockSentinel | null>(null);
-  const [supported, setSupported] = useState(false);
-
-  useEffect(() => {
-    setSupported(typeof navigator !== "undefined" && "wakeLock" in navigator);
-  }, []);
+  const supported = useSyncExternalStore(noopSubscribe, getSupportedSnapshot, getSupportedServerSnapshot);
 
   const acquire = useCallback(async () => {
     const nav = navigator as NavigatorWithWakeLock;

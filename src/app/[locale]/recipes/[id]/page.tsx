@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useTranslations, useLocale } from "next-intl";
 import Link from "next/link";
@@ -50,6 +50,24 @@ type RecipeDetail = {
   }[];
 };
 
+// localStorage as an external store: a same-tab custom event drives re-reads
+// since the native `storage` event only fires in *other* tabs.
+const WAKE_LOCK_EVENT = "recipe-wake-lock-change";
+function subscribeWakeLock(callback: () => void) {
+  window.addEventListener(WAKE_LOCK_EVENT, callback);
+  return () => window.removeEventListener(WAKE_LOCK_EVENT, callback);
+}
+function getWakeLockSnapshot() {
+  return localStorage.getItem("recipe-wake-lock") === "true";
+}
+function getWakeLockServerSnapshot() {
+  return false;
+}
+function setWakeLockStorage(value: boolean) {
+  localStorage.setItem("recipe-wake-lock", String(value));
+  window.dispatchEvent(new Event(WAKE_LOCK_EVENT));
+}
+
 export default function RecipeDetailPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
@@ -90,19 +108,10 @@ export default function RecipeDetailPage() {
       .catch(() => setError("load_failed"));
   }, [id]);
 
-  const [wakeLockOn, setWakeLockOn] = useState(false);
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      setWakeLockOn(localStorage.getItem("recipe-wake-lock") === "true");
-    }
-  }, []);
+  const wakeLockOn = useSyncExternalStore(subscribeWakeLock, getWakeLockSnapshot, getWakeLockServerSnapshot);
   const { supported: wakeLockSupported } = useWakeLock(wakeLockOn);
   function toggleWakeLock() {
-    setWakeLockOn((on) => {
-      const next = !on;
-      if (typeof window !== "undefined") localStorage.setItem("recipe-wake-lock", String(next));
-      return next;
-    });
+    setWakeLockStorage(!wakeLockOn);
   }
 
   if (error) return <p className="text-red-500">{tCommon("error")}</p>;

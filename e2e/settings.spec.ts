@@ -32,7 +32,7 @@ test.describe("Settings", () => {
     expect(sent.some((i) => i.inviteeEmail === unique)).toBe(true);
   });
 
-  test("can remove a family member", async ({ authedPage: page, testEmail }) => {
+  test("can remove a family member", async ({ authedPage: page }) => {
     // Create a second test user and invite them into the family
     // We use the API to invite them and then sign them in to accept
     const secondEmail = `e2e-remove-target-${Date.now()}@test.example`;
@@ -65,10 +65,6 @@ test.describe("Settings", () => {
 
     // Reload family to see both members
     await page.goto("/de/settings");
-
-    // Find and click remove button for the second user
-    // The member row should have the second user's name/email and a remove button
-    const membersList = page.locator("ul").filter({ has: page.locator("li").first() }).first();
 
     // Verify second user appears
     await page.waitForTimeout(500); // brief wait for state to settle

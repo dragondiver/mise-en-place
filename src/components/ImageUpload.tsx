@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback } from "react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 
@@ -19,9 +19,13 @@ export function ImageUpload({
   const [preview, setPreview] = useState(value);
   const [error, setError] = useState("");
 
-  useEffect(() => {
+  // Follow the `value` prop unless local state has since diverged from it
+  // (e.g. right after an upload, before the parent's prop catches up).
+  const [prevValue, setPrevValue] = useState(value);
+  if (value !== prevValue) {
+    setPrevValue(value);
     setPreview(value);
-  }, [value]);
+  }
 
   const handleFile = useCallback(
     async (e: React.ChangeEvent<HTMLInputElement>) => {

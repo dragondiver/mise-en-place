@@ -182,7 +182,9 @@ export function ShoppingListView() {
   // Add form collapse state (expanded for one list at a time)
   const [expandedAddFormId, setExpandedAddFormId] = useState<string | null>(null);
   const pendingDeletesRef = useRef(pendingDeletes);
-  pendingDeletesRef.current = pendingDeletes;
+  useEffect(() => {
+    pendingDeletesRef.current = pendingDeletes;
+  }, [pendingDeletes]);
 
   // Cancel all pending delete timers on unmount
   useEffect(() => {
@@ -200,12 +202,13 @@ export function ShoppingListView() {
   const [scanListId, setScanListId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Sync scanItems → editedScanItems when modal opens
-  useEffect(() => {
-    if (scanItems !== null) {
-      setEditedScanItems(scanItems.map((item) => ({ ...item })));
-    }
-  }, [scanItems]);
+  // Sync scanItems → editedScanItems when modal opens, during render so
+  // there's no stale-items flash before the effect would otherwise run.
+  const [prevScanItems, setPrevScanItems] = useState(scanItems);
+  if (scanItems !== prevScanItems) {
+    setPrevScanItems(scanItems);
+    if (scanItems !== null) setEditedScanItems(scanItems.map((item) => ({ ...item })));
+  }
 
   function updateScanItem(index: number, field: keyof ScanItem, value: string | number) {
     setEditedScanItems((prev) =>
@@ -217,16 +220,11 @@ export function ShoppingListView() {
     setEditedScanItems((prev) => prev.filter((_, i) => i !== index));
   }
 
-  const fetchLists = useCallback(async () => {
-    try {
-      const r = await fetch("/api/shopping", { cache: "no-store" });
-      if (!r.ok) throw new Error();
-      const data: ShoppingList[] = await r.json();
-      setLists(data);
-      setError(null);
-    } catch {
-      setError(tCommon("loadFailed"));
-    }
+  const fetchLists = useCallback(() => {
+    return fetch("/api/shopping", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : Promise.reject(r)))
+      .then((data: ShoppingList[]) => { setLists(data); setError(null); })
+      .catch(() => setError(tCommon("loadFailed")));
   }, [tCommon]);
 
   useEffect(() => {

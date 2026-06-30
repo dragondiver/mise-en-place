@@ -7,7 +7,6 @@ import { checkRateLimit } from "@/lib/rate-limit";
 export const runtime = "nodejs";
 
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
-type AllowedMediaType = (typeof ALLOWED_TYPES)[number];
 
 export async function POST(request: NextRequest) {
   const user = await requireFamily();
