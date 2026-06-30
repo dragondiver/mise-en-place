@@ -1,9 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth, unauthorized } from "@/lib/auth-helpers";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 export async function POST(req: NextRequest) {
   const user = await requireAuth();
   if (!user) return unauthorized();
+
+  // max 5 requests per minute (opus extraction + PDF parsing is expensive)
+  if (!(await checkRateLimit(user.id, "recipes_import_pdf", 60_000, 5))) {
+    return NextResponse.json({ error: "Rate limit exceeded" }, { status: 429 });
+  }
 
   const formData = await req.formData().catch(() => null);
   const file = formData?.get("file");
