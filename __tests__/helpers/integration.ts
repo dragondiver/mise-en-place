@@ -4,6 +4,7 @@
  */
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
+import type { NextRequest } from "next/server";
 
 export function createTestPrisma(): PrismaClient {
   // Allow TEST_DATABASE_URL to point at a dedicated test DB / Railway test environment
@@ -95,13 +96,19 @@ export async function cleanupTestFamily(prisma: PrismaClient, familyId: string):
   await prisma.family.delete({ where: { id: familyId } });
 }
 
-/** Builds a NextRequest for a route handler, no real HTTP needed. */
+/**
+ * Builds a NextRequest for a route handler, no real HTTP needed. Route
+ * handlers in these tests only touch the standard Request surface
+ * (json(), headers, url), which a plain Request satisfies at runtime —
+ * the cast just lets callers pass the result straight to handlers typed
+ * for NextRequest.
+ */
 export function makeRequest(
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
   path: string,
   body?: unknown,
   searchParams?: Record<string, string>
-): Request {
+): NextRequest {
   const url = new URL(`http://localhost${path}`);
   if (searchParams) {
     for (const [k, v] of Object.entries(searchParams)) url.searchParams.set(k, v);
@@ -110,5 +117,5 @@ export function makeRequest(
     method,
     headers: body ? { "Content-Type": "application/json" } : {},
     body: body ? JSON.stringify(body) : undefined,
-  });
+  }) as unknown as NextRequest;
 }

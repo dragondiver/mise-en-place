@@ -94,7 +94,7 @@ describe("POST /api/calendar", () => {
       mealType: "dinner",
       servings: 2,
     });
-    const res = await POST(req as any);
+    const res = await POST(req);
     expect(res.status).toBe(201);
     const body = await res.json();
     expect(body.id).toBeTruthy();
@@ -118,7 +118,7 @@ describe("POST /api/calendar", () => {
       servings: 2,
     });
 
-    const res = await POST(req as any);
+    const res = await POST(req);
     expect(res.status).toBe(201);
 
     // Give the fire-and-forget enough time — it does a real DB call + mock function call
@@ -151,7 +151,7 @@ describe("POST /api/calendar", () => {
       servings: 2,
     });
 
-    const res = await POST(req as any);
+    const res = await POST(req);
     expect(res.status).toBe(201);
 
     await new Promise((resolve) => setTimeout(resolve, 100));
@@ -167,7 +167,7 @@ describe("POST /api/calendar", () => {
       servings: 2,
     });
 
-    const res = await POST(req as any);
+    const res = await POST(req);
     expect(res.status).toBe(201);
 
     await new Promise((resolve) => setTimeout(resolve, 100));
@@ -208,7 +208,7 @@ describe("DELETE /api/calendar", () => {
 
     const req = makeRequest("DELETE", "/api/calendar", undefined, { id: mealPlan.id });
 
-    const res = await DELETE(req as any);
+    const res = await DELETE(req);
     expect(res.status).toBe(200);
 
     await new Promise((resolve) => setTimeout(resolve, 2000));

@@ -23,13 +23,13 @@ function AdminSection() {
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  const loadData = useCallback(async () => {
-    const [usersRes, invitesRes] = await Promise.all([
-      fetch("/api/admin/users"),
-      fetch("/api/admin/invitations"),
-    ]);
-    if (usersRes.ok) setUsers(await usersRes.json() as SiteUser[]);
-    if (invitesRes.ok) setInvites(await invitesRes.json() as SiteInvite[]);
+  const loadData = useCallback(() => {
+    Promise.all([fetch("/api/admin/users"), fetch("/api/admin/invitations")]).then(
+      ([usersRes, invitesRes]) => {
+        if (usersRes.ok) usersRes.json().then((data: SiteUser[]) => setUsers(data));
+        if (invitesRes.ok) invitesRes.json().then((data: SiteInvite[]) => setInvites(data));
+      }
+    );
   }, []);
 
   useEffect(() => { loadData(); }, [loadData]);
@@ -372,28 +372,25 @@ export default function SettingsPage() {
   const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
   const [confirmCancelId, setConfirmCancelId] = useState<string | null>(null);
 
-  const fetchFamily = useCallback(async () => {
-    try {
-      const res = await fetch("/api/family");
-      if (res.ok) {
-        setFamily(await res.json() as FamilyData);
-      } else {
+  const fetchFamily = useCallback(() => {
+    return fetch("/api/family")
+      .then((res) => {
+        if (res.ok) return res.json().then((data: FamilyData) => setFamily(data));
         console.error("GET /api/family returned", res.status);
-      }
-    } catch {
-      // Family data is non-critical; fail silently
-    }
+      })
+      .catch(() => { /* Family data is non-critical; fail silently */ });
   }, []);
 
-  const fetchInvitations = useCallback(async () => {
-    try {
-      const [pendingRes, sentRes] = await Promise.all([
-        fetch("/api/family/invite/pending"),
-        fetch("/api/family/invite/sent"),
-      ]);
-      if (pendingRes.ok) setPendingInvitations(await pendingRes.json() as PendingInvitation[]);
-      if (sentRes.ok) setSentInvitations(await sentRes.json() as SentInvitation[]);
-    } catch { /* non-critical */ }
+  const fetchInvitations = useCallback(() => {
+    return Promise.all([
+      fetch("/api/family/invite/pending"),
+      fetch("/api/family/invite/sent"),
+    ])
+      .then(([pendingRes, sentRes]) => {
+        if (pendingRes.ok) pendingRes.json().then((data: PendingInvitation[]) => setPendingInvitations(data));
+        if (sentRes.ok) sentRes.json().then((data: SentInvitation[]) => setSentInvitations(data));
+      })
+      .catch(() => { /* non-critical */ });
   }, []);
 
   useEffect(() => {

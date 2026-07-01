@@ -78,7 +78,7 @@ describe("POST /api/recipes — sourceUrl stored", () => {
       ingredients: [{ name: "Wasser", amount: 1, unit: "l", category: "Sonstiges" }],
       sourceUrl: "https://example.com/rezept",
     });
-    const res = await POST(req as any);
+    const res = await POST(req);
     expect(res.status).toBe(201);
     const body = await res.json() as { id: string; sourceUrl?: string };
     expect(body.sourceUrl).toBe("https://example.com/rezept");
@@ -92,7 +92,7 @@ describe("POST /api/recipes — sourceUrl stored", () => {
       instructions: ["Kochen"],
       ingredients: [{ name: "Wasser", amount: 1, unit: "l", category: "Sonstiges" }],
     });
-    const res = await POST(req as any);
+    const res = await POST(req);
     const body = await res.json() as { id: string; sourceUrl?: string | null };
     expect(body.sourceUrl ?? null).toBeNull();
   });
@@ -106,12 +106,12 @@ describe("POST /api/recipes — sourceUrl stored", () => {
       instructions: ["Kochen"],
       ingredients: [{ name: "Wasser", amount: 1, unit: "l", category: "Sonstiges" }],
       sourceUrl: "https://original.com",
-    }) as any);
+    }));
     const { id } = await createRes.json() as { id: string };
 
     const putRes = await PUT(makeRequest("PUT", `/api/recipes/${id}`, {
       sourceUrl: "https://hacked.com",
-    }) as any, { params: Promise.resolve({ id }) });
+    }), { params: Promise.resolve({ id }) });
     expect(putRes.status).toBe(200);
 
     const recipe = await testPrisma.recipe.findUnique({ where: { id } });

@@ -44,8 +44,16 @@ export function WeekCalendar() {
   const [loadingMeals, setLoadingMeals] = useState(true);
   const [addRecipeTitle, setAddRecipeTitle] = useState<string | null>(null);
 
+  // Reset the looked-up title the instant addRecipeId itself goes away — done
+  // during render (not an effect) so there's no stale-title flash.
+  const [prevAddRecipeId, setPrevAddRecipeId] = useState(addRecipeId);
+  if (addRecipeId !== prevAddRecipeId) {
+    setPrevAddRecipeId(addRecipeId);
+    if (!addRecipeId) setAddRecipeTitle(null);
+  }
+
   useEffect(() => {
-    if (!addRecipeId) { setAddRecipeTitle(null); return; }
+    if (!addRecipeId) return;
     fetch(`/api/recipes/${addRecipeId}`)
       .then((r) => (r.ok ? r.json() : Promise.reject(r)))
       .then((data) => setAddRecipeTitle(data.title))
@@ -64,9 +72,9 @@ export function WeekCalendar() {
     [windowStart]
   );
 
+  // Fetch only — callers reset error/loading themselves beforehand (kept out
+  // of here so the mount effect below never calls setState synchronously).
   const fetchMeals = useCallback(async () => {
-    setError(false);
-    setLoadingMeals(true);
     const start = formatDate(days[0]);
     const end = formatDate(days[6]);
     fetch(`/api/calendar?start=${start}&end=${end}`)
@@ -80,6 +88,8 @@ export function WeekCalendar() {
   }, [fetchMeals]);
 
   function navigate(dir: number) {
+    setError(false);
+    setLoadingMeals(true);
     setWindowStart((prev) => {
       const d = new Date(prev);
       d.setDate(d.getDate() + dir * 7);
@@ -103,6 +113,8 @@ export function WeekCalendar() {
     });
     if (res.ok) {
       setPicker(null);
+      setError(false);
+      setLoadingMeals(true);
       fetchMeals();
     }
   }, [picker, fetchMeals]);
@@ -116,12 +128,16 @@ export function WeekCalendar() {
     });
     if (res.ok) {
       router.replace("/calendar");
+      setError(false);
+      setLoadingMeals(true);
       fetchMeals();
     }
   }, [addRecipeId, fetchMeals, router]);
 
   const removeMeal = useCallback(async (id: string) => {
     await fetch(`/api/calendar?id=${id}`, { method: "DELETE" });
+    setError(false);
+    setLoadingMeals(true);
     fetchMeals();
   }, [fetchMeals]);
 

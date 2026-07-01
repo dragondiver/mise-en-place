@@ -50,7 +50,7 @@ export default function EditRecipePage() {
         });
       })
       .catch(() => setError(tCommon("loadFailed")));
-  }, [id]);
+  }, [id, tCommon]);
 
   if (error) {
     return <p className="text-red-500">{error}</p>;

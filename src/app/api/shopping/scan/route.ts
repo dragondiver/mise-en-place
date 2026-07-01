@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireFamily, unauthorized, badRequest } from "@/lib/auth-helpers";
 import { extractShoppingItemsWithAI } from "@/lib/ai";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 const scanSchema = z.object({
   imageBase64: z.string().min(1),
@@ -12,6 +13,11 @@ const scanSchema = z.object({
 export async function POST(req: NextRequest) {
   const user = await requireFamily();
   if (!user) return unauthorized();
+
+  // max 5 requests per minute (vision is expensive)
+  if (!(await checkRateLimit(user.id, "shopping_scan", 60_000, 5))) {
+    return NextResponse.json({ error: "Rate limit exceeded" }, { status: 429 });
+  }
 
   const body = await req.json().catch(() => null);
   const parsed = scanSchema.safeParse(body);

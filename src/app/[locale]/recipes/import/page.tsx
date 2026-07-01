@@ -137,7 +137,10 @@ export default function ImportPage() {
   const searchParams = useSearchParams();
   const { locale } = useParams<{ locale: string }>();
 
-  const initialTab: Tab = (searchParams.get("tab") as Tab) ?? "url";
+  // Shared text (no URL) deep-links land on the text tab even without ?tab=.
+  const initialTab: Tab =
+    (searchParams.get("tab") as Tab) ??
+    (!searchParams.get("url") && searchParams.get("text") ? "text" : "url");
   const [tab, setTab] = useState<Tab>(initialTab);
 
   // URL tab state
@@ -311,18 +314,21 @@ export default function ImportPage() {
     setTextStatus("done");
   }
 
-  // Auto-trigger when arriving from share sheet or FAB deep link
+  // Auto-trigger when arriving from share sheet or FAB deep link. One-time
+  // mount action driven by the initial URL, not state synchronization — the
+  // setState calls inside doUrlPreview/doTextExtract are unavoidable here.
+  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     const sharedUrl = searchParams.get("url");
     const sharedText = searchParams.get("text");
     if (sharedUrl) {
       doUrlPreview(sharedUrl);
     } else if (sharedText) {
-      setTab("text");
       doTextExtract(sharedText);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   // Page-wide paste: accept a PDF from clipboard and import it directly.
   // Ignored when focus is inside an editable input/textarea/contenteditable.
@@ -468,8 +474,6 @@ export default function ImportPage() {
       setImportError(data.error ?? "Importieren fehlgeschlagen.");
     }
   }
-
-  const activeRecipes = tab === "url" ? urlRecipes : tab === "pdf" ? pdfRecipes : textRecipes;
 
   return (
     <div className="max-w-2xl space-y-6">

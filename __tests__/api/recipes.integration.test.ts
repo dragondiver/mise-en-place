@@ -47,6 +47,9 @@ import {
   type TestContext,
 } from "../helpers/integration";
 
+type RecipeResponseIngredient = { ingredient: { name: string }; amount: string; unit: string };
+type RecipeResponse = { familyId: string; title: string; source: string };
+
 const prisma = createTestPrisma();
 let ctx: TestContext;
 
@@ -80,7 +83,7 @@ describe("POST /api/recipes", () => {
       source: "manual",
     });
 
-    const res = await POST(req as any);
+    const res = await POST(req);
 
     expect(res.status).toBe(201);
     const body = await res.json();
@@ -105,7 +108,7 @@ describe("POST /api/recipes", () => {
       source: "imported",
     });
 
-    const res = await POST(req as any);
+    const res = await POST(req);
 
     expect(res.status).toBe(201);
     const body = await res.json();
@@ -120,7 +123,7 @@ describe("POST /api/recipes", () => {
       // missing instructions and ingredients
     });
 
-    const res = await POST(req as any);
+    const res = await POST(req);
 
     expect(res.status).toBe(400);
   });
@@ -132,7 +135,7 @@ describe("POST /api/recipes", () => {
       ingredients: [],
     });
 
-    const res = await POST(req as any);
+    const res = await POST(req);
 
     expect(res.status).toBe(400);
   });
@@ -144,7 +147,7 @@ describe("POST /api/recipes", () => {
       ingredients: [{ name: "Wasser", amount: 1, unit: "gallon" }],
     });
 
-    const res = await POST(req as any);
+    const res = await POST(req);
 
     expect(res.status).toBe(400);
   });
@@ -162,12 +165,12 @@ describe("POST /api/recipes", () => {
       source: "ai_generated",
     });
 
-    const res = await POST(req as any);
+    const res = await POST(req);
 
     expect(res.status).toBe(201);
     const body = await res.json();
     const salzIngredient = body.ingredients.find(
-      (i: any) => i.ingredient.name === "Meersalz"
+      (i: RecipeResponseIngredient) => i.ingredient.name === "Meersalz"
     );
     expect(salzIngredient).toBeDefined();
     expect(Number(salzIngredient.amount)).toBe(0);
@@ -182,7 +185,7 @@ describe("POST /api/recipes", () => {
       source: "ai_generated",
     });
 
-    const res = await POST(req as any);
+    const res = await POST(req);
 
     expect(res.status).toBe(201);
     const body = await res.json();
@@ -199,7 +202,7 @@ describe("POST /api/recipes", () => {
       source: "ai_generated",
     });
 
-    const res = await POST(req as any);
+    const res = await POST(req);
 
     expect(res.status).toBe(201);
     const body = await res.json();
@@ -219,12 +222,12 @@ describe("POST /api/recipes", () => {
       source: "ai_generated",
     });
 
-    const res = await POST(req as any);
+    const res = await POST(req);
 
     expect(res.status).toBe(201);
     const body = await res.json();
     const byName = (n: string) =>
-      body.ingredients.find((i: any) => i.ingredient.name === n);
+      body.ingredients.find((i: RecipeResponseIngredient) => i.ingredient.name === n);
 
     expect(byName("Olivenöl extra").unit).toBe("el");
     expect(byName("Vanilleextrakt").unit).toBe("tl");
@@ -253,7 +256,7 @@ describe("POST /api/recipes", () => {
       ],
     });
 
-    const res = await POST(req as any);
+    const res = await POST(req);
 
     expect(res.status).toBe(201);
     const body = await res.json();
@@ -274,7 +277,7 @@ describe("auth guard", () => {
     vi.mocked(requireFamily).mockResolvedValueOnce(null);
 
     const req = makeRequest("GET", "/api/recipes");
-    const res = await GET(req as any);
+    const res = await GET(req);
 
     expect(res.status).toBe(401);
   });
@@ -286,7 +289,7 @@ describe("auth guard", () => {
 
 describe("GET /api/recipes", () => {
   it("returns only recipes belonging to the test family", async () => {
-    const res = await GET(makeRequest("GET", "/api/recipes") as any);
+    const res = await GET(makeRequest("GET", "/api/recipes"));
 
     expect(res.status).toBe(200);
     const body = await res.json();
@@ -304,26 +307,26 @@ describe("GET /api/recipes", () => {
         title: "Einzigartiger Gurkenquark",
         instructions: ["Gurken raspeln", "Mit Quark mischen"],
         ingredients: [{ name: "Gurke", amount: 1, unit: "stueck" }],
-      }) as any
+      })
     );
 
     const res = await GET(
-      makeRequest("GET", "/api/recipes", undefined, { search: "Gurkenquark" }) as any
+      makeRequest("GET", "/api/recipes", undefined, { search: "Gurkenquark" })
     );
 
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.length).toBeGreaterThanOrEqual(1);
-    expect(body.every((r: any) => r.title.includes("Gurkenquark"))).toBe(true);
+    expect(body.every((r: RecipeResponse) => r.title.includes("Gurkenquark"))).toBe(true);
   });
 
   it("filters by source=ai_generated", async () => {
     const res = await GET(
-      makeRequest("GET", "/api/recipes", undefined, { source: "ai_generated" }) as any
+      makeRequest("GET", "/api/recipes", undefined, { source: "ai_generated" })
     );
 
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body.every((r: any) => r.source === "ai_generated")).toBe(true);
+    expect(body.every((r: RecipeResponse) => r.source === "ai_generated")).toBe(true);
   });
 });

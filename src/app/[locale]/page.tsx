@@ -109,19 +109,32 @@ export default function DashboardPage() {
       .catch(() => {});
   }, []);
 
-  const fetchRecipes = useCallback(async () => {
-    setLoadingRecipes(true);
+  // Fetch only — setLoadingRecipes(true) happens during render below, the
+  // instant a filter changes, so this effect never calls setState synchronously.
+  const fetchRecipes = useCallback(() => {
     const params = new URLSearchParams();
     if (search) params.set("search", search);
     if (selectedTag) params.set("tag", selectedTag);
     if (favoritesOnly) params.set("favorites", "true");
     if (sourceFilter) params.set("source", sourceFilter);
-    const res = await fetch(`/api/recipes?${params}`);
-    if (!res.ok) { setLoadingRecipes(false); return; }
-    const data: Recipe[] = await res.json();
-    setRecipes(data);
-    setLoadingRecipes(false);
+    return fetch(`/api/recipes?${params}`)
+      .then((res) => (res.ok ? res.json() : Promise.reject(res)))
+      .then((data: Recipe[]) => setRecipes(data))
+      .catch(() => {})
+      .finally(() => setLoadingRecipes(false));
   }, [search, selectedTag, favoritesOnly, sourceFilter]);
+
+  const filters = { search, selectedTag, favoritesOnly, sourceFilter };
+  const [prevFilters, setPrevFilters] = useState(filters);
+  if (
+    prevFilters.search !== filters.search ||
+    prevFilters.selectedTag !== filters.selectedTag ||
+    prevFilters.favoritesOnly !== filters.favoritesOnly ||
+    prevFilters.sourceFilter !== filters.sourceFilter
+  ) {
+    setPrevFilters(filters);
+    setLoadingRecipes(true);
+  }
 
   useEffect(() => {
     fetchRecipes();
@@ -131,6 +144,7 @@ export default function DashboardPage() {
     await fetch(`/api/recipes/${recipeId}/favorite`, {
       method: isFav ? "DELETE" : "POST",
     });
+    setLoadingRecipes(true);
     fetchRecipes();
   }, [fetchRecipes]);
 

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth, unauthorized, badRequest } from "@/lib/auth-helpers";
 import { scrapeRecipesFromUrl } from "@/lib/recipe-scraper";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { z } from "zod";
 
 // Prevent SSRF: only allow public HTTP/HTTPS URLs; block loopback, private,
@@ -47,6 +48,11 @@ const schema = z.object({ url: z.string().url() });
 export async function POST(req: NextRequest) {
   const user = await requireAuth();
   if (!user) return unauthorized();
+
+  // max 5 requests per minute (scraping + Jina fallback + AI extraction is expensive)
+  if (!(await checkRateLimit(user.id, "recipes_import_preview", 60_000, 5))) {
+    return NextResponse.json({ error: "Rate limit exceeded" }, { status: 429 });
+  }
 
   const body = await req.json().catch(() => ({}));
   const parsed = schema.safeParse(body);

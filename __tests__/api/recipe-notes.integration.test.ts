@@ -51,7 +51,7 @@ beforeAll(async () => {
 
   // Create a recipe to use in tests
   const { POST } = await import("@/app/api/recipes/route");
-  const res = await POST(makeRequest("POST", "/api/recipes", BASE_RECIPE) as any);
+  const res = await POST(makeRequest("POST", "/api/recipes", BASE_RECIPE));
   const body = await res.json() as { id: string };
   recipeId = body.id;
 });
@@ -69,7 +69,7 @@ function makeParamRequest(method: "GET" | "PUT" | "POST" | "DELETE", path: strin
 describe("PUT /api/recipes/[id] — rating", () => {
   it("sets rating 1–5", async () => {
     const req = makeParamRequest("PUT", `/api/recipes/${recipeId}`, { rating: 4 });
-    const res = await PUT(req as any, { params: Promise.resolve({ id: recipeId }) });
+    const res = await PUT(req, { params: Promise.resolve({ id: recipeId }) });
     expect(res.status).toBe(200);
     const body = await res.json() as { rating: number };
     expect(body.rating).toBe(4);
@@ -77,7 +77,7 @@ describe("PUT /api/recipes/[id] — rating", () => {
 
   it("clears rating with null", async () => {
     const req = makeParamRequest("PUT", `/api/recipes/${recipeId}`, { rating: null });
-    const res = await PUT(req as any, { params: Promise.resolve({ id: recipeId }) });
+    const res = await PUT(req, { params: Promise.resolve({ id: recipeId }) });
     expect(res.status).toBe(200);
     const body = await res.json() as { rating: number | null };
     expect(body.rating).toBeNull();
@@ -85,13 +85,13 @@ describe("PUT /api/recipes/[id] — rating", () => {
 
   it("rejects rating 0 (below min)", async () => {
     const req = makeParamRequest("PUT", `/api/recipes/${recipeId}`, { rating: 0 });
-    const res = await PUT(req as any, { params: Promise.resolve({ id: recipeId }) });
+    const res = await PUT(req, { params: Promise.resolve({ id: recipeId }) });
     expect(res.status).toBe(400);
   });
 
   it("rejects rating 6 (above max)", async () => {
     const req = makeParamRequest("PUT", `/api/recipes/${recipeId}`, { rating: 6 });
-    const res = await PUT(req as any, { params: Promise.resolve({ id: recipeId }) });
+    const res = await PUT(req, { params: Promise.resolve({ id: recipeId }) });
     expect(res.status).toBe(400);
   });
 });
@@ -99,7 +99,7 @@ describe("PUT /api/recipes/[id] — rating", () => {
 describe("POST /api/recipes/[id]/notes", () => {
   it("creates a note and returns it with user name", async () => {
     const req = makeParamRequest("POST", `/api/recipes/${recipeId}/notes`, { text: "Mehr Salz!" });
-    const res = await POST_NOTE(req as any, { params: Promise.resolve({ id: recipeId }) });
+    const res = await POST_NOTE(req, { params: Promise.resolve({ id: recipeId }) });
     expect(res.status).toBe(201);
     const body = await res.json() as { id: string; text: string; user: { name: string } };
     expect(body.text).toBe("Mehr Salz!");
@@ -109,14 +109,14 @@ describe("POST /api/recipes/[id]/notes", () => {
 
   it("rejects empty text", async () => {
     const req = makeParamRequest("POST", `/api/recipes/${recipeId}/notes`, { text: "" });
-    const res = await POST_NOTE(req as any, { params: Promise.resolve({ id: recipeId }) });
+    const res = await POST_NOTE(req, { params: Promise.resolve({ id: recipeId }) });
     expect(res.status).toBe(400);
   });
 
   it("returns 401 for unauthenticated request", async () => {
     vi.mocked(requireFamily).mockResolvedValueOnce(null);
     const req = makeParamRequest("POST", `/api/recipes/${recipeId}/notes`, { text: "Test" });
-    const res = await POST_NOTE(req as any, { params: Promise.resolve({ id: recipeId }) });
+    const res = await POST_NOTE(req, { params: Promise.resolve({ id: recipeId }) });
     expect(res.status).toBe(401);
   });
 });
@@ -125,11 +125,11 @@ describe("DELETE /api/recipes/[id]/notes/[noteId]", () => {
   it("deletes own note", async () => {
     // Create a note first
     const createReq = makeParamRequest("POST", `/api/recipes/${recipeId}/notes`, { text: "To delete" });
-    const createRes = await POST_NOTE(createReq as any, { params: Promise.resolve({ id: recipeId }) });
+    const createRes = await POST_NOTE(createReq, { params: Promise.resolve({ id: recipeId }) });
     const { id: noteId } = await createRes.json() as { id: string };
 
     const req = makeParamRequest("DELETE", `/api/recipes/${recipeId}/notes/${noteId}`);
-    const res = await DELETE_NOTE(req as any, { params: Promise.resolve({ id: recipeId, noteId }) });
+    const res = await DELETE_NOTE(req, { params: Promise.resolve({ id: recipeId, noteId }) });
     expect(res.status).toBe(200);
 
     // Verify it's gone
@@ -140,13 +140,13 @@ describe("DELETE /api/recipes/[id]/notes/[noteId]", () => {
   it("returns 403 when trying to delete another user's note", async () => {
     // Create note as ctx.user
     const createReq = makeParamRequest("POST", `/api/recipes/${recipeId}/notes`, { text: "Not yours" });
-    const createRes = await POST_NOTE(createReq as any, { params: Promise.resolve({ id: recipeId }) });
+    const createRes = await POST_NOTE(createReq, { params: Promise.resolve({ id: recipeId }) });
     const { id: noteId } = await createRes.json() as { id: string };
 
     // Try to delete as different user
     vi.mocked(requireFamily).mockResolvedValueOnce({ ...ctx.user, id: "other-user-id" });
     const req = makeParamRequest("DELETE", `/api/recipes/${recipeId}/notes/${noteId}`);
-    const res = await DELETE_NOTE(req as any, { params: Promise.resolve({ id: recipeId, noteId }) });
+    const res = await DELETE_NOTE(req, { params: Promise.resolve({ id: recipeId, noteId }) });
     expect(res.status).toBe(403);
   });
 });
@@ -154,7 +154,7 @@ describe("DELETE /api/recipes/[id]/notes/[noteId]", () => {
 describe("GET /api/recipes/[id] — includes notes", () => {
   it("returns notes sorted newest first", async () => {
     const req = makeParamRequest("GET", `/api/recipes/${recipeId}`);
-    const res = await GET(req as any, { params: Promise.resolve({ id: recipeId }) });
+    const res = await GET(req, { params: Promise.resolve({ id: recipeId }) });
     expect(res.status).toBe(200);
     const body = await res.json() as { notes: { text: string; user: { name: string } }[] };
     expect(Array.isArray(body.notes)).toBe(true);

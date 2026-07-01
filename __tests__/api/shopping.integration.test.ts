@@ -24,7 +24,7 @@ vi.mock("@/lib/ai", () => ({
   extractShoppingItemsWithAI: vi.fn().mockResolvedValue([]),
 }));
 
-import { GET, POST, DELETE } from "@/app/api/shopping/route";
+import { POST } from "@/app/api/shopping/route";
 import { POST as SCAN } from "@/app/api/shopping/scan/route";
 import { requireFamily } from "@/lib/auth-helpers";
 import { extractShoppingItemsWithAI } from "@/lib/ai";
@@ -59,7 +59,7 @@ describe("POST /api/shopping — one list enforcement", () => {
 
   it("creates a shopping list and returns 201", async () => {
     const req = makeRequest("POST", "/api/shopping", { name: "Liste A", ...RANGE });
-    const res = await POST(req as any);
+    const res = await POST(req);
     expect(res.status).toBe(201);
     const body = await res.json();
     expect(body.id).toBeTruthy();
@@ -69,13 +69,13 @@ describe("POST /api/shopping — one list enforcement", () => {
   it("replaces an existing list when a new one is created", async () => {
     // Create first list
     const req1 = makeRequest("POST", "/api/shopping", { name: "Liste A", ...RANGE });
-    const res1 = await POST(req1 as any);
+    const res1 = await POST(req1);
     expect(res1.status).toBe(201);
     const { id: id1 } = await res1.json() as { id: string };
 
     // Create second list
     const req2 = makeRequest("POST", "/api/shopping", { name: "Liste B", ...RANGE });
-    const res2 = await POST(req2 as any);
+    const res2 = await POST(req2);
     expect(res2.status).toBe(201);
 
     // Only one list should exist
@@ -90,7 +90,7 @@ describe("POST /api/shopping — one list enforcement", () => {
 
   it("returns 400 for missing startDate", async () => {
     const req = makeRequest("POST", "/api/shopping", { name: "Liste", endDate: "2020-01-07" });
-    const res = await POST(req as any);
+    const res = await POST(req);
     expect(res.status).toBe(400);
   });
 });
@@ -111,7 +111,7 @@ describe("POST /api/shopping/scan", () => {
       mediaType: "image/jpeg",
     });
 
-    const res = await SCAN(req as any);
+    const res = await SCAN(req);
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.items).toHaveLength(2);
@@ -122,7 +122,7 @@ describe("POST /api/shopping/scan", () => {
     const req = makeRequest("POST", "/api/shopping/scan", {
       mediaType: "image/jpeg",
     });
-    const res = await SCAN(req as any);
+    const res = await SCAN(req);
     expect(res.status).toBe(400);
   });
 
@@ -131,7 +131,7 @@ describe("POST /api/shopping/scan", () => {
       imageBase64: "abc123",
       mediaType: "image/bmp",
     });
-    const res = await SCAN(req as any);
+    const res = await SCAN(req);
     expect(res.status).toBe(400);
   });
 
@@ -142,7 +142,7 @@ describe("POST /api/shopping/scan", () => {
       imageBase64: "abc123",
       mediaType: "image/jpeg",
     });
-    const res = await SCAN(req as any);
+    const res = await SCAN(req);
     expect(res.status).toBe(401);
   });
 
@@ -155,7 +155,7 @@ describe("POST /api/shopping/scan", () => {
       imageBase64: "abc123",
       mediaType: "image/jpeg",
     });
-    const res = await SCAN(req as any);
+    const res = await SCAN(req);
     expect(res.status).toBe(502);
   });
 });
@@ -176,7 +176,7 @@ describe("POST /api/shopping — manual items persist", () => {
   it("preserves today's unchecked manual items across regeneration", async () => {
     // 1. Create initial list
     const req1 = makeRequest("POST", "/api/shopping", { name: "Liste A", ...RANGE });
-    const res1 = await POST(req1 as any);
+    const res1 = await POST(req1);
     expect(res1.status).toBe(201);
     const { id: listId } = await res1.json() as { id: string };
 
@@ -199,7 +199,7 @@ describe("POST /api/shopping — manual items persist", () => {
 
     // 3. Regenerate list
     const req2 = makeRequest("POST", "/api/shopping", { name: "Liste B", ...RANGE });
-    const res2 = await POST(req2 as any);
+    const res2 = await POST(req2);
     expect(res2.status).toBe(201);
     const { id: newListId } = await res2.json() as { id: string };
 
@@ -216,7 +216,7 @@ describe("POST /api/shopping — manual items persist", () => {
 
   it("does not preserve checked manual items", async () => {
     const req1 = makeRequest("POST", "/api/shopping", { name: "Liste A", ...RANGE });
-    const res1 = await POST(req1 as any);
+    const res1 = await POST(req1);
     const { id: listId } = await res1.json() as { id: string };
 
     const ingredient = await prisma.ingredient.upsert({
@@ -236,7 +236,7 @@ describe("POST /api/shopping — manual items persist", () => {
     });
 
     const req2 = makeRequest("POST", "/api/shopping", { name: "Liste B", ...RANGE });
-    const res2 = await POST(req2 as any);
+    const res2 = await POST(req2);
     const { id: newListId } = await res2.json() as { id: string };
 
     const items = await prisma.shoppingItem.findMany({
@@ -247,7 +247,7 @@ describe("POST /api/shopping — manual items persist", () => {
 
   it("does not preserve manual items from yesterday", async () => {
     const req1 = makeRequest("POST", "/api/shopping", { name: "Liste A", ...RANGE });
-    const res1 = await POST(req1 as any);
+    const res1 = await POST(req1);
     const { id: listId } = await res1.json() as { id: string };
 
     const yesterday = new Date();
@@ -264,7 +264,7 @@ describe("POST /api/shopping — manual items persist", () => {
     );
 
     const req2 = makeRequest("POST", "/api/shopping", { name: "Liste B", ...RANGE });
-    const res2 = await POST(req2 as any);
+    const res2 = await POST(req2);
     const { id: newListId } = await res2.json() as { id: string };
 
     const items = await prisma.shoppingItem.findMany({
@@ -275,7 +275,7 @@ describe("POST /api/shopping — manual items persist", () => {
 
   it("does not preserve generated (non-manual) items", async () => {
     const req1 = makeRequest("POST", "/api/shopping", { name: "Liste A", ...RANGE });
-    const res1 = await POST(req1 as any);
+    const res1 = await POST(req1);
     const { id: listId } = await res1.json() as { id: string };
 
     const ingredient = await prisma.ingredient.upsert({
@@ -294,7 +294,7 @@ describe("POST /api/shopping — manual items persist", () => {
     });
 
     const req2 = makeRequest("POST", "/api/shopping", { name: "Liste B", ...RANGE });
-    const res2 = await POST(req2 as any);
+    const res2 = await POST(req2);
     const { id: newListId } = await res2.json() as { id: string };
 
     const items = await prisma.shoppingItem.findMany({
