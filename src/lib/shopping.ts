@@ -108,6 +108,39 @@ export function convertAndAggregate(
   });
 }
 
+// Re-runs AI category assignment over every ingredient on a list — including manual
+// and scanned items, which are created with the "Sonstiges" fallback and would
+// otherwise never get a proper category. Only writes categories that actually changed.
+export async function recategorizeListItems(
+  listId: string,
+  language: string
+): Promise<number> {
+  // Dynamic import: ai.ts instantiates Anthropic at module scope which conflicts with jsdom unit tests.
+  const { categorizeIngredients } = await import("./ai");
+
+  const items = await prisma.shoppingItem.findMany({
+    where: { shoppingListId: listId },
+    select: { ingredient: { select: { id: true, name: true, category: true } } },
+  });
+
+  const ingredientsByName = new Map(items.map((i) => [i.ingredient.name, i.ingredient]));
+  if (ingredientsByName.size === 0) return 0;
+
+  const categorized = await categorizeIngredients([...ingredientsByName.keys()], language);
+
+  let updated = 0;
+  for (const { name, category } of categorized) {
+    const ingredient = ingredientsByName.get(name);
+    if (!ingredient || ingredient.category === category) continue;
+    await prisma.ingredient.update({
+      where: { id: ingredient.id },
+      data: { category },
+    });
+    updated++;
+  }
+  return updated;
+}
+
 export async function generateItemsForList(
   familyId: string,
   listId: string,

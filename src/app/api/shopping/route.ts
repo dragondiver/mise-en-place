@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireFamily, badRequest, unauthorized } from "@/lib/auth-helpers";
 import { generateShoppingListSchema } from "@/lib/validators";
-import { generateItemsForList } from "@/lib/shopping";
+import { generateItemsForList, recategorizeListItems } from "@/lib/shopping";
 
 export async function GET() {
   const user = await requireFamily();
@@ -104,7 +104,7 @@ export async function POST(request: NextRequest) {
   return NextResponse.json(list, { status: 201 });
 }
 
-// Refresh an existing list — re-run AI aggregation
+// Refresh an existing list — re-run AI aggregation and re-sort all items by category
 export async function PATCH(request: NextRequest) {
   const user = await requireFamily();
   if (!user) return unauthorized();
@@ -143,7 +143,17 @@ export async function PATCH(request: NextRequest) {
     });
   }
 
-  return NextResponse.json({ ok: true });
+  // Re-sort the whole list by category — manual and scanned items land in
+  // "Sonstiges" when they are added, this is where they get their real
+  // Warengruppe. Best effort: a failure here must not undo the regeneration.
+  let recategorized = 0;
+  try {
+    recategorized = await recategorizeListItems(id, body.language || "de");
+  } catch (e) {
+    console.error("[shopping] refresh recategorization failed:", e);
+  }
+
+  return NextResponse.json({ ok: true, recategorized });
 }
 
 export async function DELETE(request: NextRequest) {
