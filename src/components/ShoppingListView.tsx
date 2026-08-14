@@ -278,17 +278,20 @@ export function ShoppingListView() {
   const refreshList = useCallback(
     async (listId: string) => {
       setRefreshingId(listId);
+      setError(null);
       const res = await fetch(`/api/shopping?id=${listId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ language: locale }),
-      });
+      }).catch(() => null);
       setRefreshingId(null);
-      if (res.ok) {
+      if (res?.ok) {
         await fetchLists();
+      } else {
+        setError(t("refreshFailed"));
       }
     },
-    [fetchLists, locale]
+    [fetchLists, locale, t]
   );
 
   const toggleCheck = useCallback(
