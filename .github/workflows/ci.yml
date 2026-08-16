@@ -20,6 +20,9 @@ env:
   AUTH_SECRET: ci-dummy-secret-not-for-production
   NEXTAUTH_SECRET: ci-dummy-secret-not-for-production
   NEXTAUTH_URL: http://localhost:3000
+  # `next start` runs in production mode, where Auth.js rejects any host it was
+  # not told to trust. Locally this comes out of .env, which CI does not have.
+  AUTH_TRUST_HOST: "true"
   NEXT_TELEMETRY_DISABLED: "1"
 
 jobs:
