@@ -47,6 +47,8 @@ CI needs **no repository secrets** — all external services are mocked (unit/in
 
 In CI, `playwright.config.ts` serves the production build (`npm start`) rather than `next dev`, because dev-mode per-route compilation turns into flaky timeouts.
 
+`main` is protected by a repository ruleset: changes go through a pull request, all five checks must pass, and force-pushes and deletion are refused — for the repository owner too. Dependabot pull requests for patch and minor bumps enable auto-merge and land on their own once green; major bumps wait for a human. `.githooks/pre-push` additionally refuses a direct push locally and scans outgoing commits with gitleaks, which catches a secret before it ever reaches the history; activate it once per clone with `git config core.hooksPath .githooks`.
+
 ### Adding tests for a new feature
 
 **New API route** → add an integration test in `__tests__/api/<route>.integration.test.ts`. Follow the pattern in `recipes.integration.test.ts`: mock only `auth-helpers`, use real Prisma + Railway test DB, seed with `seedTestFamily()`, clean up with `cleanupTestFamily()`.
