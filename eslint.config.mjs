@@ -30,6 +30,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Agent worktrees hold snapshots of the source tree. Linting them reports
+    // hundreds of findings for code that is not part of this checkout.
+    ".claude/**",
   ]),
 ]);
 

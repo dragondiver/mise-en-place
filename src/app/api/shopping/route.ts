@@ -88,7 +88,7 @@ export async function POST(request: NextRequest) {
     body.language || "de"
   );
 
-  // Re-insert today's manual items into the new list
+  // Re-insert the carried-over manual items into the new list
   if (manualItemsToKeep.length > 0) {
     await prisma.shoppingItem.createMany({
       data: manualItemsToKeep.map((item) => ({

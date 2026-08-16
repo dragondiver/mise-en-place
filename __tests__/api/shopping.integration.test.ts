@@ -246,7 +246,7 @@ describe("POST /api/shopping — manual items persist", () => {
     expect(items).toHaveLength(0);
   });
 
-  it("does not preserve manual items from yesterday", async () => {
+  it("preserves unchecked manual items regardless of their age", async () => {
     const req1 = makeRequest("POST", "/api/shopping", { name: "Liste A", ...RANGE });
     const res1 = await POST(req1);
     const { id: listId } = await res1.json() as { id: string };
@@ -268,10 +268,14 @@ describe("POST /api/shopping — manual items persist", () => {
     const res2 = await POST(req2);
     const { id: newListId } = await res2.json() as { id: string };
 
+    // Age is deliberately not a criterion — only `checked` decides whether a
+    // manual item survives regeneration. See POST /api/shopping.
     const items = await prisma.shoppingItem.findMany({
       where: { shoppingListId: newListId, isManual: true },
+      include: { ingredient: true },
     });
-    expect(items).toHaveLength(0);
+    expect(items).toHaveLength(1);
+    expect(items[0].ingredient.name).toBe("Butter-test-yesterday");
   });
 
   it("does not preserve generated (non-manual) items", async () => {

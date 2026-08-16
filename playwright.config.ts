@@ -1,9 +1,11 @@
 import { defineConfig, devices } from "@playwright/test";
 import { config as loadDotenv } from "dotenv";
 
-// Load test DB URL from .env.test.local so the dev server uses the Railway test DB
+// Load test DB URL from .env.test.local so the dev server uses the Railway test DB.
+// An explicit TEST_DATABASE_URL in the environment wins over the file — that is how
+// CI (and any throwaway local Postgres) points the server at its own database.
 const testEnv = loadDotenv({ path: ".env.test.local", processEnv: {} });
-const testDbUrl = (testEnv.parsed?.TEST_DATABASE_URL ?? process.env.TEST_DATABASE_URL) as string | undefined;
+const testDbUrl = (process.env.TEST_DATABASE_URL ?? testEnv.parsed?.TEST_DATABASE_URL) as string | undefined;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -21,9 +23,12 @@ export default defineConfig({
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
   ],
   webServer: {
-    command: "npm run dev",
+    // CI runs the production build: `next dev` compiles each route on first hit,
+    // which turns cold-start latency into flaky timeouts. `npm start` also applies
+    // pending migrations before serving.
+    command: process.env.CI ? "npm run start" : "npm run dev",
     url: "http://localhost:3000",
-    reuseExistingServer: true,
+    reuseExistingServer: !process.env.CI,
     timeout: 120_000,
     env: {
       ALLOW_TEST_AUTH: "true",
