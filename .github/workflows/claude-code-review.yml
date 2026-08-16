@@ -18,6 +18,11 @@ jobs:
     #   github.event.pull_request.user.login == 'new-developer' ||
     #   github.event.pull_request.author_association == 'FIRST_TIME_CONTRIBUTOR'
 
+    # Dependabot pull requests do not receive repository secrets, so
+    # CLAUDE_CODE_OAUTH_TOKEN would be empty and this job would fail on every
+    # dependency bump. The CI workflow covers those pull requests instead.
+    if: github.actor != 'dependabot[bot]'
+
     runs-on: ubuntu-latest
     permissions:
       contents: read

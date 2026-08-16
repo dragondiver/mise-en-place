@@ -14,7 +14,7 @@ npm run test:regression
 
 This runs in order:
 1. **Unit tests** (`npm run test`) — validators, helpers, components. No DB needed.
-2. **Integration tests** (`npm run test:integration`) — API route handlers against the real Railway test DB. Requires `TEST_DATABASE_URL` in `.env.test.local`.
+2. **Integration tests** (`npm run test:integration`) — API route handlers against a real Postgres. Requires `TEST_DATABASE_URL` in `.env.test.local`, or any throwaway database (see below).
 3. **E2E tests** (`npm run test:e2e`) — full browser flows via Playwright. Requires a running Next.js dev server (started automatically) and `ALLOW_TEST_AUTH=true` (set automatically in `playwright.config.ts`).
 
 ### When to run which suite
@@ -25,6 +25,27 @@ This runs in order:
 | API route handler | `npm run test:integration` |
 | UI component or page | `npm run test:e2e` |
 | Anything before push | `npm run test:regression` |
+
+### Running against a throwaway database
+
+The suite does not depend on any data that has grown in the Railway test DB — every test seeds what it needs. So any empty Postgres works, and it is both faster and safer than the shared remote one:
+
+```bash
+psql -d postgres -c "CREATE DATABASE mise_scratch;"
+export DB="postgresql://$USER@localhost:5432/mise_scratch"
+DATABASE_URL="$DB" npx prisma migrate deploy
+DATABASE_URL="$DB" TEST_DATABASE_URL="$DB" npm run test:integration
+```
+
+Both variables are required. `__tests__/helpers/setup-env.ts` copies `TEST_DATABASE_URL` over `DATABASE_URL`, so setting only the latter silently falls back to whatever `.env.test.local` points at.
+
+### Continuous Integration
+
+`.github/workflows/ci.yml` runs lint, typecheck, unit, integration and E2E on every push to `main` and every pull request. Integration and E2E get an ephemeral `postgres:16` service container, migrated with `prisma migrate deploy`.
+
+CI needs **no repository secrets** — all external services are mocked (unit/integration) or intercepted with `page.route()` (E2E). Keep it that way: a test that requires a real API key cannot run on Dependabot pull requests, which GitHub deliberately denies access to secrets.
+
+In CI, `playwright.config.ts` serves the production build (`npm start`) rather than `next dev`, because dev-mode per-route compilation turns into flaky timeouts.
 
 ### Adding tests for a new feature
 
