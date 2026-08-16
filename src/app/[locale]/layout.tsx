@@ -3,18 +3,21 @@ import { NextIntlClientProvider } from "next-intl";
 import { getMessages } from "next-intl/server";
 import { SessionProvider } from "next-auth/react";
 import { NavWrapper } from "@/components/NavWrapper";
-import { DM_Sans, Tenor_Sans } from "next/font/google";
+import localFont from "next/font/local";
 import "../globals.css";
 
-const dmSans = DM_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+// Selbst gehostet statt next/font/google: das lädt zur Build-Zeit von
+// fonts.gstatic.com, und ein Fehler dort bricht den Build — in CI wie beim
+// Railway-Deploy. Siehe src/fonts/README.md.
+const dmSans = localFont({
+  src: "../../fonts/DMSans-Variable-latin.woff2",
+  weight: "400 700",
   variable: "--font-sans",
   display: "swap",
 });
 
-const tenorSans = Tenor_Sans({
-  subsets: ["latin"],
+const tenorSans = localFont({
+  src: "../../fonts/TenorSans-Regular-latin.woff2",
   weight: "400",
   variable: "--font-display",
   display: "swap",
