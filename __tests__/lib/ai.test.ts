@@ -11,7 +11,7 @@ vi.mock("@anthropic-ai/sdk", () => {
   return { default: Anthropic };
 });
 
-import { validateGeneratedRecipe, stripMarkdownCodeBlock, extractShoppingItemsWithAI, scanRecipeFromImage, extractRecipesWithAI } from "@/lib/ai";
+import { validateGeneratedRecipe, stripMarkdownCodeBlock, extractShoppingItemsWithAI, scanRecipeFromImage, extractRecipesWithAI, categorizeIngredients } from "@/lib/ai";
 
 const validRecipe = {
   title: "Pasta Carbonara",
@@ -301,5 +301,126 @@ describe("extractRecipesWithAI prompt", () => {
     const call = mockCreate.mock.calls[0][0];
     const promptText = call.messages[0].content as string;
     expect(promptText).toMatch(/g\|kg\|ml/i);
+  });
+});
+
+describe("categorizeIngredients", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  function aiReturns(items: unknown) {
+    mockCreate.mockResolvedValueOnce({
+      content: [{ type: "text", text: JSON.stringify(items) }],
+      stop_reason: "end_turn",
+    });
+  }
+
+  it("returns a category per ingredient", async () => {
+    aiReturns([
+      { name: "Tomate", category: "Obst & Gemüse" },
+      { name: "Hackfleisch", category: "Fleisch & Fisch" },
+    ]);
+
+    const result = await categorizeIngredients(["Tomate", "Hackfleisch"], "de");
+
+    expect(result).toEqual([
+      { name: "Tomate", category: "Obst & Gemüse" },
+      { name: "Hackfleisch", category: "Fleisch & Fisch" },
+    ]);
+  });
+
+  it("returns no result for an empty input without calling the AI", async () => {
+    const result = await categorizeIngredients([], "de");
+    expect(result).toEqual([]);
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it("skips categories that are not in the known list", async () => {
+    aiReturns([
+      { name: "Tomate", category: "Gemüseabteilung" },
+      { name: "Milch", category: "Milchprodukte & Eier" },
+    ]);
+
+    const result = await categorizeIngredients(["Tomate", "Milch"], "de");
+
+    expect(result).toEqual([{ name: "Milch", category: "Milchprodukte & Eier" }]);
+  });
+
+  it("skips names that were not part of the request", async () => {
+    aiReturns([
+      { name: "Tomate", category: "Obst & Gemüse" },
+      { name: "Erfundene Zutat", category: "Obst & Gemüse" },
+    ]);
+
+    const result = await categorizeIngredients(["Tomate"], "de");
+
+    expect(result).toEqual([{ name: "Tomate", category: "Obst & Gemüse" }]);
+  });
+
+  it("matches names back case- and whitespace-insensitively", async () => {
+    aiReturns([{ name: "rote  ZWIEBEL", category: "Obst & Gemüse" }]);
+
+    const result = await categorizeIngredients(["Rote Zwiebel"], "de");
+
+    expect(result).toEqual([{ name: "Rote Zwiebel", category: "Obst & Gemüse" }]);
+  });
+
+  it("keeps only the first entry when the AI repeats a name", async () => {
+    aiReturns([
+      { name: "Tomate", category: "Obst & Gemüse" },
+      { name: "Tomate", category: "Konserven & Fertigprodukte" },
+    ]);
+
+    const result = await categorizeIngredients(["Tomate"], "de");
+
+    expect(result).toEqual([{ name: "Tomate", category: "Obst & Gemüse" }]);
+  });
+
+  it("returns nothing when the AI response is not valid JSON", async () => {
+    mockCreate.mockResolvedValueOnce({
+      content: [{ type: "text", text: "Ich kann das nicht kategorisieren." }],
+      stop_reason: "end_turn",
+    });
+
+    const result = await categorizeIngredients(["Tomate"], "de");
+    expect(result).toEqual([]);
+  });
+
+  it("returns nothing when the AI response is not an array", async () => {
+    aiReturns({ Tomate: "Obst & Gemüse" });
+
+    const result = await categorizeIngredients(["Tomate"], "de");
+    expect(result).toEqual([]);
+  });
+
+  it("splits requests larger than 40 names into chunks", async () => {
+    const names = Array.from({ length: 45 }, (_, i) => `Zutat ${i + 1}`);
+    mockCreate.mockImplementation(async ({ messages }: { messages: { content: string }[] }) => {
+      const chunk = names.filter((n) =>
+        new RegExp(`\\d+\\. ${n}$`, "m").test(messages[0].content)
+      );
+      return {
+        content: [
+          { type: "text", text: JSON.stringify(chunk.map((n) => ({ name: n, category: "Sonstiges" }))) },
+        ],
+        stop_reason: "end_turn",
+      };
+    });
+
+    const result = await categorizeIngredients(names, "de");
+
+    expect(mockCreate).toHaveBeenCalledTimes(2);
+    expect(result).toHaveLength(45);
+  });
+
+  it("does not ask the AI to rename ingredients", async () => {
+    aiReturns([{ name: "Tomate", category: "Obst & Gemüse" }]);
+
+    await categorizeIngredients(["Tomate"], "de");
+
+    const promptText = mockCreate.mock.calls[0][0].messages[0].content as string;
+    expect(promptText).toMatch(/nicht umbenennen/i);
+    expect(promptText).toContain("Obst & Gemüse");
   });
 });

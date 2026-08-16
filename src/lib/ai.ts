@@ -44,6 +44,9 @@ export function stripMarkdownCodeBlock(text: string): string {
   return text.replace(/^```[a-z]*\n?/i, "").replace(/\n?```$/i, "").trim();
 }
 
+// Lenient key for matching AI-returned strings back to known values
+const normalizeForMatch = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
+
 // Validate that the parsed response matches the expected shape.
 // Required fields (title, instructions, ingredients) throw on failure.
 // Optional fields fall back to safe defaults.
@@ -510,7 +513,6 @@ Antworte NUR mit einem JSON-Array (kein Markdown, keine Erklärung):
     return names.map((n) => ({ original: n, canonical: n, category: "Sonstiges" }));
   }
 
-  const normalizeForMatch = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
   const categoryByKey = new Map(
     INGREDIENT_CATEGORIES.map((c) => [normalizeForMatch(c), c] as const)
   );
@@ -533,6 +535,98 @@ Antworte NUR mit einem JSON-Array (kein Markdown, keine Erklärung):
   });
   if (unmatched.length > 0) {
     console.warn("[normalizeIngredientNames] unmapped categories", unmatched);
+  }
+  return result;
+}
+
+export type CategorizedIngredient = {
+  name: string;
+  category: IngredientCategory;
+};
+
+const CATEGORIZE_CHUNK_SIZE = 40;
+
+// Assigns a shopping category to each name without touching the names themselves.
+// Used by the shopping list refresh to re-sort items whose category is stale or
+// was never assigned (manually added and scanned items default to "Sonstiges").
+// Names the AI does not return — or returns with an unknown category — are simply
+// omitted from the result so the caller keeps the existing category.
+export async function categorizeIngredients(
+  names: string[],
+  language: string
+): Promise<CategorizedIngredient[]> {
+  if (names.length === 0) return [];
+
+  if (names.length > CATEGORIZE_CHUNK_SIZE) {
+    const chunks: string[][] = [];
+    for (let i = 0; i < names.length; i += CATEGORIZE_CHUNK_SIZE) {
+      chunks.push(names.slice(i, i + CATEGORIZE_CHUNK_SIZE));
+    }
+    const results = await Promise.all(chunks.map((c) => categorizeIngredients(c, language)));
+    return results.flat();
+  }
+
+  const response = await client.messages.create({
+    model: "claude-haiku-4-5-20251001",
+    max_tokens: 4000,
+    messages: [
+      {
+        role: "user",
+        content: `Du bist ein Einkaufslisten-Assistent. Ordne jede Zutat der Warengruppe zu, in der sie im Supermarkt zu finden ist.
+
+Regeln:
+- Verwende AUSSCHLIESSLICH diese Kategorien: ${CATEGORY_LIST}
+- Gib jeden Namen exakt so zurück wie er unten steht — nicht umbenennen, nicht übersetzen, nicht in den Singular setzen
+- Achte auf die Verarbeitungsform: "Dosentomaten" gehören zu "Konserven & Fertigprodukte", frische "Tomate" zu "Obst & Gemüse", "TK-Erbsen" zu "Tiefkühl"
+- "Sonstiges" nur wenn wirklich keine andere Kategorie passt
+- ${language === "de" ? "Deutsche" : "English"} Zutatennamen
+
+Zutaten:
+${names.map((n, i) => `${i + 1}. ${n}`).join("\n")}
+
+Antworte NUR mit einem JSON-Array (kein Markdown, keine Erklärung):
+[{"name": "Tomate", "category": "Obst & Gemüse"}]`,
+      },
+    ],
+  });
+
+  const text = response.content[0].type === "text" ? response.content[0].text : "[]";
+  const cleaned = stripMarkdownCodeBlock(text);
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(cleaned);
+  } catch (e) {
+    console.error("[categorizeIngredients] JSON parse failed", {
+      stopReason: response.stop_reason,
+      count: names.length,
+      textLen: text.length,
+      tail: text.slice(-200),
+      err: e instanceof Error ? e.message : String(e),
+    });
+    return [];
+  }
+
+  if (!Array.isArray(parsed)) {
+    console.error("[categorizeIngredients] response not an array", { stopReason: response.stop_reason });
+    return [];
+  }
+
+  const categoryByKey = new Map(
+    INGREDIENT_CATEGORIES.map((c) => [normalizeForMatch(c), c] as const)
+  );
+  const nameByKey = new Map(names.map((n) => [normalizeForMatch(n), n] as const));
+
+  const result: CategorizedIngredient[] = [];
+  const seen = new Set<string>();
+  for (const item of parsed as Record<string, unknown>[]) {
+    if (typeof item?.name !== "string" || typeof item.category !== "string") continue;
+    const name = nameByKey.get(normalizeForMatch(item.name));
+    const category = categoryByKey.get(normalizeForMatch(item.category));
+    // Unknown name or category → skip, caller keeps what it has
+    if (!name || !category || seen.has(name)) continue;
+    seen.add(name);
+    result.push({ name, category });
   }
   return result;
 }

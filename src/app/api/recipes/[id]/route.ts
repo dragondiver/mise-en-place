@@ -55,7 +55,17 @@ export async function PUT(
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
-  const { tags, ingredients, ...recipeData } = parsed.data;
+  // updateRecipeSchema erbt Vorgabewerte von createRecipeSchema
+  // (servings: 4, tags: [], source: "manual", language: "de"). Wuerde man
+  // parsed.data direkt schreiben, setzte ein PUT mit nur { title } die
+  // Portionen auf 4 zurueck, die Quelle auf "manual" und loeschte alle Tags.
+  // Also zaehlt, was der Aufrufer wirklich geschickt hat.
+  const gesendet = new Set(Object.keys(body as Record<string, unknown>));
+  const nurGesendet = Object.fromEntries(
+    Object.entries(parsed.data).filter(([k]) => gesendet.has(k)),
+  ) as Partial<typeof parsed.data>;
+
+  const { tags, ingredients, ...recipeData } = nurGesendet;
 
   // Upsert shared lookup data outside any transaction to avoid timeout
   let newTagRecords: { tagId: string }[] | undefined;

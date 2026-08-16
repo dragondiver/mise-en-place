@@ -1,26 +1,9 @@
 import { NextRequest, NextResponse, after } from "next/server";
-import { headers } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { createRecipeSchema } from "@/lib/validators";
 import { estimateNutrition } from "@/lib/ai";
 import { syncProteinreichTag } from "@/lib/nutrition-helpers";
-
-const AGENT_SECRET = process.env.AGENT_SECRET;
-const FAMILY_EMAIL = process.env.AGENT_FAMILY_EMAIL;
-
-async function requireAgentAuth(): Promise<{ familyId: string; userId: string } | null> {
-  const headersList = await headers();
-  const auth = headersList.get("authorization");
-  if (!auth || !AGENT_SECRET || auth !== `Bearer ${AGENT_SECRET}`) return null;
-  if (!FAMILY_EMAIL) return null;
-
-  const user = await prisma.user.findUnique({
-    where: { email: FAMILY_EMAIL },
-    select: { id: true, familyId: true },
-  });
-  if (!user?.familyId) return null;
-  return { familyId: user.familyId, userId: user.id };
-}
+import { requireAgentAuth } from "@/lib/agent-auth";
 
 export async function POST(request: NextRequest) {
   const agent = await requireAgentAuth();

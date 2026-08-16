@@ -121,7 +121,8 @@
     "remaining": "Remaining",
     "noLists": "No shopping list yet",
     "noListsHint": "Generate a list from your weekly plan or add items manually.",
-    "refresh": "Refresh",
+    "refresh": "Refresh & re-sort",
+    "refreshFailed": "Refresh failed",
     "scan": {
       "button": "Scan list",
       "loadingButton": "Scanning…",
@@ -221,7 +222,7 @@
     "button": "Help",
     "recipes": "Here you can see all your family's recipes.\n• Use the search bar to find recipes by name\n• Filter by favorites or source (manual, AI, scanned)\n• Tap a recipe to open it\n• Use + to create a new recipe",
     "calendar": "The weekly planner shows breakfast, lunch, dinner and snack for each week.\n• Tap an empty slot to assign a recipe\n• Swipe or use arrows to navigate between weeks\n• From a recipe detail page, you can add it directly to the calendar",
-    "shopping": "The shopping list is automatically generated from your weekly plan.\n• Select a date range and tap \"Generate from Calendar\"\n• The AI combines identical ingredients and sorts by category\n• Check off items you already have — checked items move to the bottom\n• Use the input field at the top to manually add items\n• Use ↻ to refresh the list when your plan has changed",
+    "shopping": "The shopping list is automatically generated from your weekly plan.\n• Select a date range and tap \"Generate from Calendar\"\n• The AI combines identical ingredients and sorts by category\n• Check off items you already have — checked items move to the bottom\n• Use the input field at the top to manually add items\n• Use ↻ to refresh the list when your plan has changed — the AI also re-sorts every item into its category",
     "suggestions": "Let the AI suggest new recipe ideas.\n• Optionally enter a cuisine (e.g. \"Italian\") and preferences (e.g. \"vegetarian\")\n• Tap \"Generate\" — the AI creates a complete recipe\n• Like it? Save it to your collection\n• Below you'll see random suggestions from your existing collection",
     "settings": "Manage your profile, family and app settings here.\n• Tap your name or email to edit them\n• Invite family members by email\n• Shopping standards are frequently bought items that appear as suggestions\n• Category order determines how your shopping list is sorted",
     "scan": "Scan a recipe from a book, magazine or handwritten note.\n• Choose a photo (JPG, PNG or WebP, max 5 MB)\n• The AI automatically detects ingredients, amounts and instructions\n• Review the result and save it to your collection"

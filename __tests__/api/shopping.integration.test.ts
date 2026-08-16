@@ -22,12 +22,13 @@ vi.mock("@/lib/ai", () => ({
   aggregateShoppingIngredients: vi.fn().mockResolvedValue([]),
   normalizeIngredientNames: vi.fn().mockResolvedValue([]),
   extractShoppingItemsWithAI: vi.fn().mockResolvedValue([]),
+  categorizeIngredients: vi.fn().mockResolvedValue([]),
 }));
 
-import { POST } from "@/app/api/shopping/route";
+import { POST, PATCH } from "@/app/api/shopping/route";
 import { POST as SCAN } from "@/app/api/shopping/scan/route";
 import { requireFamily } from "@/lib/auth-helpers";
-import { extractShoppingItemsWithAI } from "@/lib/ai";
+import { extractShoppingItemsWithAI, categorizeIngredients } from "@/lib/ai";
 import {
   createTestPrisma,
   seedTestFamily,
@@ -301,5 +302,85 @@ describe("POST /api/shopping — manual items persist", () => {
       where: { shoppingListId: newListId, ingredient: { name: "Mehl-test-generated" } },
     });
     expect(items).toHaveLength(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// PATCH /api/shopping — refresh re-sorts the whole list by category
+// ---------------------------------------------------------------------------
+
+describe("PATCH /api/shopping — category refresh", () => {
+  const MANUAL_NAME = "Spuelmittel-test-recat";
+
+  async function makeListWithManualItem(category: string) {
+    const res = await POST(makeRequest("POST", "/api/shopping", { name: "Liste", ...RANGE }));
+    const { id: listId } = await res.json() as { id: string };
+
+    const ingredient = await prisma.ingredient.upsert({
+      where: { name: MANUAL_NAME },
+      update: { category },
+      create: { name: MANUAL_NAME, category },
+    });
+    await prisma.shoppingItem.create({
+      data: {
+        shoppingListId: listId,
+        ingredientId: ingredient.id,
+        amount: 1,
+        unit: "stueck",
+        isManual: true,
+      },
+    });
+    return { listId, ingredientId: ingredient.id };
+  }
+
+  afterEach(async () => {
+    await prisma.shoppingList.deleteMany({ where: { familyId: ctx.familyId } });
+  });
+
+  afterAll(async () => {
+    await prisma.ingredient.deleteMany({ where: { name: MANUAL_NAME } });
+  });
+
+  it("re-sorts a manual item that was stuck in Sonstiges", async () => {
+    const { listId, ingredientId } = await makeListWithManualItem("Sonstiges");
+
+    vi.mocked(categorizeIngredients).mockResolvedValueOnce([
+      { name: MANUAL_NAME, category: "Konserven & Fertigprodukte" },
+    ]);
+
+    const res = await PATCH(makeRequest("PATCH", `/api/shopping?id=${listId}`, { language: "de" }));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ ok: true, recategorized: 1 });
+
+    const ingredient = await prisma.ingredient.findUnique({ where: { id: ingredientId } });
+    expect(ingredient?.category).toBe("Konserven & Fertigprodukte");
+  });
+
+  it("keeps the category when the AI returns nothing for an item", async () => {
+    const { listId, ingredientId } = await makeListWithManualItem("Milchprodukte & Eier");
+
+    vi.mocked(categorizeIngredients).mockResolvedValueOnce([]);
+
+    const res = await PATCH(makeRequest("PATCH", `/api/shopping?id=${listId}`, { language: "de" }));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ recategorized: 0 });
+
+    const ingredient = await prisma.ingredient.findUnique({ where: { id: ingredientId } });
+    expect(ingredient?.category).toBe("Milchprodukte & Eier");
+  });
+
+  it("still succeeds when categorization fails", async () => {
+    const { listId } = await makeListWithManualItem("Sonstiges");
+
+    vi.mocked(categorizeIngredients).mockRejectedValueOnce(new Error("Anthropic API error"));
+
+    const res = await PATCH(makeRequest("PATCH", `/api/shopping?id=${listId}`, { language: "de" }));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ ok: true, recategorized: 0 });
+  });
+
+  it("returns 400 for an unknown list id", async () => {
+    const res = await PATCH(makeRequest("PATCH", "/api/shopping?id=does-not-exist", { language: "de" }));
+    expect(res.status).toBe(400);
   });
 });
