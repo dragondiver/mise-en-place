@@ -50,7 +50,9 @@ Echte Rezepte haben dieselbe Zutat mehrfach (z.B. "Salz" in Marinade und Teig). 
 
 ## Identifizierte technische Schulden
 
-### 🔴 Noch offen: Double DB-Hit bei jedem Request
+### ✅ Behoben: Double DB-Hit bei jedem Request
+
+> Stand 22.08.2026: `requireAuth()` in `src/lib/auth-helpers.ts` liest `familyId`, `role` und `locale` direkt aus der Session — kein DB-Zugriff mehr pro Request.
 
 `requireAuth()` ruft `auth()` (JWT decode) auf und danach **nochmal** `prisma.user.findUnique()` — obwohl `familyId`, `role`, `locale` bereits im JWT stecken.
 
@@ -66,7 +68,9 @@ export async function requireAuth() {
 
 **Auswirkung:** Jeder authentifizierte API-Request macht 1 unnötigen DB-Hit.
 
-### 🔴 Noch offen: In-Memory Rate Limiting kaputt bei Restarts
+### ✅ Behoben: In-Memory Rate Limiting kaputt bei Restarts
+
+> Stand 22.08.2026: Die `Map` ist weg. `checkRateLimit()` in `src/lib/rate-limit.ts` zählt über die Tabelle `rateLimitLog` und hält damit über Restarts und mehrere Instanzen. Im Einsatz in allen sieben KI-Routen.
 
 `src/app/api/ai/scan/route.ts` nutzt eine `Map` im Modul-Scope für Rate Limiting.  
 Bei jedem Railway-Restart (Deploy, Crash, Scaling) → Counter weg → Limit umgehbar.
@@ -75,7 +79,9 @@ Bei jedem Railway-Restart (Deploy, Crash, Scaling) → Counter weg → Limit umg
 - Kurzfristig: Rate-Limit in DB speichern (einfach, kein extra Service)
 - Langfristig: Redis-Service auf Railway hinzufügen
 
-### 🟡 Noch offen: Fire-and-Forget ohne Error Boundary
+### ✅ Behoben: Fire-and-Forget ohne Error Boundary
+
+> Stand 22.08.2026: Alle Aufrufe von `generateItemsForList()` in `calendar/route.ts` und `shopping/route.ts` sind `await`ed.
 
 `generateItemsForList()` in `calendar/route.ts` wird ohne `await` gestartet. Wenn es crasht: Shopping-Liste ist inkonsistent, keine Fehlermeldung, kein Log.
 
@@ -87,7 +93,9 @@ void (async () => { await generateItemsForList(...); })(); // ❌ Fehler verschw
 generateItemsForList(...).catch(err => console.error("[ShoppingList] Fehler:", err));
 ```
 
-### 🟡 Noch offen: GET /api/recipes lädt alle Zutaten
+### ✅ Behoben: GET /api/recipes lädt alle Zutaten
+
+> Stand 22.08.2026: Der `include`-Block in `recipes/route.ts` enthält nur noch `tags`, `favorites` und `createdBy` — keine `ingredients`.
 
 `recipes/route.ts` lädt für die Listenansicht `ingredients: { include: { ingredient: true } }` — die Zutatenliste braucht die Rezeptliste nicht. Bei 100+ Rezepten wächst das linear.
 
@@ -101,6 +109,8 @@ include: {
 ```
 
 ### 🟡 Noch offen: Image-Proxy zu offen
+
+> Stand 22.08.2026: **weiterhin offen.** Die spezifischen `r2.dev`-Patterns wurden ergänzt, aber das Catch-all `hostname: "**"` steht weiter in `next.config` (Zeile 11) und hebt sie damit auf.
 
 `next.config.ts` erlaubt `hostname: "**"` für Next.js Image Optimization — jeder kann beliebige externe Images über eure Domain proxyen.
 
