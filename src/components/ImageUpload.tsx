@@ -91,7 +91,14 @@ export function ImageUpload({
       <label className="block cursor-pointer">
         {preview ? (
           <div className="relative w-full h-48">
-            <Image src={preview} alt="" fill className="object-cover rounded-lg" />
+            {/* unoptimized: `preview` kann die fremde Bild-URL eines per
+                URL importierten Rezepts sein (recipe-scraper übernimmt
+                das og:image der Quellseite, ohne es nach R2 zu kopieren).
+                Ohne dieses Flag bräuchte next/image einen remotePattern
+                für jeden möglichen Host — genau das Catch-all, das den
+                Image-Proxy offen hielt. Für ein Vorschaubild im Formular
+                ist Optimierung ohnehin verzichtbar. */}
+            <Image src={preview} alt="" fill unoptimized className="object-cover rounded-lg" />
             {uploading ? (
               <div className="absolute inset-0 bg-white/70 flex items-center justify-center rounded-lg">
                 <p className="text-sm text-stone-600">{t("uploading")}</p>
