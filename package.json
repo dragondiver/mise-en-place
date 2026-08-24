@@ -16,23 +16,23 @@
     "test:regression": "npm run test && npm run test:integration && npm run test:e2e"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.117.1",
+    "@anthropic-ai/sdk": "^0.120.0",
     "@auth/prisma-adapter": "^2.11.2",
-    "@aws-sdk/client-s3": "^3.1110.0",
-    "@aws-sdk/s3-request-presigner": "^3.1110.0",
+    "@aws-sdk/client-s3": "^3.1115.0",
+    "@aws-sdk/s3-request-presigner": "^3.1115.0",
     "@prisma/adapter-pg": "^7.9.1",
     "@prisma/client": "^7.9.1",
     "@swc/helpers": "^0.5.23",
     "next": "^16.3.1",
     "next-auth": "^5.0.0-beta.32",
-    "next-intl": "^4.13.6",
+    "next-intl": "^4.13.7",
     "pdfjs-dist": "^6.2.108",
     "pg": "^8.23.0",
     "prisma": "^7.9.0",
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "react-image-crop": "^11.1.2",
-    "resend": "^6.20.0",
+    "resend": "^6.21.0",
     "sharp": "^0.35.3",
     "unpdf": "^1.8.1",
     "zod": "^4.4.3"
@@ -46,10 +46,10 @@
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.2",
     "@types/node": "^22.20.1",
-    "@types/pg": "^8.21.0",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "@vitejs/plugin-react": "^6.0.5",
+    "@vitejs/plugin-react": "^6.1.0",
     "dotenv": "^17.4.2",
     "eslint": "^9",
     "eslint-config-next": "16.3.1",
@@ -57,7 +57,7 @@
     "tailwindcss": "^4",
     "tsx": "^4.23.12",
     "typescript": "^5",
-    "vitest": "^4.1.10"
+    "vitest": "^4.1.11"
   },
   "overrides": {
     "deepmerge-ts": "^8.0.2"
