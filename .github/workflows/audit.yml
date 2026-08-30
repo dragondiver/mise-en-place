@@ -1,0 +1,53 @@
+name: Audit
+
+# Separate from ci.yml on purpose: this job needs no database, no system
+# libraries and no secrets, so it also runs green on Dependabot pull requests.
+#
+# The schedule is the point of this workflow. A lockfile that is clean today
+# becomes vulnerable the moment a new advisory is published against a version
+# already pinned in it — without a periodic run, nothing would notice until
+# someone happened to open a pull request.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # 05:30 UTC, shortly before the daily code review routine reads the repos.
+    - cron: "30 5 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: audit-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    name: Audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Zwei Schritte, weil Sichtbarkeit und Abbruch nicht dasselbe sind.
+      #
+      # Der erste zeigt alles, was gegen den gepinnten Baum bekannt ist —
+      # auch Dev-Abhaengigkeiten. Er bricht nie ab: Playwright, vitest und
+      # jsdom ziehen eine grosse transitive Flaeche nach, deren Advisories
+      # im Betrieb nichts anrichten, weil dieser Code nie ausgeliefert
+      # wird. Ein Job, der daran taeglich rot wird, wird weggeklickt und
+      # schuetzt dann gar nichts mehr.
+      - name: Audit-Bericht (bricht nicht ab)
+        run: npm audit || true
+
+      # Der zweite ist das Tor: nur ausnutzbare Advisories im
+      # Produktionsbaum. Was hier rot wird, laeuft wirklich auf Railway.
+      - name: Ausnutzbare Advisories im Produktionsbaum
+        run: npm audit --audit-level=high --omit=dev
