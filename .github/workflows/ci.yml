@@ -40,6 +40,35 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
 
+  secrets:
+    name: Secret Scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # gitleaks scannt die Historie, nicht nur den Arbeitsbaum — ein
+          # Secret, das in einem frueheren Commit des Branches steckt, ist
+          # genauso kompromittiert wie eines im letzten.
+          fetch-depth: 0
+
+      # Binary statt gitleaks-action: die Action verlangt fuer Organisationen
+      # einen Lizenzschluessel, also ein Repository-Secret — und die
+      # Konvention dieses Workflows ist, ohne ein einziges auszukommen,
+      # damit Dependabot-PRs voll geprueft werden.
+      - name: Install gitleaks
+        run: |
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
+            | tar -xz -C /usr/local/bin gitleaks
+          gitleaks version
+        env:
+          GITLEAKS_VERSION: 8.30.1
+
+      # --redact: ein gefundenes Secret gehoert nicht ins Job-Log, wo es
+      # jeder mit Repo-Zugriff nachlesen koennte. Der Fundort reicht.
+      - name: Scan history for secrets
+        run: gitleaks git --redact --verbose .
+
   unit:
     name: Unit Tests
     runs-on: ubuntu-latest
