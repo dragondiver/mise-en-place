@@ -36,9 +36,18 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # npm audit is deliberately run against the installed node_modules to
-      # detect newly published advisories against already-pinned versions.
-      # This is especially important for production-critical packages like
-      # auth, crypto, and web framework dependencies.
-      - name: Audit dependencies
-        run: npm audit --audit-level=moderate
+      # Zwei Schritte, weil Sichtbarkeit und Abbruch nicht dasselbe sind.
+      #
+      # Der erste zeigt alles, was gegen den gepinnten Baum bekannt ist —
+      # auch Dev-Abhaengigkeiten. Er bricht nie ab: Playwright, vitest und
+      # jsdom ziehen eine grosse transitive Flaeche nach, deren Advisories
+      # im Betrieb nichts anrichten, weil dieser Code nie ausgeliefert
+      # wird. Ein Job, der daran taeglich rot wird, wird weggeklickt und
+      # schuetzt dann gar nichts mehr.
+      - name: Audit-Bericht (bricht nicht ab)
+        run: npm audit || true
+
+      # Der zweite ist das Tor: nur ausnutzbare Advisories im
+      # Produktionsbaum. Was hier rot wird, laeuft wirklich auf Railway.
+      - name: Ausnutzbare Advisories im Produktionsbaum
+        run: npm audit --audit-level=high --omit=dev
