@@ -9,6 +9,13 @@ updates:
       time: "06:00"
       timezone: Europe/Berlin
     open-pull-requests-limit: 5
+    ignore:
+      # @types/node must match the runtime major (Dockerfile node:22-slim,
+      # ci.yml node-version: 22). Types of a newer major describe APIs the
+      # runtime lacks, and the typecheck would wave them through — see #39.
+      # Lift this together with the runtime, not before.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
     groups:
       # One pull request for all minor and patch bumps — CI verifies them as a
       # batch. Major bumps stay individual, since those are the ones that need
