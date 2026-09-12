@@ -1,7 +1,11 @@
 <!-- BEGIN:nextjs-agent-rules -->
+
 # This is NOT the Next.js you know
 
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` before writing any code. Heed deprecation notices.
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
 <!-- END:nextjs-agent-rules -->
 
 ## Testing Workflow for Agents
@@ -26,18 +30,18 @@ This runs in order:
 | UI component or page | `npm run test:e2e` |
 | Anything before push | `npm run test:regression` |
 
-### Running against a throwaway database
+### Running against a local database
 
-The suite does not depend on any data that has grown in the Railway test DB — every test seeds what it needs. So any empty Postgres works, and it is both faster and safer than the shared remote one:
+The suite does not depend on any data that has grown in the Railway test DB — every test seeds what it needs. So any empty Postgres works, and it is both faster and safer than the shared remote one. `docker-compose.yml` provides one that mirrors the CI service container exactly (same image, user, password and database name):
 
 ```bash
-psql -d postgres -c "CREATE DATABASE mise_scratch;"
-export DB="postgresql://$USER@localhost:5432/mise_scratch"
+docker compose up -d db
+export DB="postgresql://postgres:postgres@localhost:5432/mise_test"
 DATABASE_URL="$DB" npx prisma migrate deploy
 DATABASE_URL="$DB" TEST_DATABASE_URL="$DB" npm run test:integration
 ```
 
-Both variables are required. `__tests__/helpers/setup-env.ts` copies `TEST_DATABASE_URL` over `DATABASE_URL`, so setting only the latter silently falls back to whatever `.env.test.local` points at.
+Both variables are required. `__tests__/helpers/setup-env.ts` copies `TEST_DATABASE_URL` over `DATABASE_URL`, so setting only the latter silently falls back to whatever `.env.test.local` points at. Putting both lines into `.env.test.local` (gitignored) saves the exports. `docker compose down` stops the container and keeps the data; `down -v` throws it away.
 
 ### Continuous Integration
 
