@@ -1,0 +1,26 @@
+# Lokaler Postgres für Integrationstests — spiegelt den Service-Container
+# in .github/workflows/ci.yml (gleiches Image, gleiche Zugangsdaten, gleiche DB),
+# damit lokal und in CI dieselbe TEST_DATABASE_URL gilt.
+#
+#   docker compose up -d db      # starten (Daten bleiben im Volume)
+#   docker compose down          # stoppen, Daten bleiben
+#   docker compose down -v       # stoppen und Daten verwerfen
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: mise_test
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  pgdata:
