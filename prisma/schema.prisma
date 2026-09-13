@@ -42,6 +42,8 @@ model User {
   sessions            Session[]
   sentInvitations     Invitation[] @relation("InvitationSender")
   receivedInvitations Invitation[] @relation("InvitationReceiver")
+  oauthAuthCodes      OAuthAuthCode[]
+  oauthTokens         OAuthToken[]
 
   @@index([familyId])
 }
@@ -296,4 +298,72 @@ model RateLimitLog {
   createdAt DateTime @default(now())
 
   @@index([userId, action, createdAt])
+}
+
+// --- OAuth für den MCP-Connector ---------------------------------------
+//
+// claude.ai holt sich ueber diesen Weg ein Token, das im Namen eines
+// angemeldeten Nutzers handelt — statt eines geteilten Secrets wie auf dem
+// Agenten-Pfad (/api/agent/*, AGENT_SECRET). Damit sieht jeder Nutzer nur
+// die Rezepte seiner eigenen Familie.
+//
+// Token und Codes liegen nur als SHA-256-Hash in der Datenbank: wer die DB
+// liest, kann damit keinen Connector uebernehmen.
+
+model OAuthClient {
+  id           String   @id @default(uuid())
+  clientId     String   @unique
+  // null bei public clients — claude.ai registriert sich per DCR ohne Secret
+  // und weist sich stattdessen per PKCE aus.
+  clientSecret String?
+  name         String
+  redirectUris String[]
+  createdAt    DateTime @default(now())
+
+  authCodes OAuthAuthCode[]
+  tokens    OAuthToken[]
+}
+
+model OAuthAuthCode {
+  id                  String    @id @default(uuid())
+  codeHash            String    @unique
+  codeChallenge       String
+  codeChallengeMethod String    @default("S256")
+  redirectUri         String
+  scope               String
+  resource            String?
+  expiresAt           DateTime
+  // Einmalgebrauch: ein zweites Einloesen desselben Codes wird abgewiesen,
+  // statt ein weiteres Token auszugeben.
+  usedAt              DateTime?
+
+  clientId String
+  client   OAuthClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  userId   String
+  user     User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([clientId])
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model OAuthToken {
+  id               String    @id @default(uuid())
+  accessTokenHash  String    @unique
+  refreshTokenHash String?   @unique
+  scope            String
+  resource         String?
+  expiresAt        DateTime
+  refreshExpiresAt DateTime?
+  revokedAt        DateTime?
+  createdAt        DateTime  @default(now())
+
+  clientId String
+  client   OAuthClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  userId   String
+  user     User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([clientId])
+  @@index([userId])
+  @@index([expiresAt])
 }

@@ -224,25 +224,44 @@ halten den Hash. Der Vergleich läuft timing-safe, wie schon in
 
 ## OAuth-Fluss
 
-Das MCP-SDK bringt die Endpunkte und beide Metadata-Dokumente mit —
-`/.well-known/oauth-authorization-server` (RFC 8414) und
-`/.well-known/oauth-protected-resource` (RFC 9728), dazu `/authorize`,
-`/token`, `/register` (Dynamic Client Registration, RFC 7591) und
-`/revoke`. Wir implementieren davon nur die Logik (`OAuthServerProvider`),
-nicht das Endpunkt-Gerüst.
+**Nachtrag aus der Umsetzung.** Die Annahme, das SDK bringe die
+OAuth-Endpunkte mit, stimmt für Next.js nicht. In der aktuellen Fassung
+(`@modelcontextprotocol/sdk` 1.30.0) sind `mcpAuthRouter`,
+`requireBearerAuth` und `OAuthServerProvider` an Express gebunden —
+`OAuthServerProvider.authorize()` bekommt ein `express.Response`. Route
+Handler sind fetch-basiert, und Express soll nicht in die App gezogen
+werden. Die fetch-nativen Auth-Helfer gehören zum 2.x-Umbau, der noch nicht
+als `latest` veröffentlicht ist.
 
-Für Next.js werden die **fetch-nativen** Bausteine benutzt, nicht der
-Express-Router — Route Handler sind fetch-basiert, und Express soll nicht in
-die App gezogen werden. Die genauen Importpfade werden beim Implementieren
-gegen die installierte SDK-Version geprüft; das Paket wird gerade
-umstrukturiert.
+Vom SDK kommt deshalb der **Transport**
+(`WebStandardStreamableHTTPServerTransport` — nimmt ein `Request`, gibt ein
+`Response` zurück, passt genau auf einen Route Handler), der `McpServer`
+samt Werkzeug-Registrierung, und die Wire-Typen aus `shared/auth.js`
+(`OAuthMetadata`, `OAuthProtectedResourceMetadata`) für die Metadaten.
+
+Selbst geschrieben sind die fünf Endpunkte: `/authorize` (als Seite, siehe
+unten), `/api/oauth/token`, `/api/oauth/register` (Dynamic Client
+Registration, RFC 7591), `/api/oauth/revoke` (RFC 7009) und die beiden
+Metadata-Dokumente — `/.well-known/oauth-authorization-server` (RFC 8414)
+und `/.well-known/oauth-protected-resource` (RFC 9728).
+
+**Zwei Dinge, die das Routing erzwingt.** Der App-Router liefert keine
+Verzeichnisse mit führendem Punkt aus, die Metadaten müssen aber unter
+`/.well-known/...` stehen — also Rewrites in `next.config.ts` auf normale
+Routen. Und `src/proxy.ts` (die Middleware) beantwortet **jede** `/api/*`
+ohne next-auth-Session mit 401; `/api/mcp` und die öffentlichen
+OAuth-Endpunkte brauchen dort eine Ausnahme, weil sie ihre eigene
+Authentifizierung mitbringen. `/api/oauth/authorize` bleibt bewusst hinter
+dem Session-Gate.
 
 Ablauf:
 
 1. claude.ai liest `/.well-known/oauth-protected-resource`, findet den
    Authorization Server und registriert sich per DCR selbst.
-2. `/authorize` verlangt eine next-auth-Session. Ohne Anmeldung geht es auf
-   den bestehenden Login (E-Mail-Code), danach zurück.
+2. `/oauth/authorize` ist eine **Seite**, kein API-Endpunkt. Damit greift
+   das Auth-Gate in `src/proxy.ts` von selbst: wer nicht angemeldet ist,
+   wird auf den bestehenden Login (E-Mail-Code) geschickt und kommt per
+   `callbackUrl` zurück.
 3. Zustimmungsseite: „Du bist als *Name* angemeldet. Claude Zugriff auf die
    Rezepte von Familie *X* geben?" mit den angefragten Scopes.
 4. Authorization Code mit PKCE (S256) → `/token` → Access- und
@@ -295,11 +314,12 @@ müssen unverändert grün bleiben.
 |---|---|
 | `src/lib/recipes.ts` | Gemeinsame Rezept-Logik (s.o.) |
 | `src/lib/mcp-auth.ts` | Token-Prüfung, die eine Stelle für den Auth-Rückfall |
-| `src/lib/oauth/provider.ts` | `OAuthServerProvider`: Codes, Tokens, Consent |
-| `src/app/api/mcp/route.ts` | MCP-Handler, Streamable HTTP, Werkzeug-Definitionen |
-| `src/app/api/oauth/**` | authorize / token / register / revoke |
-| `src/app/.well-known/**` | Beide Metadata-Dokumente |
-| `src/app/[locale]/oauth/consent/page.tsx` | Zustimmungsseite auf next-auth-Session |
+| `src/lib/oauth/store.ts` | Clients, Codes, Tokens — Ausgabe, Prüfung, Widerruf |
+| `src/lib/oauth/config.ts` | Issuer- und Ressourcen-URL hinter dem Railway-Proxy |
+| `src/lib/mcp/tools.ts` | Die sechs Werkzeuge |
+| `src/app/api/mcp/route.ts` | MCP-Handler, Streamable HTTP (stateless) |
+| `src/app/api/oauth/**` | authorize / token / register / revoke / metadata |
+| `src/app/[locale]/oauth/authorize/page.tsx` | Zustimmungsseite auf next-auth-Session |
 | `prisma/migrations/…` | Die drei Tabellen |
 
 **Geändert**
@@ -311,6 +331,9 @@ müssen unverändert grün bleiben.
 | `src/app/api/agent/recipes/route.ts` | dito |
 | `src/app/api/agent/recipes/[id]/route.ts` | dito |
 | `prisma/schema.prisma` | drei Modelle, zwei Relationen an `User` |
+| `src/proxy.ts` | Ausnahmen für `/api/mcp` und die öffentlichen OAuth-Endpunkte |
+| `next.config.ts` | Rewrites von `/.well-known/...` auf die Metadata-Routen |
+| `messages/de.json`, `messages/en.json` | Texte der Zustimmungsseite |
 | `.env.example` | `MCP_ISSUER_URL` |
 | `README.md` | Abschnitt „MCP" mit Connector-URL und Beispiel |
 

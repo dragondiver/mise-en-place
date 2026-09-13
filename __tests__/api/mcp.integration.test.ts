@@ -1,0 +1,769 @@
+/**
+ * Integration tests für den MCP-Rezept-Connector.
+ *
+ * Geht durch den echten Weg: OAuth-Client registrieren, Code holen, Token
+ * tauschen, und damit die Werkzeuge über /api/mcp aufrufen. Validator,
+ * Transport und Datenbank sind echt; gemockt ist nur, was draussen liegt —
+ * die next-auth-Session auf der Zustimmungsseite und der KI-Aufruf für die
+ * Nährwerte.
+ */
+import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
+
+vi.mock("@/lib/prisma", async () => {
+  const { PrismaClient } = await import("@prisma/client");
+  const { PrismaPg } = await import("@prisma/adapter-pg");
+  const url = process.env.TEST_DATABASE_URL ?? process.env.DATABASE_URL;
+  if (!url) throw new Error("DATABASE_URL not set for integration tests");
+  const adapter = new PrismaPg({ connectionString: url });
+  const prisma = new PrismaClient({
+    adapter,
+    transactionOptions: { maxWait: 10000, timeout: 30000 },
+  });
+  return { prisma };
+});
+
+// Vollstaendig ersetzt, nicht teilweise: das echte Modul zieht next-auth
+// nach, und das laeuft ausserhalb einer Next-Anfrage nicht.
+vi.mock("@/lib/auth-helpers", () => ({
+  requireFamily: vi.fn(),
+  requireAuth: vi.fn(),
+  unauthorized: () =>
+    new Response(JSON.stringify({ error: "Unauthorized" }), {
+      status: 401,
+      headers: { "Content-Type": "application/json" },
+    }),
+  badRequest: (msg: string) =>
+    new Response(JSON.stringify({ error: msg }), {
+      status: 400,
+      headers: { "Content-Type": "application/json" },
+    }),
+}));
+
+// Nährwerte kosten einen echten KI-Aufruf — hier nicht der Testgegenstand.
+vi.mock("@/lib/ai", () => ({ estimateNutrition: vi.fn().mockResolvedValue(null) }));
+
+import { POST as mcpPost } from "@/app/api/mcp/route";
+import { POST as registerPost } from "@/app/api/oauth/register/route";
+import { POST as authorizePost } from "@/app/api/oauth/authorize/route";
+import { POST as tokenPost } from "@/app/api/oauth/token/route";
+import { POST as revokePost } from "@/app/api/oauth/revoke/route";
+import { GET as prMetadata } from "@/app/api/oauth/metadata/protected-resource/route";
+import { GET as asMetadata } from "@/app/api/oauth/metadata/authorization-server/route";
+import { requireFamily } from "@/lib/auth-helpers";
+import { pkceChallengeFor } from "@/lib/oauth/store";
+import {
+  createTestPrisma,
+  seedTestFamily,
+  cleanupTestFamily,
+  type TestContext,
+} from "../helpers/integration";
+
+const prisma = createTestPrisma();
+const BASIS = "http://localhost:3000";
+const REDIRECT = "https://claude.ai/api/mcp/auth_callback";
+
+let ctx: TestContext;
+let fremd: TestContext;
+const clientDbIds: string[] = [];
+
+// --- Hilfen -----------------------------------------------------------
+
+function form(path: string, felder: Record<string, string>): Request {
+  return new Request(`${BASIS}${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams(felder).toString(),
+  });
+}
+
+/** Den ganzen OAuth-Flow einmal durchlaufen und ein Access-Token bekommen. */
+async function holeToken(
+  user: TestContext,
+  scope = "recipes.read recipes.write",
+): Promise<{ accessToken: string; refreshToken: string; clientId: string }> {
+  const registrierung = await registerPost(
+    new Request(`${BASIS}/api/oauth/register`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        client_name: "Claude (Test)",
+        redirect_uris: [REDIRECT],
+        token_endpoint_auth_method: "none",
+      }),
+    }),
+  );
+  expect(registrierung.status).toBe(201);
+  const { client_id } = await registrierung.json();
+
+  const gemerkt = await prisma.oAuthClient.findUnique({ where: { clientId: client_id } });
+  if (gemerkt) clientDbIds.push(gemerkt.id);
+
+  const verifier = "test-verifier-mit-genug-laenge-0123456789";
+  vi.mocked(requireFamily).mockResolvedValue({
+    id: user.user.id,
+    email: user.user.email,
+    name: user.user.name,
+    familyId: user.familyId,
+    locale: "de",
+    role: "user",
+  });
+
+  const entscheidung = await authorizePost(
+    form("/api/oauth/authorize", {
+      client_id,
+      redirect_uri: REDIRECT,
+      scope,
+      state: "xyz",
+      code_challenge: pkceChallengeFor(verifier),
+      code_challenge_method: "S256",
+      decision: "allow",
+    }),
+  );
+  expect(entscheidung.status).toBe(303);
+  const code = new URL(entscheidung.headers.get("location")!).searchParams.get("code")!;
+  expect(code).toBeTruthy();
+
+  const tokenAntwort = await tokenPost(
+    form("/api/oauth/token", {
+      grant_type: "authorization_code",
+      code,
+      redirect_uri: REDIRECT,
+      client_id,
+      code_verifier: verifier,
+    }),
+  );
+  expect(tokenAntwort.status).toBe(200);
+  const tokens = await tokenAntwort.json();
+  return {
+    accessToken: tokens.access_token,
+    refreshToken: tokens.refresh_token,
+    clientId: client_id,
+  };
+}
+
+let rpcId = 0;
+
+/** Ein MCP-Werkzeug aufrufen und den Text der Antwort zurückgeben. */
+async function rufeWerkzeug(
+  token: string,
+  name: string,
+  args: Record<string, unknown>,
+): Promise<{ text: string; isError: boolean }> {
+  const response = await mcpPost(
+    new Request(`${BASIS}/api/mcp`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json, text/event-stream",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: ++rpcId,
+        method: "tools/call",
+        params: { name, arguments: args },
+      }),
+    }),
+  );
+  expect(response.status).toBe(200);
+  const body = await response.json();
+  if (body.error) throw new Error(`JSON-RPC-Fehler: ${JSON.stringify(body.error)}`);
+  const result = body.result;
+  return {
+    text: (result.content ?? []).map((c: { text?: string }) => c.text ?? "").join("\n"),
+    isError: result.isError === true,
+  };
+}
+
+/** Die id aus einer Werkzeug-Antwort ziehen. */
+function idAus(text: string): string {
+  const treffer = text.match(/id: ([0-9a-f-]{36})/i);
+  if (!treffer) throw new Error(`Keine id in: ${text}`);
+  return treffer[1];
+}
+
+const AUBERGINE = {
+  title: "Test-Aubergine",
+  servings: 2,
+  ingredients: [
+    { name: "Auberginen", amount: 600, unit: "g", category: "Gemüse" },
+    { name: "Knoblauch", amount: 4, unit: "stueck", category: "Gemüse" },
+  ],
+  steps: ["Auberginen salzen", "Anbraten", "Servieren"],
+  tags: ["asiatisch"],
+};
+
+beforeAll(async () => {
+  ctx = await seedTestFamily(prisma);
+  fremd = await seedTestFamily(prisma);
+});
+
+afterAll(async () => {
+  // Clients sind nicht familien-gebunden, also hier von Hand weg. Codes und
+  // Tokens haengen per Cascade daran bzw. am Nutzer.
+  if (clientDbIds.length > 0) {
+    await prisma.oAuthClient.deleteMany({ where: { id: { in: clientDbIds } } });
+  }
+  await cleanupTestFamily(prisma, ctx.familyId);
+  await cleanupTestFamily(prisma, fremd.familyId);
+  await prisma.$disconnect();
+});
+
+beforeEach(() => {
+  vi.mocked(requireFamily).mockReset();
+});
+
+// --- Metadaten --------------------------------------------------------
+
+describe("OAuth-Metadaten", () => {
+  it("nennt den Authorization Server für die Ressource", async () => {
+    const res = await prMetadata(new Request(`${BASIS}/.well-known/oauth-protected-resource`));
+    const body = await res.json();
+    expect(body.resource).toMatch(/\/api\/mcp$/);
+    expect(body.authorization_servers).toHaveLength(1);
+    expect(body.scopes_supported).toEqual(["recipes.read", "recipes.write"]);
+  });
+
+  it("bietet nur S256 an, nicht plain", async () => {
+    const res = await asMetadata(new Request(`${BASIS}/.well-known/oauth-authorization-server`));
+    const body = await res.json();
+    expect(body.code_challenge_methods_supported).toEqual(["S256"]);
+    expect(body.grant_types_supported).toContain("authorization_code");
+    expect(body.grant_types_supported).toContain("refresh_token");
+  });
+});
+
+// --- Auth -------------------------------------------------------------
+
+describe("Zugang zu /api/mcp", () => {
+  it("weist eine Anfrage ohne Token ab und sagt, wo es eins gibt", async () => {
+    const res = await mcpPost(new Request(`${BASIS}/api/mcp`, { method: "POST", body: "{}" }));
+    expect(res.status).toBe(401);
+    expect(res.headers.get("www-authenticate")).toContain("oauth-protected-resource");
+  });
+
+  it("weist ein erfundenes Token ab", async () => {
+    const res = await mcpPost(
+      new Request(`${BASIS}/api/mcp`, {
+        method: "POST",
+        headers: { Authorization: "Bearer ausgedacht" },
+        body: "{}",
+      }),
+    );
+    expect(res.status).toBe(401);
+  });
+
+  it("weist ein widerrufenes Token ab", async () => {
+    const { accessToken, clientId } = await holeToken(ctx);
+    await revokePost(form("/api/oauth/revoke", { token: accessToken, client_id: clientId }));
+
+    const res = await mcpPost(
+      new Request(`${BASIS}/api/mcp`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${accessToken}` },
+        body: "{}",
+      }),
+    );
+    expect(res.status).toBe(401);
+  });
+
+  it("weist ein abgelaufenes Token ab", async () => {
+    const { accessToken } = await holeToken(ctx);
+    await prisma.oAuthToken.updateMany({
+      where: { user: { id: ctx.user.id } },
+      data: { expiresAt: new Date(Date.now() - 1000) },
+    });
+
+    const res = await mcpPost(
+      new Request(`${BASIS}/api/mcp`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${accessToken}` },
+        body: "{}",
+      }),
+    );
+    expect(res.status).toBe(401);
+
+    // Für die folgenden Tests wieder gültig machen.
+    await prisma.oAuthToken.updateMany({
+      where: { user: { id: ctx.user.id } },
+      data: { expiresAt: new Date(Date.now() + 3600_000) },
+    });
+  });
+});
+
+describe("Authorization-Code-Flow", () => {
+  it("lässt denselben Code kein zweites Mal einlösen", async () => {
+    const registrierung = await registerPost(
+      new Request(`${BASIS}/api/oauth/register`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          client_name: "Doppelt",
+          redirect_uris: [REDIRECT],
+          token_endpoint_auth_method: "none",
+        }),
+      }),
+    );
+    const { client_id } = await registrierung.json();
+    const gemerkt = await prisma.oAuthClient.findUnique({ where: { clientId: client_id } });
+    if (gemerkt) clientDbIds.push(gemerkt.id);
+
+    const verifier = "noch-ein-verifier-mit-genug-laenge-0123";
+    vi.mocked(requireFamily).mockResolvedValue({
+      id: ctx.user.id,
+      email: ctx.user.email,
+      name: ctx.user.name,
+      familyId: ctx.familyId,
+      locale: "de",
+      role: "user",
+    });
+    const entscheidung = await authorizePost(
+      form("/api/oauth/authorize", {
+        client_id,
+        redirect_uri: REDIRECT,
+        scope: "recipes.read",
+        code_challenge: pkceChallengeFor(verifier),
+        code_challenge_method: "S256",
+        decision: "allow",
+      }),
+    );
+    const code = new URL(entscheidung.headers.get("location")!).searchParams.get("code")!;
+
+    const felder = {
+      grant_type: "authorization_code",
+      code,
+      redirect_uri: REDIRECT,
+      client_id,
+      code_verifier: verifier,
+    };
+    expect((await tokenPost(form("/api/oauth/token", felder))).status).toBe(200);
+
+    const zweiter = await tokenPost(form("/api/oauth/token", felder));
+    expect(zweiter.status).toBe(400);
+    expect((await zweiter.json()).error).toBe("invalid_grant");
+  });
+
+  it("weist einen falschen code_verifier ab", async () => {
+    const registrierung = await registerPost(
+      new Request(`${BASIS}/api/oauth/register`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          client_name: "PKCE",
+          redirect_uris: [REDIRECT],
+          token_endpoint_auth_method: "none",
+        }),
+      }),
+    );
+    const { client_id } = await registrierung.json();
+    const gemerkt = await prisma.oAuthClient.findUnique({ where: { clientId: client_id } });
+    if (gemerkt) clientDbIds.push(gemerkt.id);
+
+    vi.mocked(requireFamily).mockResolvedValue({
+      id: ctx.user.id,
+      email: ctx.user.email,
+      name: ctx.user.name,
+      familyId: ctx.familyId,
+      locale: "de",
+      role: "user",
+    });
+    const entscheidung = await authorizePost(
+      form("/api/oauth/authorize", {
+        client_id,
+        redirect_uri: REDIRECT,
+        scope: "recipes.read",
+        code_challenge: pkceChallengeFor("das-echte-geheimnis-0123456789ab"),
+        code_challenge_method: "S256",
+        decision: "allow",
+      }),
+    );
+    const code = new URL(entscheidung.headers.get("location")!).searchParams.get("code")!;
+
+    const antwort = await tokenPost(
+      form("/api/oauth/token", {
+        grant_type: "authorization_code",
+        code,
+        redirect_uri: REDIRECT,
+        client_id,
+        code_verifier: "etwas-ganz-anderes-0123456789abcdef",
+      }),
+    );
+    expect(antwort.status).toBe(400);
+    expect((await antwort.json()).error).toBe("invalid_grant");
+  });
+
+  it("leitet bei Ablehnung mit access_denied zurück, ohne Code", async () => {
+    const registrierung = await registerPost(
+      new Request(`${BASIS}/api/oauth/register`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          client_name: "Abgelehnt",
+          redirect_uris: [REDIRECT],
+          token_endpoint_auth_method: "none",
+        }),
+      }),
+    );
+    const { client_id } = await registrierung.json();
+    const gemerkt = await prisma.oAuthClient.findUnique({ where: { clientId: client_id } });
+    if (gemerkt) clientDbIds.push(gemerkt.id);
+
+    vi.mocked(requireFamily).mockResolvedValue({
+      id: ctx.user.id,
+      email: ctx.user.email,
+      name: ctx.user.name,
+      familyId: ctx.familyId,
+      locale: "de",
+      role: "user",
+    });
+    const entscheidung = await authorizePost(
+      form("/api/oauth/authorize", {
+        client_id,
+        redirect_uri: REDIRECT,
+        scope: "recipes.read",
+        code_challenge: pkceChallengeFor("verifier-0123456789abcdefghijkl"),
+        code_challenge_method: "S256",
+        decision: "deny",
+      }),
+    );
+    const ziel = new URL(entscheidung.headers.get("location")!);
+    expect(ziel.searchParams.get("error")).toBe("access_denied");
+    expect(ziel.searchParams.get("code")).toBeNull();
+  });
+
+  it("gibt eine unbekannte redirect_uri nicht weiter, sondern bricht ab", async () => {
+    const registrierung = await registerPost(
+      new Request(`${BASIS}/api/oauth/register`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          client_name: "Offener Weiterleiter?",
+          redirect_uris: [REDIRECT],
+          token_endpoint_auth_method: "none",
+        }),
+      }),
+    );
+    const { client_id } = await registrierung.json();
+    const gemerkt = await prisma.oAuthClient.findUnique({ where: { clientId: client_id } });
+    if (gemerkt) clientDbIds.push(gemerkt.id);
+
+    vi.mocked(requireFamily).mockResolvedValue({
+      id: ctx.user.id,
+      email: ctx.user.email,
+      name: ctx.user.name,
+      familyId: ctx.familyId,
+      locale: "de",
+      role: "user",
+    });
+    const antwort = await authorizePost(
+      form("/api/oauth/authorize", {
+        client_id,
+        redirect_uri: "https://boeser-ort.example/abgriff",
+        scope: "recipes.read",
+        code_challenge: pkceChallengeFor("verifier-0123456789abcdefghijkl"),
+        code_challenge_method: "S256",
+        decision: "allow",
+      }),
+    );
+    expect(antwort.status).toBe(400);
+    expect(antwort.headers.get("location")).toBeNull();
+  });
+});
+
+// --- Werkzeuge --------------------------------------------------------
+
+describe("MCP-Werkzeuge", () => {
+  let token: string;
+
+  beforeAll(async () => {
+    token = (await holeToken(ctx)).accessToken;
+  });
+
+  it("listet alle sechs Werkzeuge", async () => {
+    const response = await mcpPost(
+      new Request(`${BASIS}/api/mcp`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json, text/event-stream",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 999, method: "tools/list" }),
+      }),
+    );
+    const body = await response.json();
+    const namen = body.result.tools.map((t: { name: string }) => t.name).sort();
+    expect(namen).toEqual([
+      "create_recipe",
+      "delete_recipe",
+      "get_recipe",
+      "list_recent_recipes",
+      "search_recipes",
+      "update_recipe",
+    ]);
+  });
+
+  it("legt ein Rezept an und markiert es als KI-erzeugt", async () => {
+    const { text } = await rufeWerkzeug(token, "create_recipe", {
+      ...AUBERGINE,
+      title: "Angelegtes Rezept",
+    });
+    const id = idAus(text);
+
+    const gespeichert = await prisma.recipe.findUnique({
+      where: { id },
+      include: { ingredients: { include: { ingredient: true } }, tags: { include: { tag: true } } },
+    });
+    expect(gespeichert?.source).toBe("ai_generated");
+    expect(gespeichert?.familyId).toBe(ctx.familyId);
+    expect(gespeichert?.servings).toBe(2);
+    expect(gespeichert?.instructions).toEqual(["Auberginen salzen", "Anbraten", "Servieren"]);
+    expect(gespeichert?.ingredients.map((i) => i.ingredient.name).sort()).toEqual([
+      "Auberginen",
+      "Knoblauch",
+    ]);
+  });
+
+  it("übersetzt Einheiten-Aliasse wie im Rest der App", async () => {
+    const { text } = await rufeWerkzeug(token, "create_recipe", {
+      title: "Rezept mit tbsp",
+      servings: 2,
+      ingredients: [{ name: "Sojasoße", amount: 2, unit: "tbsp", category: "Sonstiges" }],
+      steps: ["Verrühren"],
+    });
+    const id = idAus(text);
+    const zutat = await prisma.recipeIngredient.findFirst({ where: { recipeId: id } });
+    expect(zutat?.unit).toBe("el");
+  });
+
+  it("erklärt bei einer unbekannten Einheit, was möglich ist, und legt nichts an", async () => {
+    const vorher = await prisma.recipe.count({ where: { familyId: ctx.familyId } });
+    const { text, isError } = await rufeWerkzeug(token, "create_recipe", {
+      title: "Rezept mit Unsinn-Einheit",
+      servings: 2,
+      ingredients: [{ name: "Mehl", amount: 2, unit: "eimer", category: "Sonstiges" }],
+      steps: ["Rühren"],
+    });
+    expect(isError).toBe(true);
+    expect(text).toContain("nichts gespeichert");
+    expect(text).toContain("prise");
+    expect(await prisma.recipe.count({ where: { familyId: ctx.familyId } })).toBe(vorher);
+  });
+
+  it("weist auf ein vorhandenes Rezept mit gleichem Titel hin, statt einen Zwilling anzulegen", async () => {
+    const titel = "Doppelt gemoppelt";
+    await rufeWerkzeug(token, "create_recipe", { ...AUBERGINE, title: titel });
+
+    const { text } = await rufeWerkzeug(token, "create_recipe", { ...AUBERGINE, title: titel });
+    expect(text).toContain("Es gibt schon ein Rezept");
+    expect(await prisma.recipe.count({ where: { familyId: ctx.familyId, title: titel } })).toBe(1);
+
+    // Mit force wird trotzdem ein zweites angelegt.
+    await rufeWerkzeug(token, "create_recipe", { ...AUBERGINE, title: titel, force: true });
+    expect(await prisma.recipe.count({ where: { familyId: ctx.familyId, title: titel } })).toBe(2);
+  });
+
+  it("findet ein Rezept über eine Zutat, nicht nur über den Titel", async () => {
+    await rufeWerkzeug(token, "create_recipe", {
+      title: "Etwas ganz anderes",
+      servings: 2,
+      ingredients: [{ name: "Pastinake", amount: 300, unit: "g", category: "Gemüse" }],
+      steps: ["Schälen"],
+    });
+
+    const { text } = await rufeWerkzeug(token, "search_recipes", { query: "Pastinake" });
+    expect(text).toContain("Etwas ganz anderes");
+  });
+
+  it("findet ein Rezept über ein Tag", async () => {
+    const { text } = await rufeWerkzeug(token, "search_recipes", { query: "asiatisch" });
+    expect(text).toContain("Angelegtes Rezept");
+  });
+
+  it("liest ein Rezept vollständig", async () => {
+    const angelegt = await rufeWerkzeug(token, "create_recipe", {
+      ...AUBERGINE,
+      title: "Zum Lesen",
+    });
+    const id = idAus(angelegt.text);
+
+    const { text } = await rufeWerkzeug(token, "get_recipe", { id });
+    expect(text).toContain("Zum Lesen");
+    expect(text).toContain("600 g Auberginen");
+    expect(text).toContain("1. Auberginen salzen");
+  });
+
+  it("ändert nur die geschickten Felder und lässt die Tags stehen", async () => {
+    const angelegt = await rufeWerkzeug(token, "create_recipe", {
+      ...AUBERGINE,
+      title: "Zum Ändern",
+    });
+    const id = idAus(angelegt.text);
+
+    await rufeWerkzeug(token, "update_recipe", { id, servings: 6 });
+
+    const nachher = await prisma.recipe.findUnique({
+      where: { id },
+      include: { tags: { include: { tag: true } } },
+    });
+    expect(nachher?.servings).toBe(6);
+    // Das ist der Punkt: ein Update mit nur `servings` darf die Tags nicht
+    // zurücksetzen, obwohl das Schema für sie einen Vorgabewert kennt.
+    expect(nachher?.tags.map((t) => t.tag.name)).toEqual(["asiatisch"]);
+    expect(nachher?.source).toBe("ai_generated");
+  });
+
+  it("meldet sich, wenn beim Ändern kein Feld angegeben wurde", async () => {
+    const angelegt = await rufeWerkzeug(token, "create_recipe", {
+      ...AUBERGINE,
+      title: "Ohne Änderung",
+    });
+    const { text, isError } = await rufeWerkzeug(token, "update_recipe", {
+      id: idAus(angelegt.text),
+    });
+    expect(isError).toBe(true);
+    expect(text).toContain("Kein Feld");
+  });
+
+  it("löscht ein Rezept, das nicht im Plan steht", async () => {
+    const angelegt = await rufeWerkzeug(token, "create_recipe", {
+      ...AUBERGINE,
+      title: "Zum Löschen",
+    });
+    const id = idAus(angelegt.text);
+
+    const { text } = await rufeWerkzeug(token, "delete_recipe", { id });
+    expect(text).toContain("gelöscht");
+    expect(await prisma.recipe.findUnique({ where: { id } })).toBeNull();
+  });
+
+  it("löscht NICHT, solange das Rezept im Wochenplan steht", async () => {
+    const angelegt = await rufeWerkzeug(token, "create_recipe", {
+      ...AUBERGINE,
+      title: "Steht im Plan",
+    });
+    const id = idAus(angelegt.text);
+
+    const morgen = new Date();
+    morgen.setDate(morgen.getDate() + 1);
+    morgen.setHours(0, 0, 0, 0);
+    await prisma.mealPlan.create({
+      data: {
+        date: morgen,
+        mealType: "dinner",
+        recipeId: id,
+        userId: ctx.user.id,
+        familyId: ctx.familyId,
+      },
+    });
+
+    const gesperrt = await rufeWerkzeug(token, "delete_recipe", { id });
+    expect(gesperrt.text).toContain("Nicht gelöscht");
+    expect(gesperrt.text).toContain("Wochenplan");
+    expect(await prisma.recipe.findUnique({ where: { id } })).not.toBeNull();
+
+    // Erst mit ausdrücklicher Bestätigung.
+    const bestaetigt = await rufeWerkzeug(token, "delete_recipe", { id, confirm: true });
+    expect(bestaetigt.text).toContain("gelöscht");
+    expect(await prisma.recipe.findUnique({ where: { id } })).toBeNull();
+  });
+
+  it("meldet ein unbekanntes Rezept, statt still nichts zu tun", async () => {
+    const { text, isError } = await rufeWerkzeug(token, "get_recipe", {
+      id: "00000000-0000-0000-0000-000000000000",
+    });
+    expect(isError).toBe(true);
+    expect(text).toContain("Kein Rezept");
+  });
+});
+
+// --- Abgrenzung -------------------------------------------------------
+
+describe("Familien-Grenze", () => {
+  it("zeigt und ändert keine Rezepte einer fremden Familie", async () => {
+    const meins = await holeToken(ctx);
+    const angelegt = await rufeWerkzeug(meins.accessToken, "create_recipe", {
+      ...AUBERGINE,
+      title: "Nur für meine Familie",
+    });
+    const id = idAus(angelegt.text);
+
+    const fremdes = await holeToken(fremd);
+
+    const gelesen = await rufeWerkzeug(fremdes.accessToken, "get_recipe", { id });
+    expect(gelesen.isError).toBe(true);
+
+    const gesucht = await rufeWerkzeug(fremdes.accessToken, "search_recipes", {
+      query: "Nur für meine Familie",
+    });
+    expect(gesucht.text).toContain("Nichts gefunden");
+
+    const geaendert = await rufeWerkzeug(fremdes.accessToken, "update_recipe", {
+      id,
+      servings: 99,
+    });
+    expect(geaendert.isError).toBe(true);
+
+    const geloescht = await rufeWerkzeug(fremdes.accessToken, "delete_recipe", {
+      id,
+      confirm: true,
+    });
+    expect(geloescht.isError).toBe(true);
+
+    // Und das Rezept steht unverändert da.
+    const unberuehrt = await prisma.recipe.findUnique({ where: { id } });
+    expect(unberuehrt?.servings).toBe(2);
+  });
+});
+
+describe("Scopes", () => {
+  it("lässt einen Nur-Lese-Zugang lesen, aber nicht schreiben", async () => {
+    const nurLesen = await holeToken(ctx, "recipes.read");
+
+    const gesucht = await rufeWerkzeug(nurLesen.accessToken, "search_recipes", { query: "" });
+    expect(gesucht.isError).toBe(false);
+
+    const angelegt = await rufeWerkzeug(nurLesen.accessToken, "create_recipe", {
+      ...AUBERGINE,
+      title: "Darf nicht entstehen",
+    });
+    expect(angelegt.isError).toBe(true);
+    expect(angelegt.text).toContain("nur lesen");
+    expect(
+      await prisma.recipe.count({
+        where: { familyId: ctx.familyId, title: "Darf nicht entstehen" },
+      }),
+    ).toBe(0);
+  });
+});
+
+describe("Refresh", () => {
+  it("tauscht ein Refresh-Token gegen ein neues Paar und entwertet das alte", async () => {
+    const { refreshToken, clientId } = await holeToken(ctx);
+
+    const erneuert = await tokenPost(
+      form("/api/oauth/token", {
+        grant_type: "refresh_token",
+        refresh_token: refreshToken,
+        client_id: clientId,
+      }),
+    );
+    expect(erneuert.status).toBe(200);
+    const neu = await erneuert.json();
+    expect(neu.access_token).toBeTruthy();
+
+    // Das neue Token trägt.
+    const gesucht = await rufeWerkzeug(neu.access_token, "search_recipes", { query: "" });
+    expect(gesucht.isError).toBe(false);
+
+    // Das alte Refresh-Token ist verbraucht (Rotation).
+    const nochmal = await tokenPost(
+      form("/api/oauth/token", {
+        grant_type: "refresh_token",
+        refresh_token: refreshToken,
+        client_id: clientId,
+      }),
+    );
+    expect(nochmal.status).toBe(400);
+  });
+});

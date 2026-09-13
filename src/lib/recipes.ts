@@ -1,0 +1,413 @@
+/**
+ * Gemeinsame Rezept-Logik für alle drei Aufrufer: die Browser-Routen
+ * (`/api/recipes`), den Agenten-Pfad fürs KI-Telefon (`/api/agent/recipes`)
+ * und die MCP-Werkzeuge (`/api/mcp`).
+ *
+ * Vorher stand das Anlegen und Ändern zweimal fast identisch in den beiden
+ * Routen. Der MCP-Connector wäre die dritte Kopie geworden — deshalb hier.
+ *
+ * Wer aufruft, entscheidet nur noch über zwei Dinge: als wer gehandelt wird
+ * (`Actor`) und ob die teuren Zusatzschritte laufen sollen
+ * (Komponenten-Klassifikation, Nährwerte).
+ */
+import { after } from "next/server";
+import type { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { estimateNutrition } from "@/lib/ai";
+import { syncProteinreichTag } from "@/lib/nutrition-helpers";
+import type { createRecipeSchema, updateRecipeSchema } from "@/lib/validators";
+import type { z } from "zod";
+
+export type Actor = { userId: string; familyId: string };
+
+export type CreateRecipeInput = z.infer<typeof createRecipeSchema>;
+export type UpdateRecipeInput = z.infer<typeof updateRecipeSchema>;
+
+/** Include-Shape, den alle Leser teilen — sonst driften die Antworten auseinander. */
+const RECIPE_INCLUDE = {
+  tags: { include: { tag: true } },
+  ingredients: { include: { ingredient: true } },
+} satisfies Prisma.RecipeInclude;
+
+export type RecipeWithRelations = Prisma.RecipeGetPayload<{ include: typeof RECIPE_INCLUDE }>;
+
+type NutritionIngredient = { name: string; amount: number; unit: string };
+
+/** Nährwerte schätzen und ans Rezept schreiben. Gibt zurück, ob etwas geschrieben wurde. */
+async function writeNutrition(
+  recipeId: string,
+  ingredients: NutritionIngredient[],
+  servings: number
+): Promise<boolean> {
+  const nutrition = await estimateNutrition(ingredients, servings);
+  if (!nutrition) return false;
+  await prisma.$transaction(async (tx) => {
+    await tx.recipe.update({
+      where: { id: recipeId },
+      data: {
+        caloriesPerServing: nutrition.caloriesPerServing,
+        proteinPerServing: nutrition.proteinPerServing,
+        fatPerServing: nutrition.fatPerServing,
+        saturatedFatPerServing: nutrition.saturatedFatPerServing,
+        carbsPerServing: nutrition.carbsPerServing,
+        sugarPerServing: nutrition.sugarPerServing,
+        fiberPerServing: nutrition.fiberPerServing,
+      },
+    });
+    await syncProteinreichTag(recipeId, nutrition.proteinPerServing, tx);
+  });
+  return true;
+}
+
+/**
+ * Nährwerte im Hintergrund nachrechnen.
+ *
+ * `after()` wirft ausserhalb eines Request-Scopes (Integrationstests, MCP-Aufruf
+ * über einen anderen Weg). Das ist kein Fehlerfall: die Nährwerte sind
+ * Beiwerk, das Rezept steht auch ohne sie.
+ */
+function scheduleNutrition(
+  recipeId: string,
+  ingredients: NutritionIngredient[],
+  servings: number
+): void {
+  try {
+    after(() => writeNutrition(recipeId, ingredients, servings));
+  } catch {
+    /* ausserhalb des Request-Scopes (z.B. Tests) — Nährwerte überspringen */
+  }
+}
+
+/**
+ * Tags anlegen und ihre IDs holen.
+ *
+ * Batch-Upsert: `createMany(skipDuplicates)` + `findMany` sind zwei Queries
+ * statt N — und laufen bewusst ausserhalb einer Transaktion, sonst läuft
+ * die gegen die entfernte DB in den Timeout.
+ */
+async function upsertTags(tags: string[]): Promise<{ tagId: string }[]> {
+  const names = tags.map((t) => t.trim().toLowerCase());
+  if (names.length === 0) return [];
+  await prisma.tag.createMany({ data: names.map((name) => ({ name })), skipDuplicates: true });
+  const rows = await prisma.tag.findMany({ where: { name: { in: names } }, select: { id: true } });
+  return rows.map((t) => ({ tagId: t.id }));
+}
+
+type IngredientInput = CreateRecipeInput["ingredients"];
+
+/** Zutaten anlegen und zu Recipe-Ingredient-Datensätzen auflösen. */
+async function upsertIngredients(ingredients: IngredientInput) {
+  await prisma.ingredient.createMany({
+    data: ingredients.map((i) => ({ name: i.name, category: i.category })),
+    skipDuplicates: true,
+  });
+  const rows = await prisma.ingredient.findMany({
+    where: { name: { in: ingredients.map((i) => i.name) } },
+    select: { id: true, name: true },
+  });
+  const idByName = new Map(rows.map((r) => [r.name, r.id]));
+  return ingredients.map((i) => ({
+    amount: i.amount,
+    unit: i.unit,
+    ingredientId: idByName.get(i.name)!,
+  }));
+}
+
+/**
+ * Mehrteilige Gerichte automatisch in Komponenten zerlegen — nur wenn der
+ * Aufrufer keine mitgeschickt hat und Titel plus Zutatenzahl darauf
+ * hindeuten. Kostet einen KI-Aufruf, deshalb opt-in.
+ */
+async function classifyComponents(
+  title: string,
+  ingredients: IngredientInput,
+  instructions: string[]
+): Promise<CreateRecipeInput["components"]> {
+  const titleSuggestsMulti = /\s+mit\s+\S+\s+\S+|\s+&\s+|\s+\+\s+|\s+und\s+/i.test(title);
+  if (!titleSuggestsMulti || ingredients.length < 6) return undefined;
+
+  try {
+    const { classifyComponentsWithAI } = await import("@/lib/ai");
+    const classified = await classifyComponentsWithAI(
+      title,
+      ingredients.map((i) => ({ name: i.name, amount: i.amount, unit: i.unit })),
+      instructions
+    );
+    if (!classified) return undefined;
+    const { guessComponentEmoji } = await import("@/lib/component-emoji");
+    return classified.map((c) => ({
+      name: c.name,
+      emoji: guessComponentEmoji(c.name),
+      ingredients: c.ingredientIndices
+        .map((idx) => ingredients[idx])
+        .filter(Boolean)
+        .map((i) => ({ name: i.name, amount: i.amount, unit: i.unit })),
+      instructions: [],
+    }));
+  } catch (err) {
+    console.error("[recipes] Komponenten-Klassifikation fehlgeschlagen:", err);
+    return undefined;
+  }
+}
+
+export type CreateOptions = {
+  /** Komponenten per KI erraten, wenn der Aufrufer keine mitschickt. */
+  autoClassifyComponents?: boolean;
+};
+
+export type UpdateOptions = {
+  /**
+   * Nährwerte vor der Antwort berechnen, statt im Hintergrund.
+   *
+   * Nur der Browser-Pfad braucht das: dort erscheinen sie unmittelbar nach
+   * dem Speichern in der Ansicht. Telefon und MCP warten nicht darauf.
+   */
+  awaitNutrition?: boolean;
+};
+
+/**
+ * Rezept anlegen.
+ *
+ * Bewusst ohne verschachtelte Writes für die Zutaten: `createMany` ist ein
+ * einzelnes Statement und braucht keine implizite Transaktion, die gegen
+ * eine entfernte DB in den Timeout laufen könnte.
+ */
+export async function createRecipe(
+  input: CreateRecipeInput,
+  actor: Actor,
+  options: CreateOptions = {}
+): Promise<RecipeWithRelations> {
+  const { tags, ingredients, components: clientComponents, ...recipeData } = input;
+
+  const components = options.autoClassifyComponents
+    ? (clientComponents ??
+      (await classifyComponents(
+        recipeData.title,
+        ingredients,
+        recipeData.instructions as string[]
+      )))
+    : clientComponents;
+
+  const tagRecords = await upsertTags(tags);
+  const ingredientRecords = await upsertIngredients(ingredients);
+
+  const recipe = await prisma.recipe.create({
+    data: {
+      ...recipeData,
+      instructions: recipeData.instructions as string[],
+      components: components ?? undefined,
+      createdById: actor.userId,
+      familyId: actor.familyId,
+      tags: { create: tagRecords },
+    },
+  });
+  await prisma.recipeIngredient.createMany({
+    data: ingredientRecords.map((r) => ({ ...r, recipeId: recipe.id })),
+  });
+
+  scheduleNutrition(
+    recipe.id,
+    ingredients.map((i) => ({ name: i.name, amount: Number(i.amount), unit: i.unit as string })),
+    recipe.servings
+  );
+
+  return (await prisma.recipe.findUnique({
+    where: { id: recipe.id },
+    include: RECIPE_INCLUDE,
+  }))!;
+}
+
+/**
+ * Rezept ändern — nur die Felder, die der Aufrufer wirklich geschickt hat.
+ *
+ * `updateRecipeSchema` erbt Vorgabewerte von `createRecipeSchema` (tags: [],
+ * source: "manual", language: "de"). Würde man `parsed.data` direkt
+ * schreiben, setzte ein Update mit nur `{ servings: 6 }` stillschweigend die
+ * Tags zurück und überschriebe die Quelle. `sentKeys` sind deshalb die
+ * Schlüssel aus dem Rohkörper des Aufrufers, nicht aus dem geparsten Objekt.
+ */
+export async function updateRecipe(
+  id: string,
+  patch: UpdateRecipeInput,
+  sentKeys: Iterable<string>,
+  actor: Actor,
+  options: UpdateOptions = {}
+): Promise<RecipeWithRelations | null> {
+  const existing = await prisma.recipe.findFirst({
+    where: { id, familyId: actor.familyId },
+    select: { id: true },
+  });
+  if (!existing) return null;
+
+  const sent = new Set(sentKeys);
+  const onlySent = Object.fromEntries(
+    Object.entries(patch).filter(([k]) => sent.has(k))
+  ) as Partial<UpdateRecipeInput>;
+
+  const { tags, ingredients, components, ...recipeData } = onlySent;
+
+  // Lookup-Tabellen ausserhalb der Transaktion füllen — sonst läuft die
+  // Transaktion gegen die entfernte DB in den Timeout.
+  const newTagRecords = tags !== undefined ? await upsertTags(tags) : undefined;
+  const newIngredientRecords =
+    ingredients !== undefined ? await upsertIngredients(ingredients) : undefined;
+
+  const recipe = await prisma.$transaction(async (tx) => {
+    if (tags !== undefined) await tx.recipeTag.deleteMany({ where: { recipeId: id } });
+    if (ingredients !== undefined) {
+      await tx.recipeIngredient.deleteMany({ where: { recipeId: id } });
+    }
+    return tx.recipe.update({
+      where: { id },
+      data: {
+        ...recipeData,
+        ...(recipeData.instructions && { instructions: recipeData.instructions as string[] }),
+        ...(components !== undefined && { components: components ?? undefined }),
+        ...(newTagRecords && { tags: { create: newTagRecords } }),
+        ...(newIngredientRecords && { ingredients: { create: newIngredientRecords } }),
+      },
+      include: RECIPE_INCLUDE,
+    });
+  });
+
+  // Nur nachrechnen, wenn sich an der Grundlage etwas geändert hat.
+  if (ingredients !== undefined || recipeData.servings !== undefined) {
+    const forNutrition = recipe.ingredients.map((ri) => ({
+      name: ri.ingredient.name,
+      amount: Number(ri.amount),
+      unit: ri.unit as string,
+    }));
+
+    if (options.awaitNutrition) {
+      // Der Browser zeigt die Nährwerte direkt nach dem Speichern an, also
+      // müssen sie in dieser Antwort schon stehen. Am Telefon und über MCP
+      // wartet dagegen jemand — dort laufen sie im Hintergrund.
+      const written = await writeNutrition(id, forNutrition, recipe.servings);
+      if (written) {
+        return (await prisma.recipe.findUnique({ where: { id }, include: RECIPE_INCLUDE }))!;
+      }
+    } else {
+      scheduleNutrition(id, forNutrition, recipe.servings);
+    }
+  }
+
+  return recipe;
+}
+
+/** Ein Rezept der eigenen Familie lesen. Fremde Rezepte sind nicht sichtbar. */
+export async function getRecipe(id: string, actor: Actor): Promise<RecipeWithRelations | null> {
+  return prisma.recipe.findFirst({
+    where: { id, familyId: actor.familyId },
+    include: RECIPE_INCLUDE,
+  });
+}
+
+export type DeleteResult =
+  | { ok: true }
+  | { ok: false; reason: "not_found" }
+  | {
+      ok: false;
+      reason: "planned";
+      /** Wann das Rezept noch eingeplant ist — damit der Aufrufer nachfragen kann. */
+      mealPlans: { date: Date; mealType: string }[];
+    };
+
+/**
+ * Rezept löschen — zweistufig.
+ *
+ * Am Recipe hängen fünf Cascades, darunter `MealPlan`. Ein unbedachtes
+ * Löschen reisst deshalb ein Loch in den Wochenplan und damit in die daraus
+ * erzeugte Einkaufsliste. Ohne `confirm` wird ein Rezept, das ab heute noch
+ * eingeplant ist, nicht gelöscht, sondern mit seinen Terminen gemeldet.
+ */
+export async function deleteRecipe(
+  id: string,
+  actor: Actor,
+  options: { confirm?: boolean } = {}
+): Promise<DeleteResult> {
+  const existing = await prisma.recipe.findFirst({
+    where: { id, familyId: actor.familyId },
+    select: { id: true },
+  });
+  if (!existing) return { ok: false, reason: "not_found" };
+
+  if (!options.confirm) {
+    const heute = new Date();
+    heute.setHours(0, 0, 0, 0);
+    const mealPlans = await prisma.mealPlan.findMany({
+      where: { recipeId: id, familyId: actor.familyId, date: { gte: heute } },
+      select: { date: true, mealType: true },
+      orderBy: { date: "asc" },
+    });
+    if (mealPlans.length > 0) {
+      return { ok: false, reason: "planned", mealPlans };
+    }
+  }
+
+  await prisma.recipe.delete({ where: { id } });
+  return { ok: true };
+}
+
+/**
+ * Rezepte suchen — über Titel, Beschreibung, Zutaten und Tags.
+ *
+ * Die Browser-Suche (`GET /api/recipes?search=`) matcht nur Titel und
+ * Beschreibung. „Was kann ich mit Auberginen machen" fände damit nichts,
+ * deshalb hier zusätzlich über Zutatennamen und Tags.
+ */
+export async function searchRecipes(
+  query: string,
+  actor: Actor,
+  options: { limit?: number } = {}
+): Promise<RecipeWithRelations[]> {
+  const limit = Math.min(Math.max(options.limit ?? 20, 1), 100);
+  const q = query.trim();
+
+  return prisma.recipe.findMany({
+    where: {
+      familyId: actor.familyId,
+      ...(q && {
+        OR: [
+          { title: { contains: q, mode: "insensitive" } },
+          { description: { contains: q, mode: "insensitive" } },
+          { ingredients: { some: { ingredient: { name: { contains: q, mode: "insensitive" } } } } },
+          { tags: { some: { tag: { name: { contains: q, mode: "insensitive" } } } } },
+        ],
+      }),
+    },
+    include: RECIPE_INCLUDE,
+    orderBy: { updatedAt: "desc" },
+    take: limit,
+  });
+}
+
+/** Zuletzt geänderte Rezepte — damit „das von gestern" ohne Suchbegriff auffindbar ist. */
+export async function listRecentRecipes(
+  actor: Actor,
+  options: { limit?: number } = {}
+): Promise<RecipeWithRelations[]> {
+  const limit = Math.min(Math.max(options.limit ?? 10, 1), 100);
+  return prisma.recipe.findMany({
+    where: { familyId: actor.familyId },
+    include: RECIPE_INCLUDE,
+    orderBy: { updatedAt: "desc" },
+    take: limit,
+  });
+}
+
+/**
+ * Ein Rezept gleichen Titels in derselben Familie finden.
+ *
+ * Ein Retry oder ein zweites Gespräch über dasselbe Essen ist der Normalfall,
+ * nicht die Ausnahme — deshalb soll `create_recipe` darauf hinweisen können,
+ * statt stumm einen Zwilling anzulegen.
+ */
+export async function findByTitle(
+  title: string,
+  actor: Actor
+): Promise<RecipeWithRelations | null> {
+  return prisma.recipe.findFirst({
+    where: { familyId: actor.familyId, title: { equals: title.trim(), mode: "insensitive" } },
+    include: RECIPE_INCLUDE,
+  });
+}

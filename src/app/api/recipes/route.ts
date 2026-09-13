@@ -1,9 +1,8 @@
-import { NextRequest, NextResponse, after } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireFamily, badRequest, unauthorized } from "@/lib/auth-helpers";
 import { createRecipeSchema } from "@/lib/validators";
-import { estimateNutrition } from "@/lib/ai";
-import { syncProteinreichTag } from "@/lib/nutrition-helpers";
+import { createRecipe } from "@/lib/recipes";
 
 const VALID_SOURCES = ["manual", "ai_generated", "scanned", "imported"] as const;
 type ValidSource = typeof VALID_SOURCES[number];
@@ -58,112 +57,12 @@ export async function POST(request: NextRequest) {
     return badRequest(JSON.stringify(parsed.error.flatten().fieldErrors));
   }
 
-  const { tags, ingredients, components: clientComponents, ...recipeData } = parsed.data;
+  // autoClassifyComponents nur hier: mehrteilige Gerichte in Komponenten zu
+  // zerlegen kostet einen KI-Aufruf. Am Telefon und ueber MCP wartet jemand,
+  // dort schickt der Aufrufer Komponenten mit oder eben nicht.
+  const created = await createRecipe(parsed.data, { userId: user.id, familyId: user.familyId }, {
+    autoClassifyComponents: true,
+  });
 
-  // Auto-classify components if client didn't send any and title/structure suggests multi-component meal
-  let components = clientComponents;
-  const titleSuggestsMulti = /\s+mit\s+\S+\s+\S+|\s+&\s+|\s+\+\s+|\s+und\s+/i.test(recipeData.title);
-  if (!components && titleSuggestsMulti && ingredients.length >= 6) {
-    try {
-      const { classifyComponentsWithAI } = await import("@/lib/ai");
-      const classified = await classifyComponentsWithAI(
-        recipeData.title,
-        ingredients.map((i) => ({ name: i.name, amount: i.amount, unit: i.unit })),
-        recipeData.instructions as string[]
-      );
-      if (classified) {
-        const { guessComponentEmoji } = await import("@/lib/component-emoji");
-        components = classified.map((c) => ({
-          name: c.name,
-          emoji: guessComponentEmoji(c.name),
-          ingredients: c.ingredientIndices
-            .map((idx) => ingredients[idx])
-            .filter(Boolean)
-            .map((i) => ({ name: i.name, amount: i.amount, unit: i.unit })),
-          instructions: [],
-        }));
-      }
-    } catch (err) {
-      console.error("[POST /api/recipes] component classification failed:", err);
-    }
-  }
-  // Batch-upsert: createMany(skipDuplicates) + findMany = 2 queries statt N
-  const tagNames = tags.map((t) => t.trim().toLowerCase());
-  if (tagNames.length > 0) {
-    await prisma.tag.createMany({ data: tagNames.map((name) => ({ name })), skipDuplicates: true });
-  }
-  const tagRows = tagNames.length > 0
-    ? await prisma.tag.findMany({ where: { name: { in: tagNames } }, select: { id: true } })
-    : [];
-  const tagRecords = tagRows.map((t) => ({ tagId: t.id }));
-  const ingredientNames = ingredients.map((i) => i.name);
-  await prisma.ingredient.createMany({
-    data: ingredients.map((i) => ({ name: i.name, category: i.category })),
-    skipDuplicates: true,
-  });
-  const ingredientRows = await prisma.ingredient.findMany({
-    where: { name: { in: ingredientNames } },
-    select: { id: true, name: true },
-  });
-  const ingredientById = new Map(ingredientRows.map((r) => [r.name, r.id]));
-  const ingredientRecords = ingredients.map((i) => ({
-    amount: i.amount,
-    unit: i.unit,
-    ingredientId: ingredientById.get(i.name)!,
-  }));
-
-  // Create recipe without nested writes to avoid implicit transaction timeout
-  const recipe = await prisma.recipe.create({
-    data: {
-      ...recipeData,
-      instructions: recipeData.instructions as string[],
-      components: components ?? undefined,
-      createdById: user.id,
-      familyId: user.familyId,
-      tags: { create: tagRecords },
-    },
-  });
-  // Insert ingredients separately — createMany is a single statement, no transaction needed
-  await prisma.recipeIngredient.createMany({
-    data: ingredientRecords.map((r) => ({ ...r, recipeId: recipe.id })),
-  });
-  const ingredientsForNutrition = ingredients.map((ing) => ({
-    name: ing.name,
-    amount: Number(ing.amount),
-    unit: ing.unit as string,
-  }));
-
-  // Fire-and-forget: Nährwerte nach Response berechnen
-  // try/catch weil `after()` außerhalb des Request-Scopes (z.B. Integration-Tests) wirft
-  try {
-    after(async () => {
-      const nutrition = await estimateNutrition(ingredientsForNutrition, recipe.servings);
-    if (nutrition) {
-      await prisma.$transaction(async (tx) => {
-        await tx.recipe.update({
-          where: { id: recipe.id },
-          data: {
-            caloriesPerServing: nutrition.caloriesPerServing,
-            proteinPerServing: nutrition.proteinPerServing,
-            fatPerServing: nutrition.fatPerServing,
-            saturatedFatPerServing: nutrition.saturatedFatPerServing,
-            carbsPerServing: nutrition.carbsPerServing,
-            sugarPerServing: nutrition.sugarPerServing,
-            fiberPerServing: nutrition.fiberPerServing,
-          },
-        });
-        await syncProteinreichTag(recipe.id, nutrition.proteinPerServing, tx);
-      });
-    }
-    });
-  } catch { /* outside request scope (e.g. tests) — skip nutrition */ }
-
-  const created = await prisma.recipe.findUnique({
-    where: { id: recipe.id },
-    include: {
-      tags: { include: { tag: true } },
-      ingredients: { include: { ingredient: true } },
-    },
-  });
   return NextResponse.json(created, { status: 201 });
 }
