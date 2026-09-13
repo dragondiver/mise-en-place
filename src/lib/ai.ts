@@ -435,7 +435,12 @@ Alle Werte in kcal bzw. Gramm, auf eine Dezimalstelle gerundet.`,
       sugarPerServing: roundOne(typeof parsed.sugarPerServing === "number" ? parsed.sugarPerServing : 0),
       fiberPerServing: roundOne(typeof parsed.fiberPerServing === "number" ? parsed.fiberPerServing : 0),
     };
-  } catch {
+  } catch (err) {
+    // Nicht stillschweigend verwerfen: die Naehrwerte laufen als
+    // Hintergrundarbeit nach der Antwort, ein Fehlschlag ist also sonst
+    // von aussen ununterscheidbar von "hat sich nichts geaendert". Genau
+    // daran haben wir am 2026-09-13 eine Stunde gesucht.
+    console.error("[ai] estimateNutrition fehlgeschlagen:", err);
     return null;
   }
 }
