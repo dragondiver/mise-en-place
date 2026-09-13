@@ -313,8 +313,8 @@
     "pkceRequired": "This endpoint requires PKCE with S256.",
     "noFamily": "Your account does not belong to a family — without one there are no recipes for a connector to reach.",
     "scope": {
-      "recipes.read": "Read and search your recipes",
-      "recipes.write": "Create, change and delete recipes"
+      "read": "Read and search your recipes",
+      "write": "Create, change and delete recipes"
     }
   }
 }

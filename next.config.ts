@@ -94,6 +94,44 @@ const nextConfig: NextConfig = {
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
         ],
       },
+      // Die Zustimmungsseite des MCP-Connectors braucht ein weiteres
+      // form-action als der Rest der App.
+      //
+      // Chrome prueft form-action nicht nur gegen das Ziel des Formulars,
+      // sondern auch gegen das Ziel der WEITERLEITUNG danach. Die Seite
+      // postet an /api/oauth/authorize (das waere 'self'), und der
+      // Endpunkt antwortet mit einem 303 zurueck zum OAuth-Client — bei
+      // claude.ai also nach https://claude.ai/... Mit 'self' allein
+      // verwirft Chrome diese Weiterleitung stumm: der Knopf "Zugriff
+      // erlauben" tut dann scheinbar nichts, obwohl der Code serverseitig
+      // laengst erzeugt ist. Die Fehlermeldung nennt dabei irrefuehrend
+      // die urspruengliche Action-URL.
+      //
+      // Die Ziele sind nicht vorhersagbar (Clients registrieren sich per
+      // DCR selbst), deshalb hier schema-weit statt als Hostliste. Das
+      // gibt nichts preis: wohin wirklich weitergeleitet wird, entscheidet
+      // /api/oauth/authorize, und der Endpunkt laesst ausschliesslich die
+      // beim Client hinterlegten redirect_uris zu — alles andere endet mit
+      // 400, ohne Weiterleitung. Diese CSP ist die zweite Schranke, nicht
+      // die erste. Die Seite enthaelt ausserdem genau ein Formular, unser
+      // eigenes.
+      {
+        source: "/:locale(de|en)/oauth/authorize",
+        headers: [
+          { key: "X-Frame-Options", value: "DENY" },
+          {
+            key: "Content-Security-Policy",
+            value: [
+              "frame-ancestors 'none'",
+              "base-uri 'self'",
+              "object-src 'none'",
+              "form-action 'self' https: http://localhost:* http://127.0.0.1:*",
+            ].join("; "),
+          },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        ],
+      },
     ];
   },
 };

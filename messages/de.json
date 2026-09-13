@@ -313,8 +313,8 @@
     "pkceRequired": "Dieser Zugang verlangt PKCE mit S256.",
     "noFamily": "Dein Konto gehört zu keiner Familie — ohne Familie gibt es keine Rezepte, auf die ein Connector zugreifen könnte.",
     "scope": {
-      "recipes.read": "Deine Rezepte lesen und durchsuchen",
-      "recipes.write": "Rezepte anlegen, ändern und löschen"
+      "read": "Deine Rezepte lesen und durchsuchen",
+      "write": "Rezepte anlegen, ändern und löschen"
     }
   }
 }
