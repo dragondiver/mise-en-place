@@ -108,24 +108,93 @@ und loeschen — ueber einen Custom Connector. Der MCP-Server laeuft als
 Route Handler in dieser App (Streamable HTTP), es gibt also keinen zweiten
 Dienst zu betreiben.
 
-### Connector-URL
+Der Connector handelt **als der angemeldete Nutzer**: er sieht genau die
+Rezepte von dessen Familie. Anders als der Agenten-Pfad (`/api/agent/*`, ein
+geteiltes Secret auf eine fest eingestellte Familie) braucht er kein Secret
+in der Konfiguration. Wer einen eigenen Zugang will, legt seinen eigenen
+Connector an — es gibt nichts zu teilen.
+
+### Inbetriebnahme
+
+Nach jedem Schritt steht, woran man erkennt, dass er geklappt hat.
+
+**1. `MCP_ISSUER_URL` in Railway setzen**
+
+Dashboard -> Service -> *Variables*:
+
+```bash
+MCP_ISSUER_URL="https://mise-en-place-production.up.railway.app"
+```
+
+Ohne abschliessenden Schraegstrich. Die Metadaten muessen absolute URLs
+nennen, und claude.ai vergleicht den `issuer` mit der Adresse, an die es die
+Anfrage geschickt hat — auf Railway lauscht die App intern auf
+`localhost:8080`, `request.url` zeigt dort also ins Leere. Ohne die Variable
+faellt der Server auf `NEXTAUTH_URL` und dann auf die Forwarded-Header
+zurueck; das Raten ist aber unnoetig.
+
+**2. Deployen**
+
+Ein Push nach `main` genuegt. Die drei OAuth-Tabellen legt die Migration
+beim Start an — das Start-Kommando ist `prisma migrate deploy && next start`.
+
+*Geprueft:* im Deploy-Log taucht `add_oauth_for_mcp_connector` auf, danach
+wird der Healthcheck auf `/api/health` gruen.
+
+**3. Die Endpunkte von aussen pruefen**
+
+Diese drei Aufrufe vor dem Gang zu claude.ai. Sie trennen spaeter sauber, ob
+ein Problem hier oder dort liegt:
+
+```bash
+HOST=https://mise-en-place-production.up.railway.app
+
+curl -s $HOST/.well-known/oauth-protected-resource | jq
+curl -s $HOST/.well-known/oauth-authorization-server | jq
+curl -s -i -X POST $HOST/api/mcp -H 'Content-Type: application/json' -d '{}' | head -3
+```
+
+*Geprueft:* der erste liefert `"resource": "https://.../api/mcp"`, der
+zweite einen `issuer`, der der `MCP_ISSUER_URL` entspricht (steht dort
+`localhost`, ist Schritt 1 nicht angekommen), der dritte ein `401` mit einem
+`www-authenticate`-Header. Kommt HTML statt JSON, greifen die Rewrites
+nicht — dann stimmt etwas am Deploy nicht, nicht an claude.ai.
+
+**4. Connector in claude.ai anlegen**
+
+*Einstellungen -> Connectors -> Custom Connector hinzufuegen*, als URL:
 
 ```
 https://mise-en-place-production.up.railway.app/api/mcp
 ```
 
-In claude.ai unter *Einstellungen -> Connectors -> Custom Connector
-hinzufuegen* eintragen. Alles Weitere findet Claude selbst: es liest
-`/.well-known/oauth-protected-resource`, registriert sich per Dynamic Client
-Registration und schickt dich durch die Anmeldung. Du landest auf einer
-Zustimmungsseite dieser App ("Claude mit deinen Rezepten verbinden?") — wenn
-du dort nicht angemeldet bist, kommt vorher der normale Login per
+Der Dialog erkennt den Rest selbst und markiert ihn mit "Detected" — das
+ist zugleich die Bestaetigung, dass Schritt 3 wirklich durchlief:
+
+| Feld | Auswahl | Warum |
+|---|---|---|
+| Authentication | **Sign in now** | Ohne Token gibt der Server nichts heraus; es gibt kein Werkzeug fuer Unangemeldete |
+| OAuth client | **Register automatically (DCR)** | `/api/oauth/register` ist implementiert, eine client_id muss niemand eintragen |
+| Request headers | leer | Die Authentifizierung laeuft vollstaendig ueber OAuth |
+
+**5. Zugriff erteilen**
+
+Claude schickt den Nutzer auf eine Seite *dieser* App: "Claude mit deinen
+Rezepten verbinden?", darunter Name und die beiden angefragten Rechte. Wer
+nicht angemeldet ist, kommt vorher durch den normalen Login per
 E-Mail-Code.
 
-Der Connector handelt danach **als du**: er sieht genau die Rezepte deiner
-Familie. Anders als der Agenten-Pfad (`/api/agent/*`, ein geteiltes Secret
-auf eine fest eingestellte Familie) braucht er kein Secret in der
-Konfiguration.
+*Geprueft:* zurueck in claude.ai zeigt der Connector sechs Werkzeuge.
+
+**6. Einmal wirklich benutzen**
+
+"Was fuer Rezepte hab ich gespeichert?" -> es kommen echte Titel. Dann ein
+Rezept entwickeln lassen, "speicher das" sagen — und **in der App
+nachsehen**. Erst wenn es dort steht, ist der Weg wirklich durch.
+
+Jedes Neu-Anlegen des Connectors erzeugt uebrigens eine weitere
+`OAuthClient`-Zeile; alte bleiben stehen. In dieser Groessenordnung
+harmlos, erklaert aber die Zeilen nach einer Fehlersuche.
 
 ### Werkzeuge
 
@@ -165,16 +234,6 @@ auf. Einen Papierkorb gibt es nicht.
 Zwei Scopes: `recipes.read` und `recipes.write`. Die Zustimmungsseite zeigt,
 was angefragt wird; ein Nur-Lese-Zugang kann suchen und lesen, aber nichts
 aendern.
-
-### Konfiguration
-
-```bash
-MCP_ISSUER_URL="https://mise-en-place-production.up.railway.app"
-```
-
-Oeffentlich erreichbare URL dieser App. Wird sie nicht gesetzt, faellt der
-Server auf `NEXTAUTH_URL` und dann auf die Forwarded-Header zurueck — auf
-Railway ist das Raten aber unnoetig, also lieber eintragen.
 
 ### Wenn der Connector zickt
 

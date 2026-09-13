@@ -245,6 +245,25 @@ Registration, RFC 7591), `/api/oauth/revoke` (RFC 7009) und die beiden
 Metadata-Dokumente — `/.well-known/oauth-authorization-server` (RFC 8414)
 und `/.well-known/oauth-protected-resource` (RFC 9728).
 
+**Nachtrag: die CSP der App steht dem Zustimmungs-Formular im Weg.**
+`next.config.ts` setzt `form-action 'self'`. Chrome prueft diese Direktive
+aber nicht nur gegen das Ziel des Formulars, sondern auch gegen das Ziel der
+**Weiterleitung danach** — und `/api/oauth/authorize` antwortet mit einem 303
+zurueck zum OAuth-Client. Ergebnis: der Knopf „Zugriff erlauben" tut
+scheinbar nichts, obwohl der Code serverseitig laengst erzeugt ist; die
+Browser-Meldung nennt dabei irrefuehrend die urspruengliche Action-URL.
+
+Die Zustimmungsseite bekommt deshalb eine eigene Header-Regel mit
+`form-action 'self' https: http://localhost:*`. Sie muss **hinter** der
+allgemeinen `/:path*`-Regel stehen: bei gleichem Header-Schluessel gewinnt in
+Next.js die spaeter definierte. Die Lockerung gibt nichts preis — wohin
+wirklich weitergeleitet wird, entscheidet der Endpunkt, und der laesst
+ausschliesslich die beim Client hinterlegten `redirect_uris` zu.
+
+Gefunden hat das kein Test, sondern der erste echte Verbindungsversuch: die
+HTTP-Tests pruefen den 303 und finden ihn korrekt, die Regel greift erst im
+Browser. Seitdem deckt `e2e/oauth-consent.spec.ts` den Klick ab.
+
 **Zwei Dinge, die das Routing erzwingt.** Der App-Router liefert keine
 Verzeichnisse mit führendem Punkt aus, die Metadaten müssen aber unter
 `/.well-known/...` stehen — also Rewrites in `next.config.ts` auf normale

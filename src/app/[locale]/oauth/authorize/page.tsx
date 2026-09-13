@@ -84,7 +84,11 @@ export default async function AuthorizePage({
         {scopes.map((scope) => (
           <li key={scope} className="flex gap-2">
             <span aria-hidden>•</span>
-            <span>{t(`scope.${scope}` as "scope.recipes.read")}</span>
+            {/* Die Message-Schlüssel heissen "read"/"write", nicht
+                "recipes.read": next-intl trennt Schlüssel am Punkt, ein
+                literaler Schlüssel mit Punkt ist darüber nicht erreichbar
+                und der Nutzer bekäme den rohen Schlüssel zu sehen. */}
+            <span>{t(scope === "recipes.write" ? "scope.write" : "scope.read")}</span>
           </li>
         ))}
       </ul>
