@@ -300,5 +300,21 @@
     "finalSubtitle": "Start free and plan your first week in minutes.",
     "finalCta": "Get started",
     "footer": "Mise en Place — orderly, familiar, the app disappears behind the task."
+  },
+  "oauth": {
+    "title": "Connect {client} to your recipes?",
+    "signedInAs": "You are signed in as {name}.",
+    "allow": "Allow access",
+    "deny": "Deny",
+    "errorTitle": "That did not work",
+    "unknownClient": "This client is not registered. Please re-create the connector in claude.ai.",
+    "badRedirect": "The redirect address does not belong to this client. For security reasons this stops here.",
+    "badResponseType": "Only the authorization code flow is supported (response_type=code).",
+    "pkceRequired": "This endpoint requires PKCE with S256.",
+    "noFamily": "Your account does not belong to a family — without one there are no recipes for a connector to reach.",
+    "scope": {
+      "recipes.read": "Read and search your recipes",
+      "recipes.write": "Create, change and delete recipes"
+    }
   }
 }

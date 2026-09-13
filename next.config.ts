@@ -35,6 +35,34 @@ const nextConfig: NextConfig = {
   // Weg dahin aber offen.
   //
   // Was unten steht, wirkt ohne Nonce und ohne Nebenwirkung.
+  // Der App-Router liefert keine Verzeichnisse mit fuehrendem Punkt aus,
+  // die OAuth-Metadaten muessen aber unter /.well-known/... stehen (RFC 8414
+  // und RFC 9728). Deshalb hier umgeschrieben statt dort abgelegt.
+  //
+  // Die Protected-Resource-Metadaten gibt es in zwei Formen: an der Wurzel
+  // und mit dem Ressourcenpfad dahinter. Welche ein Client anfragt, ist
+  // nicht vorhersagbar — also beide.
+  rewrites() {
+    return [
+      {
+        source: "/.well-known/oauth-authorization-server",
+        destination: "/api/oauth/metadata/authorization-server",
+      },
+      {
+        source: "/.well-known/oauth-authorization-server/:path*",
+        destination: "/api/oauth/metadata/authorization-server",
+      },
+      {
+        source: "/.well-known/oauth-protected-resource",
+        destination: "/api/oauth/metadata/protected-resource",
+      },
+      {
+        source: "/.well-known/oauth-protected-resource/:path*",
+        destination: "/api/oauth/metadata/protected-resource",
+      },
+    ];
+  },
+
   headers() {
     return [
       {

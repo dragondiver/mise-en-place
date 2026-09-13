@@ -2,8 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireFamily, badRequest, unauthorized } from "@/lib/auth-helpers";
 import { updateRecipeSchema } from "@/lib/validators";
-import { estimateNutrition } from "@/lib/ai";
-import { syncProteinreichTag } from "@/lib/nutrition-helpers";
+import { deleteRecipe, updateRecipe } from "@/lib/recipes";
 
 export async function GET(
   _request: NextRequest,
@@ -13,6 +12,9 @@ export async function GET(
   if (!user) return unauthorized();
   const { id } = await params;
 
+  // Eigener Include-Shape statt des gemeinsamen aus lib/recipes: die
+  // Detailseite braucht zusaetzlich Favoriten, Ersteller und Notizen, die
+  // Telefon und MCP nicht interessieren.
   const recipe = await prisma.recipe.findFirst({
     where: { id, familyId: user.familyId },
     include: {
@@ -48,102 +50,18 @@ export async function PUT(
     return badRequest(JSON.stringify(parsed.error.flatten().fieldErrors));
   }
 
-  const existing = await prisma.recipe.findFirst({
-    where: { id, familyId: user.familyId },
-  });
-  if (!existing) {
+  // Teil-Update-Semantik und Familien-Scope stecken in updateRecipe. Die
+  // Naehrwerte werden hier abgewartet, damit sie in der Antwort stehen —
+  // die Ansicht zeigt sie unmittelbar nach dem Speichern an.
+  const recipe = await updateRecipe(
+    id,
+    parsed.data,
+    Object.keys(body as Record<string, unknown>),
+    { userId: user.id, familyId: user.familyId },
+    { awaitNutrition: true }
+  );
+  if (!recipe) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
-  }
-
-  // updateRecipeSchema erbt Vorgabewerte von createRecipeSchema
-  // (servings: 4, tags: [], source: "manual", language: "de"). Wuerde man
-  // parsed.data direkt schreiben, setzte ein PUT mit nur { title } die
-  // Portionen auf 4 zurueck, die Quelle auf "manual" und loeschte alle Tags.
-  // Also zaehlt, was der Aufrufer wirklich geschickt hat.
-  const gesendet = new Set(Object.keys(body as Record<string, unknown>));
-  const nurGesendet = Object.fromEntries(
-    Object.entries(parsed.data).filter(([k]) => gesendet.has(k)),
-  ) as Partial<typeof parsed.data>;
-
-  const { tags, ingredients, ...recipeData } = nurGesendet;
-
-  // Upsert shared lookup data outside any transaction to avoid timeout
-  let newTagRecords: { tagId: string }[] | undefined;
-  if (tags !== undefined) {
-    newTagRecords = [];
-    for (const tagName of tags) {
-      const tag = await prisma.tag.upsert({
-        where: { name: tagName.trim().toLowerCase() },
-        update: {},
-        create: { name: tagName.trim().toLowerCase() },
-      });
-      newTagRecords.push({ tagId: tag.id });
-    }
-  }
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let newIngredientRecords: any[] | undefined;
-  if (ingredients !== undefined) {
-    newIngredientRecords = [];
-    for (const ing of ingredients) {
-      const ingredient = await prisma.ingredient.upsert({
-        where: { name: ing.name },
-        update: {},
-        create: { name: ing.name, category: ing.category },
-      });
-      newIngredientRecords.push({ amount: ing.amount, unit: ing.unit, ingredientId: ingredient.id });
-    }
-  }
-
-  // Only atomic writes inside the transaction
-  const recipe = await prisma.$transaction(async (tx) => {
-    if (tags !== undefined) await tx.recipeTag.deleteMany({ where: { recipeId: id } });
-    if (ingredients !== undefined) await tx.recipeIngredient.deleteMany({ where: { recipeId: id } });
-
-    return tx.recipe.update({
-      where: { id },
-      data: {
-        ...recipeData,
-        ...(recipeData.instructions && { instructions: recipeData.instructions as string[] }),
-        ...(newTagRecords && { tags: { create: newTagRecords } }),
-        ...(newIngredientRecords && { ingredients: { create: newIngredientRecords } }),
-      },
-      include: {
-        tags: { include: { tag: true } },
-        ingredients: { include: { ingredient: true } },
-      },
-    });
-  });
-
-  const needsNutritionUpdate = parsed.data.ingredients !== undefined || parsed.data.servings !== undefined;
-
-  if (needsNutritionUpdate) {
-    const ingredientsForNutrition = recipe.ingredients.map((ri) => ({
-      name: ri.ingredient.name,
-      amount: Number(ri.amount),
-      unit: ri.unit,
-    }));
-
-    const nutrition = await estimateNutrition(ingredientsForNutrition, recipe.servings);
-
-    if (nutrition) {
-      await prisma.$transaction(async (tx) => {
-        await tx.recipe.update({
-          where: { id },
-          data: {
-            caloriesPerServing: nutrition.caloriesPerServing,
-            proteinPerServing: nutrition.proteinPerServing,
-            fatPerServing: nutrition.fatPerServing,
-            saturatedFatPerServing: nutrition.saturatedFatPerServing,
-            carbsPerServing: nutrition.carbsPerServing,
-            sugarPerServing: nutrition.sugarPerServing,
-            fiberPerServing: nutrition.fiberPerServing,
-          },
-        });
-        await syncProteinreichTag(id, nutrition.proteinPerServing, tx);
-      });
-      return NextResponse.json({ ...recipe, ...nutrition });
-    }
   }
 
   return NextResponse.json(recipe);
@@ -157,13 +75,12 @@ export async function DELETE(
   if (!user) return unauthorized();
   const { id } = await params;
 
-  const existing = await prisma.recipe.findFirst({
-    where: { id, familyId: user.familyId },
-  });
-  if (!existing) {
+  // confirm: true — im Browser hat der Nutzer den Dialog schon gesehen und
+  // sieht den Kalender ohnehin. Den Nachfrage-Guard braucht der Weg ueber
+  // MCP, wo niemand hinschaut.
+  const result = await deleteRecipe(id, { userId: user.id, familyId: user.familyId }, { confirm: true });
+  if (!result.ok) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
-
-  await prisma.recipe.delete({ where: { id } });
   return NextResponse.json({ ok: true });
 }

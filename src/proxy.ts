@@ -24,11 +24,21 @@ export default async function middleware(request: NextRequest) {
   // redirects to the import page, so it must be reachable while signed out
   // (e.g. opened from the iOS share Shortcut in a fresh Safari session).
   // (agent endpoints use their own Bearer token auth)
+  // /api/mcp und die oeffentlichen OAuth-Endpunkte bringen ihre eigene
+  // Authentifizierung mit: der MCP-Endpunkt prueft den Bearer-Token selbst,
+  // und /register, /token, /revoke werden von claude.ai aufgerufen, nicht
+  // von einem angemeldeten Browser. Nur /api/oauth/authorize bleibt hinter
+  // dem Session-Gate — dort entscheidet ein eingeloggter Mensch.
   if (
     pathname.startsWith("/api/auth") ||
     pathname === "/api/health" ||
     pathname === "/api/share" ||
-    pathname.startsWith("/api/agent/")
+    pathname.startsWith("/api/agent/") ||
+    pathname === "/api/mcp" ||
+    pathname === "/api/oauth/register" ||
+    pathname === "/api/oauth/token" ||
+    pathname === "/api/oauth/revoke" ||
+    pathname.startsWith("/api/oauth/metadata/")
   ) {
     return NextResponse.next();
   }
