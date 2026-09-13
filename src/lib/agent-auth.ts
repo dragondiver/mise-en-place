@@ -1,5 +1,13 @@
+import { timingSafeEqual } from "node:crypto";
 import { headers } from "next/headers";
 import { prisma } from "@/lib/prisma";
+
+function timingSafeStringEqual(a: string, b: string): boolean {
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  if (bufA.length !== bufB.length) return false;
+  return timingSafeEqual(bufA, bufB);
+}
 
 /**
  * Auth für Agenten-Endpunkte (/api/agent/*): ein geteiltes Secret im
@@ -12,7 +20,7 @@ export async function requireAgentAuth(): Promise<{ familyId: string; userId: st
 
   const headersList = await headers();
   const auth = headersList.get("authorization");
-  if (!auth || !AGENT_SECRET || auth !== `Bearer ${AGENT_SECRET}`) return null;
+  if (!auth || !AGENT_SECRET || !timingSafeStringEqual(auth, `Bearer ${AGENT_SECRET}`)) return null;
   if (!FAMILY_EMAIL) return null;
 
   const user = await prisma.user.findUnique({
