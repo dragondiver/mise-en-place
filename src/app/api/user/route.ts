@@ -18,17 +18,35 @@ export async function PUT(request: NextRequest) {
     return badRequest(JSON.stringify(parsed.error.flatten().fieldErrors));
   }
 
-  const data: Record<string, string> = {};
+  const data: Record<string, string | null> = {};
   if (parsed.data.name !== undefined) data.name = parsed.data.name;
   if (parsed.data.email !== undefined) {
+    const newEmail = parsed.data.email.toLowerCase();
+
+    // ADMIN_EMAILS grants the admin role to whoever is signed in under one of
+    // these addresses (see auth.ts jwt callback) — self-service email changes
+    // are never verified against actual ownership of the new address, so
+    // without this check anyone could set their email to an admin address
+    // and have the next session refresh silently promote them to admin.
+    const adminEmails = (process.env.ADMIN_EMAILS ?? "")
+      .split(",")
+      .map((e) => e.trim().toLowerCase())
+      .filter(Boolean);
+    if (adminEmails.includes(newEmail)) {
+      return badRequest("This email address cannot be used");
+    }
+
     // Check uniqueness
     const existing = await prisma.user.findUnique({
-      where: { email: parsed.data.email },
+      where: { email: newEmail },
     });
     if (existing && existing.id !== user.id) {
       return badRequest("Email already in use");
     }
-    data.email = parsed.data.email;
+    data.email = newEmail;
+    // The new address hasn't been verified by actually signing in with it —
+    // clear the flag rather than carrying over verification of the old one.
+    data.emailVerified = null;
   }
 
   if (Object.keys(data).length === 0) {

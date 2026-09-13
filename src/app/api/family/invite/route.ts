@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireFamily, unauthorized, badRequest } from "@/lib/auth-helpers";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { z } from "zod";
 
 function escapeHtml(input: string): string {
@@ -80,6 +81,14 @@ const inviteSchema = z.object({ email: z.string().email() });
 export async function POST(request: NextRequest) {
   const user = await requireFamily();
   if (!user) return unauthorized();
+
+  // Every branch below sends a real email (via Resend); without a limit this
+  // route lets any authenticated user repeatedly email-bomb an arbitrary
+  // address at the app's cost/reputation (the "existing invitation" branch
+  // resends on every call with no throttle otherwise).
+  if (!(await checkRateLimit(user.id, "family_invite", 60 * 60_000, 10))) {
+    return NextResponse.json({ error: "Rate limit exceeded" }, { status: 429 });
+  }
 
   const body = await request.json();
   const parsed = inviteSchema.safeParse(body);

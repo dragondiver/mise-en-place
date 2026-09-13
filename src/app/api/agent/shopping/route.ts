@@ -1,23 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { headers } from "next/headers";
-
-const AGENT_SECRET = process.env.AGENT_SECRET;
-const FAMILY_EMAIL = process.env.AGENT_FAMILY_EMAIL;
-
-async function requireAgentAuth(): Promise<{ familyId: string } | null> {
-  const headersList = await headers();
-  const auth = headersList.get("authorization");
-  if (!auth || !AGENT_SECRET || auth !== `Bearer ${AGENT_SECRET}`) return null;
-  if (!FAMILY_EMAIL) return null;
-
-  const user = await prisma.user.findUnique({
-    where: { email: FAMILY_EMAIL },
-    select: { familyId: true },
-  });
-  if (!user?.familyId) return null;
-  return { familyId: user.familyId };
-}
+import { requireAgentAuth } from "@/lib/agent-auth";
 
 export async function GET() {
   const agent = await requireAgentAuth();
