@@ -1,3 +1,5 @@
+import { isPublicUrl } from "@/lib/url-safety";
+
 export type ScrapedComponent = {
   name: string;
   ingredients: Array<{ name: string; amount?: number; unit?: string }>;
@@ -279,8 +281,30 @@ function extractImageFromMarkdown(markdown: string): string | undefined {
   return m?.[1];
 }
 
+// A plain fetch() follows redirects transparently, so a URL that passes the
+// caller's isPublicUrl() check could still 302 to an internal address (cloud
+// metadata, localhost, RFC1918) and have that response scraped and returned
+// to the user. Following redirects manually and re-validating every hop
+// closes that gap.
+async function fetchPublicUrl(url: string, init: RequestInit, maxRedirects = 5): Promise<Response> {
+  let current = url;
+  for (let hop = 0; ; hop++) {
+    if (!(await isPublicUrl(current))) {
+      throw new Error(`Blocked non-public redirect target: ${current}`);
+    }
+    const res = await fetch(current, { ...init, redirect: "manual" });
+    const location = res.headers.get("location");
+    if (res.status >= 300 && res.status < 400 && location) {
+      if (hop >= maxRedirects) throw new Error("Too many redirects");
+      current = new URL(location, current).toString();
+      continue;
+    }
+    return res;
+  }
+}
+
 export async function scrapeRecipesFromUrl(url: string, targetLanguage: string = "de"): Promise<ScrapeResult> {
-  const res = await fetch(url, {
+  const res = await fetchPublicUrl(url, {
     headers: {
       "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
       "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
