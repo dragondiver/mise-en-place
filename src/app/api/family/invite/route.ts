@@ -3,6 +3,15 @@ import { prisma } from "@/lib/prisma";
 import { requireFamily, unauthorized, badRequest } from "@/lib/auth-helpers";
 import { z } from "zod";
 
+function escapeHtml(input: string): string {
+  return input
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 async function sendInvitationEmail({
   inviteeEmail,
   inviterName,
@@ -14,6 +23,8 @@ async function sendInvitationEmail({
 }) {
   const appUrl = process.env.NEXTAUTH_URL ?? "https://mise-en-place-production.up.railway.app";
   const settingsUrl = `${appUrl}/de/settings`;
+  const safeInviterName = escapeHtml(inviterName);
+  const safeFamilyName = escapeHtml(familyName);
 
   const html = `<!DOCTYPE html>
 <html lang="de">
@@ -27,7 +38,7 @@ async function sendInvitationEmail({
           <p style="margin:4px 0 0;font-size:14px;color:#a8a29e">Familienrezepte einfach verwalten</p>
         </td></tr>
         <tr><td style="padding-bottom:24px">
-          <p style="margin:0;font-size:15px;color:#44403c;line-height:1.6"><strong>${inviterName}</strong> lädt dich ein, der Familie <strong>${familyName}</strong> beizutreten.</p>
+          <p style="margin:0;font-size:15px;color:#44403c;line-height:1.6"><strong>${safeInviterName}</strong> lädt dich ein, der Familie <strong>${safeFamilyName}</strong> beizutreten.</p>
         </td></tr>
         <tr><td align="center" style="padding-bottom:32px">
           <a href="${settingsUrl}" style="display:inline-block;background:#d97706;color:#ffffff;text-decoration:none;font-size:15px;font-weight:600;padding:14px 32px;border-radius:12px">Einladung ansehen</a>
