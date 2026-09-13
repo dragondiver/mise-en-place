@@ -40,7 +40,13 @@ async function writeNutrition(
   servings: number
 ): Promise<boolean> {
   const nutrition = await estimateNutrition(ingredients, servings);
-  if (!nutrition) return false;
+  if (!nutrition) {
+    // estimateNutrition schluckt seine Fehler und gibt null zurueck. Ohne
+    // diese Zeile bliebe am Rezept einfach der alte Wert stehen, und
+    // niemand erfuehre je, dass nachgerechnet werden sollte.
+    console.warn(`[recipes] Keine Naehrwert-Schaetzung fuer ${recipeId} — alter Wert bleibt stehen`);
+    return false;
+  }
   await prisma.$transaction(async (tx) => {
     await tx.recipe.update({
       where: { id: recipeId },
@@ -62,9 +68,11 @@ async function writeNutrition(
 /**
  * Nährwerte im Hintergrund nachrechnen.
  *
- * `after()` wirft ausserhalb eines Request-Scopes (Integrationstests, MCP-Aufruf
- * über einen anderen Weg). Das ist kein Fehlerfall: die Nährwerte sind
- * Beiwerk, das Rezept steht auch ohne sie.
+ * Das Rezept steht auch ohne sie — deshalb bleibt ein Fehlschlag hier
+ * folgenlos für den Aufrufer. Folgenlos heisst aber nicht lautlos: weil die
+ * Arbeit erst nach der Antwort läuft, ist ein stiller Fehlschlag von aussen
+ * ununterscheidbar davon, dass gar nicht nachgerechnet werden musste. Jede
+ * der drei Abbruchstellen meldet sich deshalb im Log.
  */
 function scheduleNutrition(
   recipeId: string,
@@ -72,9 +80,22 @@ function scheduleNutrition(
   servings: number
 ): void {
   try {
-    after(() => writeNutrition(recipeId, ingredients, servings));
-  } catch {
-    /* ausserhalb des Request-Scopes (z.B. Tests) — Nährwerte überspringen */
+    after(async () => {
+      try {
+        await writeNutrition(recipeId, ingredients, servings);
+      } catch (err) {
+        // Laeuft nach der Antwort: wer hier nicht protokolliert, verliert
+        // den Fehler vollstaendig.
+        console.error(`[recipes] Naehrwerte fuer ${recipeId} fehlgeschlagen:`, err);
+      }
+    });
+  } catch (err) {
+    // `after()` wirft ausserhalb eines Request-Scopes. In den Tests ist das
+    // der Normalfall und keine Meldung wert — im Betrieb hiesse es, dass
+    // die Naehrwerte gar nicht erst eingeplant wurden.
+    if (process.env.NODE_ENV !== "test") {
+      console.error(`[recipes] Naehrwerte fuer ${recipeId} nicht eingeplant:`, err);
+    }
   }
 }
 
