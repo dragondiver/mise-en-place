@@ -11,29 +11,15 @@
  */
 import { test, expect } from "./fixtures";
 
-const RUECKSPRUNG = "https://claude.ai/api/mcp/auth_callback";
-const RUECKSPRUNG_HERKUNFT = "https://claude.ai";
-
-/**
- * Warten, bis der Browser wirklich beim OAuth-Client gelandet ist.
- *
- * Bewusst ueber die Herkunft und nicht ueber ein Muster wie /claude\.ai/:
- * die Zeichenkette steht schon im redirect_uri-Parameter der
- * Zustimmungsseite, ein solches Muster traefe sofort zu und wuerde gar
- * nicht warten.
- */
-const beimClientGelandet = (url: URL) => url.origin === RUECKSPRUNG_HERKUNFT;
-
-// Die beiden Weiterleitungstests brauchen je rund 15 Sekunden. Das liegt
-// am Abfangen einer cross-origin-Navigation, nicht an der App: ohne
-// page.route ist derselbe Klick in unter einer Sekunde durch. `noWaitAfter`
-// am Klick macht es nicht schneller, sondern nur unzuverlaessig — dann
-// laeuft waitForURL in seinen Timeout. Ein erreichbares Ziel statt der
-// Abfangung ginge auch, muesste aber cross-origin und https sein, sonst
-// erlaubt `form-action 'self'` die Weiterleitung ohnehin und der Test
-// bewiese nichts.
-// base64url(sha256("e2e-verifier-mit-ausreichender-laenge")) — der Wert ist
-// egal, die Seite verlangt nur eine S256-Challenge.
+// Bewusst eine Adresse, die es nirgends gibt: .invalid ist per RFC 2606
+// reserviert und loest nie auf. Der Test soll nicht davon abhaengen, ob ein
+// fremder Dienst erreichbar ist — im CI ist claude.ai es naemlich, und es
+// leitet die Callback-URL seinerseits weiter, woran ein Vergleich der
+// End-URL scheitert. Cross-origin und https muss sie sein, sonst erlaubte
+// `form-action 'self'` die Weiterleitung ohnehin und der Test bewiese nichts.
+const RUECKSPRUNG = "https://connector.invalid/api/mcp/auth_callback";
+// base64url(sha256(...)) — der Wert ist egal, die Seite verlangt nur eine
+// S256-Challenge. Eingeloest wird der Code in diesen Tests nicht.
 const CHALLENGE = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
 
 async function registriereClient(page: import("@playwright/test").Page, name: string) {
@@ -63,15 +49,23 @@ function zustimmungsUrl(clientId: string) {
 }
 
 /**
- * claude.ai ist aus der Testumgebung nicht erreichbar und soll es auch
- * nicht sein — die Weiterleitung wird abgefangen statt wirklich
- * ausgeliefert. Bewusst im Test selbst und nicht in einem beforeEach: dort
- * registriert, greift die Abfangung nicht.
+ * Die Navigation zum OAuth-Client beobachten.
+ *
+ * Beobachtet wird der *Versuch*, nicht das Ergebnis: genau den unterbindet
+ * eine zu enge `form-action`-Direktive, und er ist unabhaengig davon, ob
+ * das Ziel erreichbar ist (hier ist es das nie, siehe RUECKSPRUNG).
+ *
+ * Abfangen per page.route hilft hier uebrigens nicht: fuer Playwright ist
+ * die Weiterleitung die Fortsetzung der urspruenglichen Anfrage an
+ * /api/oauth/authorize, und die wurde bereits durchgewinkt — ein Handler
+ * fuer die Zieladresse feuert gar nicht.
  */
-async function fangeRuecksprungAb(page: import("@playwright/test").Page) {
-  await page.route("https://claude.ai/**", (route) =>
-    route.fulfill({ status: 200, contentType: "text/html", body: "<html>callback</html>" }),
+function beobachteRuecksprung(page: import("@playwright/test").Page) {
+  const versuch = page.waitForRequest(
+    (req) => req.isNavigationRequest() && req.url().startsWith(RUECKSPRUNG),
+    { timeout: 20_000 },
   );
+  return async () => new URL((await versuch).url());
 }
 
 test.describe("OAuth-Zustimmungsseite", () => {
@@ -91,14 +85,13 @@ test.describe("OAuth-Zustimmungsseite", () => {
   test("leitet nach 'Zugriff erlauben' mit Code zum Client zurueck", async ({
     authedPage: page,
   }) => {
-    await fangeRuecksprungAb(page);
     const clientId = await registriereClient(page, "E2E Zustimmung");
     await page.goto(zustimmungsUrl(clientId));
+    const ruecksprung = beobachteRuecksprung(page);
 
     await page.getByRole("button", { name: /Zugriff erlauben/i }).click();
-    await page.waitForURL(beimClientGelandet, { timeout: 20_000, waitUntil: "commit" });
 
-    const ziel = new URL(page.url());
+    const ziel = await ruecksprung();
     expect(ziel.origin + ziel.pathname).toBe(RUECKSPRUNG);
     expect(ziel.searchParams.get("code")).toBeTruthy();
     expect(ziel.searchParams.get("state")).toBe("e2e-state");
@@ -106,14 +99,13 @@ test.describe("OAuth-Zustimmungsseite", () => {
   });
 
   test("leitet nach 'Ablehnen' ohne Code zurueck", async ({ authedPage: page }) => {
-    await fangeRuecksprungAb(page);
     const clientId = await registriereClient(page, "E2E Ablehnung");
     await page.goto(zustimmungsUrl(clientId));
+    const ruecksprung = beobachteRuecksprung(page);
 
     await page.getByRole("button", { name: /Ablehnen/i }).click();
-    await page.waitForURL(beimClientGelandet, { timeout: 20_000, waitUntil: "commit" });
 
-    const ziel = new URL(page.url());
+    const ziel = await ruecksprung();
     expect(ziel.searchParams.get("error")).toBe("access_denied");
     expect(ziel.searchParams.get("code")).toBeNull();
   });
