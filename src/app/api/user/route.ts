@@ -1,11 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, unauthorized, badRequest } from "@/lib/auth-helpers";
+import { consumeCode } from "@/lib/otp";
+import { emailChangeIdentifier, rejectNewEmail } from "@/lib/email-change";
 import { z } from "zod";
 
 const updateUserSchema = z.object({
   name: z.string().min(1).max(100).optional(),
   email: z.string().email().optional(),
+  // Required together with `email`: the one-time code that
+  // POST /api/user/email-change mailed to the new address.
+  code: z.string().regex(/^\d{6}$/).optional(),
 });
 
 export async function PUT(request: NextRequest) {
@@ -18,35 +23,29 @@ export async function PUT(request: NextRequest) {
     return badRequest(JSON.stringify(parsed.error.flatten().fieldErrors));
   }
 
-  const data: Record<string, string | null> = {};
+  const data: Record<string, string | Date | null> = {};
   if (parsed.data.name !== undefined) data.name = parsed.data.name;
   if (parsed.data.email !== undefined) {
-    const newEmail = parsed.data.email.toLowerCase();
+    const newEmail = parsed.data.email.trim().toLowerCase();
 
-    // ADMIN_EMAILS grants the admin role to whoever is signed in under one of
-    // these addresses (see auth.ts jwt callback) — self-service email changes
-    // are never verified against actual ownership of the new address, so
-    // without this check anyone could set their email to an admin address
-    // and have the next session refresh silently promote them to admin.
-    const adminEmails = (process.env.ADMIN_EMAILS ?? "")
-      .split(",")
-      .map((e) => e.trim().toLowerCase())
-      .filter(Boolean);
-    if (adminEmails.includes(newEmail)) {
-      return badRequest("This email address cannot be used");
+    if (!parsed.data.code) {
+      return badRequest("Verification code required");
+    }
+    // The code was mailed to newEmail by POST /api/user/email-change; a
+    // matching code proves the user controls that mailbox.
+    const ok = await consumeCode(emailChangeIdentifier(user.id, newEmail), parsed.data.code);
+    if (!ok) {
+      return badRequest("Invalid or expired code");
     }
 
-    // Check uniqueness
-    const existing = await prisma.user.findUnique({
-      where: { email: newEmail },
-    });
-    if (existing && existing.id !== user.id) {
-      return badRequest("Email already in use");
-    }
+    // Re-check at confirmation time: ADMIN_EMAILS may have changed and the
+    // address may have been taken while the code was in flight.
+    const rejection = await rejectNewEmail(user.id, newEmail);
+    if (rejection) return badRequest(rejection);
+
     data.email = newEmail;
-    // The new address hasn't been verified by actually signing in with it —
-    // clear the flag rather than carrying over verification of the old one.
-    data.emailVerified = null;
+    // Ownership of the new address was just proven with the code.
+    data.emailVerified = new Date();
   }
 
   if (Object.keys(data).length === 0) {

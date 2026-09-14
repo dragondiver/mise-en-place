@@ -204,7 +204,11 @@
     "categoryOrderHint": "Ziehe die Kategorien in die gewünschte Reihenfolge für deine Einkaufsliste.",
     "categoryOrderEmpty": "Noch keine Kategorien vorhanden. Erstelle zuerst eine Einkaufsliste.",
     "categoryOrderSaved": "Reihenfolge gespeichert!",
-    "logout": "Abmelden"
+    "logout": "Abmelden",
+    "emailCodeSent": "Wir haben einen Code an {email} geschickt. Gib ihn hier ein, dann übernehmen wir die neue Adresse.",
+    "emailCodeLabel": "6-stelliger Code",
+    "emailCodeInvalid": "Code ungültig oder abgelaufen.",
+    "emailCodeSendFailed": "Code konnte nicht gesendet werden."
   },
   "common": {
     "loading": "Laden...",

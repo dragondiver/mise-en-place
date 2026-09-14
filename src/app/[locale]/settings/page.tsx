@@ -176,6 +176,10 @@ function ProfileSection({
   const [editValue, setEditValue] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Email changes are two-step: a code goes to the new address first, the
+  // change is only stored once that code comes back (see /api/user/email-change).
+  const [pendingEmail, setPendingEmail] = useState<string | null>(null);
+  const [code, setCode] = useState("");
   const { update } = useSession();
 
   function startEdit(field: "name" | "email") {
@@ -194,6 +198,25 @@ function ProfileSection({
 
     setSaving(true);
     setError(null);
+
+    if (editingField === "email") {
+      const res = await fetch("/api/user/email-change", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: trimmed }),
+      });
+      setSaving(false);
+      if (res.ok) {
+        setPendingEmail(trimmed);
+        setCode("");
+        setEditingField(null);
+      } else {
+        const data = await res.json().catch(() => ({})) as { error?: string };
+        setError(data.error ?? t("emailCodeSendFailed"));
+      }
+      return;
+    }
+
     const res = await fetch("/api/user", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
@@ -208,6 +231,38 @@ function ProfileSection({
       const data = await res.json().catch(() => ({})) as { error?: string };
       setError(data.error ?? tCommon("saveFailed"));
     }
+  }
+
+  async function confirmEmail(value: string) {
+    if (!pendingEmail || value.length !== 6) return;
+    setSaving(true);
+    setError(null);
+    const res = await fetch("/api/user", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: pendingEmail, code: value }),
+    });
+    setSaving(false);
+    if (res.ok) {
+      await update(); // refresh NextAuth session
+      setPendingEmail(null);
+      setCode("");
+    } else {
+      setError(t("emailCodeInvalid"));
+      setCode("");
+    }
+  }
+
+  function handleCodeChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const digits = e.target.value.replace(/\D/g, "").slice(0, 6);
+    setCode(digits);
+    if (digits.length === 6) confirmEmail(digits);
+  }
+
+  function cancelEmailChange() {
+    setPendingEmail(null);
+    setCode("");
+    setError(null);
   }
 
   return (
@@ -239,7 +294,40 @@ function ProfileSection({
       </div>
       <div>
         <p className="text-sm text-stone-500">{t("email")}</p>
-        {editingField === "email" ? (
+        {pendingEmail ? (
+          <form
+            onSubmit={(e) => { e.preventDefault(); confirmEmail(code); }}
+            className="space-y-2"
+          >
+            <p className="text-sm text-stone-700">
+              {t("emailCodeSent", { email: pendingEmail })}
+            </p>
+            <input
+              type="text"
+              name="code"
+              aria-label={t("emailCodeLabel")}
+              autoComplete="one-time-code"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              maxLength={6}
+              value={code}
+              onChange={handleCodeChange}
+              placeholder="000000"
+              autoFocus
+              disabled={saving}
+              className="border rounded-lg px-3 py-1.5 text-sm w-40 text-center font-mono tracking-[0.4em]"
+              style={{ fontVariantNumeric: "tabular-nums" }}
+            />
+            <div className="flex gap-3 text-xs text-stone-400">
+              <button type="submit" disabled={saving || code.length !== 6} className="hover:text-stone-600 disabled:opacity-50">
+                {tCommon("confirm")}
+              </button>
+              <button type="button" onClick={cancelEmailChange} className="hover:text-stone-600">
+                {tCommon("cancel")}
+              </button>
+            </div>
+          </form>
+        ) : editingField === "email" ? (
           <input
             type="email"
             value={editValue}
