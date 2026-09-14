@@ -100,9 +100,10 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         });
         if (dbUser) {
           // Sync admin role from ADMIN_EMAILS env var (works for existing sessions too).
-          // Gated on emailVerified as defense in depth: a self-service email change
-          // (PUT /api/user) clears that flag, so an unverified address can never
-          // pick up the admin role just by matching this list.
+          // Gated on emailVerified as defense in depth: only addresses whose
+          // ownership was proven (OTP login, Google, or the code-confirmed
+          // email change in PUT /api/user) can pick up the admin role here.
+          // Self-service changes to an ADMIN_EMAILS address are refused outright.
           const adminEmails = (process.env.ADMIN_EMAILS ?? "")
             .split(",")
             .map((e) => e.trim().toLowerCase())

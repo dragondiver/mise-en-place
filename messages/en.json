@@ -204,7 +204,11 @@
     "categoryOrderHint": "Drag categories into your preferred order for shopping lists.",
     "categoryOrderEmpty": "No categories yet. Create a shopping list first.",
     "categoryOrderSaved": "Order saved!",
-    "logout": "Log out"
+    "logout": "Log out",
+    "emailCodeSent": "We sent a code to {email}. Enter it here and we will switch to the new address.",
+    "emailCodeLabel": "6-digit code",
+    "emailCodeInvalid": "Code invalid or expired.",
+    "emailCodeSendFailed": "Could not send the code."
   },
   "common": {
     "loading": "Loading...",
