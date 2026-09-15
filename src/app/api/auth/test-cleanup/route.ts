@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { isTestAuthAllowed } from "@/lib/test-auth";
 
 export async function DELETE(req: NextRequest) {
-  if (process.env.ALLOW_TEST_AUTH !== "true") {
+  if (!isTestAuthAllowed()) {
     return NextResponse.json({ error: "Not allowed" }, { status: 403 });
   }
 

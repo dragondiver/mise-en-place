@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { encode } from "@auth/core/jwt";
 import { prisma } from "@/lib/prisma";
+import { isTestAuthAllowed } from "@/lib/test-auth";
 
 export async function GET(req: NextRequest) {
-  if (process.env.ALLOW_TEST_AUTH !== "true") {
+  if (!isTestAuthAllowed()) {
     return NextResponse.json({ error: "Not allowed" }, { status: 403 });
   }
 
