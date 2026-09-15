@@ -66,7 +66,11 @@ The `/api/auth/test-signin?email=<email>` route is the E2E auth bypass. It:
 2. Issues a valid NextAuth JWT cookie
 3. Redirects to `/de`
 
-It only works when `ALLOW_TEST_AUTH=true`. Never set this in production.
+It only works when **both** hold (`src/lib/test-auth.ts`, shared by `test-signin` and `test-cleanup`):
+1. `ALLOW_TEST_AUTH=true`
+2. `DATABASE_URL` names the database `mise_test` — the one from `docker-compose.yml` and the CI service container. The check is on the database name (URL path segment), not on a substring anywhere in the URL.
+
+Otherwise both routes answer 403. This means E2E does **not** run against the Railway test DB (database `railway`) any more — use the local throwaway Postgres from the section above. `NODE_ENV` is deliberately not part of the check because CI runs E2E against the production build. Never set `ALLOW_TEST_AUTH` in production.
 
 ### E2E cleanup
 
