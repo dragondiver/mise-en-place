@@ -1,6 +1,8 @@
+import { randomUUID } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth, unauthorized } from "@/lib/auth-helpers";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { getUploadUrl } from "@/lib/r2";
 
 export async function POST(req: NextRequest) {
   const user = await requireAuth();
@@ -57,27 +59,27 @@ export async function POST(req: NextRequest) {
         })
     );
 
-    // Attempt to extract an embedded image from the PDF (non-fatal)
+    // Attempt to extract an embedded image from the PDF (non-fatal).
+    //
+    // Uploads go straight through lib/r2 instead of a self-fetch to
+    // /api/upload: a server-side fetch() to our own route doesn't carry the
+    // caller's session cookie, so that call always came back 401 and this
+    // silently never populated an image — this route is already
+    // authenticated, so there's nothing left to gate a second time.
     let pdfImageUrl: string | undefined;
     try {
       const { extractFirstImageFromPdf } = await import("@/lib/pdf-images");
       const imageBuffer = await extractFirstImageFromPdf(buffer);
       if (imageBuffer) {
-        const uploadRes = await fetch(new URL("/api/upload", req.url).toString(), {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ contentType: "image/jpeg", fileSize: imageBuffer.length }),
+        const key = `recipes/${randomUUID()}.jpg`;
+        const { signedUrl, publicUrl } = await getUploadUrl(key, "image/jpeg");
+        const putRes = await fetch(signedUrl, {
+          method: "PUT",
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          body: imageBuffer as any,
+          headers: { "Content-Type": "image/jpeg" },
         });
-        if (uploadRes.ok) {
-          const { signedUrl, publicUrl } = await uploadRes.json() as { signedUrl: string; publicUrl: string };
-          const putRes = await fetch(signedUrl, {
-            method: "PUT",
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            body: imageBuffer as any,
-            headers: { "Content-Type": "image/jpeg" },
-          });
-          if (putRes.ok) pdfImageUrl = publicUrl;
-        }
+        if (putRes.ok) pdfImageUrl = publicUrl;
       }
     } catch (imgErr) {
       console.error("PDF image extraction failed (non-fatal):", imgErr);
@@ -89,23 +91,21 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Upload PDF to R2 so user can view the original source
+    // Upload PDF to R2 so user can view the original source. Same reasoning
+    // as above, plus: /api/upload only allows image content types for
+    // browser-facing uploads, so even with a session this call would have
+    // been rejected with 400 — going through lib/r2 directly sidesteps that
+    // restriction for this already-verified (parsed, non-empty) PDF.
     let pdfSourceUrl: string | undefined;
     try {
-      const uploadRes = await fetch(new URL("/api/upload", req.url).toString(), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ contentType: "application/pdf", fileSize: file.size }),
+      const key = `recipes/${randomUUID()}.pdf`;
+      const { signedUrl, publicUrl } = await getUploadUrl(key, "application/pdf");
+      const putRes = await fetch(signedUrl, {
+        method: "PUT",
+        body: buffer,
+        headers: { "Content-Type": "application/pdf" },
       });
-      if (uploadRes.ok) {
-        const { signedUrl, publicUrl } = await uploadRes.json() as { signedUrl: string; publicUrl: string };
-        const putRes = await fetch(signedUrl, {
-          method: "PUT",
-          body: buffer,
-          headers: { "Content-Type": "application/pdf" },
-        });
-        if (putRes.ok) pdfSourceUrl = publicUrl;
-      }
+      if (putRes.ok) pdfSourceUrl = publicUrl;
     } catch (uploadErr) {
       console.error("PDF source upload failed (non-fatal):", uploadErr);
     }
