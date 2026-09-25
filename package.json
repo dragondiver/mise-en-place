@@ -63,5 +63,14 @@
   "overrides": {
     "deepmerge-ts": "^8.0.2",
     "mysql2": "^3.24.0"
+  },
+  "allowScripts": {
+    "esbuild": true,
+    "prisma": true,
+    "unrs-resolver": true,
+    "@prisma/engines": true,
+    "@parcel/watcher": true,
+    "@swc/core": true,
+    "fsevents": true
   }
 }
