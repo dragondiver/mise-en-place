@@ -16,27 +16,27 @@
     "test:regression": "npm run test && npm run test:integration && npm run test:e2e"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.125.0",
+    "@anthropic-ai/sdk": "^0.126.0",
     "@auth/prisma-adapter": "^2.11.2",
-    "@aws-sdk/client-s3": "^3.1130.0",
-    "@aws-sdk/s3-request-presigner": "^3.1130.0",
+    "@aws-sdk/client-s3": "^3.1135.0",
+    "@aws-sdk/s3-request-presigner": "^3.1135.0",
     "@modelcontextprotocol/sdk": "^1.30.0",
     "@prisma/adapter-pg": "^7.10.0",
     "@prisma/client": "^7.10.0",
     "@swc/helpers": "^0.5.23",
-    "next": "^16.3.4",
+    "next": "^16.3.5",
     "next-auth": "^5.0.0-beta.32",
-    "next-intl": "^4.14.3",
+    "next-intl": "^4.14.5",
     "pdfjs-dist": "^6.3.289",
     "pg": "^8.23.0",
     "prisma": "^7.10.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-image-crop": "^11.1.2",
-    "resend": "^6.27.0",
+    "resend": "^6.28.1",
     "sharp": "^0.35.4",
     "unpdf": "^1.8.1",
-    "zod": "^4.6.2"
+    "zod": "^4.6.5"
   },
   "prisma": {
     "seed": "npx tsx prisma/seed.ts"
@@ -46,19 +46,19 @@
     "@tailwindcss/postcss": "^4",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.3",
-    "@types/node": "^22.20.2",
+    "@types/node": "^22.20.3",
     "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^6.1.1",
     "dotenv": "^17.4.2",
     "eslint": "^9",
-    "eslint-config-next": "16.3.4",
-    "jsdom": "^30.0.1",
+    "eslint-config-next": "16.3.5",
+    "jsdom": "^30.1.0",
     "tailwindcss": "^4",
     "tsx": "^4.23.13",
     "typescript": "^6",
-    "vitest": "^5.0.0"
+    "vitest": "^5.0.1"
   },
   "overrides": {
     "deepmerge-ts": "^8.0.2",
