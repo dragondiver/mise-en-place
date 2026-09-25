@@ -28,15 +28,20 @@ vi.mock("@/lib/prisma", async () => {
   };
 });
 
-// `after()` fuehrt den Rueckruf hier sofort aus, statt nach der Antwort.
-// Nur so ist die Hintergrundarbeit ueberhaupt beobachtbar; alles andere aus
-// next/server bleibt echt.
+// Die von `after()` gestarteten Promises. `vi.hoisted`, weil `vi.mock` vor
+// alle Importe gehoben wird und sonst keine Variable aus dem Modul sieht.
+const offeneHintergrundarbeit = vi.hoisted(() => [] as Promise<unknown>[]);
+
+// `after()` fuehrt den Rueckruf hier sofort aus, statt nach der Antwort, und
+// merkt sich das Promise, damit der Test genau darauf warten kann. Nur so ist
+// die Hintergrundarbeit ueberhaupt beobachtbar; alles andere aus next/server
+// bleibt echt.
 vi.mock("next/server", async (importOriginal) => {
   const actual = await importOriginal<typeof import("next/server")>();
   return {
     ...actual,
     after: (fn: () => unknown | Promise<unknown>) => {
-      void Promise.resolve(fn());
+      offeneHintergrundarbeit.push(Promise.resolve(fn()));
     },
   };
 });
@@ -78,8 +83,19 @@ const BASIS = {
   language: "de" as const,
 };
 
-/** Warten, bis die als `after()` eingeplante Arbeit durch ist. */
-const hintergrundAbwarten = () => new Promise((r) => setTimeout(r, 50));
+/**
+ * Warten, bis die als `after()` eingeplante Arbeit durch ist.
+ *
+ * Kein fester Sleep: der riet, wie lange Schätzung und DB-Schreiben dauern,
+ * und lag gelegentlich daneben (#94). Stattdessen auf genau die Promises
+ * warten — in einer Schleife, falls ein Rückruf selbst wieder `after()` ruft.
+ */
+async function hintergrundAbwarten() {
+  while (offeneHintergrundarbeit.length > 0) {
+    const laufend = offeneHintergrundarbeit.splice(0);
+    await Promise.all(laufend);
+  }
+}
 
 async function legeAn() {
   vi.mocked(estimateNutrition).mockResolvedValue(SCHAETZUNG);
