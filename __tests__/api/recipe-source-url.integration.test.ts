@@ -29,6 +29,16 @@ vi.mock("@/lib/pdf-images", () => ({
   extractFirstImageFromPdf: vi.fn().mockResolvedValue(null),
 }));
 
+// The PDF-import route uploads straight to R2 via lib/r2's getUploadUrl
+// (a presigned PUT), not via a self-fetch to /api/upload — mock that
+// directly instead of mocking a JSON response on the fetch stub below.
+vi.mock("@/lib/r2", () => ({
+  getUploadUrl: vi.fn().mockResolvedValue({
+    signedUrl: "https://r2.example.com/signed",
+    publicUrl: "https://r2.example.com/file.pdf",
+  }),
+}));
+
 // ── Integration: Prisma + real DB ────────────────────────────────────────────
 
 vi.mock("@/lib/prisma", async () => {
@@ -124,12 +134,8 @@ describe("POST /api/recipes — sourceUrl stored", () => {
 describe("POST /api/recipes/import/pdf — sourceUrl", () => {
   beforeEach(() => {
     mockFetch.mockReset();
-    // Mock /api/upload returning signed URL
-    mockFetch.mockResolvedValueOnce({
-      ok: true,
-      json: async () => ({ signedUrl: "https://r2.example.com/signed", publicUrl: "https://r2.example.com/file.pdf" }),
-    } as Response);
-    // Mock R2 PUT
+    // Only the presigned PUT to R2 goes through the global fetch mock now
+    // (see the @/lib/r2 mock above for the signed/public URL it PUTs to).
     mockFetch.mockResolvedValueOnce({ ok: true } as Response);
   });
 
