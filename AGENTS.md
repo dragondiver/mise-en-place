@@ -39,9 +39,13 @@ docker compose up -d db
 export DB="postgresql://postgres:postgres@localhost:5432/mise_test"
 DATABASE_URL="$DB" npx prisma migrate deploy
 DATABASE_URL="$DB" TEST_DATABASE_URL="$DB" npm run test:integration
+AUTH_SECRET=ci-dummy-secret-not-for-production \
+  DATABASE_URL="$DB" TEST_DATABASE_URL="$DB" npm run test:e2e   # or: npm run test:regression
 ```
 
-Both variables are required. `__tests__/helpers/setup-env.ts` copies `TEST_DATABASE_URL` over `DATABASE_URL`, so setting only the latter silently falls back to whatever `.env.test.local` points at. Putting both lines into `.env.test.local` (gitignored) saves the exports. `docker compose down` stops the container and keeps the data; `down -v` throws it away.
+E2E additionally needs `AUTH_SECRET`, which normally comes from `.env` — a fresh worktree has none. Without it the dev server cannot issue the test sign-in cookie, and the suite ends in `page.waitForURL` timeouts whose cause (`AUTH_SECRET not set`) shows up only in the WebServer log. The value is the same dummy as in `ci.yml` and must never be a real secret. `NEXTAUTH_SECRET` is only read as a fallback and is not needed.
+
+Both database variables are required. `__tests__/helpers/setup-env.ts` copies `TEST_DATABASE_URL` over `DATABASE_URL`, so setting only the latter silently falls back to whatever `.env.test.local` points at. Putting both lines into `.env.test.local` (gitignored) saves the exports. `docker compose down` stops the container and keeps the data; `down -v` throws it away.
 
 ### Continuous Integration
 
