@@ -36,7 +36,9 @@ export const RECIPE_LIMITS = {
   ingredientsMaxCount: 100,
   ingredientNameMax: 300,
   componentsMaxCount: 20,
-  componentNameMax: 100,
+  // Gleich titleMax: "Als Menue importieren" uebernimmt Rezepttitel als
+  // Komponentennamen, eine kleinere Grenze liesse solche Importe scheitern.
+  componentNameMax: 200,
 } as const;
 
 const unitEnum = z.enum(["g", "kg", "ml", "l", "stueck", "el", "tl", "prise", "bund", "dose", "packung"]);
