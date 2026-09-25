@@ -39,6 +39,7 @@ vi.mock("@/lib/auth-helpers", () => ({
 
 import { GET, POST } from "@/app/api/recipes/route";
 import { requireFamily } from "@/lib/auth-helpers";
+import { RECIPE_LIMITS } from "@/lib/validators";
 import {
   createTestPrisma,
   seedTestFamily,
@@ -145,6 +146,48 @@ describe("POST /api/recipes", () => {
       title: "Galonen Rezept",
       instructions: ["Schritt 1"],
       ingredients: [{ name: "Wasser", amount: 1, unit: "gallon" }],
+    });
+
+    const res = await POST(req);
+
+    expect(res.status).toBe(400);
+  });
+
+  it("returns 400 for a description over the limit (#92) and stores nothing", async () => {
+    const vorher = await prisma.recipe.count({ where: { familyId: ctx.familyId } });
+    const req = makeRequest("POST", "/api/recipes", {
+      title: "Zu lange Beschreibung",
+      description: "a".repeat(RECIPE_LIMITS.descriptionMax + 1),
+      instructions: ["Schritt 1"],
+      ingredients: [{ name: "Salz", amount: 1, unit: "prise" }],
+    });
+
+    const res = await POST(req);
+
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as { error: string };
+    expect(JSON.parse(body.error)).toHaveProperty("description");
+    expect(await prisma.recipe.count({ where: { familyId: ctx.familyId } })).toBe(vorher);
+  });
+
+  it("accepts a description exactly at the limit (#92)", async () => {
+    const req = makeRequest("POST", "/api/recipes", {
+      title: "Beschreibung an der Grenze",
+      description: "a".repeat(RECIPE_LIMITS.descriptionMax),
+      instructions: ["Schritt 1"],
+      ingredients: [{ name: "Salz", amount: 1, unit: "prise" }],
+    });
+
+    const res = await POST(req);
+
+    expect(res.status).toBe(201);
+  });
+
+  it("returns 400 for a step over the limit (#92)", async () => {
+    const req = makeRequest("POST", "/api/recipes", {
+      title: "Zu langer Schritt",
+      instructions: ["a".repeat(RECIPE_LIMITS.instructionMaxLength + 1)],
+      ingredients: [{ name: "Salz", amount: 1, unit: "prise" }],
     });
 
     const res = await POST(req);

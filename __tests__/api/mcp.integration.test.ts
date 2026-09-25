@@ -51,6 +51,7 @@ import { GET as prMetadata } from "@/app/api/oauth/metadata/protected-resource/r
 import { GET as asMetadata } from "@/app/api/oauth/metadata/authorization-server/route";
 import { requireFamily } from "@/lib/auth-helpers";
 import { pkceChallengeFor } from "@/lib/oauth/store";
+import { RECIPE_LIMITS } from "@/lib/validators";
 import {
   createTestPrisma,
   seedTestFamily,
@@ -548,6 +549,40 @@ describe("MCP-Werkzeuge", () => {
     expect(text).toContain("nichts gespeichert");
     expect(text).toContain("prise");
     expect(await prisma.recipe.count({ where: { familyId: ctx.familyId } })).toBe(vorher);
+  });
+
+  it("lehnt einen zu langen Schritt ab und legt nichts an (#92)", async () => {
+    const vorher = await prisma.recipe.count({ where: { familyId: ctx.familyId } });
+    const { text, isError } = await rufeWerkzeug(token, "create_recipe", {
+      ...AUBERGINE,
+      title: "Rezept mit Roman als Schritt",
+      steps: ["a".repeat(RECIPE_LIMITS.instructionMaxLength + 1)],
+    });
+    expect(isError).toBe(true);
+    expect(text).toContain("nichts gespeichert");
+    expect(text).toContain("instructions.0");
+    expect(await prisma.recipe.count({ where: { familyId: ctx.familyId } })).toBe(vorher);
+  });
+
+  it("lehnt beim Ändern zu viele Tags ab und lässt das Rezept stehen (#92)", async () => {
+    const angelegt = await rufeWerkzeug(token, "create_recipe", {
+      ...AUBERGINE,
+      title: "Zu viele Tags",
+    });
+    const id = idAus(angelegt.text);
+
+    const { text, isError } = await rufeWerkzeug(token, "update_recipe", {
+      id,
+      tags: Array.from({ length: RECIPE_LIMITS.tagsMaxCount + 1 }, (_, i) => `tag${i}`),
+    });
+    expect(isError).toBe(true);
+    expect(text).toContain("tags");
+
+    const nachher = await prisma.recipe.findUnique({
+      where: { id },
+      include: { tags: { include: { tag: true } } },
+    });
+    expect(nachher?.tags.map((t) => t.tag.name)).toEqual(["asiatisch"]);
   });
 
   it("weist auf ein vorhandenes Rezept mit gleichem Titel hin, statt einen Zwilling anzulegen", async () => {

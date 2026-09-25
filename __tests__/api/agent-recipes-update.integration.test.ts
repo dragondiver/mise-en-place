@@ -30,6 +30,7 @@ vi.mock("@/lib/ai", () => ({ estimateNutrition: vi.fn().mockResolvedValue(null) 
 import { GET, PUT } from "@/app/api/agent/recipes/[id]/route";
 import { POST } from "@/app/api/agent/recipes/route";
 import { requireAgentAuth } from "@/lib/agent-auth";
+import { RECIPE_LIMITS } from "@/lib/validators";
 import {
   createTestPrisma,
   seedTestFamily,
@@ -178,6 +179,18 @@ describe("PUT /api/agent/recipes/[id]", () => {
 
     const res = await PUT(
       makeRequest("PUT", `/api/agent/recipes/${id}`, { servings: 0 }),
+      params(id),
+    );
+    expect(res.status).toBe(400);
+  });
+
+  it("weist eine zu lange Beschreibung mit 400 ab (#92)", async () => {
+    const id = await legeRezeptAn();
+
+    const res = await PUT(
+      makeRequest("PUT", `/api/agent/recipes/${id}`, {
+        description: "a".repeat(RECIPE_LIMITS.descriptionMax + 1),
+      }),
       params(id),
     );
     expect(res.status).toBe(400);
