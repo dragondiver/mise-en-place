@@ -66,6 +66,12 @@ let ctx: TestContext;
 let fremd: TestContext;
 const clientDbIds: string[] = [];
 
+// Die Registrierung hat ein Limit fuer alle Aufrufer zusammen (siehe
+// src/app/api/oauth/register/route.ts). Dieser Schluessel muss dort gleich
+// lauten; die Tests hier registrieren zusammen mehr als zehn Clients und
+// raeumen den Zaehler deshalb vor jedem Test.
+const REGISTER_LIMIT_SCHLUESSEL = { userId: "oauth_register_global", action: "oauth_register" };
+
 // --- Hilfen -----------------------------------------------------------
 
 function form(path: string, felder: Record<string, string>): Request {
@@ -199,6 +205,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  await prisma.rateLimitLog.deleteMany({ where: REGISTER_LIMIT_SCHLUESSEL });
   // Clients sind nicht familien-gebunden, also hier von Hand weg. Codes und
   // Tokens haengen per Cascade daran bzw. am Nutzer.
   if (clientDbIds.length > 0) {
@@ -209,8 +216,9 @@ afterAll(async () => {
   await prisma.$disconnect();
 });
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.mocked(requireFamily).mockReset();
+  await prisma.rateLimitLog.deleteMany({ where: REGISTER_LIMIT_SCHLUESSEL });
 });
 
 // --- Metadaten --------------------------------------------------------
@@ -288,6 +296,68 @@ describe("Zugang zu /api/mcp", () => {
       where: { user: { id: ctx.user.id } },
       data: { expiresAt: new Date(Date.now() + 3600_000) },
     });
+  });
+});
+
+describe("Registrierungs-Limit", () => {
+  function registriere(redirectUri: string): Promise<Response> {
+    return registerPost(
+      new Request(`${BASIS}/api/oauth/register`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          client_name: "Claude (Limit-Test)",
+          redirect_uris: [redirectUri],
+          token_endpoint_auth_method: "none",
+        }),
+      }),
+    );
+  }
+
+  async function merkeClient(antwort: Response) {
+    const { client_id } = await antwort.json();
+    const gemerkt = await prisma.oAuthClient.findUnique({ where: { clientId: client_id } });
+    if (gemerkt) clientDbIds.push(gemerkt.id);
+  }
+
+  it("laesst zehn Registrierungen pro Stunde durch und lehnt die elfte mit 429 ab", async () => {
+    for (let i = 1; i <= 9; i++) {
+      const antwort = await registriere(REDIRECT);
+      expect(antwort.status, `Registrierung ${i}`).toBe(201);
+      await merkeClient(antwort);
+    }
+
+    // Ungueltige Anfragen verbrauchen kein Kontingent: sonst waere die
+    // zehnte gueltige Registrierung unten schon gesperrt.
+    const ungueltig = await registriere("http://example.com/callback");
+    expect(ungueltig.status).toBe(400);
+    const keinJson = await registerPost(
+      new Request(`${BASIS}/api/oauth/register`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "kein json",
+      }),
+    );
+    expect(keinJson.status).toBe(400);
+
+    const zehnte = await registriere(REDIRECT);
+    expect(zehnte.status).toBe(201);
+    await merkeClient(zehnte);
+
+    const clientsVorher = await prisma.oAuthClient.count();
+    const elfte = await registriere(REDIRECT);
+    // Ohne Limit legte die elfte einen Client an; der soll trotzdem weg.
+    if (elfte.status === 201) await merkeClient(elfte.clone());
+    expect(elfte.status).toBe(429);
+    const koerper = await elfte.json();
+    expect(koerper.error).toBe("temporarily_unavailable");
+    expect(typeof koerper.error_description).toBe("string");
+    expect(koerper.client_id).toBeUndefined();
+    expect(elfte.headers.get("Retry-After")).toBe("3600");
+    // Abgelehnt heisst: kein Client angelegt.
+    expect(await prisma.oAuthClient.count()).toBe(clientsVorher);
+
+    expect(await prisma.rateLimitLog.count({ where: REGISTER_LIMIT_SCHLUESSEL })).toBe(10);
   });
 });
 
