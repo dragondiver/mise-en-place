@@ -7,7 +7,9 @@ export async function extractFirstImageFromPdf(buffer: ArrayBuffer): Promise<Buf
     const pdfjsLib = await import("pdfjs-dist/legacy/build/pdf.mjs") as any;
     pdfjsLib.GlobalWorkerOptions.workerSrc = "";
 
-    const loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(buffer) });
+    // Copy: pdfjs detaches the buffer it receives, and the caller still
+    // needs its own (it uploads the PDF afterwards).
+    const loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(buffer.slice(0)) });
     const pdf = await loadingTask.promise;
 
     for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {

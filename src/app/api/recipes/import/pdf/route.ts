@@ -30,7 +30,10 @@ export async function POST(req: NextRequest) {
   try {
     const { getDocumentProxy, extractText } = await import("unpdf");
     const buffer = await file.arrayBuffer();
-    const pdf = await getDocumentProxy(new Uint8Array(buffer));
+    // pdfjs transfers (detaches) the ArrayBuffer it is given, which would
+    // leave `buffer` empty for the image extraction and the R2 upload below
+    // — hand it a copy instead.
+    const pdf = await getDocumentProxy(new Uint8Array(buffer.slice(0)));
     const { text } = await extractText(pdf, { mergePages: true });
 
     if (!text || text.trim().length < 50) {
@@ -72,7 +75,7 @@ export async function POST(req: NextRequest) {
       const imageBuffer = await extractFirstImageFromPdf(buffer);
       if (imageBuffer) {
         const key = `recipes/${randomUUID()}.jpg`;
-        const { signedUrl, publicUrl } = await getUploadUrl(key, "image/jpeg");
+        const { signedUrl, publicUrl } = await getUploadUrl(key, "image/jpeg", imageBuffer.byteLength);
         const putRes = await fetch(signedUrl, {
           method: "PUT",
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -99,7 +102,7 @@ export async function POST(req: NextRequest) {
     let pdfSourceUrl: string | undefined;
     try {
       const key = `recipes/${randomUUID()}.pdf`;
-      const { signedUrl, publicUrl } = await getUploadUrl(key, "application/pdf");
+      const { signedUrl, publicUrl } = await getUploadUrl(key, "application/pdf", buffer.byteLength);
       const putRes = await fetch(signedUrl, {
         method: "PUT",
         body: buffer,

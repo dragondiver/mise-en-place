@@ -32,4 +32,11 @@ startxref
     const result = await extractFirstImageFromPdf(buf);
     expect(result).toBeNull();
   });
+
+  it("leaves the caller's buffer intact (pdfjs detaches what it is given)", async () => {
+    const buf = new TextEncoder().encode("%PDF-1.4\n%%EOF").buffer as ArrayBuffer;
+    const length = buf.byteLength;
+    await extractFirstImageFromPdf(buf);
+    expect(buf.byteLength).toBe(length);
+  });
 });
