@@ -8,7 +8,12 @@ vi.mock("@/lib/auth-helpers", () => ({
 }));
 
 vi.mock("unpdf", () => ({
-  getDocumentProxy: vi.fn().mockResolvedValue({}),
+  // Like the real pdfjs, detach the buffer it is handed — so the route must
+  // hand it a copy, not the buffer it later uploads.
+  getDocumentProxy: vi.fn().mockImplementation(async (data: Uint8Array) => {
+    structuredClone(data.buffer, { transfer: [data.buffer] });
+    return {};
+  }),
   extractText: vi.fn().mockResolvedValue({ text: "Zutaten: 200g Mehl, 100g Zucker, 50ml Wasser\nZubereitung: Alles gut mischen und backen." }),
 }));
 
@@ -30,9 +35,10 @@ vi.mock("@/lib/r2", () => ({
   })),
 }));
 
+const PDF_CONTENT = "fake pdf content";
+
 function makePdfRequest(): NextRequest {
-  const content = "fake pdf content";
-  const blob = new Blob([content], { type: "application/pdf" });
+  const blob = new Blob([PDF_CONTENT], { type: "application/pdf" });
   const formData = new FormData();
   formData.append("file", blob, "recipe.pdf");
 
@@ -83,7 +89,17 @@ describe("POST /api/recipes/import/pdf", () => {
     expect(data.sourceUrl).toMatch(/^https:\/\/pub\.example\/recipes\/.+\.pdf$/);
 
     const { getUploadUrl } = await import("@/lib/r2");
-    expect(vi.mocked(getUploadUrl)).toHaveBeenCalledWith(expect.stringMatching(/^recipes\/.+\.pdf$/), "application/pdf");
+    expect(vi.mocked(getUploadUrl)).toHaveBeenCalledWith(
+      expect.stringMatching(/^recipes\/.+\.pdf$/), "application/pdf", PDF_CONTENT.length,
+    );
+
+    // The signed Content-Length (issue #91) must match the bytes actually
+    // PUT, or R2 rejects the upload. pdfjs detaching the route's buffer used
+    // to make this PUT throw, so sourceUrl never came back in production.
+    // (Asserted here rather than in a test of its own: the route allows 5
+    // calls per minute for the mocked user across all integration files.)
+    const put = vi.mocked(fetch).mock.calls.find(([url]) => String(url).includes(".pdf"));
+    expect((put![1]!.body as ArrayBuffer).byteLength).toBe(PDF_CONTENT.length);
   });
 
   it("uploads an extracted image to R2 and sets it as the recipe's imageUrl", async () => {
@@ -96,6 +112,8 @@ describe("POST /api/recipes/import/pdf", () => {
     expect(data.recipes[0].imageUrl).toMatch(/^https:\/\/pub\.example\/recipes\/.+\.jpg$/);
 
     const { getUploadUrl } = await import("@/lib/r2");
-    expect(vi.mocked(getUploadUrl)).toHaveBeenCalledWith(expect.stringMatching(/^recipes\/.+\.jpg$/), "image/jpeg");
+    expect(vi.mocked(getUploadUrl)).toHaveBeenCalledWith(
+      expect.stringMatching(/^recipes\/.+\.jpg$/), "image/jpeg", Buffer.from("fake-jpeg").byteLength,
+    );
   });
 });

@@ -18,14 +18,16 @@ export async function POST(request: NextRequest) {
   }
 
   const MAX_SIZE = 5 * 1024 * 1024; // 5MB
-  if (typeof fileSize !== "number" || fileSize > MAX_SIZE || fileSize <= 0) {
+  // Integer because it becomes the signed Content-Length of the upload URL:
+  // the browser must PUT exactly this many bytes, so the limit holds at R2.
+  if (typeof fileSize !== "number" || !Number.isInteger(fileSize) || fileSize > MAX_SIZE || fileSize <= 0) {
     return badRequest("File size must be between 0 and 5MB");
   }
 
   const ext = (contentType as string).split("/")[1].replace("jpeg", "jpg");
   const key = `recipes/${randomUUID()}.${ext}`;
 
-  const { signedUrl, publicUrl } = await getUploadUrl(key, contentType as string);
+  const { signedUrl, publicUrl } = await getUploadUrl(key, contentType as string, fileSize);
 
   return NextResponse.json({ signedUrl, publicUrl });
 }
