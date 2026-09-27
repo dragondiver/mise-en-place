@@ -1,10 +1,40 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireFamily, badRequest, unauthorized } from "@/lib/auth-helpers";
 import { createMealPlanSchema } from "@/lib/validators";
 import { generateItemsForList } from "@/lib/shopping";
 
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Regenerates the family's most recent shopping list after the response if
+ * it covers `mealDate`. Runs via `after()` rather than a detached promise so
+ * the work is tied to the request (and tests can wait for it, see #96).
+ */
+function scheduleListRefresh(
+  user: { familyId: string; locale?: string | null },
+  mealDate: Date
+): void {
+  after(async () => {
+    try {
+      const list = await prisma.shoppingList.findFirst({
+        where: { familyId: user.familyId },
+        orderBy: { createdAt: "desc" },
+      });
+      if (list && mealDate >= list.startDate && mealDate <= list.endDate) {
+        await generateItemsForList(
+          user.familyId,
+          list.id,
+          list.startDate,
+          list.endDate,
+          user.locale ?? "de"
+        );
+      }
+    } catch (err) {
+      console.error("Shopping list auto-refresh failed:", err);
+    }
+  });
+}
 
 export async function GET(request: NextRequest) {
   const user = await requireFamily();
@@ -81,26 +111,7 @@ export async function POST(request: NextRequest) {
     },
   });
 
-  // Fire-and-forget auto-refresh of the active shopping list
-  void (async () => {
-    try {
-      const list = await prisma.shoppingList.findFirst({
-        where: { familyId: user.familyId },
-        orderBy: { createdAt: "desc" },
-      });
-      if (list && mealDate >= list.startDate && mealDate <= list.endDate) {
-        await generateItemsForList(
-          user.familyId,
-          list.id,
-          list.startDate,
-          list.endDate,
-          user.locale ?? "de"
-        );
-      }
-    } catch (err) {
-      console.error("Shopping list auto-refresh failed:", err);
-    }
-  })();
+  scheduleListRefresh(user, mealDate);
 
   return NextResponse.json(meal, { status: 201 });
 }
@@ -123,29 +134,7 @@ export async function DELETE(request: NextRequest) {
     where: { id, familyId: user.familyId },
   });
 
-  // Fire-and-forget auto-refresh of the active shopping list
-  if (meal) {
-    const mealDate = meal.date;
-    void (async () => {
-      try {
-        const list = await prisma.shoppingList.findFirst({
-          where: { familyId: user.familyId },
-          orderBy: { createdAt: "desc" },
-        });
-        if (list && mealDate >= list.startDate && mealDate <= list.endDate) {
-          await generateItemsForList(
-            user.familyId,
-            list.id,
-            list.startDate,
-            list.endDate,
-            user.locale ?? "de"
-          );
-        }
-      } catch (err) {
-        console.error("Shopping list auto-refresh failed:", err);
-      }
-    })();
-  }
+  if (meal) scheduleListRefresh(user, meal.date);
 
   return NextResponse.json({ ok: true });
 }
