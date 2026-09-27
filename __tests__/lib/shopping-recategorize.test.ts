@@ -12,8 +12,13 @@ vi.mock("@/lib/ai", () => ({
   categorizeIngredients: vi.fn(),
 }));
 
+vi.mock("@/lib/ai-budget", () => ({
+  allowAiEnrichment: vi.fn().mockResolvedValue(true),
+}));
+
 import { prisma } from "@/lib/prisma";
 import { categorizeIngredients } from "@/lib/ai";
+import { allowAiEnrichment } from "@/lib/ai-budget";
 import { recategorizeListItems } from "@/lib/shopping";
 
 const mockPrisma = prisma as unknown as {
@@ -40,7 +45,7 @@ describe("recategorizeListItems", () => {
       { name: "Petersilie", category: "Gewürze & Kräuter" },
     ]);
 
-    const updated = await recategorizeListItems("list-1", "de");
+    const updated = await recategorizeListItems("list-1", "fam-1", "de");
 
     expect(updated).toBe(1);
     expect(mockPrisma.ingredient.update).toHaveBeenCalledWith({
@@ -56,7 +61,7 @@ describe("recategorizeListItems", () => {
     ]);
     mockCategorize.mockResolvedValue([]);
 
-    await recategorizeListItems("list-1", "de");
+    await recategorizeListItems("list-1", "fam-1", "de");
 
     expect(mockPrisma.shoppingItem.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { shoppingListId: "list-1" } })
@@ -70,7 +75,7 @@ describe("recategorizeListItems", () => {
     ]);
     mockCategorize.mockResolvedValue([{ name: "Tomate", category: "Obst & Gemüse" }]);
 
-    const updated = await recategorizeListItems("list-1", "de");
+    const updated = await recategorizeListItems("list-1", "fam-1", "de");
 
     expect(updated).toBe(0);
     expect(mockPrisma.ingredient.update).not.toHaveBeenCalled();
@@ -83,7 +88,7 @@ describe("recategorizeListItems", () => {
     ]);
     mockCategorize.mockResolvedValue([{ name: "Tomate", category: "Obst & Gemüse" }]);
 
-    const updated = await recategorizeListItems("list-1", "de");
+    const updated = await recategorizeListItems("list-1", "fam-1", "de");
 
     expect(updated).toBe(0);
     expect(mockPrisma.ingredient.update).not.toHaveBeenCalled();
@@ -96,7 +101,7 @@ describe("recategorizeListItems", () => {
     ]);
     mockCategorize.mockResolvedValue([{ name: "Zwiebel", category: "Obst & Gemüse" }]);
 
-    const updated = await recategorizeListItems("list-1", "de");
+    const updated = await recategorizeListItems("list-1", "fam-1", "de");
 
     expect(mockCategorize).toHaveBeenCalledWith(["Zwiebel"], "de");
     expect(updated).toBe(1);
@@ -106,9 +111,21 @@ describe("recategorizeListItems", () => {
   it("does not call the AI for an empty list", async () => {
     mockPrisma.shoppingItem.findMany.mockResolvedValue([]);
 
-    const updated = await recategorizeListItems("list-1", "de");
+    const updated = await recategorizeListItems("list-1", "fam-1", "de");
 
     expect(updated).toBe(0);
     expect(mockCategorize).not.toHaveBeenCalled();
+  });
+
+  it("skips the AI call and changes nothing when the family is over budget (#114)", async () => {
+    mockPrisma.shoppingItem.findMany.mockResolvedValue([item("i1", "Mehl", "Sonstiges")]);
+    vi.mocked(allowAiEnrichment).mockResolvedValueOnce(false);
+
+    const updated = await recategorizeListItems("list-1", "fam-1", "de");
+
+    expect(updated).toBe(0);
+    expect(allowAiEnrichment).toHaveBeenCalledWith("fam-1", expect.any(String));
+    expect(mockCategorize).not.toHaveBeenCalled();
+    expect(mockPrisma.ingredient.update).not.toHaveBeenCalled();
   });
 });
