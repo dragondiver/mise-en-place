@@ -38,6 +38,10 @@ export default defineConfig({
       // sends real mail, even with a real key in .env.local. A value set here
       // wins over .env* files. The invite and OTP mail paths are best effort.
       RESEND_API_KEY: "e2e-no-mail",
+      // Same for Anthropic: the server's own AI calls (nutrition estimate,
+      // ingredient normalisation) fail with 401 instead of billing a real key
+      // from .env.local. Those paths are best effort; page.route() cannot see them.
+      ANTHROPIC_API_KEY: "e2e-no-ai",
       ...(testDbUrl ? { DATABASE_URL: testDbUrl } : {}),
     },
   },
