@@ -13,8 +13,13 @@ vi.mock("@/lib/ai", () => ({
   normalizeIngredientNames: vi.fn(),
 }));
 
+vi.mock("@/lib/ai-budget", () => ({
+  allowAiEnrichment: vi.fn().mockResolvedValue(true),
+}));
+
 import { prisma } from "@/lib/prisma";
 import { normalizeIngredientNames } from "@/lib/ai";
+import { allowAiEnrichment } from "@/lib/ai-budget";
 import { generateItemsForList } from "@/lib/shopping";
 
 const mockPrisma = prisma as unknown as {
@@ -154,4 +159,21 @@ describe("generateItemsForList", () => {
       expect.objectContaining({ data: [expect.objectContaining({ unit: "stueck" })] })
     );
   });
+
+  it("keeps the raw names and skips the AI call when the family is over budget (#114)", async () => {
+    mockPrisma.mealPlan.findMany.mockResolvedValue([makeMeal("Tomaten", 3, "stueck", 4, 4)]);
+    vi.mocked(allowAiEnrichment).mockResolvedValueOnce(false);
+
+    await generateItemsForList("fam1", "list1", new Date(), new Date(), "de");
+
+    expect(allowAiEnrichment).toHaveBeenCalledWith("fam1", expect.any(String));
+    expect(mockNormalize).not.toHaveBeenCalled();
+    expect(mockPrisma.ingredient.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { name: "Tomaten" }, create: { name: "Tomaten", category: "Sonstiges" } })
+    );
+    expect(mockPrisma.shoppingItem.createMany).toHaveBeenCalledWith(
+      expect.objectContaining({ data: [expect.objectContaining({ amount: 3, unit: "stueck" })] })
+    );
+  });
 });
+

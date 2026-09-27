@@ -148,7 +148,7 @@ export async function PATCH(request: NextRequest) {
   // Warengruppe. Best effort: a failure here must not undo the regeneration.
   let recategorized = 0;
   try {
-    recategorized = await recategorizeListItems(id, body.language || "de");
+    recategorized = await recategorizeListItems(id, user.familyId, body.language || "de");
   } catch (e) {
     console.error("[shopping] refresh recategorization failed:", e);
   }

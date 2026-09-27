@@ -14,6 +14,7 @@ import { after } from "next/server";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { estimateNutrition } from "@/lib/ai";
+import { allowAiEnrichment } from "@/lib/ai-budget";
 import { syncProteinreichTag } from "@/lib/nutrition-helpers";
 import type { createRecipeSchema, updateRecipeSchema } from "@/lib/validators";
 import type { z } from "zod";
@@ -36,9 +37,11 @@ type NutritionIngredient = { name: string; amount: number; unit: string };
 /** Nährwerte schätzen und ans Rezept schreiben. Gibt zurück, ob etwas geschrieben wurde. */
 async function writeNutrition(
   recipeId: string,
+  familyId: string,
   ingredients: NutritionIngredient[],
   servings: number
 ): Promise<boolean> {
+  if (!(await allowAiEnrichment(familyId, `Naehrwerte fuer ${recipeId}`))) return false;
   const nutrition = await estimateNutrition(ingredients, servings);
   if (!nutrition) {
     // estimateNutrition schluckt seine Fehler und gibt null zurueck. Ohne
@@ -76,13 +79,14 @@ async function writeNutrition(
  */
 function scheduleNutrition(
   recipeId: string,
+  familyId: string,
   ingredients: NutritionIngredient[],
   servings: number
 ): void {
   try {
     after(async () => {
       try {
-        await writeNutrition(recipeId, ingredients, servings);
+        await writeNutrition(recipeId, familyId, ingredients, servings);
       } catch (err) {
         // Laeuft nach der Antwort: wer hier nicht protokolliert, verliert
         // den Fehler vollstaendig.
@@ -140,12 +144,14 @@ async function upsertIngredients(ingredients: IngredientInput) {
  * hindeuten. Kostet einen KI-Aufruf, deshalb opt-in.
  */
 async function classifyComponents(
+  familyId: string,
   title: string,
   ingredients: IngredientInput,
   instructions: string[]
 ): Promise<CreateRecipeInput["components"]> {
   const titleSuggestsMulti = /\s+mit\s+\S+\s+\S+|\s+&\s+|\s+\+\s+|\s+und\s+/i.test(title);
   if (!titleSuggestsMulti || ingredients.length < 6) return undefined;
+  if (!(await allowAiEnrichment(familyId, `Komponenten fuer "${title}"`))) return undefined;
 
   try {
     const { classifyComponentsWithAI } = await import("@/lib/ai");
@@ -203,6 +209,7 @@ export async function createRecipe(
   const components = options.autoClassifyComponents
     ? (clientComponents ??
       (await classifyComponents(
+        actor.familyId,
         recipeData.title,
         ingredients,
         recipeData.instructions as string[]
@@ -228,6 +235,7 @@ export async function createRecipe(
 
   scheduleNutrition(
     recipe.id,
+    actor.familyId,
     ingredients.map((i) => ({ name: i.name, amount: Number(i.amount), unit: i.unit as string })),
     recipe.servings
   );
@@ -303,12 +311,12 @@ export async function updateRecipe(
       // Der Browser zeigt die Nährwerte direkt nach dem Speichern an, also
       // müssen sie in dieser Antwort schon stehen. Am Telefon und über MCP
       // wartet dagegen jemand — dort laufen sie im Hintergrund.
-      const written = await writeNutrition(id, forNutrition, recipe.servings);
+      const written = await writeNutrition(id, actor.familyId, forNutrition, recipe.servings);
       if (written) {
         return (await prisma.recipe.findUnique({ where: { id }, include: RECIPE_INCLUDE }))!;
       }
     } else {
-      scheduleNutrition(id, forNutrition, recipe.servings);
+      scheduleNutrition(id, actor.familyId, forNutrition, recipe.servings);
     }
   }
 

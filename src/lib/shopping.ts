@@ -1,4 +1,5 @@
 import { prisma } from "./prisma";
+import { allowAiEnrichment } from "./ai-budget";
 
 export type IngredientItem = {
   ingredientId: string;
@@ -113,6 +114,7 @@ export function convertAndAggregate(
 // otherwise never get a proper category. Only writes categories that actually changed.
 export async function recategorizeListItems(
   listId: string,
+  familyId: string,
   language: string
 ): Promise<number> {
   // Dynamic import: ai.ts instantiates Anthropic at module scope which conflicts with jsdom unit tests.
@@ -125,6 +127,7 @@ export async function recategorizeListItems(
 
   const ingredientsByName = new Map(items.map((i) => [i.ingredient.name, i.ingredient]));
   if (ingredientsByName.size === 0) return 0;
+  if (!(await allowAiEnrichment(familyId, `Kategorien fuer Liste ${listId}`))) return 0;
 
   const categorized = await categorizeIngredients([...ingredientsByName.keys()], language);
 
@@ -175,7 +178,10 @@ export async function generateItemsForList(
 
   // Phase 1: AI normalizes names and assigns categories (no math)
   const uniqueNames = [...new Set(rawIngredients.map((i) => i.name))];
-  const normalized = await normalizeIngredientNames(uniqueNames, language);
+  // Over budget: keep the raw names, categories fall back to "Sonstiges" below.
+  const normalized = (await allowAiEnrichment(familyId, `Zutatennamen fuer Liste ${listId}`))
+    ? await normalizeIngredientNames(uniqueNames, language)
+    : [];
   const normMap = new Map(normalized.map((n) => [n.original, n]));
 
   // Phase 2: deterministic unit conversion and aggregation
