@@ -2,7 +2,7 @@
  * Integration tests for POST/DELETE /api/calendar
  *
  * Tests meal plan mutations and auto-refresh of the active shopping list.
- * Only auth and shopping lib are mocked — DB is real.
+ * Only auth, the shopping lib and next/server's after() are mocked — DB is real.
  */
 import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from "vitest";
 
@@ -34,6 +34,22 @@ vi.mock("@/lib/auth-helpers", () => ({
     }),
 }));
 
+// The route schedules the shopping-list refresh with `after()`. Outside a
+// request scope the real one throws, so run the callback right away and keep
+// its promise: the tests wait for exactly that work instead of guessing with
+// fixed sleeps (#96). Everything else from next/server stays real.
+const pendingAfterWork = vi.hoisted(() => [] as Promise<unknown>[]);
+
+vi.mock("next/server", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("next/server")>();
+  return {
+    ...actual,
+    after: (fn: () => unknown | Promise<unknown>) => {
+      pendingAfterWork.push(Promise.resolve(fn()));
+    },
+  };
+});
+
 // Mock generateItemsForList so we can assert it was called without real AI
 vi.mock("@/lib/shopping", () => ({
   generateItemsForList: vi.fn().mockResolvedValue(undefined),
@@ -51,6 +67,13 @@ import {
 } from "../helpers/integration";
 
 const prisma = createTestPrisma();
+
+/** Wait until all work scheduled via `after()` has finished. */
+async function waitForAfterWork() {
+  while (pendingAfterWork.length > 0) {
+    await Promise.all(pendingAfterWork.splice(0));
+  }
+}
 let ctx: TestContext;
 let recipeId: string;
 
@@ -121,8 +144,7 @@ describe("POST /api/calendar", () => {
     const res = await POST(req);
     expect(res.status).toBe(201);
 
-    // Give the fire-and-forget enough time — it does a real DB call + mock function call
-    await new Promise((resolve) => setTimeout(resolve, 2000));
+    await waitForAfterWork();
 
     expect(generateItemsForList).toHaveBeenCalledWith(
       ctx.familyId,
@@ -154,7 +176,10 @@ describe("POST /api/calendar", () => {
     const res = await POST(req);
     expect(res.status).toBe(201);
 
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    // The refresh must have been scheduled and finished — otherwise "not
+    // called" would pass without the range check ever running.
+    expect(pendingAfterWork).toHaveLength(1);
+    await waitForAfterWork();
 
     expect(generateItemsForList).not.toHaveBeenCalled();
   });
@@ -170,7 +195,10 @@ describe("POST /api/calendar", () => {
     const res = await POST(req);
     expect(res.status).toBe(201);
 
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    // The refresh must have been scheduled and finished — otherwise "not
+    // called" would pass without the range check ever running.
+    expect(pendingAfterWork).toHaveLength(1);
+    await waitForAfterWork();
 
     expect(generateItemsForList).not.toHaveBeenCalled();
   });
@@ -211,7 +239,7 @@ describe("DELETE /api/calendar", () => {
     const res = await DELETE(req);
     expect(res.status).toBe(200);
 
-    await new Promise((resolve) => setTimeout(resolve, 2000));
+    await waitForAfterWork();
 
     expect(generateItemsForList).toHaveBeenCalled();
 
