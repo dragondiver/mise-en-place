@@ -59,7 +59,7 @@ In CI, `playwright.config.ts` serves the production build (`npm start`) rather t
 
 ### Adding tests for a new feature
 
-**New API route** → add an integration test in `__tests__/api/<route>.integration.test.ts`. Follow the pattern in `recipes.integration.test.ts`: mock only `auth-helpers`, use real Prisma + Railway test DB, seed with `seedTestFamily()`, clean up with `cleanupTestFamily()`.
+**New API route** → add an integration test in `__tests__/api/<route>.integration.test.ts`. Follow the pattern in `recipes.integration.test.ts`: mock only `auth-helpers`, use real Prisma against the local `mise_test` database (see above), seed with `seedTestFamily()`, clean up with `cleanupTestFamily()`.
 
 **New page or UI flow** → add an E2E spec in `e2e/<feature>.spec.ts`. Use the `authedPage` fixture from `e2e/fixtures.ts` for authenticated flows. Create test data via `page.request.post(...)` at the API level — don't drive data creation through the UI unless that IS the thing being tested.
 
@@ -88,6 +88,15 @@ railway run --service Postgres sh -c \
   'DATABASE_URL="$DATABASE_PUBLIC_URL" npx tsx scripts/cleanup-e2e-users.ts'
 # Add --apply to actually delete
 ```
+
+## Prisma on Railway — rules learned the hard way
+
+Kept from `docs/archiv/2026-08-railway-architecture-findings.md`, still true in the code:
+
+- `PrismaPg` needs an explicit `pg.Pool` (`max: 5`, `src/lib/prisma.ts`); without it the adapter opens a single connection and concurrent requests time out (P2028).
+- No upserts in a loop inside `$transaction`: every `await` is a sequential round trip on one connection. Batch-upsert lookup data (tags, ingredients) *before* the transaction; only atomic writes go inside.
+- Use `createMany` for child rows instead of one `create` per row.
+- `RecipeIngredient` has no unique constraint on (recipe, ingredient) on purpose — the same ingredient may appear twice in a recipe.
 
 ## Design Context
 

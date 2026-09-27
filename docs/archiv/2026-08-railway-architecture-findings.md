@@ -1,3 +1,14 @@
+> **Archiv, Stand 27.09.2026.** Die dauerhaft gültigen Lehren 1–4 stehen
+> jetzt als Regeln in AGENTS.md („Prisma on Railway“). Verbleib der Punkte:
+>
+> | Punkt | Stand |
+> |---|---|
+> | Kurzfristig 1–3 (`requireAuth`, Image-Hosts, Fire-and-Forget) | erledigt; Image-Hosts mit #55 am 24.08. |
+> | Mittelfristig 4, Rate-Limit in DB | **teilweise** — `ai/generate` hat noch eine In-Memory-Map, hier fälschlich als erledigt geführt: #107 |
+> | Mittelfristig 5, Rezeptliste | Zutaten raus; Pagination offen: #108 |
+> | Mittelfristig 6, Error-Tracking | offen, kein Issue (Idee) |
+> | Langfristig 7–9 (Worker, Redis, Accelerate) | Ideen, kein Issue |
+
 # Railway Architektur — Findings & Inspirationen
 
 Erstellt nach DB-Review, Performance-Analyse und Blueprint-Recherche (Mai 2026).

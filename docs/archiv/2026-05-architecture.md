@@ -1,3 +1,9 @@
+> **Archiv, Stand 27.09.2026.** Beschreibt die App vom Mai 2026 und ist an
+> mehreren Stellen falsch: kein PATCH auf `/api/recipes/[id]`, `ai/suggest`
+> ruft keine KI, Modelle sind Sonnet/Opus/Haiku statt nur Haiku. MCP-Connector,
+> OAuth, Agent-API, Einladungen/Admin, E-Mail-Code-Login, Nährwerte und die
+> neuen Import-Wege fehlen ganz. Aktueller Überblick: README, „Projektstruktur“.
+
 # Architektur
 
 ```mermaid
