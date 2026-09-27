@@ -6,6 +6,7 @@
  * client_secret von Hand in den Connector-Einstellungen eintragen.
  */
 import { z } from "zod";
+import { REGISTER_LIMIT_ACTION, REGISTER_LIMIT_KEY } from "@/lib/oauth/config";
 import { registerClient } from "@/lib/oauth/store";
 import { checkRateLimit } from "@/lib/rate-limit";
 
@@ -16,9 +17,6 @@ import { checkRateLimit } from "@/lib/rate-limit";
 // Limit aus und das Einrichten klappt eine Stunde lang nicht.
 const REGISTER_LIMIT_MAX = 10;
 const REGISTER_LIMIT_WINDOW_MS = 60 * 60_000;
-// Fester Schluessel statt Nutzer-ID: die Registrierung ist unauthentifiziert.
-const REGISTER_LIMIT_KEY = "oauth_register_global";
-const REGISTER_LIMIT_ACTION = "oauth_register";
 
 const registrationSchema = z.object({
   client_name: z.string().min(1).max(200).optional(),

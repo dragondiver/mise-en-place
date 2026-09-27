@@ -34,3 +34,9 @@ export const OAUTH_ENDPOINTS = {
   register: "/api/oauth/register",
   revoke: "/api/oauth/revoke",
 } as const;
+
+// Zaehler der Client-Registrierung in RateLimitLog. Fester Schluessel statt
+// Nutzer-ID: die Registrierung ist unauthentifiziert. Hier statt in der Route,
+// weil das E2E-Setup (e2e/global-setup.ts) denselben Zaehler zuruecksetzt.
+export const REGISTER_LIMIT_KEY = "oauth_register_global";
+export const REGISTER_LIMIT_ACTION = "oauth_register";
