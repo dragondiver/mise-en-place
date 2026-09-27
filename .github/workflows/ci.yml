@@ -14,8 +14,8 @@ concurrency:
 # Resend are mocked in the unit/integration tests. In the E2E specs
 # `page.route()` intercepts only the browser's requests; the server's own calls
 # (e.g. to Anthropic, Resend) go out without a valid key, fail, and are handled
-# as best effort. playwright.config.ts sets RESEND_API_KEY to a placeholder so
-# no real mail is sent. That is what lets Dependabot pull requests — which never
+# as best effort. playwright.config.ts sets RESEND_API_KEY and ANTHROPIC_API_KEY
+# to placeholders so no real mail or billed AI call goes out locally either. That is what lets Dependabot pull requests — which never
 # receive repository secrets — be tested just as thoroughly as ours.
 env:
   DATABASE_URL: postgresql://postgres:postgres@localhost:5432/mise_test
