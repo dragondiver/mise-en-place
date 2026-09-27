@@ -9,6 +9,7 @@ const testDbUrl = (process.env.TEST_DATABASE_URL ?? testEnv.parsed?.TEST_DATABAS
 
 export default defineConfig({
   testDir: "./e2e",
+  globalSetup: "./e2e/global-setup.ts",
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
