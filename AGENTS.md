@@ -51,7 +51,9 @@ Both database variables are required. `__tests__/helpers/setup-env.ts` copies `T
 
 `.github/workflows/ci.yml` runs lint, typecheck, unit, integration and E2E on every push to `main` and every pull request. Integration and E2E get an ephemeral `postgres:16` service container, migrated with `prisma migrate deploy`.
 
-CI needs **no repository secrets** — all external services are mocked (unit/integration) or intercepted with `page.route()` (E2E). Keep it that way: a test that requires a real API key cannot run on Dependabot pull requests, which GitHub deliberately denies access to secrets.
+CI needs **no repository secrets** — all external services are mocked in unit and integration tests. In E2E, `page.route()` intercepts only requests from the browser, not the server's own `fetch` to external services such as Anthropic or Resend; those go out without a valid key, fail, and are handled as best effort. Keep it that way: a test that requires a real API key cannot run on Dependabot pull requests, which GitHub deliberately denies access to secrets.
+
+E2E never sends real mail: `playwright.config.ts` sets `RESEND_API_KEY` to the placeholder `e2e-no-mail` in `webServer.env`, which wins over `.env.local`, and Resend answers 401. The limit: with `reuseExistingServer`, Playwright locally reuses a server already listening on port 3000 and never applies that override — a `npm run dev` you started yourself keeps your real key and does send mail to `@test.example` addresses. Stop your own dev server before running E2E.
 
 In CI, `playwright.config.ts` serves the production build (`npm start`) rather than `next dev`, because dev-mode per-route compilation turns into flaky timeouts.
 

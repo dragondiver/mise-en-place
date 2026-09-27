@@ -34,6 +34,10 @@ export default defineConfig({
     env: {
       ALLOW_TEST_AUTH: "true",
       NEXTAUTH_URL: "http://localhost:3000",
+      // Not a secret: a placeholder Resend rejects with 401, so an E2E run never
+      // sends real mail, even with a real key in .env.local. A value set here
+      // wins over .env* files. The invite and OTP mail paths are best effort.
+      RESEND_API_KEY: "e2e-no-mail",
       ...(testDbUrl ? { DATABASE_URL: testDbUrl } : {}),
     },
   },
