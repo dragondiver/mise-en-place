@@ -55,23 +55,32 @@ async function sendInvitationEmail({
 
   const text = `${inviterName} lädt dich ein, der Familie "${familyName}" bei Mise en Place beizutreten.\n\nÖffne die App und akzeptiere die Einladung in deinen Einstellungen:\n${settingsUrl}`;
 
-  const res = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      from: process.env.EMAIL_FROM ?? "Mise en Place <noreply@mise-en-place.app>",
-      to: inviteeEmail,
-      subject: `${inviterName} lädt dich zur Familie ${familyName} ein`,
-      html,
-      text,
-    }),
-  });
+  // Best effort: the invitation is already stored and shows up in the
+  // invitee's settings, so a failed mail must not turn the request into a 500.
+  let res: Response;
+  try {
+    res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from: process.env.EMAIL_FROM ?? "Mise en Place <noreply@mise-en-place.app>",
+        to: inviteeEmail,
+        subject: `${inviterName} lädt dich zur Familie ${familyName} ein`,
+        html,
+        text,
+      }),
+    });
+  } catch (err) {
+    console.error("Failed to send invitation email:", err);
+    return;
+  }
 
   if (!res.ok) {
-    const error = await res.json();
+    // Not every error body is JSON (HTML error page, proxy response).
+    const error = await res.json().catch(() => ({ status: res.status }));
     console.error("Failed to send invitation email:", error);
   }
 }
