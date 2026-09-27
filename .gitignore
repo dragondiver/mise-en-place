@@ -48,3 +48,7 @@ next-env.d.ts
 .claude/
 
 /src/generated/prisma
+
+# Playwright-Laufergebnisse
+/test-results/
+/playwright-report/

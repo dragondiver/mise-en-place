@@ -1,3 +1,10 @@
+> **Archiv, Stand 27.09.2026.** Überholt: Railway baut seit 18.05.2026 mit
+> dem `Dockerfile` (weder Nixpacks noch Railpack), Tests laufen gegen eine
+> lokale bzw. CI-Postgres `mise_test` statt gegen die Railway-Test-DB, es gibt
+> einen Healthcheck (`railway.json`, `/api/health`), und CI, Resend, Google
+> und claude.ai als MCP-Client fehlen. Aktuell: README „Deployment“ und
+> AGENTS.md.
+
 # Infrastruktur
 
 ```mermaid

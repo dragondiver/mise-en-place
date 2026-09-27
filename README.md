@@ -6,11 +6,15 @@ Familienfreundliche Rezeptverwaltung mit KI-Funktionen. Plane deine Woche, gener
 
 - **Rezeptverwaltung** -- Erstellen, bearbeiten, taggen, favorisieren
 - **Rezept-Scan** -- Foto eines Rezepts hochladen, KI extrahiert Zutaten und Anleitung
-- **KI-Vorschlaege** -- Rezepte generieren lassen basierend auf Kueche, Vorlieben und Vorrat
+- **Rezept-Import** -- aus URL (JSON-LD, sonst Jina Reader + KI), PDF mit Bildern, Freitext, Uebersetzung
+- **KI-Rezepte** -- Rezepte generieren lassen nach Kueche und Vorlieben
+- **Naehrwerte** -- Kalorien pro Portion werden per KI geschaetzt
+- **Notizen und Bewertung** -- eigene Notizen und Sterne pro Rezept
 - **Wochenkalender** -- Mahlzeiten planen (Fruehstueck, Mittag, Abend, Snack)
-- **Einkaufsliste** -- KI-aggregiert aus dem Kalender, intelligent zusammengefasst
-- **Vorratsverwaltung** -- Pantry-Tracking, wird bei Einkaufsliste beruecksichtigt
+- **Einkaufsliste** -- KI-aggregiert aus dem Kalender, intelligent zusammengefasst; Einkaufszettel per Foto
 - **Familien** -- Gemeinsame Rezepte, Kalender und Listen fuer die ganze Familie
+- **Nur mit Einladung** -- Anmeldung per E-Mail-Code oder Google, Admin-Bereich fuer Einladungen und Nutzer
+- **Claude-Anbindung** -- MCP-Connector fuer claude.ai (mit OAuth) und Agent-API fuer das KI-Telefon
 - **Mehrsprachig** -- Deutsch und Englisch (next-intl)
 - **Responsive** -- Mobile-first mit Desktop-Layout
 
@@ -22,33 +26,34 @@ Familienfreundliche Rezeptverwaltung mit KI-Funktionen. Plane deine Woche, gener
 | Sprache | TypeScript |
 | Styling | Tailwind CSS |
 | Datenbank | PostgreSQL (Prisma ORM) |
-| Auth | NextAuth v5 (Credentials) |
-| KI | Anthropic Claude Sonnet 4.5 |
+| Auth | NextAuth v5: E-Mail-Code (Resend) und Google |
+| KI | Anthropic Claude — Sonnet, Opus und Haiku je nach Aufgabe (`src/lib/ai.ts`) |
 | Bildspeicher | Cloudflare R2 (S3-kompatibel) |
 | i18n | next-intl (de/en) |
 | Validierung | Zod |
-| Tests | Vitest |
-| Hosting | Railway (Auto-Deploy von main) |
+| Tests | Vitest (Unit, Integration), Playwright (E2E) |
+| Hosting | Railway (Dockerfile, Auto-Deploy von main nach gruener CI) |
 
 ## Projektstruktur
 
 ```
 src/
   app/
-    [locale]/           # Seiten (Rezepte, Kalender, Einkaufen, Vorrat, Vorschlaege, Settings)
+    [locale]/           # Seiten (Rezepte, Kalender, Einkaufen, Vorschlaege, Settings, Admin, Login)
     api/                # API-Routen
-      ai/               #   KI: generate, scan, suggest
-      auth/             #   NextAuth + Registrierung
-      calendar/         #   Mahlzeitenplanung
-      family/           #   Familieneinstellungen
-      recipes/          #   CRUD Rezepte
+      admin/            #   Einladungen und Nutzer (nur ADMIN_EMAILS)
       agent/            #   KI-Telefon (Bearer-Token, AGENT_SECRET)
+      ai/               #   KI: generate, scan; suggest ist eine reine DB-Abfrage
+      auth/             #   NextAuth, E-Mail-Code, Test-Anmeldung (nur mise_test)
+      calendar/         #   Mahlzeitenplanung
+      family/           #   Familie und Einladungen
+      health/           #   Healthcheck fuer Railway
       mcp/              #   MCP-Server fuer den claude.ai-Connector
       oauth/            #   OAuth fuer den MCP-Connector
-      shopping/         #   Einkaufslisten (AI-Aggregation)
-      pantry/           #   Vorrat
+      recipes/          #   Rezepte: CRUD, Import (URL, PDF, Text, Uebersetzung), Notizen
+      shopping/         #   Einkaufslisten (AI-Aggregation, Zettel-Scan)
       upload/           #   R2 Signed-URL Upload
-      tags/             #   Tag-Verwaltung
+      categories/, tags/, share/, user/
   components/           # React-Komponenten
   lib/                  # Shared: AI, Auth, Prisma, Shopping-Logik, Validierung
   i18n/                 # next-intl Konfiguration
@@ -62,27 +67,18 @@ prisma/
 
 ### Voraussetzungen
 
-- Node.js >= 18
+- Node.js 22 (wie Dockerfile und CI)
 - PostgreSQL-Datenbank
 - Anthropic API Key
 - Cloudflare R2 Bucket (fuer Bildupload)
 
 ### Umgebungsvariablen
 
-```env
-DATABASE_URL=postgresql://user:pass@host:5432/dbname
-NEXTAUTH_SECRET=<random-secret>
-NEXTAUTH_URL=http://localhost:3000
-AUTH_TRUST_HOST=true
-ANTHROPIC_API_KEY=sk-ant-...
-
-# Cloudflare R2 (optional, fuer Bildupload)
-R2_ACCOUNT_ID=...
-R2_ACCESS_KEY_ID=...
-R2_SECRET_ACCESS_KEY=...
-R2_BUCKET_NAME=...
-R2_PUBLIC_URL=https://pub-....r2.dev
-```
+Vorlage mit Erklaerungen: `.env.example`. Neben Datenbank, `AUTH_SECRET` und
+`ANTHROPIC_API_KEY` braucht die volle App R2 (Bilder), `RESEND_API_KEY` und
+`EMAIL_FROM` (Anmeldecodes, Einladungen), `GOOGLE_CLIENT_ID/SECRET`,
+`ADMIN_EMAILS`, `AGENT_SECRET`/`AGENT_FAMILY_EMAIL` (KI-Telefon) und
+`MCP_ISSUER_URL` (Connector, siehe unten).
 
 ### Installation
 
@@ -95,10 +91,12 @@ npm run dev
 
 ### Tests
 
+Wie welche Suite laeuft, mit lokaler Wegwerf-Datenbank: **AGENTS.md**,
+Abschnitt „Testing Workflow“. Kurzform:
+
 ```bash
-npm test              # Unit-Tests (Vitest)
-npm run test:int      # Integration-Tests (braucht DB)
-npx tsc --noEmit      # Type-Check
+npm run typecheck && npm run lint
+npm run test:regression   # Unit, Integration, E2E — vor jedem Push
 ```
 
 ## MCP (claude.ai Custom Connector)
@@ -255,6 +253,7 @@ dieser Reihenfolge:
 
 Railway deployed automatisch bei `git push origin main`:
 
-1. Nixpacks erkennt Next.js und baut
-2. `prisma migrate deploy` laeuft vor `next start`
-3. Umgebungsvariablen sind im Railway Dashboard konfiguriert
+1. Railway wartet auf die GitHub-Checks (CI gruen), dann baut es mit dem
+   `Dockerfile` im Root
+2. `npm start` fuehrt `prisma migrate deploy` vor `next start` aus
+3. Healthcheck `/api/health` (`railway.json`), Umgebungsvariablen im Railway-Dashboard
