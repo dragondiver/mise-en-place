@@ -61,7 +61,8 @@
   },
   "overrides": {
     "deepmerge-ts": "^8.0.2",
-    "mysql2": "^3.24.0"
+    "mysql2": "^3.24.0",
+    "fast-uri": "^3.1.8"
   },
   "allowScripts": {
     "esbuild": true,
