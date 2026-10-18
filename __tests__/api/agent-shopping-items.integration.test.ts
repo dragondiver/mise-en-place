@@ -1,0 +1,150 @@
+/**
+ * Integration tests for POST /api/agent/shopping/items (#133)
+ *
+ * Elektra und das KI-Telefon setzen Artikel über diese Route auf die Liste.
+ * Steht dieselbe Zutat (auch in Singular/Plural) schon offen auf der Liste,
+ * wird bei gleicher Einheit addiert statt eine zweite Zeile anzulegen.
+ *
+ * Nur die Agenten-Auth ist gemockt (externe Grenze). DB ist echt.
+ */
+import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
+
+vi.mock("@/lib/prisma", async () => {
+  const { PrismaClient } = await import("@prisma/client");
+  const { PrismaPg } = await import("@prisma/adapter-pg");
+  const url = process.env.TEST_DATABASE_URL ?? process.env.DATABASE_URL;
+  if (!url) throw new Error("DATABASE_URL not set for integration tests");
+  const adapter = new PrismaPg({ connectionString: url });
+  const prisma = new PrismaClient({
+    adapter,
+    transactionOptions: { maxWait: 10000, timeout: 30000 },
+  });
+  return { prisma };
+});
+
+vi.mock("@/lib/agent-auth", () => ({ requireAgentAuth: vi.fn() }));
+
+import { POST } from "@/app/api/agent/shopping/items/route";
+import { requireAgentAuth } from "@/lib/agent-auth";
+import {
+  createTestPrisma,
+  seedTestFamily,
+  cleanupTestFamily,
+  makeRequest,
+  type TestContext,
+} from "../helpers/integration";
+
+const prisma = createTestPrisma();
+let ctx: TestContext;
+let listId: string;
+
+// Eigene Zutatennamen pro Lauf, damit parallele Läufe sich nicht in die Quere kommen.
+const suffix = Math.random().toString(36).slice(2, 8);
+const TOMATE = `Testtomate${suffix}`;
+const EI = `Testei${suffix}`;
+
+async function addItem(body: Record<string, unknown>) {
+  const res = await POST(makeRequest("POST", "/api/agent/shopping/items", body));
+  return { status: res.status, body: await res.json() };
+}
+
+async function rows() {
+  return prisma.shoppingItem.findMany({
+    where: { shoppingListId: listId },
+    include: { ingredient: true },
+    orderBy: { createdAt: "asc" },
+  });
+}
+
+beforeAll(async () => {
+  ctx = await seedTestFamily(prisma);
+  vi.mocked(requireAgentAuth).mockResolvedValue({ familyId: ctx.familyId, userId: ctx.user.id });
+});
+
+beforeEach(async () => {
+  await prisma.shoppingList.deleteMany({ where: { familyId: ctx.familyId } });
+  const list = await prisma.shoppingList.create({
+    data: {
+      familyId: ctx.familyId,
+      name: "Wocheneinkauf",
+      startDate: new Date("2026-10-19"),
+      endDate: new Date("2026-10-25"),
+    },
+  });
+  listId = list.id;
+});
+
+afterAll(async () => {
+  await cleanupTestFamily(prisma, ctx.familyId);
+  await prisma.ingredient.deleteMany({
+    where: { name: { in: [TOMATE, `${TOMATE}n`, EI, `${EI}er`, `${TOMATE}nmark`] } },
+  });
+  await prisma.$disconnect();
+});
+
+describe("POST /api/agent/shopping/items — Zusammenführen", () => {
+  it("addiert bei gleicher Einheit und Plural/Singular: 2 + 1 Tomaten = 3", async () => {
+    const first = await addItem({ name: `${TOMATE}n`, amount: 2 });
+    const second = await addItem({ name: `${TOMATE}n` });
+
+    expect(second.status).toBe(201);
+    expect(second.body.id).toBe(first.body.id);
+    expect(second.body.amount).toBe("3");
+    expect(await rows()).toHaveLength(1);
+  });
+
+  it("10 Eier + 1 Ei = 11 Eier, Name der bestehenden Zeile bleibt", async () => {
+    await addItem({ name: `${EI}er`, amount: 10 });
+    const res = await addItem({ name: EI, amount: 1 });
+
+    expect(res.status).toBe(201);
+    expect(res.body.name).toBe(`${EI}er`);
+    expect(res.body.amount).toBe("11");
+    const all = await rows();
+    expect(all).toHaveLength(1);
+    expect(Number(all[0].amount)).toBe(11);
+  });
+
+  it("andere Einheit gibt eine neue Zeile, ohne Umrechnung", async () => {
+    await addItem({ name: TOMATE, amount: 900, unit: "g" });
+    const res = await addItem({ name: `${TOMATE}n`, amount: 3, unit: "stueck" });
+
+    expect(res.status).toBe(201);
+    const all = await rows();
+    expect(all).toHaveLength(2);
+    expect(all.map((r) => [r.unit, Number(r.amount)])).toEqual([["g", 900], ["stueck", 3]]);
+    // Die neue Zeile nutzt die Zutat, die schon auf der Liste steht.
+    expect(res.body.name).toBe(TOMATE);
+  });
+
+  it("abgehakte Zeilen werden nicht zusammengeführt (heutiges Verhalten)", async () => {
+    const first = await addItem({ name: `${TOMATE}n`, amount: 2 });
+    await prisma.shoppingItem.update({ where: { id: first.body.id }, data: { checked: true } });
+
+    const res = await addItem({ name: `${TOMATE}n`, amount: 1 });
+    expect(res.body.id).not.toBe(first.body.id);
+    expect(res.body.amount).toBe("1");
+    expect(await rows()).toHaveLength(2);
+  });
+
+  it("verschiedene Zutaten bleiben getrennt", async () => {
+    await addItem({ name: TOMATE, amount: 1 });
+    await addItem({ name: `${TOMATE}nmark`, amount: 1 });
+    expect(await rows()).toHaveLength(2);
+  });
+
+  it("Antwortform bleibt gleich, beim Anlegen und beim Zusammenführen", async () => {
+    const created = await addItem({ name: `${TOMATE}n`, amount: 2 });
+    const merged = await addItem({ name: TOMATE, amount: 1 });
+
+    for (const res of [created, merged]) {
+      expect(res.status).toBe(201);
+      expect(Object.keys(res.body).sort()).toEqual(["amount", "id", "listId", "listName", "name", "unit"]);
+      expect(res.body.listId).toBe(listId);
+      expect(res.body.listName).toBe("Wocheneinkauf");
+      expect(res.body.unit).toBe("stueck");
+      expect(typeof res.body.amount).toBe("string");
+    }
+    expect(merged.body.amount).toBe("3");
+  });
+});
