@@ -47,6 +47,11 @@ export type IngredientCategory = typeof INGREDIENT_CATEGORIES[number];
 
 const CATEGORY_LIST = INGREDIENT_CATEGORIES.join("|");
 
+// #134: Frische Kräuter liegen im Supermarkt beim Gemüse, getrocknete im Gewürzregal.
+// Gilt für beide Prompts, die Kategorien vergeben, sonst überschreibt "Liste generieren"
+// (normalizeIngredientNames) die Kategorie, die "neu einsortieren" gesetzt hat.
+const HERB_CATEGORY_RULE = `- Frische Kräuter gehören zu "Obst & Gemüse" — erkennbar an Bund, Topf, "frisch" oder "-grün", z. B. "Basilikum, frisch", "Koriandergrün", "1 Bund Petersilie", "Schnittlauch". Getrocknete Kräuter und Gewürze gehören zu "Gewürze & Kräuter", z. B. "Oregano, getrocknet", "Kreuzkümmelsamen", "getrocknete Chilischote"`;
+
 export type GeneratedRecipe = {
   title: string;
   description: string;
@@ -511,8 +516,10 @@ Regeln:
   - "Dosentomaten", "Tomatendose", "gehackte Tomaten Dose" → canonical "Dosentomaten" (NICHT "Tomate")
   - "Kichererbsen (Dose)", "Dose Kichererbsen" → canonical "Kichererbsen (Dose)" (NICHT "Kichererbsen")
   - Tiefkühlprodukte, Konserven, eingelegte Zutaten behalten ihre Produktform im Namen
+  - Frische und getrocknete Kräuter nicht zusammenfassen: "frisch" bzw. "getrocknet" bleibt im Namen ("Basilikum, frisch" → "Basilikum, frisch", NICHT "Basilikum"; "Oregano, getrocknet" → "Oregano, getrocknet")
 - ${language === "de" ? "Deutsche" : "English"} Bezeichnungen verwenden
 - Weise jede Zutat einer Kategorie zu (NUR diese verwenden): ${CATEGORY_LIST}
+${HERB_CATEGORY_RULE}
 - Mengen und Einheiten NICHT verändern — nur Namen normalisieren
 
 Zutaten:
@@ -612,6 +619,7 @@ Regeln:
 - Verwende AUSSCHLIESSLICH diese Kategorien: ${CATEGORY_LIST}
 - Gib jeden Namen exakt so zurück wie er unten steht — nicht umbenennen, nicht übersetzen, nicht in den Singular setzen
 - Achte auf die Verarbeitungsform: "Dosentomaten" gehören zu "Konserven & Fertigprodukte", frische "Tomate" zu "Obst & Gemüse", "TK-Erbsen" zu "Tiefkühl"
+${HERB_CATEGORY_RULE}
 - "Sonstiges" nur wenn wirklich keine andere Kategorie passt
 - ${language === "de" ? "Deutsche" : "English"} Zutatennamen
 
