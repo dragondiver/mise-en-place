@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { requireFamily, badRequest, unauthorized } from "@/lib/auth-helpers";
 import { generateShoppingListSchema } from "@/lib/validators";
 import { generateItemsForList, recategorizeListItems } from "@/lib/shopping";
+import { mergeListItems } from "@/lib/shopping-merge";
 
 export async function GET() {
   const user = await requireFamily();
@@ -55,16 +56,21 @@ export async function POST(request: NextRequest) {
   const endDate = new Date(parsed.data.endDate);
 
   // Collect all unchecked manual items from the current list (if any)
+  // plus what was added by hand onto Wochenplan rows (manualAmount)
   const currentList = await prisma.shoppingList.findFirst({
     where: { familyId: user.familyId },
     include: {
       items: {
-        where: { isManual: true, checked: false },
-        select: { ingredientId: true, amount: true, unit: true },
+        where: { checked: false, OR: [{ isManual: true }, { manualAmount: { gt: 0 } }] },
+        select: { ingredientId: true, amount: true, manualAmount: true, unit: true, isManual: true },
       },
     },
   });
-  const manualItemsToKeep = currentList?.items ?? [];
+  const manualItemsToKeep = (currentList?.items ?? []).map((item) => ({
+    ingredientId: item.ingredientId,
+    amount: item.isManual ? item.amount : item.manualAmount,
+    unit: item.unit,
+  }));
 
   // Enforce one list per family — delete all existing lists (items cascade) in a transaction
   const list = await prisma.$transaction(async (tx) => {
@@ -101,6 +107,8 @@ export async function POST(request: NextRequest) {
     });
   }
 
+  await mergeListItems(list.id);
+
   return NextResponse.json(list, { status: 201 });
 }
 
@@ -120,11 +128,21 @@ export async function PATCH(request: NextRequest) {
 
   const body = await request.json().catch(() => ({})) as { language?: string };
 
-  // Collect old non-manual item IDs before regeneration
-  const oldItemIds = (await prisma.shoppingItem.findMany({
+  // Collect old non-manual items before regeneration. What was added by hand
+  // onto an open one (manualAmount) is carried over to the regenerated list.
+  const oldItems = await prisma.shoppingItem.findMany({
     where: { shoppingListId: id, isManual: false },
-    select: { id: true },
-  })).map((i) => i.id);
+    include: { ingredient: { select: { name: true } } },
+  });
+  const oldItemIds = oldItems.map((i) => i.id);
+  const manualExtras = oldItems
+    .filter((i) => !i.checked && Number(i.manualAmount) > 0)
+    .map((i) => ({
+      ingredientId: i.ingredientId,
+      name: i.ingredient.name,
+      unit: i.unit,
+      amount: Number(i.manualAmount),
+    }));
 
   // Generate new items (creates new rows)
   try {
@@ -142,6 +160,10 @@ export async function PATCH(request: NextRequest) {
       where: { id: { in: oldItemIds } },
     });
   }
+
+  // One row per ingredient and unit: hand-added rows (app or agent) and
+  // singular/plural variants are folded into the regenerated Wochenplan rows.
+  await mergeListItems(id, manualExtras);
 
   // Re-sort the whole list by category — manual and scanned items land in
   // "Sonstiges" when they are added, this is where they get their real

@@ -272,6 +272,9 @@ model ShoppingItem {
   unit      Unit
   checked   Boolean  @default(false)
   isManual  Boolean  @default(false)
+  // Anteil von amount, der von Hand oder per Agent auf eine Wochenplan-Zeile
+  // addiert wurde. "Aktualisieren" baut Wochenplan-Zeilen neu und trägt ihn weiter.
+  manualAmount Decimal @default(0)
   createdAt DateTime @default(now())
 
   shoppingListId String
