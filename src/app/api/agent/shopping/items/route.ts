@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireAgentAuth } from "@/lib/agent-auth";
+import { isSameIngredientName } from "@/lib/ingredient-match";
 
 const addItemSchema = z.object({
   name: z.string().min(1),
@@ -26,7 +27,40 @@ export async function POST(request: NextRequest) {
   });
   if (!list) return NextResponse.json({ error: "No active list" }, { status: 404 });
 
-  const ingredient = await prisma.ingredient.upsert({
+  const respond = (item: { id: string; amount: unknown; unit: string; ingredient: { name: string } }) =>
+    NextResponse.json({
+      id: item.id,
+      name: item.ingredient.name,
+      amount: String(item.amount),
+      unit: item.unit,
+      listId: list.id,
+      listName: list.name,
+    }, { status: 201 });
+
+  // Sprachmodelle schicken "Tomaten", der Wochenplan legt "Tomate" an. Steht die
+  // Zutat in Singular oder Plural schon offen auf der Liste, wird zusammengeführt.
+  // Abgehakte Zeilen bleiben außen vor (noch nicht entschieden, siehe #133).
+  const openItems = await prisma.shoppingItem.findMany({
+    where: { shoppingListId: list.id, checked: false },
+    include: { ingredient: true },
+    orderBy: { createdAt: "asc" },
+  });
+  const matches = openItems
+    .filter((i) => isSameIngredientName(i.ingredient.name, parsed.data.name))
+    .sort((a, b) => Number(b.ingredient.name === parsed.data.name) - Number(a.ingredient.name === parsed.data.name));
+
+  // Gleiche Einheit: Menge addieren. Andere Einheit: eigene Zeile, keine Umrechnung.
+  const sameUnit = matches.find((i) => i.unit === parsed.data.unit);
+  if (sameUnit) {
+    const merged = await prisma.shoppingItem.update({
+      where: { id: sameUnit.id },
+      data: { amount: { increment: parsed.data.amount } },
+      include: { ingredient: true },
+    });
+    return respond(merged);
+  }
+
+  const ingredient = matches[0]?.ingredient ?? await prisma.ingredient.upsert({
     where: { name: parsed.data.name },
     update: {},
     create: { name: parsed.data.name, category: parsed.data.category },
@@ -43,12 +77,5 @@ export async function POST(request: NextRequest) {
     include: { ingredient: true },
   });
 
-  return NextResponse.json({
-    id: item.id,
-    name: item.ingredient.name,
-    amount: String(item.amount),
-    unit: item.unit,
-    listId: list.id,
-    listName: list.name,
-  }, { status: 201 });
+  return respond(item);
 }
