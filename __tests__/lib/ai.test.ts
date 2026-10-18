@@ -11,7 +11,7 @@ vi.mock("@anthropic-ai/sdk", () => {
   return { default: Anthropic };
 });
 
-import { validateGeneratedRecipe, stripMarkdownCodeBlock, extractShoppingItemsWithAI, scanRecipeFromImage, extractRecipesWithAI, categorizeIngredients } from "@/lib/ai";
+import { validateGeneratedRecipe, stripMarkdownCodeBlock, extractShoppingItemsWithAI, scanRecipeFromImage, extractRecipesWithAI, categorizeIngredients, normalizeIngredientNames } from "@/lib/ai";
 
 const validRecipe = {
   title: "Pasta Carbonara",
@@ -422,5 +422,68 @@ describe("categorizeIngredients", () => {
     const promptText = mockCreate.mock.calls[0][0].messages[0].content as string;
     expect(promptText).toMatch(/nicht umbenennen/i);
     expect(promptText).toContain("Obst & Gemüse");
+  });
+});
+
+// Haiku 5.5 (#130): Modell, Thinking aus, Text-Block suchen, Verweigerung laut.
+describe.each([
+  {
+    fn: "categorizeIngredients",
+    call: () => categorizeIngredients(["Tomate"], "de"),
+    payload: [{ name: "Tomate", category: "Obst & Gemüse" }],
+    expected: [{ name: "Tomate", category: "Obst & Gemüse" }],
+  },
+  {
+    fn: "normalizeIngredientNames",
+    call: () => normalizeIngredientNames(["Tomate"], "de"),
+    payload: [{ original: "Tomate", canonical: "Tomate", category: "Obst & Gemüse" }],
+    expected: [{ original: "Tomate", canonical: "Tomate", category: "Obst & Gemüse" }],
+  },
+])("$fn on Haiku 5.5", ({ call, payload, expected }) => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("calls claude-haiku-5-5 with thinking disabled", async () => {
+    mockCreate.mockResolvedValueOnce({
+      content: [{ type: "text", text: JSON.stringify(payload) }],
+      stop_reason: "end_turn",
+    });
+
+    await call();
+
+    const params = mockCreate.mock.calls[0][0];
+    expect(params.model).toBe("claude-haiku-5-5");
+    expect(params.thinking).toEqual({ type: "disabled" });
+    expect(params.temperature).toBeUndefined();
+    expect(params.top_p).toBeUndefined();
+    expect(params.messages.every((m: { role: string }) => m.role === "user")).toBe(true);
+  });
+
+  it("reads the text block even when it is not the first block", async () => {
+    mockCreate.mockResolvedValueOnce({
+      content: [
+        { type: "thinking", thinking: "…", signature: "sig" },
+        { type: "text", text: JSON.stringify(payload) },
+      ],
+      stop_reason: "end_turn",
+    });
+
+    await expect(call()).resolves.toEqual(expected);
+  });
+
+  it("throws on a refusal like on an API error instead of returning silently", async () => {
+    mockCreate.mockResolvedValueOnce({
+      content: [{ type: "text", text: JSON.stringify(payload) }],
+      stop_reason: "refusal",
+    });
+
+    await expect(call()).rejects.toThrow(/refused/);
+  });
+
+  it("propagates an API error the same way", async () => {
+    mockCreate.mockRejectedValueOnce(new Error("529 overloaded"));
+
+    await expect(call()).rejects.toThrow("529 overloaded");
   });
 });

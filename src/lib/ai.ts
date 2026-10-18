@@ -2,6 +2,33 @@ import Anthropic from "@anthropic-ai/sdk";
 
 const client = new Anthropic();
 
+// Alle Modelle an einer Stelle, je Aufrufstelle. Haiku 5.5 seit #130,
+// Sonnet und Opus bewusst unveraendert (Entscheidung 11.10.2026).
+const MODELS = {
+  generateRecipe: "claude-sonnet-4-6",
+  scanRecipeFromImage: "claude-opus-4-7",
+  aggregateShoppingIngredients: "claude-sonnet-4-6",
+  extractShoppingItems: "claude-sonnet-4-6",
+  estimateNutrition: "claude-sonnet-4-6",
+  normalizeIngredientNames: "claude-haiku-5-5",
+  categorizeIngredients: "claude-haiku-5-5",
+  classifyComponents: "claude-sonnet-4-6",
+  extractRecipes: "claude-opus-4-7",
+  translateRecipe: "claude-opus-4-7",
+} as const;
+
+// Haiku 5.5 denkt standardmaessig und kann vor dem Text einen Thinking-Block
+// liefern. Deshalb den ersten Text-Block suchen statt content[0] zu lesen.
+// Eine Verweigerung hat kein serverseitiges Fallback; sie wird geworfen wie
+// ein API-Fehler, damit sie nicht still als leeres Ergebnis durchgeht.
+function textFromHaikuResponse(response: Anthropic.Message, caller: string): string {
+  if (response.stop_reason === "refusal") {
+    throw new Error(`[${caller}] model refused the request`);
+  }
+  const block = response.content.find((b) => b.type === "text");
+  return block?.type === "text" ? block.text : "[]";
+}
+
 export const INGREDIENT_CATEGORIES = [
   "Obst & Gemüse",
   "Fleisch & Fisch",
@@ -109,7 +136,7 @@ export async function generateRecipe(params: {
     : "";
 
   const response = await client.messages.create({
-    model: "claude-sonnet-4-6",
+    model: MODELS.generateRecipe,
     max_tokens: 2000,
     messages: [
       {
@@ -163,7 +190,7 @@ export async function scanRecipeFromImage(
   const schema = SCAN_SCHEMA.replace("CATEGORY", CATEGORY_LIST);
 
   const response = await client.messages.create({
-    model: "claude-opus-4-7",
+    model: MODELS.scanRecipeFromImage,
     max_tokens: 3000,
     messages: [
       {
@@ -226,7 +253,7 @@ export async function aggregateShoppingIngredients(
     .join("\n");
 
   const response = await client.messages.create({
-    model: "claude-sonnet-4-6",
+    model: MODELS.aggregateShoppingIngredients,
     max_tokens: 4000,
     messages: [
       {
@@ -308,7 +335,7 @@ export async function extractShoppingItemsWithAI(
   language: string
 ): Promise<ScannedShoppingItem[]> {
   const response = await client.messages.create({
-    model: "claude-sonnet-4-6",
+    model: MODELS.extractShoppingItems,
     max_tokens: 1000,
     messages: [
       {
@@ -395,7 +422,7 @@ export async function estimateNutrition(
       .join("\n");
 
     const response = await client.messages.create({
-      model: "claude-sonnet-4-6",
+      model: MODELS.estimateNutrition,
       max_tokens: 400,
       messages: [
         {
@@ -469,8 +496,9 @@ export async function normalizeIngredientNames(
   }
 
   const response = await client.messages.create({
-    model: "claude-haiku-4-5-20251001",
+    model: MODELS.normalizeIngredientNames,
     max_tokens: 4000,
+    thinking: { type: "disabled" },
     messages: [
       {
         role: "user",
@@ -496,7 +524,7 @@ Antworte NUR mit einem JSON-Array (kein Markdown, keine Erklärung):
     ],
   });
 
-  const text = response.content[0].type === "text" ? response.content[0].text : "[]";
+  const text = textFromHaikuResponse(response, "normalizeIngredientNames");
   const cleaned = stripMarkdownCodeBlock(text);
 
   let parsed: unknown;
@@ -572,8 +600,9 @@ export async function categorizeIngredients(
   }
 
   const response = await client.messages.create({
-    model: "claude-haiku-4-5-20251001",
+    model: MODELS.categorizeIngredients,
     max_tokens: 4000,
+    thinking: { type: "disabled" },
     messages: [
       {
         role: "user",
@@ -595,7 +624,7 @@ Antworte NUR mit einem JSON-Array (kein Markdown, keine Erklärung):
     ],
   });
 
-  const text = response.content[0].type === "text" ? response.content[0].text : "[]";
+  const text = textFromHaikuResponse(response, "categorizeIngredients");
   const cleaned = stripMarkdownCodeBlock(text);
 
   let parsed: unknown;
@@ -656,7 +685,7 @@ export async function classifyComponentsWithAI(
     : "";
 
   const response = await client.messages.create({
-    model: "claude-sonnet-4-6",
+    model: MODELS.classifyComponents,
     max_tokens: 800,
     messages: [
       {
@@ -714,7 +743,7 @@ export async function extractRecipesWithAI(html: string, targetLanguage: string 
   const langName = targetLanguage === "en" ? "English" : "Deutsch";
 
   const response = await client.messages.create({
-    model: "claude-opus-4-7",
+    model: MODELS.extractRecipes,
     max_tokens: 8000,
     messages: [
       {
@@ -775,7 +804,7 @@ export async function translateRecipe(
 ): Promise<ScrapedRecipeResult> {
   const langName = targetLanguage === "en" ? "English" : "Deutsch";
   const response = await client.messages.create({
-    model: "claude-opus-4-7",
+    model: MODELS.translateRecipe,
     max_tokens: 8000,
     messages: [
       {
