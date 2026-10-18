@@ -423,6 +423,38 @@ describe("categorizeIngredients", () => {
     expect(promptText).toMatch(/nicht umbenennen/i);
     expect(promptText).toContain("Obst & Gemüse");
   });
+
+  // #134: frische Kräuter zum Gemüse, getrocknete ins Gewürzregal
+  it("sends the fresh-vs-dried herb rule", async () => {
+    aiReturns([{ name: "Koriandergrün", category: "Obst & Gemüse" }]);
+
+    await categorizeIngredients(["Koriandergrün"], "de");
+
+    const promptText = mockCreate.mock.calls[0][0].messages[0].content as string;
+    expect(promptText).toMatch(/Frische Kräuter gehören zu "Obst & Gemüse"/);
+    expect(promptText).toMatch(/Getrocknete Kräuter und Gewürze gehören zu "Gewürze & Kräuter"/);
+    expect(promptText).toContain("Koriandergrün");
+    expect(promptText).toContain("Oregano, getrocknet");
+  });
+});
+
+describe("normalizeIngredientNames prompt", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockCreate.mockResolvedValueOnce({
+      content: [{ type: "text", text: "[]" }],
+      stop_reason: "end_turn",
+    });
+  });
+
+  // #134: dieselbe Regel, sonst überschreibt "Liste generieren" die Kategorie
+  it("sends the fresh-vs-dried herb rule and keeps 'frisch' in the name", async () => {
+    await normalizeIngredientNames(["Basilikum, frisch"], "de");
+
+    const promptText = mockCreate.mock.calls[0][0].messages[0].content as string;
+    expect(promptText).toMatch(/Frische Kräuter gehören zu "Obst & Gemüse"/);
+    expect(promptText).toMatch(/"frisch" bzw\. "getrocknet" bleibt im Namen/);
+  });
 });
 
 // Haiku 5.5 (#130): Modell, Thinking aus, Text-Block suchen, Verweigerung laut.
