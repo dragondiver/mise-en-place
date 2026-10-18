@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireFamily, badRequest, unauthorized } from "@/lib/auth-helpers";
 import { checkItemSchema } from "@/lib/validators";
+import { addOrMergeItem } from "@/lib/shopping-merge";
 
 export async function PATCH(
   request: NextRequest,
@@ -67,23 +68,11 @@ export async function POST(
   });
   if (!list) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-  // Upsert ingredient
-  const ingredient = await prisma.ingredient.upsert({
-    where: { name: parsed.data.ingredientName },
-    update: {},
-    create: { name: parsed.data.ingredientName, category: parsed.data.category },
-  });
-
-  // Create manual shopping item
-  const item = await prisma.shoppingItem.create({
-    data: {
-      shoppingListId: id,
-      ingredientId: ingredient.id,
-      amount: parsed.data.amount,
-      unit: parsed.data.unit,
-      isManual: true,
-    },
-    include: { ingredient: true },
+  const item = await addOrMergeItem(id, {
+    name: parsed.data.ingredientName,
+    amount: parsed.data.amount,
+    unit: parsed.data.unit,
+    category: parsed.data.category,
   });
 
   return NextResponse.json(item, { status: 201 });
