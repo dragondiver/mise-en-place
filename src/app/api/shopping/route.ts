@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireFamily, badRequest, unauthorized } from "@/lib/auth-helpers";
 import { generateShoppingListSchema } from "@/lib/validators";
-import { generateItemsForList, recategorizeListItems } from "@/lib/shopping";
+import { generateItemsForList, recategorizeListItems, regenerateListItems } from "@/lib/shopping";
 import { mergeListItems } from "@/lib/shopping-merge";
 
 export async function GET() {
@@ -128,42 +128,16 @@ export async function PATCH(request: NextRequest) {
 
   const body = await request.json().catch(() => ({})) as { language?: string };
 
-  // Collect old non-manual items before regeneration. What was added by hand
-  // onto an open one (manualAmount) is carried over to the regenerated list.
-  const oldItems = await prisma.shoppingItem.findMany({
-    where: { shoppingListId: id, isManual: false },
-    include: { ingredient: { select: { name: true } } },
-  });
-  const oldItemIds = oldItems.map((i) => i.id);
-  const manualExtras = oldItems
-    .filter((i) => !i.checked && Number(i.manualAmount) > 0)
-    .map((i) => ({
-      ingredientId: i.ingredientId,
-      name: i.ingredient.name,
-      unit: i.unit,
-      amount: Number(i.manualAmount),
-    }));
-
-  // Generate new items (creates new rows)
+  // Replace the generated rows, keep what was added by hand (#152: the
+  // calendar's auto-refresh runs the same steps).
   try {
-    await generateItemsForList(
+    await regenerateListItems(
       user.familyId, id, list.startDate, list.endDate, body.language || "de"
     );
   } catch (e) {
     console.error("[shopping] refresh AI failed:", e);
     return NextResponse.json({ error: "AI aggregation failed" }, { status: 502 });
   }
-
-  // AI succeeded — delete the old items (new ones have different IDs)
-  if (oldItemIds.length > 0) {
-    await prisma.shoppingItem.deleteMany({
-      where: { id: { in: oldItemIds } },
-    });
-  }
-
-  // One row per ingredient and unit: hand-added rows (app or agent) and
-  // singular/plural variants are folded into the regenerated Wochenplan rows.
-  await mergeListItems(id, manualExtras);
 
   // Re-sort the whole list by category — manual and scanned items land in
   // "Sonstiges" when they are added, this is where they get their real

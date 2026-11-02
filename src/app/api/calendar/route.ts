@@ -2,7 +2,7 @@ import { NextRequest, NextResponse, after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireFamily, badRequest, unauthorized } from "@/lib/auth-helpers";
 import { createMealPlanSchema, updateMealPlanSchema } from "@/lib/validators";
-import { generateItemsForList } from "@/lib/shopping";
+import { regenerateListItems } from "@/lib/shopping";
 
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -22,7 +22,7 @@ function scheduleListRefresh(
         orderBy: { createdAt: "desc" },
       });
       if (list && mealDate >= list.startDate && mealDate <= list.endDate) {
-        await generateItemsForList(
+        await regenerateListItems(
           user.familyId,
           list.id,
           list.startDate,
@@ -116,11 +116,7 @@ export async function POST(request: NextRequest) {
   return NextResponse.json(meal, { status: 201 });
 }
 
-/**
- * Changes how many servings a planned meal is cooked for (#150). Deliberately
- * no list refresh: the auto-refresh only appends rows, so an existing list is
- * brought up to date with the shopping list's own refresh (↻) as before.
- */
+/** Changes how many servings a planned meal is cooked for (#150). */
 export async function PATCH(request: NextRequest) {
   const user = await requireFamily();
   if (!user) return unauthorized();
@@ -131,11 +127,18 @@ export async function PATCH(request: NextRequest) {
     return badRequest(JSON.stringify(parsed.error.flatten().fieldErrors));
   }
 
-  const { count } = await prisma.mealPlan.updateMany({
+  const meal = await prisma.mealPlan.findFirst({
     where: { id: parsed.data.id, familyId: user.familyId },
+    select: { date: true },
+  });
+  if (!meal) return badRequest("Meal not found");
+
+  await prisma.mealPlan.update({
+    where: { id: parsed.data.id },
     data: { servings: parsed.data.servings },
   });
-  if (count === 0) return badRequest("Meal not found");
+
+  scheduleListRefresh(user, meal.date);
 
   return NextResponse.json({ ok: true, servings: parsed.data.servings });
 }

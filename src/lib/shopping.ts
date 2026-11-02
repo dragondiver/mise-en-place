@@ -1,5 +1,6 @@
 import { prisma } from "./prisma";
 import { allowAiEnrichment } from "./ai-budget";
+import { mergeListItems } from "./shopping-merge";
 
 export type IngredientItem = {
   ingredientId: string;
@@ -216,4 +217,45 @@ export async function generateItemsForList(
       isManual: false,
     })),
   });
+}
+
+/**
+ * Brings an existing list up to date with the meal plan: regenerates the
+ * Wochenplan rows, then drops the old ones. Hand-added items stay, and what
+ * was added by hand onto a generated row (manualAmount) is carried over.
+ * Used by the list's refresh (↻) and the calendar's auto-refresh (#152) —
+ * generateItemsForList alone only appends and would double every row.
+ * Throws when generation fails; the old rows are then left untouched.
+ */
+export async function regenerateListItems(
+  familyId: string,
+  listId: string,
+  startDate: Date,
+  endDate: Date,
+  language: string
+): Promise<void> {
+  const oldItems = await prisma.shoppingItem.findMany({
+    where: { shoppingListId: listId, isManual: false },
+    include: { ingredient: { select: { name: true } } },
+  });
+  const oldItemIds = oldItems.map((i) => i.id);
+  const manualExtras = oldItems
+    .filter((i) => !i.checked && Number(i.manualAmount) > 0)
+    .map((i) => ({
+      ingredientId: i.ingredientId,
+      name: i.ingredient.name,
+      unit: i.unit,
+      amount: Number(i.manualAmount),
+    }));
+
+  await generateItemsForList(familyId, listId, startDate, endDate, language);
+
+  // Generation succeeded — delete the old items (new ones have different IDs)
+  if (oldItemIds.length > 0) {
+    await prisma.shoppingItem.deleteMany({ where: { id: { in: oldItemIds } } });
+  }
+
+  // One row per ingredient and unit: hand-added rows (app or agent) and
+  // singular/plural variants are folded into the regenerated Wochenplan rows.
+  await mergeListItems(listId, manualExtras);
 }
