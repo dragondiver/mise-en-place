@@ -113,6 +113,7 @@ enum Unit {
   bund
   dose
   packung
+  handvoll
 }
 
 enum MealType {

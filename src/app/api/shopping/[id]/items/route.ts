@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { requireFamily, badRequest, unauthorized } from "@/lib/auth-helpers";
 import { checkItemSchema } from "@/lib/validators";
 import { addOrMergeItem } from "@/lib/shopping-merge";
+import { UNITS } from "@/lib/units";
 
 export async function PATCH(
   request: NextRequest,
@@ -46,7 +47,7 @@ export async function PATCH(
 const addItemSchema = z.object({
   ingredientName: z.string().min(1),
   amount: z.number().nonnegative(),
-  unit: z.enum(["g", "kg", "ml", "l", "stueck", "el", "tl", "prise", "bund", "dose", "packung"]),
+  unit: z.enum(UNITS),
   category: z.string().default("Sonstiges"),
 });
 

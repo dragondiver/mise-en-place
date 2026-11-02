@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useTranslations, useLocale } from "next-intl";
 import { Spinner } from "./Spinner";
+import { UNITS } from "@/lib/units";
 
 function fmtIso(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -35,7 +36,6 @@ type PendingDelete = {
   timeoutId: ReturnType<typeof setTimeout>;
 };
 
-const UNITS = ["g", "kg", "ml", "l", "stueck", "el", "tl", "prise", "bund", "dose", "packung"] as const;
 type UnitKey = typeof UNITS[number];
 function isUnitKey(u: string): u is UnitKey {
   return (UNITS as readonly string[]).includes(u);

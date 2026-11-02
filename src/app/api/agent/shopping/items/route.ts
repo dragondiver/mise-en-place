@@ -3,11 +3,12 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireAgentAuth } from "@/lib/agent-auth";
 import { addOrMergeItem } from "@/lib/shopping-merge";
+import { UNITS } from "@/lib/units";
 
 const addItemSchema = z.object({
   name: z.string().min(1),
   amount: z.number().nonnegative().default(1),
-  unit: z.enum(["g", "kg", "ml", "l", "stueck", "el", "tl", "prise", "bund", "dose", "packung"]).default("stueck"),
+  unit: z.enum(UNITS).default("stueck"),
   category: z.string().default("Sonstiges"),
 });
 

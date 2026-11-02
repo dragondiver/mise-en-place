@@ -25,8 +25,9 @@ import {
   type RecipeWithRelations,
 } from "@/lib/recipes";
 import { canWrite, type McpPrincipal } from "@/lib/mcp-auth";
+import { UNITS } from "@/lib/units";
 
-const EINHEITEN = ["g", "kg", "ml", "l", "stueck", "el", "tl", "prise", "bund", "dose", "packung"];
+const EINHEITEN = UNITS;
 
 /** Ein Werkzeug-Ergebnis als Text. */
 function text(inhalt: string) {

@@ -264,7 +264,8 @@
     "prise": "pinch",
     "bund": "bunch",
     "dose": "can",
-    "packung": "package"
+    "packung": "package",
+    "handvoll": "handful"
   },
   "landing": {
     "signIn": "Sign in",

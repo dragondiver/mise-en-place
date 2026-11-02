@@ -31,6 +31,15 @@ describe("parseIngredient", () => {
   it("handles range amounts — takes lower bound", () => {
     expect(parseIngredient("5-6 EL Olivenöl")).toMatchObject({ name: "Olivenöl", amount: 5, unit: "el" });
   });
+  it("parses Handvoll as its own unit (#160)", () => {
+    expect(parseIngredient("4 Handvoll frisch geriebener Parmesan")).toMatchObject({
+      name: "frisch geriebener Parmesan", amount: 4, unit: "handvoll",
+    });
+  });
+  it("keeps an unknown unit word in the name instead of dropping it (#160)", () => {
+    expect(parseIngredient("1 Glas Kapern")).toEqual({ name: "Glas Kapern", amount: 1, unit: undefined });
+    expect(parseIngredient("3 große Eier")).toEqual({ name: "große Eier", amount: 3, unit: undefined });
+  });
   it("decodes HTML entities in ingredient names", () => {
     expect(parseIngredient("Salz &amp; frischer Pfeffer")).toMatchObject({ name: "Salz & frischer Pfeffer" });
   });

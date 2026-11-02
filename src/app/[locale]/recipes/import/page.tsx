@@ -6,28 +6,13 @@ import { useRouter, useSearchParams, useParams } from "next/navigation";
 import Link from "next/link";
 import type { ScrapedRecipe } from "@/lib/recipe-scraper";
 import { guessComponentEmoji } from "@/lib/component-emoji";
+import { toUnit } from "@/lib/units";
 
 type Tab = "url" | "pdf" | "text";
 
-const VALID_UNITS = ["g", "kg", "ml", "l", "stueck", "el", "tl", "prise", "bund", "dose", "packung"] as const;
-const UNIT_ALIASES: Record<string, string> = {
-  stück: "stueck", stueck: "stueck", piece: "stueck", pieces: "stueck", stk: "stueck",
-  tablespoon: "el", tablespoons: "el", tbsp: "el", essl: "el", esslöffel: "el",
-  teaspoon: "tl", teaspoons: "tl", tsp: "tl", teelöffel: "tl",
-  pinch: "prise", prise: "prise",
-  bunch: "bund", bund: "bund",
-  can: "dose", dose: "dose",
-  package: "packung", pack: "packung", packung: "packung",
-  gram: "g", gramm: "g",
-  kilogram: "kg", kilogramm: "kg",
-  milliliter: "ml", liter: "l",
-};
-
 function normalizeUnit(u: string | undefined | null): string {
   if (!u) return "stueck";
-  const lower = u.toLowerCase().trim().replace(/\.$/, "");
-  const mapped = UNIT_ALIASES[lower] ?? lower;
-  return (VALID_UNITS as readonly string[]).includes(mapped) ? mapped : "stueck";
+  return toUnit(u) ?? "stueck";
 }
 
 // A shared file (e.g. "Drucken → PDF teilen") gets coerced to text by the

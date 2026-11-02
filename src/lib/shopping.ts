@@ -1,6 +1,7 @@
 import { prisma } from "./prisma";
 import { allowAiEnrichment } from "./ai-budget";
 import { mergeListItems } from "./shopping-merge";
+import { isUnit, type Unit } from "./units";
 
 export type IngredientItem = {
   ingredientId: string;
@@ -24,10 +25,8 @@ export function aggregateIngredients(items: IngredientItem[]): IngredientItem[] 
   return [...map.values()];
 }
 
-const VALID_UNITS = ["g", "kg", "ml", "l", "stueck", "el", "tl", "prise", "bund", "dose", "packung"] as const;
-export type ValidUnit = typeof VALID_UNITS[number];
-export const isValidUnit = (u: string): u is ValidUnit =>
-  (VALID_UNITS as readonly string[]).includes(u);
+export type ValidUnit = Unit;
+export const isValidUnit = isUnit;
 
 export type RawItem = {
   name: string;

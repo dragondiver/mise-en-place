@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { UNITS, UNITS_PIPE, type Unit } from "./units";
 
 const client = new Anthropic();
 
@@ -159,7 +160,7 @@ Respond ONLY with a JSON object matching this exact schema (no markdown, no expl
   "prepTime": number (minutes),
   "cookTime": number (minutes),
   "instructions": ["step 1", "step 2", ...],
-  "ingredients": [{"name": "string", "amount": number, "unit": "g|kg|ml|l|stueck|el|tl|prise|bund|dose|packung", "category": "${CATEGORY_LIST}"}],
+  "ingredients": [{"name": "string", "amount": number, "unit": "${UNITS_PIPE}", "category": "${CATEGORY_LIST}"}],
   "tags": ["tag1", "tag2"]
 }`,
       },
@@ -179,7 +180,7 @@ const SCAN_SCHEMA = `{
   "prepTime": number (Minuten, schätzen wenn nicht angegeben),
   "cookTime": number (Minuten, schätzen wenn nicht angegeben),
   "instructions": ["schritt 1", "schritt 2", ...],
-  "ingredients": [{"name": "string", "amount": number, "unit": "g|kg|ml|l|stueck|el|tl|prise|bund|dose|packung", "category": "CATEGORY"}],
+  "ingredients": [{"name": "string", "amount": number, "unit": "${UNITS_PIPE}", "category": "CATEGORY"}],
   "tags": ["tag1", "tag2"],
   "hasPhoto": boolean (true wenn ein Foto des fertigen Gerichts sichtbar ist, nicht nur Text oder leeres Papier),
   "photoRegion": { "x": number, "y": number, "w": number, "h": number } (nur wenn hasPhoto true — Koordinaten des Gericht-Fotos in Prozent 0-100 des Originalbilds, x/y = linke obere Ecke, w/h = Breite/Höhe. WICHTIG: Schneide SO ENG wie möglich um das eigentliche Gericht — KEIN Buchrand, KEIN Tisch, KEIN Whitespace außerhalb des Fotos. Wenn die Buchseite mehrere Fotos zeigt, wähle das größte/zentralste. Wenn das Foto selbst viel leeren Tellerrand zeigt, ist das ok — den Rand des Fotos meine ich, nicht den Tellerrand.),
@@ -268,7 +269,7 @@ export async function aggregateShoppingIngredients(
 Regeln:
 - Gleiche Zutaten zusammenfassen und Mengen addieren (z.B. "Zwiebel" + "Zwiebeln" = eine Position)
 - Einheiten wo sinnvoll konvertieren (z.B. 500g + 500g = 1kg)
-- Erlaubte Einheiten: g, kg, ml, l, stueck, el, tl, prise, bund, dose, packung
+- Erlaubte Einheiten: ${UNITS.join(", ")}
 - Kategorien zuweisen (NUR diese verwenden): ${CATEGORY_LIST}
 - ${language === "de" ? "Deutsche" : "English"} Bezeichnungen verwenden
 - Sei pragmatisch: "Knoblauchzehe" und "Knoblauch" sind dasselbe
@@ -277,7 +278,7 @@ Zutaten:
 ${ingredientLines}
 
 Antworte NUR mit einem JSON-Array (kein Markdown, keine Erklärung):
-[{"name": "string", "amount": number, "unit": "g|kg|ml|l|stueck|el|tl|prise|bund|dose|packung", "category": "string"}]`,
+[{"name": "string", "amount": number, "unit": "${UNITS_PIPE}", "category": "string"}]`,
       },
     ],
   });
@@ -316,8 +317,8 @@ export type ScrapedRecipeResult = {
   imageUrl?: string;
 };
 
-const VALID_SHOPPING_UNITS = ["g", "kg", "ml", "l", "stueck", "el", "tl", "prise", "bund", "dose", "packung"] as const;
-export type ValidShoppingUnit = typeof VALID_SHOPPING_UNITS[number];
+const VALID_SHOPPING_UNITS = UNITS;
+export type ValidShoppingUnit = Unit;
 
 export type ScannedShoppingItem = {
   name: string;
@@ -354,7 +355,7 @@ export async function extractShoppingItemsWithAI(
             type: "text",
             text: `This is a handwritten shopping list — handwriting may be imperfect, interpret charitably.
 Extract all items from this list. Return a JSON array.
-Each item: { "name": string, "amount": number, "unit": "g|kg|ml|l|stueck|el|tl|prise|bund|dose|packung" }
+Each item: { "name": string, "amount": number, "unit": "${UNITS_PIPE}" }
 
 German abbreviations to recognize:
 - Fl. = Flasche → unit "stueck"
@@ -785,7 +786,7 @@ Jedes Rezept:
   "prepTime": number (Minuten, optional),
   "cookTime": number (Minuten, optional),
   "instructions": ["schritt 1", "schritt 2", ...],
-  "ingredients": [{"name": "string", "amount": number (optional), "unit": "g|kg|ml|l|stueck|el|tl|prise|bund|dose|packung (optional)"}],
+  "ingredients": [{"name": "string", "amount": number (optional), "unit": "${UNITS_PIPE} (optional)"}],
   "components": [{"name": "string", "ingredients": [...], "instructions": [...]}] (optional, nur bei Mehr-Komponenten-Mahlzeiten)
 }
 

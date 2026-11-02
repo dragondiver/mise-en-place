@@ -5,6 +5,19 @@ vi.mock("@/lib/prisma", () => ({ prisma: {} }));
 import { convertAndAggregate } from "@/lib/shopping";
 
 describe("convertAndAggregate", () => {
+  it("counts Handvoll on its own, never converted into grams (#160)", () => {
+    const result = convertAndAggregate([
+      { name: "Parmesan", amount: 2, unit: "handvoll", category: "Käse" },
+      { name: "Parmesan", amount: 1, unit: "handvoll", category: "Käse" },
+      { name: "Parmesan", amount: 100, unit: "g", category: "Käse" },
+    ]);
+    expect(result).toHaveLength(2);
+    expect(result).toEqual(expect.arrayContaining([
+      expect.objectContaining({ name: "Parmesan", amount: 3, unit: "handvoll" }),
+      expect.objectContaining({ name: "Parmesan", amount: 100, unit: "g" }),
+    ]));
+  });
+
   it("sums same unit: 100g + 500g = 600g", () => {
     const result = convertAndAggregate([
       { name: "Mehl", amount: 100, unit: "g", category: "Nudeln, Reis & Getreide" },
