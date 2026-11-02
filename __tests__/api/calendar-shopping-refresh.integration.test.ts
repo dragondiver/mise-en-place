@@ -133,6 +133,23 @@ describe("calendar changes on an existing shopping list", () => {
     expect(await mehlOnList(listId)).toEqual([100]);
   });
 
+  it("survives several changes at once without doubling (#152)", async () => {
+    const meal = await plan("2025-02-10");
+    const listId = await weekList();
+
+    // Three quick saves, their refreshes overlap
+    const responses = await Promise.all(
+      [5, 6, 8].map((servings) =>
+        patchMeal(makeRequest("PATCH", "/api/calendar", { id: meal.id, servings }))
+      )
+    );
+    expect(responses.map((r) => r.status)).toEqual([200, 200, 200]);
+    await waitForAfterWork();
+
+    const stored = await prisma.mealPlan.findUniqueOrThrow({ where: { id: meal.id } });
+    expect(await mehlOnList(listId)).toEqual([200 * stored.servings / 4]);
+  });
+
   it("adds a newly planned meal without doubling the existing rows (#152)", async () => {
     await plan("2025-02-10");
     const listId = await weekList();

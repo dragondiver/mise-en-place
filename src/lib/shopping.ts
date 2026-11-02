@@ -219,6 +219,22 @@ export async function generateItemsForList(
   });
 }
 
+// Refreshes of the same list run one after another. Two at once would both
+// collect the same old rows and both add new ones — the list doubled again
+// (#152, e.g. tapping + three times in the calendar). In-process only: this
+// holds as long as the app runs as a single instance on Railway.
+const listRefreshes = new Map<string, Promise<unknown>>();
+
+function oneAtATime<T>(listId: string, work: () => Promise<T>): Promise<T> {
+  const previous = listRefreshes.get(listId) ?? Promise.resolve();
+  const next = previous.catch(() => {}).then(work);
+  listRefreshes.set(listId, next);
+  void next.catch(() => {}).finally(() => {
+    if (listRefreshes.get(listId) === next) listRefreshes.delete(listId);
+  });
+  return next;
+}
+
 /**
  * Brings an existing list up to date with the meal plan: regenerates the
  * Wochenplan rows, then drops the old ones. Hand-added items stay, and what
@@ -227,7 +243,17 @@ export async function generateItemsForList(
  * generateItemsForList alone only appends and would double every row.
  * Throws when generation fails; the old rows are then left untouched.
  */
-export async function regenerateListItems(
+export function regenerateListItems(
+  familyId: string,
+  listId: string,
+  startDate: Date,
+  endDate: Date,
+  language: string
+): Promise<void> {
+  return oneAtATime(listId, () => regenerate(familyId, listId, startDate, endDate, language));
+}
+
+async function regenerate(
   familyId: string,
   listId: string,
   startDate: Date,
