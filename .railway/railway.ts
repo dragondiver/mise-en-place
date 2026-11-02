@@ -18,7 +18,10 @@ export default defineRailway(() => {
     start: "npm start",
     healthcheck: "/api/health",
     healthcheckTimeout: 30,
-    deploy: { restartPolicyType: "ON_FAILURE", restartPolicyMaxRetries: 3 },
+    // Restart-Policy ON_FAILURE mit 3 Versuchen. ON_FAILURE ist Railways
+    // Standard und wird als null gespeichert; ausdrücklich gesetzt bliebe
+    // `railway config plan` dauerhaft bei einer Änderung.
+    deploy: { restartPolicyMaxRetries: 3 },
     replicas: { "europe-west4-drams3a": 1 },
   });
 

@@ -12,7 +12,7 @@ Die Dienst-Einstellungen von `mise-en-place` auf Railway stehen in
 | Builder | `DOCKERFILE`, `/Dockerfile` | Gebaut wird schon immer das Dockerfile. Im Dashboard stand `RAILPACK`, das hat nur die Dockerfile-Erkennung überstimmt. |
 | Start | `npm start` | Führt `prisma migrate deploy` vor `next start` aus. Entspricht dem `CMD` im Dockerfile. |
 | Healthcheck | `/api/health`, 30 s | wie vorher in `railway.json` |
-| Restart-Policy | `ON_FAILURE`, 3 Versuche | wie vorher in `railway.json` |
+| Restart-Policy | `ON_FAILURE`, 3 Versuche | wie vorher in `railway.json`. In der Datei steht nur `restartPolicyMaxRetries: 3`: `ON_FAILURE` ist Railways Standard und wird als `null` gespeichert, ausdrücklich gesetzt bliebe `plan` dauerhaft bei einer Änderung. |
 | Region | `europe-west4-drams3a`, 1 Replik | unverändert |
 | Variablen | nicht verwaltet (`managed: false`) | Werte bleiben im Dashboard bzw. in 1Password, nie im Repo. |
 
@@ -89,7 +89,7 @@ So lief die Migration, falls `companion` oder ein anderes Repo dasselbe braucht:
 5. `railway config plan --verbose` zeigte nur Änderungen an `mise-en-place`:
    Builder, Healthcheck `/` → `/api/health`, 60 → 30 s, Restart-Policy,
    Startbefehl.
-6. `railway config apply`, danach `railway config plan` ohne Änderungen.
+6. `railway config apply`. Danach meldete `plan` weiter `restartPolicyType (null → "ON_FAILURE")`, auch nach einem zweiten Apply. Railway speichert den Standardwert als `null`. Deshalb fiel `restartPolicyType` aus der Datei, und `plan` war leer. Das Deployment danach zeigt im `serviceManifest` weiter `ON_FAILURE` / 3.
 7. Kontrolle: `railway status` im Checkout ohne `railway.json` zeigt keine
    Deprecation-Warnung mehr.
 
