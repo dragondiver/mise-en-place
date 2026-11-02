@@ -101,6 +101,11 @@ export const createMealPlanSchema = z.object({
   servings: z.number().int().min(1).max(100).optional(),
 });
 
+export const updateMealPlanSchema = z.object({
+  id: z.string().uuid(),
+  servings: z.number().int().min(1).max(100),
+});
+
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
 export const generateShoppingListSchema = z.object({

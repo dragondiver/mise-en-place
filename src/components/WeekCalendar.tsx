@@ -141,6 +141,21 @@ export function WeekCalendar() {
     fetchMeals();
   }, [fetchMeals]);
 
+  // Optimistic: the number changes on tap, a failed save puts it back.
+  const changeServings = useCallback(async (id: string, servings: number) => {
+    const previous = meals.find((m) => m.id === id)?.servings;
+    if (previous === undefined || servings < 1 || servings > 20) return;
+    setMeals((ms) => ms.map((m) => (m.id === id ? { ...m, servings } : m)));
+    const res = await fetch("/api/calendar", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, servings }),
+    }).catch(() => null);
+    if (!res?.ok) {
+      setMeals((ms) => ms.map((m) => (m.id === id ? { ...m, servings: previous } : m)));
+    }
+  }, [meals]);
+
   const headerLabel = useMemo(() => {
     const start = days[0].toLocaleDateString(locale, { day: "numeric", month: "short" });
     const end = days[6].toLocaleDateString(locale, { day: "numeric", month: "short" });
@@ -218,6 +233,7 @@ export function WeekCalendar() {
                           meal={meal}
                           onAdd={() => addRecipeId ? addRecipeDirectly(dateStr, mt) : setPicker({ date: dateStr, mealType: mt })}
                           onRemove={removeMeal}
+                          onServingsChange={changeServings}
                         />
                       );
                     })}
@@ -269,6 +285,7 @@ export function WeekCalendar() {
                           meal={meal}
                           onAdd={() => addRecipeId ? addRecipeDirectly(dateStr, mt) : setPicker({ date: dateStr, mealType: mt })}
                           onRemove={removeMeal}
+                          onServingsChange={changeServings}
                         />
                       );
                     })}
