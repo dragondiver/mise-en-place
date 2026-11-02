@@ -256,4 +256,6 @@ Railway deployed automatisch bei `git push origin main`:
 1. Railway wartet auf die GitHub-Checks (CI gruen), dann baut es mit dem
    `Dockerfile` im Root
 2. `npm start` fuehrt `prisma migrate deploy` vor `next start` aus
-3. Healthcheck `/api/health` (`railway.json`), Umgebungsvariablen im Railway-Dashboard
+3. Healthcheck `/api/health`, Restart-Policy und Build-Einstellungen stehen in
+   `.railway/railway.ts` (Infrastructure as Code, Ablauf in
+   [docs/railway-iac.md](docs/railway-iac.md)); Umgebungsvariablen im Railway-Dashboard
