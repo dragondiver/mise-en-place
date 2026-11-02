@@ -6,19 +6,26 @@ import { useTranslations } from "next-intl";
 type Meal = {
   id: string;
   mealType: "breakfast" | "lunch" | "dinner" | "snack";
+  servings: number;
   recipe: { id: string; title: string; imageUrl: string | null };
 };
+
+// Same bounds as the stepper is meant for: a household meal, not catering.
+const MIN_SERVINGS = 1;
+const MAX_SERVINGS = 20;
 
 export function MealSlot({
   mealType,
   meal,
   onAdd,
   onRemove,
+  onServingsChange,
 }: {
   mealType: "breakfast" | "lunch" | "dinner" | "snack";
   meal?: Meal;
   onAdd: () => void;
   onRemove: (id: string) => void;
+  onServingsChange: (id: string, servings: number) => void;
 }) {
   const t = useTranslations("calendar");
 
@@ -49,6 +56,37 @@ export function MealSlot({
         >
           {meal.recipe.title}
         </Link>
+      ) : null}
+      {meal ? (
+        <div
+          className="flex items-center gap-0.5 mt-1 -ml-1 text-stone-500"
+          title={t("servings")}
+        >
+          <button
+            type="button"
+            onClick={() => onServingsChange(meal.id, meal.servings - 1)}
+            disabled={meal.servings <= MIN_SERVINGS}
+            aria-label={t("fewerServings")}
+            className="w-6 h-6 rounded-full flex items-center justify-center text-sm leading-none hover:bg-stone-200 hover:text-stone-900 disabled:opacity-30 disabled:hover:bg-transparent transition-colors touch-manipulation"
+          >
+            −
+          </button>
+          <span
+            className="min-w-[1.25rem] text-center text-[11px] font-semibold tabular-nums text-stone-700"
+            aria-label={`${meal.servings} ${t("servings")}`}
+          >
+            {meal.servings}
+          </span>
+          <button
+            type="button"
+            onClick={() => onServingsChange(meal.id, meal.servings + 1)}
+            disabled={meal.servings >= MAX_SERVINGS}
+            aria-label={t("moreServings")}
+            className="w-6 h-6 rounded-full flex items-center justify-center text-sm leading-none hover:bg-stone-200 hover:text-stone-900 disabled:opacity-30 disabled:hover:bg-transparent transition-colors touch-manipulation"
+          >
+            +
+          </button>
+        </div>
       ) : (
         <button
           onClick={onAdd}

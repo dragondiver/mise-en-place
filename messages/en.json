@@ -103,7 +103,10 @@
     "prevWeek": "Previous Week",
     "nextWeek": "Next Week",
     "pickRecipe": "Pick Recipe",
-    "tapToAssign": "Tap a slot to assign"
+    "tapToAssign": "Tap a slot to assign",
+    "servings": "servings",
+    "fewerServings": "Fewer servings",
+    "moreServings": "More servings"
   },
   "shopping": {
     "title": "Shopping List",

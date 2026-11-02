@@ -1,5 +1,5 @@
 /**
- * Integration tests for POST/DELETE /api/calendar
+ * Integration tests for POST/PATCH/DELETE /api/calendar
  *
  * Tests meal plan mutations and auto-refresh of the active shopping list.
  * Only auth, the shopping lib and next/server's after() are mocked — DB is real.
@@ -55,7 +55,7 @@ vi.mock("@/lib/shopping", () => ({
   generateItemsForList: vi.fn().mockResolvedValue(undefined),
 }));
 
-import { POST, DELETE } from "@/app/api/calendar/route";
+import { POST, PATCH, DELETE } from "@/app/api/calendar/route";
 import { requireFamily } from "@/lib/auth-helpers";
 import { generateItemsForList } from "@/lib/shopping";
 import {
@@ -201,6 +201,71 @@ describe("POST /api/calendar", () => {
     await waitForAfterWork();
 
     expect(generateItemsForList).not.toHaveBeenCalled();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// PATCH /api/calendar (#150)
+// ---------------------------------------------------------------------------
+
+describe("PATCH /api/calendar", () => {
+  async function planMeal(familyId = ctx.familyId, userId = ctx.user.id) {
+    return prisma.mealPlan.create({
+      data: { familyId, recipeId, date: new Date("2025-01-15"), servings: 2, mealType: "dinner", userId },
+    });
+  }
+
+  it("changes the servings of a planned meal", async () => {
+    const meal = await planMeal();
+    const res = await PATCH(makeRequest("PATCH", "/api/calendar", { id: meal.id, servings: 5 }));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, servings: 5 });
+
+    const stored = await prisma.mealPlan.findUnique({ where: { id: meal.id } });
+    expect(stored?.servings).toBe(5);
+  });
+
+  it("does not refresh the shopping list on its own", async () => {
+    await prisma.shoppingList.create({
+      data: { name: "Test List", startDate: new Date("2025-01-01"), endDate: new Date("2025-01-31"), familyId: ctx.familyId },
+    });
+    const meal = await planMeal();
+
+    const res = await PATCH(makeRequest("PATCH", "/api/calendar", { id: meal.id, servings: 3 }));
+    expect(res.status).toBe(200);
+    expect(pendingAfterWork).toHaveLength(0);
+    expect(generateItemsForList).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["zero servings", { servings: 0 }],
+    ["fractional servings", { servings: 2.5 }],
+    ["missing servings", { servings: undefined }],
+  ])("returns 400 for %s", async (_label, patch) => {
+    const meal = await planMeal();
+    const res = await PATCH(makeRequest("PATCH", "/api/calendar", { id: meal.id, ...patch }));
+    expect(res.status).toBe(400);
+    const stored = await prisma.mealPlan.findUnique({ where: { id: meal.id } });
+    expect(stored?.servings).toBe(2);
+  });
+
+  it("returns 400 and leaves another family's meal alone", async () => {
+    const other = await seedTestFamily(prisma);
+    try {
+      const otherRecipe = await prisma.recipe.create({
+        data: { title: "Fremd", servings: 2, instructions: [], familyId: other.familyId, createdById: other.user.id },
+      });
+      const foreign = await prisma.mealPlan.create({
+        data: { familyId: other.familyId, recipeId: otherRecipe.id, date: new Date("2025-01-15"), servings: 2, mealType: "dinner", userId: other.user.id },
+      });
+
+      const res = await PATCH(makeRequest("PATCH", "/api/calendar", { id: foreign.id, servings: 9 }));
+      expect(res.status).toBe(400);
+      const stored = await prisma.mealPlan.findUnique({ where: { id: foreign.id } });
+      expect(stored?.servings).toBe(2);
+    } finally {
+      await cleanupTestFamily(prisma, other.familyId);
+    }
   });
 });
 

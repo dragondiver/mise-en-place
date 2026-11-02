@@ -103,7 +103,10 @@
     "prevWeek": "Vorherige Woche",
     "nextWeek": "Nächste Woche",
     "pickRecipe": "Rezept wählen",
-    "tapToAssign": "Tippe auf ein Feld um es einzutragen"
+    "tapToAssign": "Tippe auf ein Feld um es einzutragen",
+    "servings": "Portionen",
+    "fewerServings": "Weniger Portionen",
+    "moreServings": "Mehr Portionen"
   },
   "shopping": {
     "title": "Einkaufsliste",

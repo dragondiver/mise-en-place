@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse, after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireFamily, badRequest, unauthorized } from "@/lib/auth-helpers";
-import { createMealPlanSchema } from "@/lib/validators";
+import { createMealPlanSchema, updateMealPlanSchema } from "@/lib/validators";
 import { generateItemsForList } from "@/lib/shopping";
 
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
@@ -114,6 +114,30 @@ export async function POST(request: NextRequest) {
   scheduleListRefresh(user, mealDate);
 
   return NextResponse.json(meal, { status: 201 });
+}
+
+/**
+ * Changes how many servings a planned meal is cooked for (#150). Deliberately
+ * no list refresh: the auto-refresh only appends rows, so an existing list is
+ * brought up to date with the shopping list's own refresh (↻) as before.
+ */
+export async function PATCH(request: NextRequest) {
+  const user = await requireFamily();
+  if (!user) return unauthorized();
+
+  const body = await request.json().catch(() => null);
+  const parsed = updateMealPlanSchema.safeParse(body);
+  if (!parsed.success) {
+    return badRequest(JSON.stringify(parsed.error.flatten().fieldErrors));
+  }
+
+  const { count } = await prisma.mealPlan.updateMany({
+    where: { id: parsed.data.id, familyId: user.familyId },
+    data: { servings: parsed.data.servings },
+  });
+  if (count === 0) return badRequest("Meal not found");
+
+  return NextResponse.json({ ok: true, servings: parsed.data.servings });
 }
 
 export async function DELETE(request: NextRequest) {
