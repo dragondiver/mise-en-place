@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { UNITS, toUnit } from "./units";
 
 export const loginSchema = z.object({
   email: z.string().email(),
@@ -9,13 +10,6 @@ export const registerSchema = loginSchema.extend({
   name: z.string().min(1).max(100),
   familyName: z.string().min(1).max(100),
 });
-
-const UNIT_ALIASES: Record<string, string> = {
-  stück: "stueck", stueck: "stueck", piece: "stueck", pieces: "stueck",
-  tablespoon: "el", tablespoons: "el", tbsp: "el",
-  teaspoon: "tl", teaspoons: "tl", tsp: "tl",
-  pinch: "prise", bunch: "bund", can: "dose", package: "packung", pack: "packung",
-};
 
 /**
  * Obergrenzen fuer Freitext-Felder und Listen eines Rezepts (#92).
@@ -41,16 +35,13 @@ export const RECIPE_LIMITS = {
   componentNameMax: 200,
 } as const;
 
-const unitEnum = z.enum(["g", "kg", "ml", "l", "stueck", "el", "tl", "prise", "bund", "dose", "packung"]);
+const unitEnum = z.enum(UNITS);
 
 export const recipeIngredientSchema = z.object({
   name: z.string().min(1).max(RECIPE_LIMITS.ingredientNameMax),
   category: z.string().default("Sonstiges"),
   amount: z.number().nonnegative().default(1),
-  unit: z.string().transform((v) => {
-    const normalized = v.toLowerCase().trim();
-    return UNIT_ALIASES[normalized] ?? normalized;
-  }).pipe(unitEnum),
+  unit: z.string().transform((v) => toUnit(v) ?? v.toLowerCase().trim()).pipe(unitEnum),
 });
 
 export const recipeComponentSchema = z.object({

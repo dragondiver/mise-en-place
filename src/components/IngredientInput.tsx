@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { UNITS } from "@/lib/units";
 
 export type IngredientRow = {
   clientId: string;
@@ -10,7 +11,6 @@ export type IngredientRow = {
   category: string;
 };
 
-const UNITS = ["g", "kg", "ml", "l", "stueck", "el", "tl", "prise", "bund", "dose", "packung"] as const;
 
 export function IngredientInput({
   ingredients,

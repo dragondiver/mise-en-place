@@ -1,4 +1,5 @@
 import { isPublicUrl } from "@/lib/url-safety";
+import { toUnit } from "./units";
 
 export type ScrapedComponent = {
   name: string;
@@ -21,20 +22,6 @@ export type ScrapedRecipe = {
 export type ScrapeResult = {
   recipes: ScrapedRecipe[];
   via: "direct" | "jina";
-};
-
-const UNIT_MAP: Record<string, string> = {
-  g: "g", gram: "g", gramm: "g",
-  kg: "kg", kilogramm: "kg",
-  ml: "ml", milliliter: "ml",
-  l: "l", liter: "l",
-  el: "el", essl: "el", esslöffel: "el", tablespoon: "el", tbsp: "el",
-  tl: "tl", teelöffel: "tl", teaspoon: "tl", tsp: "tl",
-  stück: "stueck", stk: "stueck", piece: "stueck", pieces: "stueck",
-  prise: "prise", pinch: "prise",
-  bund: "bund", bunch: "bund",
-  dose: "dose", can: "dose",
-  packung: "packung", pack: "packung", package: "packung",
 };
 
 function decodeHtmlEntities(text: string): string {
@@ -70,9 +57,11 @@ export function parseIngredient(text: string): { name: string; amount?: number; 
     // For ranges like "5-6", take the lower bound
     const amountStr = m[1].split("-")[0].replace(",", ".");
     const amount = parseFloat(amountStr);
-    const unitRaw = m[2]?.replace(/\.$/, "").toLowerCase();
-    const unit = unitRaw ? UNIT_MAP[unitRaw] : undefined;
-    const name = decodeHtmlEntities(m[3].trim());
+    const unit = m[2] ? toUnit(m[2]) : undefined;
+    // A word we have no unit for ("Glas", "Scheibe") stays in the name
+    // instead of being dropped: "1 Glas Kapern" → 1 × "Glas Kapern".
+    const rest = m[2] && !unit ? `${m[2]} ${m[3]}` : m[3];
+    const name = decodeHtmlEntities(rest.trim());
     if (!isNaN(amount) && name) return { name, amount, unit };
   }
   return { name: cleaned };

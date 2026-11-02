@@ -264,7 +264,8 @@
     "prise": "Prise",
     "bund": "Bund",
     "dose": "Dose",
-    "packung": "Packung"
+    "packung": "Packung",
+    "handvoll": "Handvoll"
   },
   "landing": {
     "signIn": "Anmelden",
