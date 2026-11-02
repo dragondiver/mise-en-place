@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useTranslations, useLocale } from "next-intl";
 import { useSearchParams, useRouter } from "next/navigation";
 import { MealSlot } from "./MealSlot";
@@ -141,19 +141,30 @@ export function WeekCalendar() {
     fetchMeals();
   }, [fetchMeals]);
 
-  // Optimistic: the number changes on tap, a failed save puts it back.
-  const changeServings = useCallback(async (id: string, servings: number) => {
-    const previous = meals.find((m) => m.id === id)?.servings;
-    if (previous === undefined || servings < 1 || servings > 20) return;
+  // Optimistic: the number changes on tap and is saved once tapping pauses,
+  // so three quick taps are one save and one list refresh. A failed save
+  // puts back the value from before the taps.
+  const servingsSaves = useRef(new Map<string, { timer: ReturnType<typeof setTimeout>; before: number }>());
+  const changeServings = useCallback((id: string, servings: number) => {
+    const current = meals.find((m) => m.id === id)?.servings;
+    if (current === undefined || servings < 1 || servings > 20) return;
     setMeals((ms) => ms.map((m) => (m.id === id ? { ...m, servings } : m)));
-    const res = await fetch("/api/calendar", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id, servings }),
-    }).catch(() => null);
-    if (!res?.ok) {
-      setMeals((ms) => ms.map((m) => (m.id === id ? { ...m, servings: previous } : m)));
-    }
+
+    const pending = servingsSaves.current.get(id);
+    if (pending) clearTimeout(pending.timer);
+    const before = pending?.before ?? current;
+    const timer = setTimeout(async () => {
+      servingsSaves.current.delete(id);
+      const res = await fetch("/api/calendar", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, servings }),
+      }).catch(() => null);
+      if (!res?.ok) {
+        setMeals((ms) => ms.map((m) => (m.id === id ? { ...m, servings: before } : m)));
+      }
+    }, 600);
+    servingsSaves.current.set(id, { timer, before });
   }, [meals]);
 
   const headerLabel = useMemo(() => {

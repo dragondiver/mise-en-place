@@ -50,14 +50,14 @@ vi.mock("next/server", async (importOriginal) => {
   };
 });
 
-// Mock generateItemsForList so we can assert it was called without real AI
+// Mock regenerateListItems so we can assert it was called without real AI
 vi.mock("@/lib/shopping", () => ({
-  generateItemsForList: vi.fn().mockResolvedValue(undefined),
+  regenerateListItems: vi.fn().mockResolvedValue(undefined),
 }));
 
 import { POST, PATCH, DELETE } from "@/app/api/calendar/route";
 import { requireFamily } from "@/lib/auth-helpers";
-import { generateItemsForList } from "@/lib/shopping";
+import { regenerateListItems } from "@/lib/shopping";
 import {
   createTestPrisma,
   seedTestFamily,
@@ -102,7 +102,7 @@ afterAll(async () => {
 afterEach(async () => {
   await prisma.mealPlan.deleteMany({ where: { familyId: ctx.familyId } });
   await prisma.shoppingList.deleteMany({ where: { familyId: ctx.familyId } });
-  vi.mocked(generateItemsForList).mockClear();
+  vi.mocked(regenerateListItems).mockClear();
 });
 
 // ---------------------------------------------------------------------------
@@ -146,7 +146,7 @@ describe("POST /api/calendar", () => {
 
     await waitForAfterWork();
 
-    expect(generateItemsForList).toHaveBeenCalledWith(
+    expect(regenerateListItems).toHaveBeenCalledWith(
       ctx.familyId,
       list.id,
       expect.any(Date),
@@ -181,7 +181,7 @@ describe("POST /api/calendar", () => {
     expect(pendingAfterWork).toHaveLength(1);
     await waitForAfterWork();
 
-    expect(generateItemsForList).not.toHaveBeenCalled();
+    expect(regenerateListItems).not.toHaveBeenCalled();
   });
 
   it("does NOT trigger auto-refresh when no shopping list exists", async () => {
@@ -200,7 +200,7 @@ describe("POST /api/calendar", () => {
     expect(pendingAfterWork).toHaveLength(1);
     await waitForAfterWork();
 
-    expect(generateItemsForList).not.toHaveBeenCalled();
+    expect(regenerateListItems).not.toHaveBeenCalled();
   });
 });
 
@@ -225,16 +225,18 @@ describe("PATCH /api/calendar", () => {
     expect(stored?.servings).toBe(5);
   });
 
-  it("does not refresh the shopping list on its own", async () => {
-    await prisma.shoppingList.create({
+  it("refreshes the shopping list that covers the meal", async () => {
+    const list = await prisma.shoppingList.create({
       data: { name: "Test List", startDate: new Date("2025-01-01"), endDate: new Date("2025-01-31"), familyId: ctx.familyId },
     });
     const meal = await planMeal();
 
     const res = await PATCH(makeRequest("PATCH", "/api/calendar", { id: meal.id, servings: 3 }));
     expect(res.status).toBe(200);
-    expect(pendingAfterWork).toHaveLength(0);
-    expect(generateItemsForList).not.toHaveBeenCalled();
+    await waitForAfterWork();
+    expect(regenerateListItems).toHaveBeenCalledWith(
+      ctx.familyId, list.id, expect.any(Date), expect.any(Date), expect.any(String)
+    );
   });
 
   it.each([
@@ -297,7 +299,7 @@ describe("DELETE /api/calendar", () => {
       },
     });
 
-    vi.mocked(generateItemsForList).mockClear();
+    vi.mocked(regenerateListItems).mockClear();
 
     const req = makeRequest("DELETE", "/api/calendar", undefined, { id: mealPlan.id });
 
@@ -306,7 +308,7 @@ describe("DELETE /api/calendar", () => {
 
     await waitForAfterWork();
 
-    expect(generateItemsForList).toHaveBeenCalled();
+    expect(regenerateListItems).toHaveBeenCalled();
 
     await prisma.shoppingList.delete({ where: { id: list.id } });
   });
