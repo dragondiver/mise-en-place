@@ -5,7 +5,8 @@
     "shopping": "Shopping List",
     "suggestions": "Suggestions",
     "settings": "Settings",
-    "logout": "Log out"
+    "logout": "Log out",
+    "cookbook": "Cookbook"
   },
   "dashboard": {
     "title": "My Recipes",
@@ -323,6 +324,21 @@
     "scope": {
       "read": "Read and search your recipes",
       "write": "Create, change and delete recipes"
+    }
+  },
+  "cookbook": {
+    "title": "Cookbook",
+    "filters": "Filters",
+    "loading": "Loading…",
+    "loadError": "Could not load the cookbook.",
+    "empty": "No matching recipes.",
+    "recipeCount": "{count, plural, one {# recipe} other {# recipes}}",
+    "unknown": "{count} unknown",
+    "filter": {
+      "proteinRich": "High protein",
+      "fiberRich": "High fibre",
+      "quick": "Quick (up to 30 min)",
+      "notCookedRecently": "Not cooked in a while"
     }
   }
 }

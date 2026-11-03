@@ -1,0 +1,47 @@
+# Kochbuch: Nährwert-Nachlauf für Rezepte ohne Werte
+
+Die Kochbuch-Filter „proteinreich“ und „ballaststoffreich“ (#156) brauchen
+`caloriesPerServing`, `proteinPerServing` und `fiberPerServing`. Rezepte ohne
+diese Werte gelten im Kochbuch als **unbekannt**, nicht als „nein“. Der
+Nachlauf füllt sie einmalig mit `estimateNutrition` (`src/lib/ai.ts`).
+
+Das Skript ist `scripts/backfill-nutrition.ts` (bereits im Repo, hier nur
+dokumentiert). Es
+
+- nimmt alle Rezepte mit `caloriesPerServing = null`, älteste zuerst,
+- schätzt Nährwerte pro Portion aus den Zutaten (ein KI-Aufruf je Rezept),
+- schreibt die sieben `*PerServing`-Felder und gleicht das Tag `proteinreich`
+  ab (`syncProteinreichTag`),
+- wartet 200 ms zwischen den Rezepten und überspringt Rezepte, bei denen die
+  Schätzung fehlschlägt (sie bleiben „unbekannt“ und beim nächsten Lauf dran).
+
+## Vorbereitung
+
+Kosten: ein Anthropic-Aufruf je Rezept ohne Werte. Vorher zählen:
+
+```sql
+SELECT count(*) FROM "Recipe" WHERE "caloriesPerServing" IS NULL;
+```
+
+Das Skript prüft kein Familien-Budget (`ai-budget`) und schreibt in die
+Datenbank, auf die `DATABASE_URL` zeigt. **Zuerst gegen eine lokale oder Test-
+Datenbank laufen lassen und das Ergebnis ansehen.** Gegen Produktion nur
+bewusst und nach Rückfrage.
+
+## Lauf
+
+```bash
+DATABASE_URL="postgresql://…" ANTHROPIC_API_KEY="…" npx tsx scripts/backfill-nutrition.ts
+```
+
+Beide Werte kommen aus dem Environment des Repos in 1Password, nicht aus einer
+Datei im Repo. Die Ausgabe zeigt je Rezept `✓` (mit kcal und Eiweiß), `⚠`
+(Schätzung fehlgeschlagen) oder `✗` (Fehler), am Ende die Summe.
+
+## Danach prüfen
+
+- Dieselbe `SELECT count(*)`-Abfrage: sie sollte nur noch die `⚠`/`✗`-Rezepte
+  zählen.
+- Im Kochbuch (`/kochbuch`) zeigt der Filter hinter „Proteinreich“ und
+  „Ballaststoffreich“ die Zahl der verbleibenden unbekannten Rezepte.
+- Erneuter Lauf ist ungefährlich: er fasst nur Rezepte ohne Kalorien an.
