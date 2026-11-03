@@ -13,6 +13,11 @@ describe("isProteinRich (EU: >= 20 % der Energie aus Eiweiß)", () => {
     expect(isProteinRich(20, 400)).toBe(true); // 80 / 400 = 0.20
     expect(isProteinRich(15, 300)).toBe(true); // 60 / 300 = 0.20
     expect(isProteinRich("12.5", "250")).toBe(true); // Decimal als String
+    // Dezimalwerte, die als Float knapp daneben lägen (2,8 * 4 = 11,2 gegen 56 * 0,2)
+    expect(isProteinRich("2.8", "56")).toBe(true);
+    expect(isProteinRich("2.9", "58")).toBe(true);
+    expect(isProteinRich("3.3", "66")).toBe(true);
+    expect(isProteinRich("2.79", "56")).toBe(false);
   });
   it("liegt knapp darunter: nein", () => {
     expect(isProteinRich(19.9, 400)).toBe(false);
@@ -37,6 +42,8 @@ describe("isFiberRich (>= 3 g pro 100 kcal)", () => {
     expect(isFiberRich(6, 200)).toBe(true);
     expect(isFiberRich(12, 400)).toBe(true);
     expect(isFiberRich("7.5", "250")).toBe(true);
+    expect(isFiberRich("0.57", "19")).toBe(true); // 0,57 * 100 = 56,999… als Float
+    expect(isFiberRich("0.56", "19")).toBe(false);
   });
   it("knapp darunter: nein", () => {
     expect(isFiberRich(5.9, 200)).toBe(false);
