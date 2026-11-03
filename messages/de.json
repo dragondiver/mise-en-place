@@ -5,7 +5,8 @@
     "shopping": "Einkaufsliste",
     "suggestions": "Vorschläge",
     "settings": "Einstellungen",
-    "logout": "Abmelden"
+    "logout": "Abmelden",
+    "cookbook": "Kochbuch"
   },
   "dashboard": {
     "title": "Meine Rezepte",
@@ -323,6 +324,21 @@
     "scope": {
       "read": "Deine Rezepte lesen und durchsuchen",
       "write": "Rezepte anlegen, ändern und löschen"
+    }
+  },
+  "cookbook": {
+    "title": "Kochbuch",
+    "filters": "Filter",
+    "loading": "Lädt…",
+    "loadError": "Das Kochbuch konnte nicht geladen werden.",
+    "empty": "Keine passenden Rezepte.",
+    "recipeCount": "{count, plural, one {# Rezept} other {# Rezepte}}",
+    "unknown": "{count} unbekannt",
+    "filter": {
+      "proteinRich": "Proteinreich",
+      "fiberRich": "Ballaststoffreich",
+      "quick": "Schnell (bis 30 min)",
+      "notCookedRecently": "Lange nicht gekocht"
     }
   }
 }

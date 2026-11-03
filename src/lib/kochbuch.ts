@@ -1,0 +1,146 @@
+/**
+ * Kochbuch (#156): Zutaten-Index und Filter aus den vorhandenen Daten.
+ *
+ * Der Code rechnet, nicht das Modell: Schwellen und Regeln stehen hier als
+ * Konstanten und reine Funktionen. Jeder Filter liefert drei Zustände —
+ * `true`, `false` und `null` für "unbekannt". Ein fehlender Wert ist nie
+ * ein "nein".
+ */
+import { prisma } from "@/lib/prisma";
+
+/** EU-Regel "hoher Eiweißgehalt": mind. 20 % der Energie aus Eiweiß (4 kcal/g). */
+export const PROTEIN_RICH_MIN_ENERGY_SHARE = 0.2;
+/** Vorschlag in #156: mind. 3 g Ballaststoffe pro 100 kcal. */
+export const FIBER_RICH_MIN_G_PER_100_KCAL = 3;
+/** Schnell: Vorbereiten plus Kochen höchstens so viele Minuten. */
+export const QUICK_MAX_MINUTES = 30;
+/** Lange nicht gekocht: zuletzt geplant vor mehr als so vielen Wochen (oder nie). */
+export const NOT_COOKED_WEEKS = 6;
+
+export type Tri = boolean | null;
+
+type NumLike = number | string | { toString(): string } | null | undefined;
+
+function toNum(v: NumLike): number | null {
+  if (v === null || v === undefined) return null;
+  const n = typeof v === "number" ? v : Number(v.toString());
+  return Number.isFinite(n) ? n : null;
+}
+
+/** proteinPerServing * 4 / caloriesPerServing >= 0.20. Ohne Werte (oder 0 kcal): unbekannt. */
+export function isProteinRich(protein: NumLike, calories: NumLike): Tri {
+  const p = toNum(protein);
+  const kcal = toNum(calories);
+  if (p === null || kcal === null || kcal <= 0) return null;
+  // Umgeformt ohne Division, damit der Grenzwert genau 20 % exakt trifft.
+  return p * 4 >= kcal * PROTEIN_RICH_MIN_ENERGY_SHARE;
+}
+
+/** fiberPerServing / caloriesPerServing * 100 >= 3. Ohne Werte (oder 0 kcal): unbekannt. */
+export function isFiberRich(fiber: NumLike, calories: NumLike): Tri {
+  const f = toNum(fiber);
+  const kcal = toNum(calories);
+  if (f === null || kcal === null || kcal <= 0) return null;
+  return f * 100 >= kcal * FIBER_RICH_MIN_G_PER_100_KCAL;
+}
+
+/** prepTime + cookTime <= 30. Fehlt eine der beiden Zeiten: unbekannt. */
+export function isQuick(prepTime: number | null, cookTime: number | null): Tri {
+  if (prepTime === null || prepTime === undefined || cookTime === null || cookTime === undefined) {
+    return null;
+  }
+  return prepTime + cookTime <= QUICK_MAX_MINUTES;
+}
+
+/**
+ * Zuletzt geplant vor mehr als N Wochen oder nie → true. `lastPlanned` ist das
+ * späteste MealPlan-Datum des Rezepts (auch in der Zukunft: Geplantes ist
+ * nicht "lange nicht gekocht"). Hier gibt es kein "unbekannt": nie geplant
+ * ist eine Tatsache.
+ */
+export function isNotCookedRecently(
+  lastPlanned: Date | null,
+  now: Date = new Date(),
+  weeks: number = NOT_COOKED_WEEKS
+): boolean {
+  if (!lastPlanned) return true;
+  const limit = now.getTime() - weeks * 7 * 24 * 60 * 60 * 1000;
+  return lastPlanned.getTime() < limit;
+}
+
+export type KochbuchRecipe = {
+  id: string;
+  title: string;
+  proteinRich: Tri;
+  fiberRich: Tri;
+  quick: Tri;
+  notCookedRecently: boolean;
+  lastPlanned: string | null;
+};
+
+export type IngredientIndexEntry = {
+  ingredientId: string;
+  name: string;
+  recipes: { id: string; title: string }[];
+};
+
+type IndexSource = {
+  id: string;
+  title: string;
+  ingredients: { ingredient: { id: string; name: string } }[];
+};
+
+/** Alphabetischer Zutaten-Index; jedes Rezept pro Zutat höchstens einmal. */
+export function buildIngredientIndex(recipes: IndexSource[]): IngredientIndexEntry[] {
+  const byIngredient = new Map<string, IngredientIndexEntry>();
+  for (const r of recipes) {
+    for (const ri of r.ingredients) {
+      let entry = byIngredient.get(ri.ingredient.id);
+      if (!entry) {
+        entry = { ingredientId: ri.ingredient.id, name: ri.ingredient.name, recipes: [] };
+        byIngredient.set(ri.ingredient.id, entry);
+      }
+      if (!entry.recipes.some((x) => x.id === r.id)) {
+        entry.recipes.push({ id: r.id, title: r.title });
+      }
+    }
+  }
+  const collator = new Intl.Collator("de", { sensitivity: "base" });
+  const entries = [...byIngredient.values()];
+  for (const e of entries) e.recipes.sort((a, b) => collator.compare(a.title, b.title));
+  return entries.sort((a, b) => collator.compare(a.name, b.name));
+}
+
+export async function getKochbuch(familyId: string, now: Date = new Date()) {
+  const rows = await prisma.recipe.findMany({
+    where: { familyId },
+    select: {
+      id: true,
+      title: true,
+      prepTime: true,
+      cookTime: true,
+      caloriesPerServing: true,
+      proteinPerServing: true,
+      fiberPerServing: true,
+      ingredients: { select: { ingredient: { select: { id: true, name: true } } } },
+      mealPlans: { select: { date: true }, orderBy: { date: "desc" }, take: 1 },
+    },
+  });
+
+  const recipes: KochbuchRecipe[] = rows
+    .map((r) => {
+      const lastPlanned = r.mealPlans[0]?.date ?? null;
+      return {
+        id: r.id,
+        title: r.title,
+        proteinRich: isProteinRich(r.proteinPerServing, r.caloriesPerServing),
+        fiberRich: isFiberRich(r.fiberPerServing, r.caloriesPerServing),
+        quick: isQuick(r.prepTime, r.cookTime),
+        notCookedRecently: isNotCookedRecently(lastPlanned, now),
+        lastPlanned: lastPlanned ? lastPlanned.toISOString().slice(0, 10) : null,
+      };
+    })
+    .sort((a, b) => a.title.localeCompare(b.title, "de"));
+
+  return { recipes, index: buildIngredientIndex(rows) };
+}
