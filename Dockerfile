@@ -1,4 +1,4 @@
-FROM node:22-slim AS base
+FROM node:26-slim AS base
 RUN apt-get update -qq && apt-get install -y openssl && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 

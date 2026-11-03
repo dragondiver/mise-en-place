@@ -67,7 +67,7 @@ prisma/
 
 ### Voraussetzungen
 
-- Node.js 22 (wie Dockerfile und CI)
+- Node.js 26 (wie Dockerfile und CI)
 - PostgreSQL-Datenbank
 - Anthropic API Key
 - Cloudflare R2 Bucket (fuer Bildupload)
