@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { groupIngredientIndex } from "@/lib/kochbuch-gruppen";
 import type { IngredientIndexEntry, KochbuchRecipe, Tri } from "@/lib/kochbuch";
 
 type FilterKey = "proteinRich" | "fiberRich" | "quick" | "notCookedRecently";
@@ -44,16 +45,7 @@ export default function KochbuchPage() {
       .filter((e) => e.recipes.length > 0);
   }, [data, matching]);
 
-  const groups = useMemo(() => {
-    const out: { letter: string; entries: typeof index }[] = [];
-    for (const e of index) {
-      const letter = e.name.charAt(0).toLocaleUpperCase("de") || "#";
-      const last = out[out.length - 1];
-      if (last && last.letter === letter) last.entries.push(e);
-      else out.push({ letter, entries: [e] });
-    }
-    return out;
-  }, [index]);
+  const groups = useMemo(() => groupIngredientIndex(index), [index]);
 
   const toggle = (key: FilterKey) =>
     setActive((prev) => {

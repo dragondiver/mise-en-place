@@ -1,0 +1,45 @@
+/**
+ * Gruppierung des Kochbuch-Zutaten-Index (#167). Eigene Datei ohne Prisma-Import,
+ * damit die Client-Seite sie laden kann.
+ */
+export const INDEX_COLLATOR = new Intl.Collator("de", { sensitivity: "base" });
+/** Gruppe für alles, was nicht mit einem Buchstaben beginnt (Ziffer, Strich, Bruch). */
+export const INDEX_OTHER_KEY = "#";
+
+/**
+ * Gruppenschlüssel einer Zutat: erster Buchstabe, groß und ohne Diakritika
+ * (Ä → A, Ö → O, Ü → U). Beginnt der Name nicht mit einem Buchstaben, ist
+ * der Schlüssel "#".
+ */
+export function ingredientGroupKey(name: string): string {
+  const stripped = name.trim().normalize("NFD").replace(/\p{M}/gu, "");
+  const first = Array.from(stripped)[0];
+  if (!first || !/^\p{L}$/u.test(first)) return INDEX_OTHER_KEY;
+  return first.toLocaleUpperCase("de")[0];
+}
+
+/** Erst nach Gruppenschlüssel ("#" zuletzt), dann nach Collator: Sortierung und Gruppierung teilen denselben Schlüssel. */
+export function compareIndexEntries(a: { name: string }, b: { name: string }): number {
+  const ka = ingredientGroupKey(a.name);
+  const kb = ingredientGroupKey(b.name);
+  if (ka !== kb) {
+    if (ka === INDEX_OTHER_KEY) return 1;
+    if (kb === INDEX_OTHER_KEY) return -1;
+    return INDEX_COLLATOR.compare(ka, kb);
+  }
+  return INDEX_COLLATOR.compare(a.name, b.name);
+}
+
+/** Gruppiert Index-Einträge nach Gruppenschlüssel; jeder Schlüssel kommt genau einmal vor, "#" am Ende. */
+export function groupIngredientIndex<T extends { name: string }>(
+  entries: T[]
+): { letter: string; entries: T[] }[] {
+  const groups = new Map<string, T[]>();
+  for (const e of [...entries].sort(compareIndexEntries)) {
+    const key = ingredientGroupKey(e.name);
+    const list = groups.get(key);
+    if (list) list.push(e);
+    else groups.set(key, [e]);
+  }
+  return [...groups].map(([letter, list]) => ({ letter, entries: list }));
+}

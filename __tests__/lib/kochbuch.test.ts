@@ -5,6 +5,8 @@ import {
   isQuick,
   isNotCookedRecently,
   buildIngredientIndex,
+  ingredientGroupKey,
+  groupIngredientIndex,
   NOT_COOKED_WEEKS,
 } from "@/lib/kochbuch";
 
@@ -107,5 +109,69 @@ describe("buildIngredientIndex", () => {
     expect(index.map((e) => e.name)).toEqual(["Äpfel", "Butter", "Zwiebel"]);
     expect(index[0].recipes.map((r) => r.title)).toEqual(["Apfelkuchen", "Zwiebelsuppe"]);
     expect(index[2].recipes).toHaveLength(1);
+  });
+});
+
+describe("ingredientGroupKey", () => {
+  it("entfernt Diakritika und macht groß", () => {
+    expect(ingredientGroupKey("Äpfel")).toBe("A");
+    expect(ingredientGroupKey("Öl")).toBe("O");
+    expect(ingredientGroupKey("übrig")).toBe("U");
+    expect(ingredientGroupKey("Orange")).toBe("O");
+  });
+  it("legt Nicht-Buchstaben unter #", () => {
+    expect(ingredientGroupKey("1/2 Lauchstange")).toBe("#");
+    expect(ingredientGroupKey("– 400 Gramm Linsen")).toBe("#");
+    expect(ingredientGroupKey("2 Eier")).toBe("#");
+    expect(ingredientGroupKey("")).toBe("#");
+  });
+});
+
+describe("groupIngredientIndex", () => {
+  const e = (name: string) => ({ name });
+  const names = [
+    "Orange", "1/2 Lauchstange", "Ölspray", "Zwiebel", "Äpfel", "– 400 Gramm Linsen",
+    "Olivenöl", "Öl", "Ofenkartoffeln", "Überbackener Käse", "Apfelmus", "2 Eier",
+  ];
+
+  it("ergibt jeden Schlüssel genau einmal, bei jeder Eingabereihenfolge", () => {
+    for (const input of [names, [...names].reverse()]) {
+      const keys = groupIngredientIndex(input.map(e)).map((g) => g.letter);
+      expect(new Set(keys).size).toBe(keys.length);
+      expect(keys).toEqual(["A", "O", "U", "Z", "#"]);
+    }
+  });
+
+  it("Beispiel aus Produktion: Ofenkartoffeln, Öl, Olivenöl, Ölspray, Orange stehen unter genau einer Gruppe O", () => {
+    const o = groupIngredientIndex(
+      ["Ofenkartoffeln", "Öl", "Olivenöl", "Ölspray", "Orange"].map(e)
+    );
+    expect(o.map((g) => g.letter)).toEqual(["O"]);
+    expect(o[0].entries).toHaveLength(5);
+  });
+
+  it("sammelt Ziffer, Strich und Bruch unter # am Ende", () => {
+    const g = groupIngredientIndex(names.map(e));
+    const last = g[g.length - 1];
+    expect(last.letter).toBe("#");
+    expect(last.entries.map((x) => x.name).sort()).toEqual(
+      ["1/2 Lauchstange", "2 Eier", "– 400 Gramm Linsen"].sort()
+    );
+  });
+
+  it("buildIngredientIndex liefert eine Reihenfolge, die ohne Gruppenwechsel-Dubletten gruppierbar ist", () => {
+    const ing = (id: string, name: string) => ({ ingredient: { id, name } });
+    const index = buildIngredientIndex([
+      {
+        id: "r1",
+        title: "R",
+        ingredients: [
+          ing("1", "Orange"), ing("2", "Ölspray"), ing("3", "Olivenöl"), ing("4", "Öl"),
+          ing("5", "Ofenkartoffeln"), ing("6", "1/2 Lauchstange"), ing("7", "Apfel"),
+        ],
+      },
+    ]);
+    const keys = index.map((x) => ingredientGroupKey(x.name));
+    expect(keys).toEqual(["A", "O", "O", "O", "O", "O", "#"]);
   });
 });

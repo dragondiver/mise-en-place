@@ -7,6 +7,9 @@
  * ein "nein".
  */
 import { prisma } from "@/lib/prisma";
+import { INDEX_COLLATOR, compareIndexEntries } from "@/lib/kochbuch-gruppen";
+
+export { INDEX_OTHER_KEY, ingredientGroupKey, groupIngredientIndex } from "@/lib/kochbuch-gruppen";
 
 /** EU-Regel "hoher Eiweißgehalt": mind. 20 % der Energie aus Eiweiß (4 kcal/g). */
 export const PROTEIN_RICH_MIN_ENERGY_SHARE = 0.2;
@@ -113,10 +116,9 @@ export function buildIngredientIndex(recipes: IndexSource[]): IngredientIndexEnt
       }
     }
   }
-  const collator = new Intl.Collator("de", { sensitivity: "base" });
   const entries = [...byIngredient.values()];
-  for (const e of entries) e.recipes.sort((a, b) => collator.compare(a.title, b.title));
-  return entries.sort((a, b) => collator.compare(a.name, b.name));
+  for (const e of entries) e.recipes.sort((a, b) => INDEX_COLLATOR.compare(a.title, b.title));
+  return entries.sort(compareIndexEntries);
 }
 
 export async function getKochbuch(familyId: string, now: Date = new Date()) {
