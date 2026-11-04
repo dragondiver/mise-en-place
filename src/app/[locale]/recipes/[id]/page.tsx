@@ -7,6 +7,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { ServingsAdjuster } from "@/components/ServingsAdjuster";
 import { useWakeLock } from "@/hooks/useWakeLock";
+import type { SimilarRecipe } from "@/lib/kochbuch";
 
 type RecipeComponent = {
   name: string;
@@ -86,6 +87,7 @@ export default function RecipeDetailPage() {
   const [rating, setRating] = useState<number | null>(null);
   const [ratingHover, setRatingHover] = useState<number | null>(null);
   const [notes, setNotes] = useState<RecipeDetail["notes"]>([]);
+  const [similar, setSimilar] = useState<SimilarRecipe[]>([]);
   const [noteText, setNoteText] = useState("");
   const [addingNote, setAddingNote] = useState(false);
   const [activeComponent, setActiveComponent] = useState<number | "alle">("alle");
@@ -106,6 +108,11 @@ export default function RecipeDetailPage() {
         }
       })
       .catch(() => setError("load_failed"));
+    // Nur eine Zugabe: Schlägt das fehl, fehlt der Abschnitt, das Rezept steht trotzdem.
+    fetch(`/api/recipes/${id}/similar`)
+      .then((r) => (r.ok ? r.json() : []))
+      .then(setSimilar)
+      .catch(() => setSimilar([]));
   }, [id]);
 
   const wakeLockOn = useSyncExternalStore(subscribeWakeLock, getWakeLockSnapshot, getWakeLockServerSnapshot);
@@ -555,6 +562,22 @@ export default function RecipeDetailPage() {
               </li>
             ))}
           </ol>
+        </div>
+      )}
+
+      {similar.length > 0 && (
+        <div className="space-y-3" data-testid="similar-recipes">
+          <h2 className="text-xl font-semibold">{t("similar")}</h2>
+          <ul className="space-y-1.5">
+            {similar.map((s) => (
+              <li key={s.id} className="text-sm">
+                <Link href={`/${locale}/recipes/${s.id}`} className="text-stone-700 underline decoration-stone-300 hover:text-stone-900">
+                  {s.title}
+                </Link>
+                <span className="text-stone-400"> · {s.shared.join(", ")}</span>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 

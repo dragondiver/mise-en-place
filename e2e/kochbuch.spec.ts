@@ -26,6 +26,11 @@ test.describe("Kochbuch", () => {
     // In E2E antwortet die KI nicht (siehe AGENTS.md), neue Rezepte stehen also ohne Urteil da.
     await expect(page.getByRole("heading", { name: "Noch nicht eingeordnet" })).toBeVisible();
 
+    await page.getByTestId("kochbuch-search").fill("schmor");
+    await expect(page.getByRole("link", { name: "E2E Schmorgericht" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "E2E Flinkes Gericht" })).toHaveCount(0);
+    await page.getByTestId("kochbuch-search").fill("");
+
     await page.getByTestId("filter-quick").click();
     await expect(page.getByRole("link", { name: "E2E Flinkes Gericht" })).toBeVisible();
     await expect(page.getByRole("link", { name: "E2E Schmorgericht" })).toHaveCount(0);

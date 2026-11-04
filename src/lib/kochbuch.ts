@@ -7,9 +7,9 @@
  * ein "nein".
  */
 import { prisma } from "@/lib/prisma";
-import { INDEX_COLLATOR, compareIndexEntries } from "@/lib/kochbuch-gruppen";
+import { INDEX_COLLATOR, compareIndexEntries, mainIngredientKey } from "@/lib/kochbuch-gruppen";
 
-export { INDEX_OTHER_KEY, ingredientGroupKey, groupIngredientIndex, cleanMainIngredients, parseMainIngredients } from "@/lib/kochbuch-gruppen";
+export { INDEX_OTHER_KEY, ingredientGroupKey, groupIngredientIndex, cleanMainIngredients, parseMainIngredients, filterIndexEntries, matchesIndexSearch } from "@/lib/kochbuch-gruppen";
 
 /** EU-Regel "hoher Eiweißgehalt": mind. 20 % der Energie aus Eiweiß (4 kcal/g). */
 export const PROTEIN_RICH_MIN_ENERGY_SHARE = 0.2;
@@ -112,7 +112,7 @@ export function buildIngredientIndex(recipes: IndexSource[]): IngredientIndexEnt
     for (const raw of r.mainIngredients) {
       const name = raw.trim();
       if (!name) continue;
-      const key = name.toLocaleLowerCase("de").replace(/n$/, "");
+      const key = mainIngredientKey(name);
       let entry = byName.get(key);
       if (!entry) {
         entry = { name, recipes: [] };
@@ -135,6 +135,37 @@ export function unassignedRecipes(recipes: IndexSource[]): { id: string; title: 
     .filter((r) => !r.mainIngredients.some((m) => m.trim()))
     .map((r) => ({ id: r.id, title: r.title }))
     .sort((a, b) => INDEX_COLLATOR.compare(a.title, b.title));
+}
+
+export type SimilarRecipe = { id: string; title: string; shared: string[] };
+
+/**
+ * Ähnliche Rezepte (#158): gemeinsame Hauptzutaten. Mehr gemeinsame zuerst,
+ * bei Gleichstand das Rezept mit weniger anderen Hauptzutaten, dann der Titel.
+ * Ohne gemeinsame Hauptzutat ist ein Rezept nicht ähnlich.
+ */
+export function rankSimilarRecipes(
+  target: { id: string; mainIngredients: string[] },
+  others: IndexSource[],
+  limit: number = 5
+): SimilarRecipe[] {
+  const targetKeys = new Set(target.mainIngredients.map(mainIngredientKey));
+  return others
+    .filter((r) => r.id !== target.id)
+    .map((r) => {
+      const keys = new Set(r.mainIngredients.map(mainIngredientKey));
+      const shared = [...new Map(r.mainIngredients.map((n) => [mainIngredientKey(n), n.trim()])).entries()]
+        .filter(([k]) => targetKeys.has(k))
+        .map(([, n]) => n);
+      return { id: r.id, title: r.title, shared, extra: keys.size - shared.length };
+    })
+    .filter((r) => r.shared.length > 0)
+    .sort(
+      (a, b) =>
+        b.shared.length - a.shared.length || a.extra - b.extra || INDEX_COLLATOR.compare(a.title, b.title)
+    )
+    .slice(0, limit)
+    .map(({ id, title, shared }) => ({ id, title, shared }));
 }
 
 export async function getKochbuch(familyId: string, now: Date = new Date()) {
