@@ -20,7 +20,10 @@ DATABASE_URL="postgresql://…" ANTHROPIC_API_KEY="…" npx tsx scripts/backfill
 
 Dann derselbe Befehl ohne `--dry-run`. Ein erneuter Lauf fasst nur Rezepte ohne
 Urteil an. `--all` beurteilt alle Rezepte neu, etwa nach einer Änderung am Prompt
-in `identifyMainIngredients` (`src/lib/ai.ts`).
+in `identifyMainIngredients` (`src/lib/ai.ts`). Die erste Hauptzutat einer Liste
+gilt als die wichtigste, „Ähnliche Rezepte“ baut darauf auf
+(`rankSimilarRecipes` in `src/lib/kochbuch.ts`). Von Hand korrigierte Einträge
+überschreibt `--all`.
 
 ## Danach prüfen
 

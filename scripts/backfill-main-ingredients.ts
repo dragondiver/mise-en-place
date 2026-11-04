@@ -26,9 +26,7 @@ async function main() {
     if (!set) known.set(familyId, (set = new Set()));
     return set;
   };
-  if (!all) {
-    for (const r of recipes) r.mainIngredients.forEach((n) => namesOf(r.familyId).add(n));
-  }
+  for (const r of recipes) r.mainIngredients.forEach((n) => namesOf(r.familyId).add(n));
 
   const todo = all ? recipes : recipes.filter((r) => r.mainIngredients.length === 0);
   console.log(`${todo.length} von ${recipes.length} Rezepten zu beurteilen${dryRun ? " (Probelauf, schreibt nichts)" : ""}.`);
