@@ -22,11 +22,12 @@ vi.mock("next/server", async (importOriginal) => {
 vi.mock("@/lib/ai", () => ({
   estimateNutrition: vi.fn(),
   classifyComponentsWithAI: vi.fn(),
+  identifyMainIngredients: vi.fn(),
 }));
 
 vi.mock("@/lib/agent-auth", () => ({ requireAgentAuth: vi.fn() }));
 
-import { estimateNutrition, classifyComponentsWithAI } from "@/lib/ai";
+import { estimateNutrition, classifyComponentsWithAI, identifyMainIngredients } from "@/lib/ai";
 import { requireAgentAuth } from "@/lib/agent-auth";
 import { allowAiEnrichment, AI_ENRICHMENT_MAX } from "@/lib/ai-budget";
 import { createRecipe } from "@/lib/recipes";
@@ -88,6 +89,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   vi.mocked(estimateNutrition).mockReset().mockResolvedValue(null);
   vi.mocked(classifyComponentsWithAI).mockReset().mockResolvedValue(null);
+  vi.mocked(identifyMainIngredients).mockReset().mockResolvedValue(null);
   vi.mocked(requireAgentAuth).mockResolvedValue({ userId: ctx.user.id, familyId: ctx.familyId });
   await prisma.rateLimitLog.deleteMany({ where: budgetKey() });
 });
@@ -112,12 +114,25 @@ describe("allowAiEnrichment", () => {
 describe("Rezept anlegen", () => {
   const actor = () => ({ userId: ctx.user.id, familyId: ctx.familyId });
 
-  it("zaehlt die Naehrwert-Schaetzung gegen das Budget der Familie", async () => {
+  it("zaehlt Naehrwert-Schaetzung und Hauptzutaten gegen das Budget der Familie", async () => {
     await createRecipe(REZEPT, actor());
     await hintergrundAbwarten();
 
     expect(estimateNutrition).toHaveBeenCalledTimes(1);
-    expect(await prisma.rateLimitLog.count({ where: budgetKey() })).toBe(1);
+    expect(identifyMainIngredients).toHaveBeenCalledTimes(1);
+    expect(await prisma.rateLimitLog.count({ where: budgetKey() })).toBe(2);
+  });
+
+  it("schreibt das Hauptzutaten-Urteil ans Rezept und gibt der KI die schon vergebenen Namen mit", async () => {
+    vi.mocked(identifyMainIngredients).mockResolvedValueOnce(["Aubergine"]);
+    const erstes = await createRecipe(REZEPT, actor());
+    await hintergrundAbwarten();
+    const gespeichert = await prisma.recipe.findUniqueOrThrow({ where: { id: erstes.id } });
+    expect(gespeichert.mainIngredients).toEqual(["Aubergine"]);
+
+    await createRecipe(REZEPT, actor());
+    await hintergrundAbwarten();
+    expect(vi.mocked(identifyMainIngredients).mock.calls[1][2]).toContain("Aubergine");
   });
 
   it("speichert ueber dem Budget trotzdem, ohne Naehrwerte zu schaetzen", async () => {
@@ -127,6 +142,7 @@ describe("Rezept anlegen", () => {
     await hintergrundAbwarten();
 
     expect(estimateNutrition).not.toHaveBeenCalled();
+    expect(identifyMainIngredients).not.toHaveBeenCalled();
     expect(await prisma.recipe.findUnique({ where: { id: rezept.id } })).not.toBeNull();
   });
 
@@ -152,5 +168,6 @@ describe("POST /api/agent/recipes (telefon-ai)", () => {
     expect(Object.keys(body).sort()).toEqual(["id", "title"]);
     expect(body.title).toBe(REZEPT.title);
     expect(estimateNutrition).not.toHaveBeenCalled();
+    expect(identifyMainIngredients).not.toHaveBeenCalled();
   });
 });

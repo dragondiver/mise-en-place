@@ -334,6 +334,7 @@
     "empty": "No matching recipes.",
     "recipeCount": "{count, plural, one {# recipe} other {# recipes}}",
     "unknown": "{count} unknown",
+    "unassigned": "Not sorted yet",
     "filter": {
       "proteinRich": "High protein",
       "fiberRich": "High fibre",

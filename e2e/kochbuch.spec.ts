@@ -1,7 +1,7 @@
 import { test, expect } from "./fixtures";
 
 test.describe("Kochbuch", () => {
-  test("zeigt den Zutaten-Index und filtert nach Zeit", async ({ authedPage: page }) => {
+  test("zeigt Rezepte ohne Hauptzutaten-Urteil und filtert nach Zeit", async ({ authedPage: page }) => {
     const make = async (title: string, ingredient: string, prepTime: number, cookTime: number) => {
       const res = await page.request.post("/api/recipes", {
         data: {
@@ -23,6 +23,8 @@ test.describe("Kochbuch", () => {
     await expect(page.getByRole("heading", { name: "Kochbuch" })).toBeVisible();
     await expect(page.getByRole("link", { name: "E2E Flinkes Gericht" })).toBeVisible({ timeout: 10_000 });
     await expect(page.getByRole("link", { name: "E2E Schmorgericht" })).toBeVisible();
+    // In E2E antwortet die KI nicht (siehe AGENTS.md), neue Rezepte stehen also ohne Urteil da.
+    await expect(page.getByRole("heading", { name: "Noch nicht eingeordnet" })).toBeVisible();
 
     await page.getByTestId("filter-quick").click();
     await expect(page.getByRole("link", { name: "E2E Flinkes Gericht" })).toBeVisible();

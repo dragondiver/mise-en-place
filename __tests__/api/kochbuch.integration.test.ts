@@ -65,19 +65,20 @@ beforeAll(async () => {
   ids.grenze = await recipe(
     ctx,
     "Grenzfall",
-    { caloriesPerServing: 400, proteinPerServing: 20, fiberPerServing: 12, prepTime: 10, cookTime: 20 },
+    { caloriesPerServing: 400, proteinPerServing: 20, fiberPerServing: 12, prepTime: 10, cookTime: 20, mainIngredients: [names.c, names.a] },
     [c, a]
   );
   // Ohne Nährwerte und Zeiten: alles unbekannt.
   ids.leer = await recipe(ctx, "Ohne Angaben", {}, [b, a]);
+  ids.mitZutat = await recipe(ctx, "Nur Zutat", { mainIngredients: [names.a, names.b] }, [b]);
   ids.langsam = await recipe(
     ctx,
     "Langsam",
-    { caloriesPerServing: 500, proteinPerServing: 10, fiberPerServing: 2, prepTime: 20, cookTime: 60 },
+    { caloriesPerServing: 500, proteinPerServing: 10, fiberPerServing: 2, prepTime: 20, cookTime: 60, mainIngredients: [names.b] },
     [b]
   );
   // Rezept einer fremden Familie darf nicht auftauchen.
-  await recipe(other, "Fremd", {}, [a]);
+  await recipe(other, "Fremd", { mainIngredients: [names.a] }, [a]);
 
   // Grenzfall kürzlich geplant, Langsam vor 10 Wochen, Ohne Angaben nie.
   const day = (d: number) => new Date(Date.now() - d * 24 * 3600 * 1000);
@@ -102,16 +103,17 @@ describe("GET /api/kochbuch", () => {
     expect((await GET()).status).toBe(401);
   });
 
-  it("liefert den alphabetischen Zutaten-Index nur für die eigene Familie", async () => {
+  it("liefert den Index aus den Hauptzutaten, nur für die eigene Familie, und weist Rezepte ohne Urteil aus", async () => {
     vi.mocked(requireFamily).mockResolvedValue(ctx.user);
     const body = await (await GET()).json();
     expect(body.index.map((e: { name: string }) => e.name)).toEqual([names.a, names.b, names.c]);
     const byName = Object.fromEntries(
       body.index.map((e: { name: string; recipes: { title: string }[] }) => [e.name, e.recipes.map((r) => r.title)])
     );
-    expect(byName[names.a]).toEqual(["Grenzfall", "Ohne Angaben"]);
-    expect(byName[names.b]).toEqual(["Langsam", "Ohne Angaben"]);
+    expect(byName[names.a]).toEqual(["Grenzfall", "Nur Zutat"]);
+    expect(byName[names.b]).toEqual(["Langsam", "Nur Zutat"]);
     expect(byName[names.c]).toEqual(["Grenzfall"]);
+    expect(body.unassigned.map((r: { title: string }) => r.title)).toEqual(["Ohne Angaben"]);
   });
 
   it("setzt die Filter-Flags: Grenzwerte ja, fehlende Werte unbekannt, nie geplant lange nicht gekocht", async () => {
@@ -121,6 +123,6 @@ describe("GET /api/kochbuch", () => {
     expect(by["Grenzfall"]).toMatchObject({ proteinRich: true, fiberRich: true, quick: true, notCookedRecently: false });
     expect(by["Ohne Angaben"]).toMatchObject({ proteinRich: null, fiberRich: null, quick: null, notCookedRecently: true, lastPlanned: null });
     expect(by["Langsam"]).toMatchObject({ proteinRich: false, fiberRich: false, quick: false, notCookedRecently: true });
-    expect(recipes).toHaveLength(3);
+    expect(recipes).toHaveLength(4);
   });
 });

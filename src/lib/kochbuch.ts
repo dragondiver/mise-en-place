@@ -9,7 +9,7 @@
 import { prisma } from "@/lib/prisma";
 import { INDEX_COLLATOR, compareIndexEntries } from "@/lib/kochbuch-gruppen";
 
-export { INDEX_OTHER_KEY, ingredientGroupKey, groupIngredientIndex } from "@/lib/kochbuch-gruppen";
+export { INDEX_OTHER_KEY, ingredientGroupKey, groupIngredientIndex, cleanMainIngredients, parseMainIngredients } from "@/lib/kochbuch-gruppen";
 
 /** EU-Regel "hoher Eiweißgehalt": mind. 20 % der Energie aus Eiweiß (4 kcal/g). */
 export const PROTEIN_RICH_MIN_ENERGY_SHARE = 0.2;
@@ -90,7 +90,6 @@ export type KochbuchRecipe = {
 };
 
 export type IngredientIndexEntry = {
-  ingredientId: string;
   name: string;
   recipes: { id: string; title: string }[];
 };
@@ -98,27 +97,44 @@ export type IngredientIndexEntry = {
 type IndexSource = {
   id: string;
   title: string;
-  ingredients: { ingredient: { id: string; name: string } }[];
+  mainIngredients: string[];
 };
 
-/** Alphabetischer Zutaten-Index; jedes Rezept pro Zutat höchstens einmal. */
+/**
+ * Alphabetischer Index über die Hauptzutaten (#169). Gleiche Namen in anderer
+ * Schreibung ("aubergine", "Aubergine") und mit oder ohne Plural-n
+ * ("Kichererbse", "Kichererbsen") ergeben einen Eintrag; es gilt die längere
+ * Form. Jedes Rezept pro Eintrag höchstens einmal.
+ */
 export function buildIngredientIndex(recipes: IndexSource[]): IngredientIndexEntry[] {
-  const byIngredient = new Map<string, IngredientIndexEntry>();
+  const byName = new Map<string, IngredientIndexEntry>();
   for (const r of recipes) {
-    for (const ri of r.ingredients) {
-      let entry = byIngredient.get(ri.ingredient.id);
+    for (const raw of r.mainIngredients) {
+      const name = raw.trim();
+      if (!name) continue;
+      const key = name.toLocaleLowerCase("de").replace(/n$/, "");
+      let entry = byName.get(key);
       if (!entry) {
-        entry = { ingredientId: ri.ingredient.id, name: ri.ingredient.name, recipes: [] };
-        byIngredient.set(ri.ingredient.id, entry);
+        entry = { name, recipes: [] };
+        byName.set(key, entry);
       }
+      if (name.length > entry.name.length) entry.name = name;
       if (!entry.recipes.some((x) => x.id === r.id)) {
         entry.recipes.push({ id: r.id, title: r.title });
       }
     }
   }
-  const entries = [...byIngredient.values()];
+  const entries = [...byName.values()];
   for (const e of entries) e.recipes.sort((a, b) => INDEX_COLLATOR.compare(a.title, b.title));
   return entries.sort(compareIndexEntries);
+}
+
+/** Rezepte, die noch kein Urteil haben. Sie fallen nicht still aus dem Kochbuch. */
+export function unassignedRecipes(recipes: IndexSource[]): { id: string; title: string }[] {
+  return recipes
+    .filter((r) => !r.mainIngredients.some((m) => m.trim()))
+    .map((r) => ({ id: r.id, title: r.title }))
+    .sort((a, b) => INDEX_COLLATOR.compare(a.title, b.title));
 }
 
 export async function getKochbuch(familyId: string, now: Date = new Date()) {
@@ -132,7 +148,7 @@ export async function getKochbuch(familyId: string, now: Date = new Date()) {
       caloriesPerServing: true,
       proteinPerServing: true,
       fiberPerServing: true,
-      ingredients: { select: { ingredient: { select: { id: true, name: true } } } },
+      mainIngredients: true,
       mealPlans: { select: { date: true }, orderBy: { date: "desc" }, take: 1 },
     },
   });
@@ -152,5 +168,5 @@ export async function getKochbuch(familyId: string, now: Date = new Date()) {
     })
     .sort((a, b) => a.title.localeCompare(b.title, "de"));
 
-  return { recipes, index: buildIngredientIndex(rows) };
+  return { recipes, index: buildIngredientIndex(rows), unassigned: unassignedRecipes(rows) };
 }

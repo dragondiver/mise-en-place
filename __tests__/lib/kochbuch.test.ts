@@ -5,6 +5,9 @@ import {
   isQuick,
   isNotCookedRecently,
   buildIngredientIndex,
+  unassignedRecipes,
+  cleanMainIngredients,
+  parseMainIngredients,
   ingredientGroupKey,
   groupIngredientIndex,
   NOT_COOKED_WEEKS,
@@ -100,15 +103,72 @@ describe("isNotCookedRecently (mehr als N Wochen oder nie)", () => {
 });
 
 describe("buildIngredientIndex", () => {
-  const ing = (id: string, name: string) => ({ ingredient: { id, name } });
-  it("sortiert Zutaten alphabetisch (deutsch) und Rezepte nach Titel, ohne Dubletten", () => {
+  it("sortiert Hauptzutaten alphabetisch (deutsch) und Rezepte nach Titel, ohne Dubletten", () => {
     const index = buildIngredientIndex([
-      { id: "r1", title: "Zwiebelsuppe", ingredients: [ing("i1", "Zwiebel"), ing("i1", "Zwiebel"), ing("i2", "Äpfel")] },
-      { id: "r2", title: "Apfelkuchen", ingredients: [ing("i2", "Äpfel"), ing("i3", "Butter")] },
+      { id: "r1", title: "Zwiebelsuppe", mainIngredients: ["Zwiebel", "Zwiebel", "Äpfel"] },
+      { id: "r2", title: "Apfelkuchen", mainIngredients: ["Äpfel", "Butter"] },
     ]);
     expect(index.map((e) => e.name)).toEqual(["Äpfel", "Butter", "Zwiebel"]);
     expect(index[0].recipes.map((r) => r.title)).toEqual(["Apfelkuchen", "Zwiebelsuppe"]);
     expect(index[2].recipes).toHaveLength(1);
+  });
+
+  it("führt gleiche Namen in anderer Schreibung zusammen", () => {
+    const index = buildIngredientIndex([
+      { id: "r1", title: "A", mainIngredients: ["Aubergine"] },
+      { id: "r2", title: "B", mainIngredients: [" aubergine "] },
+    ]);
+    expect(index).toHaveLength(1);
+    expect(index[0].recipes.map((r) => r.id)).toEqual(["r1", "r2"]);
+  });
+
+  it("führt Singular und Plural auf -n zusammen, bei jeder Reihenfolge unter der längeren Form", () => {
+    const a = { id: "r1", title: "A", mainIngredients: ["Kichererbse"] };
+    const b = { id: "r2", title: "B", mainIngredients: ["Kichererbsen"] };
+    for (const rows of [[a, b], [b, a]]) {
+      const index = buildIngredientIndex(rows);
+      expect(index.map((e) => e.name)).toEqual(["Kichererbsen"]);
+      expect(index[0].recipes.map((r) => r.id)).toEqual(["r1", "r2"]);
+    }
+  });
+
+  it("lässt Rezepte ohne Urteil aus dem Index, sie landen bei unassignedRecipes", () => {
+    const rows = [
+      { id: "r1", title: "Zucchini", mainIngredients: [] },
+      { id: "r2", title: "Aubergine", mainIngredients: ["Aubergine"] },
+      { id: "r3", title: "Apfel", mainIngredients: ["  "] },
+    ];
+    expect(buildIngredientIndex(rows).map((e) => e.name)).toEqual(["Aubergine"]);
+    expect(unassignedRecipes(rows).map((r) => r.title)).toEqual(["Apfel", "Zucchini"]);
+  });
+});
+
+describe("cleanMainIngredients", () => {
+  it("wirft Salz, Pfeffer und Wasser hinaus, in jeder Schreibung", () => {
+    expect(cleanMainIngredients(["Salz", " salz ", "PFEFFER", "Salz & Pfeffer", "Wasser", "Linsen"])).toEqual(["Linsen"]);
+  });
+  it("behält Zutaten, die nur so ähnlich heißen", () => {
+    expect(cleanMainIngredients(["Pfefferschote", "Salzzitrone"])).toEqual(["Pfefferschote", "Salzzitrone"]);
+  });
+  it("entfernt Dubletten und kappt bei der Höchstzahl", () => {
+    expect(cleanMainIngredients(["A", "a", "B", "C", "D"])).toEqual(["A", "B", "C"]);
+  });
+  it("erträgt falsche Formen", () => {
+    expect(cleanMainIngredients("Linsen")).toEqual([]);
+    expect(cleanMainIngredients(null)).toEqual([]);
+    expect(cleanMainIngredients([1, null, "", "Linsen"])).toEqual(["Linsen"]);
+  });
+});
+
+describe("parseMainIngredients", () => {
+  it("liest das Array auch mit Codeblock oder angehängter Erklärung", () => {
+    expect(parseMainIngredients('["Linsen", "Salz"]')).toEqual(["Linsen"]);
+    expect(parseMainIngredients('```json\n["Linsen"]\n```')).toEqual(["Linsen"]);
+    expect(parseMainIngredients('["Brioche"]\n\nBegründung: Das Gericht besteht vor allem aus [Brioche].')).toEqual(["Brioche"]);
+  });
+  it("ergibt ohne gültiges Array nichts", () => {
+    expect(parseMainIngredients("keine Ahnung")).toEqual([]);
+    expect(parseMainIngredients("[kaputt]")).toEqual([]);
   });
 });
 
@@ -160,15 +220,11 @@ describe("groupIngredientIndex", () => {
   });
 
   it("buildIngredientIndex liefert eine Reihenfolge, die ohne Gruppenwechsel-Dubletten gruppierbar ist", () => {
-    const ing = (id: string, name: string) => ({ ingredient: { id, name } });
     const index = buildIngredientIndex([
       {
         id: "r1",
         title: "R",
-        ingredients: [
-          ing("1", "Orange"), ing("2", "Ölspray"), ing("3", "Olivenöl"), ing("4", "Öl"),
-          ing("5", "Ofenkartoffeln"), ing("6", "1/2 Lauchstange"), ing("7", "Apfel"),
-        ],
+        mainIngredients: ["Orange", "Ölspray", "Olivenöl", "Öl", "Ofenkartoffeln", "1/2 Lauchstange", "Apfel"],
       },
     ]);
     const keys = index.map((x) => ingredientGroupKey(x.name));
