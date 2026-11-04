@@ -188,18 +188,29 @@ describe("Suchfeld im Index", () => {
 
 describe("rankSimilarRecipes", () => {
   const r = (id: string, ...mainIngredients: string[]) => ({ id, title: `R${id}`, mainIngredients });
-  it("sortiert nach gemeinsamen Hauptzutaten, dann weniger anderen, und lässt sich selbst aus", () => {
-    const target = r("t", "Linsen", "Tomate");
-    const res = rankSimilarRecipes(target, [
-      target,
+
+  it("Fall Melanzane: gleiche wichtigste Zutat ja, gemeinsame Nebensache nein", () => {
+    const melanzane = r("m", "Aubergine", "Tomate");
+    const res = rankSimilarRecipes(melanzane, [
+      melanzane,
+      r("pasta", "Aubergine", "Nudeln"),
+      r("dal", "Linsen", "Tomate"),
+      r("couscous", "Hähnchen", "Couscous", "Aubergine"),
+    ]);
+    expect(res.map((x) => x.id)).toEqual(["pasta"]);
+  });
+
+  it("zwei gemeinsame Hauptzutaten reichen auch ohne gleiche wichtigste und stehen vorn", () => {
+    const res = rankSimilarRecipes(r("t", "Linsen", "Tomate"), [
       r("a", "Linsen", "Reis", "Nudeln"),
       r("b", "Linsen"),
       r("c", "Tomate", "linse"),
-      r("d", "Tofu"),
+      r("d", "Tofu", "Tomate"),
     ]);
     expect(res.map((x) => x.id)).toEqual(["c", "b", "a"]);
     expect(res[0].shared).toEqual(["Tomate", "linse"]);
   });
+
   it("ohne Hauptzutaten gibt es nichts Ähnliches, und das Limit greift", () => {
     expect(rankSimilarRecipes(r("t"), [r("a", "Linsen")])).toEqual([]);
     const many = ["a", "b", "c"].map((id) => r(id, "Linsen"));

@@ -868,6 +868,7 @@ Regeln:
 - Niemals Salz, Pfeffer oder Wasser
 - Keine Würz- und Grundzutaten: Öl, Butter, Essig, Zucker, Mehl, Brühe, Wein, Gewürze, Kräuter, Chili, Zitrone, Limette, Zwiebel, Knoblauch. Das gilt auch, wenn sie im Titel stehen ("Kreuzkümmel-Fisch" → "Fisch"). Ausnahme nur, wenn es das Gericht ohne sie nicht gäbe (Zwiebelsuppe → "Zwiebel", Pesto → "Basilikum")
 - Der Name des Gerichts ist keine Zutat: nicht "Flammkuchen", sondern was darauf liegt
+- Die wichtigste Hauptzutat steht immer zuerst: die, ohne die das Gericht ein anderes wäre (Melanzane alla parmigiana → "Aubergine", "Tomate")
 - Lieber wenige als viele, meist 1 oder 2. Eine dritte Zutat nur, wenn sie gleichrangig ist. Ein Gericht aus einer Hauptsache hat nur einen Eintrag
 - In der Sprache der Zutatenliste antworten
 ${knownNames.length > 0 ? `- Diese Namen gibt es im Register schon. Verwende sie, wenn dieselbe Zutat gemeint ist: ${knownNames.join(", ")}\n` : ""}

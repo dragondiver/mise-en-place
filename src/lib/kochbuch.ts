@@ -140,9 +140,12 @@ export function unassignedRecipes(recipes: IndexSource[]): { id: string; title: 
 export type SimilarRecipe = { id: string; title: string; shared: string[] };
 
 /**
- * Ähnliche Rezepte (#158): gemeinsame Hauptzutaten. Mehr gemeinsame zuerst,
- * bei Gleichstand das Rezept mit weniger anderen Hauptzutaten, dann der Titel.
- * Ohne gemeinsame Hauptzutat ist ein Rezept nicht ähnlich.
+ * Ähnliche Rezepte (#158). Ähnlich ist ein Rezept nur, wenn beide dieselbe
+ * wichtigste Hauptzutat haben (die erste der Liste) oder mindestens zwei
+ * Hauptzutaten teilen. Eine gemeinsame Nebensache reicht nicht: Tomate macht
+ * einen Dal nicht ähnlich zu Melanzane alla parmigiana. Lieber kein Vorschlag
+ * als ein falscher. Sortiert nach gemeinsamen Hauptzutaten, dann gleicher
+ * wichtigster Zutat, dann weniger anderen Hauptzutaten, dann Titel.
  */
 export function rankSimilarRecipes(
   target: { id: string; mainIngredients: string[] },
@@ -150,19 +153,23 @@ export function rankSimilarRecipes(
   limit: number = 5
 ): SimilarRecipe[] {
   const targetKeys = new Set(target.mainIngredients.map(mainIngredientKey));
+  const targetPrimary = target.mainIngredients[0] ? mainIngredientKey(target.mainIngredients[0]) : null;
   return others
     .filter((r) => r.id !== target.id)
     .map((r) => {
-      const keys = new Set(r.mainIngredients.map(mainIngredientKey));
-      const shared = [...new Map(r.mainIngredients.map((n) => [mainIngredientKey(n), n.trim()])).entries()]
-        .filter(([k]) => targetKeys.has(k))
-        .map(([, n]) => n);
-      return { id: r.id, title: r.title, shared, extra: keys.size - shared.length };
+      const unique = new Map(r.mainIngredients.map((n) => [mainIngredientKey(n), n.trim()]));
+      const shared = [...unique.entries()].filter(([k]) => targetKeys.has(k)).map(([, n]) => n);
+      const samePrimary =
+        targetPrimary !== null && !!r.mainIngredients[0] && mainIngredientKey(r.mainIngredients[0]) === targetPrimary;
+      return { id: r.id, title: r.title, shared, samePrimary, extra: unique.size - shared.length };
     })
-    .filter((r) => r.shared.length > 0)
+    .filter((r) => r.samePrimary || r.shared.length >= 2)
     .sort(
       (a, b) =>
-        b.shared.length - a.shared.length || a.extra - b.extra || INDEX_COLLATOR.compare(a.title, b.title)
+        b.shared.length - a.shared.length ||
+        Number(b.samePrimary) - Number(a.samePrimary) ||
+        a.extra - b.extra ||
+        INDEX_COLLATOR.compare(a.title, b.title)
     )
     .slice(0, limit)
     .map(({ id, title, shared }) => ({ id, title, shared }));
