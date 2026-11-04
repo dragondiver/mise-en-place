@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireFamily, badRequest, unauthorized } from "@/lib/auth-helpers";
 import { createRecipeSchema } from "@/lib/validators";
-import { createRecipe } from "@/lib/recipes";
+import { createRecipe, fuzzyRecipeIds } from "@/lib/recipes";
 
 const VALID_SOURCES = ["manual", "ai_generated", "scanned", "imported"] as const;
 type ValidSource = typeof VALID_SOURCES[number];
@@ -19,6 +19,9 @@ export async function GET(request: NextRequest) {
   const favoritesOnly = searchParams.get("favorites") === "true";
   const source = searchParams.get("source");
 
+  // Wörtliche Treffer plus Tippfehler-Treffer (#158); alle übrigen Filter gelten für beide.
+  const fuzzyIds = search ? await fuzzyRecipeIds(search, user.familyId) : [];
+
   const recipes = await prisma.recipe.findMany({
     where: {
       familyId: user.familyId,
@@ -26,6 +29,7 @@ export async function GET(request: NextRequest) {
         OR: [
           { title: { contains: search, mode: "insensitive" } },
           { description: { contains: search, mode: "insensitive" } },
+          { id: { in: fuzzyIds } },
         ],
       }),
       ...(tag && { tags: { some: { tag: { name: tag } } } }),

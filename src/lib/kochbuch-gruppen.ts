@@ -79,3 +79,38 @@ export function cleanMainIngredients(raw: unknown): string[] {
   }
   return result.slice(0, MAIN_INGREDIENTS_MAX);
 }
+
+/** Vergleichsschlüssel einer Hauptzutat: Schreibung und Plural-n zählen nicht ("Kichererbse" = "kichererbsen"). */
+export function mainIngredientKey(name: string): string {
+  return name.trim().toLocaleLowerCase("de").replace(/n$/, "");
+}
+
+/** Für die Suche im Index: klein und ohne Diakritika, damit "Hahnchen" auch "Hähnchen" findet. */
+function searchKey(text: string): string {
+  return text.trim().normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("de");
+}
+
+/** Passt der Suchtext auf den Text? Ein Plural-n am Suchtext zählt nicht ("Auberginen" findet "Aubergine"). */
+export function matchesIndexSearch(text: string, query: string): boolean {
+  const q = searchKey(query);
+  if (!q) return true;
+  const hay = searchKey(text);
+  return hay.includes(q) || hay.includes(q.replace(/n$/, ""));
+}
+
+type IndexEntryLike = { name: string; recipes: { id: string; title: string }[] };
+
+/**
+ * Suchfeld im Kochbuch: Passt der Name einer Hauptzutat, bleiben alle ihre
+ * Rezepte stehen, sonst nur die Rezepte, deren Titel passt. Einträge ohne
+ * Rezept fallen heraus.
+ */
+export function filterIndexEntries<T extends IndexEntryLike>(entries: T[], query: string): T[] {
+  return entries
+    .map((e) =>
+      matchesIndexSearch(e.name, query)
+        ? e
+        : { ...e, recipes: e.recipes.filter((r) => matchesIndexSearch(r.title, query)) }
+    )
+    .filter((e) => e.recipes.length > 0);
+}

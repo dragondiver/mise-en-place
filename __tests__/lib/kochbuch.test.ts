@@ -8,6 +8,9 @@ import {
   unassignedRecipes,
   cleanMainIngredients,
   parseMainIngredients,
+  filterIndexEntries,
+  matchesIndexSearch,
+  rankSimilarRecipes,
   ingredientGroupKey,
   groupIngredientIndex,
   NOT_COOKED_WEEKS,
@@ -157,6 +160,50 @@ describe("cleanMainIngredients", () => {
     expect(cleanMainIngredients("Linsen")).toEqual([]);
     expect(cleanMainIngredients(null)).toEqual([]);
     expect(cleanMainIngredients([1, null, "", "Linsen"])).toEqual(["Linsen"]);
+  });
+});
+
+describe("Suchfeld im Index", () => {
+  const entries = [
+    { name: "Aubergine", recipes: [{ id: "1", title: "Rauchige Pasta" }, { id: "2", title: "Parmigiana" }] },
+    { name: "Hähnchen", recipes: [{ id: "3", title: "Coq au Riesling" }, { id: "1", title: "Rauchige Pasta" }] },
+  ];
+  it("zeigt alle Rezepte, wenn der Zutatenname passt", () => {
+    expect(filterIndexEntries(entries, "auberg").map((e) => e.recipes.length)).toEqual([2]);
+  });
+  it("findet ohne Umlaut und mit Plural-n", () => {
+    expect(filterIndexEntries(entries, "hahnchen").map((e) => e.name)).toEqual(["Hähnchen"]);
+    expect(filterIndexEntries(entries, "Auberginen").map((e) => e.name)).toEqual(["Aubergine"]);
+  });
+  it("lässt bei einem passenden Titel nur dieses Rezept stehen", () => {
+    const r = filterIndexEntries(entries, "pasta");
+    expect(r.map((e) => e.recipes.map((x) => x.title))).toEqual([["Rauchige Pasta"], ["Rauchige Pasta"]]);
+  });
+  it("leerer Suchtext ändert nichts, unpassender leert", () => {
+    expect(filterIndexEntries(entries, "  ")).toEqual(entries);
+    expect(filterIndexEntries(entries, "xyz")).toEqual([]);
+    expect(matchesIndexSearch("Linsen", "")).toBe(true);
+  });
+});
+
+describe("rankSimilarRecipes", () => {
+  const r = (id: string, ...mainIngredients: string[]) => ({ id, title: `R${id}`, mainIngredients });
+  it("sortiert nach gemeinsamen Hauptzutaten, dann weniger anderen, und lässt sich selbst aus", () => {
+    const target = r("t", "Linsen", "Tomate");
+    const res = rankSimilarRecipes(target, [
+      target,
+      r("a", "Linsen", "Reis", "Nudeln"),
+      r("b", "Linsen"),
+      r("c", "Tomate", "linse"),
+      r("d", "Tofu"),
+    ]);
+    expect(res.map((x) => x.id)).toEqual(["c", "b", "a"]);
+    expect(res[0].shared).toEqual(["Tomate", "linse"]);
+  });
+  it("ohne Hauptzutaten gibt es nichts Ähnliches, und das Limit greift", () => {
+    expect(rankSimilarRecipes(r("t"), [r("a", "Linsen")])).toEqual([]);
+    const many = ["a", "b", "c"].map((id) => r(id, "Linsen"));
+    expect(rankSimilarRecipes(r("t", "Linsen"), many, 2)).toHaveLength(2);
   });
 });
 

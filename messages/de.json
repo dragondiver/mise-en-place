@@ -87,6 +87,7 @@
     "rating": "Bewertung",
     "ratingUnset": "Noch nicht bewertet",
     "notes": "Notizen",
+    "similar": "Ähnliche Rezepte",
     "addNote": "Notiz hinzufügen",
     "notePlaceholder": "Deine Notiz…",
     "deleteNote": "Notiz löschen",
@@ -335,6 +336,7 @@
     "recipeCount": "{count, plural, one {# Rezept} other {# Rezepte}}",
     "unknown": "{count} unbekannt",
     "unassigned": "Noch nicht eingeordnet",
+    "searchPlaceholder": "Zutat oder Rezept suchen…",
     "filter": {
       "proteinRich": "Proteinreich",
       "fiberRich": "Ballaststoffreich",

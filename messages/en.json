@@ -87,6 +87,7 @@
     "rating": "Rating",
     "ratingUnset": "Not yet rated",
     "notes": "Notes",
+    "similar": "Similar recipes",
     "addNote": "Add note",
     "notePlaceholder": "Your note…",
     "deleteNote": "Delete note",
@@ -335,6 +336,7 @@
     "recipeCount": "{count, plural, one {# recipe} other {# recipes}}",
     "unknown": "{count} unknown",
     "unassigned": "Not sorted yet",
+    "searchPlaceholder": "Search ingredient or recipe…",
     "filter": {
       "proteinRich": "High protein",
       "fiberRich": "High fibre",

@@ -14,6 +14,7 @@ import { after } from "next/server";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { estimateNutrition, identifyMainIngredients } from "@/lib/ai";
+import { rankSimilarRecipes, type SimilarRecipe } from "@/lib/kochbuch";
 import { allowAiEnrichment } from "@/lib/ai-budget";
 import { syncProteinreichTag } from "@/lib/nutrition-helpers";
 import type { createRecipeSchema, updateRecipeSchema } from "@/lib/validators";
@@ -430,10 +431,53 @@ export async function deleteRecipe(
   return { ok: true };
 }
 
+/** Ab dieser Ähnlichkeit (0 bis 1) gilt ein Rezept als Treffer der Tippfehler-Suche, an echten Titeln eingestellt (#158). */
+export const FUZZY_MIN_SCORE = 0.45;
+/** Kürzere Suchbegriffe tragen zu wenige Trigramme für eine sinnvolle Ähnlichkeit. */
+const FUZZY_MIN_QUERY_LENGTH = 4;
+
 /**
- * Rezepte suchen — über Titel, Beschreibung, Zutaten und Tags.
+ * Tippfehler-tolerante Suche (#158) über Titel und Hauptzutaten mit pg_trgm.
+ * Liefert Rezept-IDs, die besten zuerst. `similarity` fängt umgestellte Wörter
+ * ("Kürbisauflauf" / "Auflauf mit Kürbis"), `strict_word_similarity` Tippfehler
+ * in einem ganzen Wort. Bewusst nicht über die rohen Zutatenzeilen und nicht mit
+ * `word_similarity`: Sonst findet "Salat" fast alles über "Salz" und "Kuchen"
+ * jedes Hähnchen (an den echten Rezepten gemessen).
+ */
+export async function fuzzyRecipeIds(query: string, familyId: string, limit: number = 20): Promise<string[]> {
+  const q = query.trim();
+  if (Array.from(q).length < FUZZY_MIN_QUERY_LENGTH) return [];
+  const rows = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT id FROM (
+      SELECT r.id, GREATEST(
+        similarity(${q}, r.title),
+        strict_word_similarity(${q}, r.title),
+        strict_word_similarity(${q}, array_to_string(r."mainIngredients", ' '))
+      ) AS score
+      FROM "Recipe" r
+      WHERE r."familyId" = ${familyId}
+    ) scored
+    WHERE score >= ${FUZZY_MIN_SCORE}
+    ORDER BY score DESC
+    LIMIT ${limit}`;
+  return rows.map((r) => r.id);
+}
+
+/** Ähnliche Rezepte zu einem Rezept der Familie (#158). null, wenn es das Rezept nicht gibt. */
+export async function findSimilarRecipes(id: string, familyId: string): Promise<SimilarRecipe[] | null> {
+  const rows = await prisma.recipe.findMany({
+    where: { familyId },
+    select: { id: true, title: true, mainIngredients: true },
+  });
+  const target = rows.find((r) => r.id === id);
+  return target ? rankSimilarRecipes(target, rows) : null;
+}
+
+/**
+ * Rezepte suchen — über Titel, Beschreibung, Zutaten und Tags, dahinter die
+ * Tippfehler-Treffer (#158).
  *
- * Die Browser-Suche (`GET /api/recipes?search=`) matcht nur Titel und
+ * Die Browser-Suche (`GET /api/recipes?search=`) matcht wörtlich nur Titel und
  * Beschreibung. „Was kann ich mit Auberginen machen" fände damit nichts,
  * deshalb hier zusätzlich über Zutatennamen und Tags.
  */
@@ -445,7 +489,7 @@ export async function searchRecipes(
   const limit = Math.min(Math.max(options.limit ?? 20, 1), 100);
   const q = query.trim();
 
-  return prisma.recipe.findMany({
+  const exact = await prisma.recipe.findMany({
     where: {
       familyId: actor.familyId,
       ...(q && {
@@ -461,6 +505,19 @@ export async function searchRecipes(
     orderBy: { updatedAt: "desc" },
     take: limit,
   });
+  if (!q || exact.length >= limit) return exact;
+
+  const known = new Set(exact.map((r) => r.id));
+  const fuzzyIds = (await fuzzyRecipeIds(q, actor.familyId, limit))
+    .filter((id) => !known.has(id))
+    .slice(0, limit - exact.length);
+  if (fuzzyIds.length === 0) return exact;
+  const fuzzy = await prisma.recipe.findMany({
+    where: { id: { in: fuzzyIds } },
+    include: RECIPE_INCLUDE,
+  });
+  const rank = new Map(fuzzyIds.map((id, i) => [id, i]));
+  return [...exact, ...fuzzy.sort((a, b) => rank.get(a.id)! - rank.get(b.id)!)];
 }
 
 /** Zuletzt geänderte Rezepte — damit „das von gestern" ohne Suchbegriff auffindbar ist. */
