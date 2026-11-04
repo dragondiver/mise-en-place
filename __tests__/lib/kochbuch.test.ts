@@ -10,6 +10,7 @@ import {
   parseMainIngredients,
   filterIndexEntries,
   matchesIndexSearch,
+  expandSearchTerms,
   rankSimilarRecipes,
   ingredientGroupKey,
   groupIngredientIndex,
@@ -178,6 +179,32 @@ describe("Suchfeld im Index", () => {
   it("lässt bei einem passenden Titel nur dieses Rezept stehen", () => {
     const r = filterIndexEntries(entries, "pasta");
     expect(r.map((e) => e.recipes.map((x) => x.title))).toEqual([["Rauchige Pasta"], ["Rauchige Pasta"]]);
+  });
+  it("Huhn zeigt nur den Eintrag Hähnchen mit allen Rezepten, nicht die anderen Zutaten", () => {
+    const list = [
+      { name: "Champignon", recipes: [{ id: "f", title: "Hühnerfrikassee" }] },
+      { name: "Hähnchen", recipes: [{ id: "f", title: "Hühnerfrikassee" }, { id: "c", title: "Coq au Riesling" }] },
+      { name: "Nudeln", recipes: [{ id: "s", title: "Hühnersuppe" }] },
+    ];
+    for (const q of ["huhn", "Hühnchen", "hühner", "Hähnchen"]) {
+      const r = filterIndexEntries(list, q);
+      expect(r.map((e) => e.name)).toEqual(["Hähnchen"]);
+      expect(r[0].recipes).toHaveLength(2);
+    }
+  });
+  it("Synonym und Tippfehler finden die Hauptzutat", () => {
+    expect(filterIndexEntries(entries, "Melanzane").map((e) => e.name)).toEqual(["Aubergine"]);
+    expect(filterIndexEntries(entries, "Auberine").map((e) => e.name)).toEqual(["Aubergine"]);
+    expect(filterIndexEntries(entries, "Hänchen").map((e) => e.name)).toEqual(["Hähnchen"]);
+  });
+  it("ein Tippfehler trifft keine bloß ähnlich endenden Wörter", () => {
+    expect(filterIndexEntries(entries, "Kuchen")).toEqual([]);
+    expect(matchesIndexSearch("Hähnchen mit Reis", "Kuchen")).toBe(false);
+  });
+  it("expandSearchTerms kennt das Synonym nur für den ganzen Begriff", () => {
+    expect(expandSearchTerms("Huhn")).toEqual(["Huhn", "Hähnchen"]);
+    expect(expandSearchTerms("Huhn mit Reis")).toEqual(["Huhn mit Reis"]);
+    expect(expandSearchTerms("  ")).toEqual([]);
   });
   it("leerer Suchtext ändert nichts, unpassender leert", () => {
     expect(filterIndexEntries(entries, "  ")).toEqual(entries);

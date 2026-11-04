@@ -15,6 +15,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { estimateNutrition, identifyMainIngredients } from "@/lib/ai";
 import { rankSimilarRecipes, type SimilarRecipe } from "@/lib/kochbuch";
+import { expandSearchTerms } from "@/lib/kochbuch-gruppen";
 import { allowAiEnrichment } from "@/lib/ai-budget";
 import { syncProteinreichTag } from "@/lib/nutrition-helpers";
 import type { createRecipeSchema, updateRecipeSchema } from "@/lib/validators";
@@ -445,10 +446,22 @@ const FUZZY_MIN_QUERY_LENGTH = 4;
  * jedes Hähnchen (an den echten Rezepten gemessen).
  */
 export async function fuzzyRecipeIds(query: string, familyId: string, limit: number = 20): Promise<string[]> {
-  const q = query.trim();
-  if (Array.from(q).length < FUZZY_MIN_QUERY_LENGTH) return [];
-  const rows = await prisma.$queryRaw<{ id: string }[]>`
-    SELECT id FROM (
+  // Mit Synonym ("Huhn" sucht auch "Hähnchen", #172). Die Liste wird einzeln
+  // gesucht und zusammengeführt, die beste Ähnlichkeit je Rezept entscheidet.
+  const terms = expandSearchTerms(query).filter((t) => Array.from(t).length >= FUZZY_MIN_QUERY_LENGTH);
+  if (terms.length === 0) return [];
+  const results = await Promise.all(terms.map((q) => scoreRecipes(q, familyId, limit)));
+  const best = new Map<string, number>();
+  for (const row of results.flat()) best.set(row.id, Math.max(best.get(row.id) ?? 0, row.score));
+  return [...best.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, limit)
+    .map(([id]) => id);
+}
+
+function scoreRecipes(q: string, familyId: string, limit: number) {
+  return prisma.$queryRaw<{ id: string; score: number }[]>`
+    SELECT id, score FROM (
       SELECT r.id, GREATEST(
         similarity(${q}, r.title),
         strict_word_similarity(${q}, r.title),
@@ -460,7 +473,6 @@ export async function fuzzyRecipeIds(query: string, familyId: string, limit: num
     WHERE score >= ${FUZZY_MIN_SCORE}
     ORDER BY score DESC
     LIMIT ${limit}`;
-  return rows.map((r) => r.id);
 }
 
 /** Ähnliche Rezepte zu einem Rezept der Familie (#158). null, wenn es das Rezept nicht gibt. */

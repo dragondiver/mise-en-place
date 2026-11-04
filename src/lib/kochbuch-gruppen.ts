@@ -90,27 +90,82 @@ function searchKey(text: string): string {
   return text.trim().normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("de");
 }
 
-/** Passt der Suchtext auf den Text? Ein Plural-n am Suchtext zählt nicht ("Auberginen" findet "Aubergine"). */
-export function matchesIndexSearch(text: string, query: string): boolean {
-  const q = searchKey(query);
-  if (!q) return true;
+/** Andere Namen für eine Hauptzutat (#172), Schlüssel in der Form von `searchKey`. Nur dort pflegen. */
+const SEARCH_SYNONYMS: Record<string, string> = {
+  huhn: "Hähnchen",
+  huhner: "Hähnchen",
+  huhnchen: "Hähnchen",
+  pasta: "Nudeln",
+  pulpo: "Oktopus",
+  melanzane: "Aubergine",
+};
+
+/** Suchbegriff plus, falls bekannt, der Name, unter dem die Zutat im Index steht. */
+export function expandSearchTerms(query: string): string[] {
+  const q = query.trim();
+  if (!q) return [];
+  const synonym = SEARCH_SYNONYMS[searchKey(q)];
+  return synonym ? [q, synonym] : [q];
+}
+
+/** Ab dieser Ähnlichkeit gilt ein Wort als Tippfehler-Treffer, dieselbe Schwelle wie in der Server-Suche. */
+const TYPO_MIN_SIMILARITY = 0.45;
+const TYPO_MIN_LENGTH = 4;
+
+/** Trigramme wie bei pg_trgm: vorn zwei, hinten ein Leerzeichen. */
+function trigrams(word: string): Set<string> {
+  const chars = Array.from(`  ${word} `);
+  const result = new Set<string>();
+  for (let i = 0; i + 2 < chars.length; i++) result.add(chars.slice(i, i + 3).join(""));
+  return result;
+}
+
+function wordSimilarity(a: string, b: string): number {
+  const ta = trigrams(a);
+  const tb = trigrams(b);
+  const shared = [...ta].filter((t) => tb.has(t)).length;
+  return shared / (ta.size + tb.size - shared);
+}
+
+/** Wörtlicher Treffer: Teilwort, ohne Diakritika, ein Plural-n am Suchtext zählt nicht ("Auberginen" findet "Aubergine"). */
+function matchesExact(text: string, term: string): boolean {
+  const q = searchKey(term);
   const hay = searchKey(text);
   return hay.includes(q) || hay.includes(q.replace(/n$/, ""));
+}
+
+/** Tippfehler-Treffer: Der Suchbegriff ähnelt einem ganzen Wort des Textes ("Auberine" findet "Aubergine"). */
+function matchesTypo(text: string, term: string): boolean {
+  const q = searchKey(term);
+  if (Array.from(q).length < TYPO_MIN_LENGTH) return false;
+  return searchKey(text)
+    .split(/[^\p{L}\p{N}]+/u)
+    .some((word) => word && wordSimilarity(q, word) >= TYPO_MIN_SIMILARITY);
+}
+
+/** Passt der Suchtext auf den Text, wörtlich, über ein Synonym oder mit Tippfehler? Leerer Suchtext passt immer. */
+export function matchesIndexSearch(text: string, query: string): boolean {
+  const terms = expandSearchTerms(query);
+  if (terms.length === 0) return true;
+  return terms.some((t) => matchesExact(text, t) || matchesTypo(text, t));
 }
 
 type IndexEntryLike = { name: string; recipes: { id: string; title: string }[] };
 
 /**
- * Suchfeld im Kochbuch: Passt der Name einer Hauptzutat, bleiben alle ihre
- * Rezepte stehen, sonst nur die Rezepte, deren Titel passt. Einträge ohne
- * Rezept fallen heraus.
+ * Suchfeld im Kochbuch. Der genaueste Treffer gewinnt, in dieser Reihenfolge:
+ * Hauptzutat wörtlich oder über ein Synonym, Hauptzutat mit Tippfehler, Rezepttitel.
+ * Passt eine Hauptzutat, zeigt der Index nur ihren Eintrag mit allen Rezepten:
+ * Wer "Huhn" sucht, will nicht auch die Einträge Champignon und Nudeln sehen (#172).
  */
 export function filterIndexEntries<T extends IndexEntryLike>(entries: T[], query: string): T[] {
+  const terms = expandSearchTerms(query);
+  if (terms.length === 0) return entries;
+  const exact = entries.filter((e) => terms.some((t) => matchesExact(e.name, t)));
+  if (exact.length > 0) return exact;
+  const typo = entries.filter((e) => terms.some((t) => matchesTypo(e.name, t)));
+  if (typo.length > 0) return typo;
   return entries
-    .map((e) =>
-      matchesIndexSearch(e.name, query)
-        ? e
-        : { ...e, recipes: e.recipes.filter((r) => matchesIndexSearch(r.title, query)) }
-    )
+    .map((e) => ({ ...e, recipes: e.recipes.filter((r) => matchesIndexSearch(r.title, query)) }))
     .filter((e) => e.recipes.length > 0);
 }

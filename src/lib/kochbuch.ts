@@ -9,7 +9,7 @@
 import { prisma } from "@/lib/prisma";
 import { INDEX_COLLATOR, compareIndexEntries, mainIngredientKey } from "@/lib/kochbuch-gruppen";
 
-export { INDEX_OTHER_KEY, ingredientGroupKey, groupIngredientIndex, cleanMainIngredients, parseMainIngredients, filterIndexEntries, matchesIndexSearch } from "@/lib/kochbuch-gruppen";
+export { INDEX_OTHER_KEY, ingredientGroupKey, groupIngredientIndex, cleanMainIngredients, parseMainIngredients, filterIndexEntries, matchesIndexSearch, expandSearchTerms } from "@/lib/kochbuch-gruppen";
 
 /** EU-Regel "hoher Eiweißgehalt": mind. 20 % der Energie aus Eiweiß (4 kcal/g). */
 export const PROTEIN_RICH_MIN_ENERGY_SHARE = 0.2;
