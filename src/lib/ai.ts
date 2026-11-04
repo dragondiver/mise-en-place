@@ -1,6 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { UNITS, UNITS_PIPE, type Unit } from "./units";
-import { MAIN_INGREDIENTS_MAX, cleanMainIngredients } from "./kochbuch-gruppen";
+import { MAIN_INGREDIENTS_MAX, parseMainIngredients } from "./kochbuch-gruppen";
 
 const client = new Anthropic();
 
@@ -865,8 +865,10 @@ Regeln:
 - Nur der Kernname, ohne Menge, Zubereitung, Klammern oder Zusätze: "Auberginen (ca. 600 g)" → "Aubergine"
 - Das Grundprodukt statt Teilstück oder Sorte: "Hähnchenbrust" → "Hähnchen", "Cherrytomaten" → "Tomate", "Tellerlinsen" → "Linsen"
 - Singular, außer die Zutat wird üblicherweise im Plural genannt: "Tomate", "Kartoffel", aber "Linsen", "Kichererbsen", "Nudeln"
-- Niemals Salz, Pfeffer oder Wasser. Öl, Butter, Essig, Zucker, Mehl, Brühe, Gewürze, Kräuter, Zwiebel und Knoblauch nur, wenn sie das Gericht ausmachen (Zwiebelsuppe → "Zwiebel", Pesto → "Basilikum")
-- Lieber wenige als viele: Ein Gericht aus einer Hauptsache hat nur einen Eintrag
+- Niemals Salz, Pfeffer oder Wasser
+- Keine Würz- und Grundzutaten: Öl, Butter, Essig, Zucker, Mehl, Brühe, Wein, Gewürze, Kräuter, Chili, Zitrone, Limette, Zwiebel, Knoblauch. Das gilt auch, wenn sie im Titel stehen ("Kreuzkümmel-Fisch" → "Fisch"). Ausnahme nur, wenn es das Gericht ohne sie nicht gäbe (Zwiebelsuppe → "Zwiebel", Pesto → "Basilikum")
+- Der Name des Gerichts ist keine Zutat: nicht "Flammkuchen", sondern was darauf liegt
+- Lieber wenige als viele, meist 1 oder 2. Eine dritte Zutat nur, wenn sie gleichrangig ist. Ein Gericht aus einer Hauptsache hat nur einen Eintrag
 - In der Sprache der Zutatenliste antworten
 ${knownNames.length > 0 ? `- Diese Namen gibt es im Register schon. Verwende sie, wenn dieselbe Zutat gemeint ist: ${knownNames.join(", ")}\n` : ""}
 Rezept: ${title}
@@ -878,7 +880,7 @@ Antworte NUR mit einem JSON-Array aus Texten (kein Markdown, keine Erklärung), 
       ],
     });
     const text = textFromHaikuResponse(response, "identifyMainIngredients");
-    const names = cleanMainIngredients(JSON.parse(stripMarkdownCodeBlock(text)));
+    const names = parseMainIngredients(text);
     return names.length > 0 ? names : null;
   } catch (err) {
     console.error("[ai] identifyMainIngredients fehlgeschlagen:", err);

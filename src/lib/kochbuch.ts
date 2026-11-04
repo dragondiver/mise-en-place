@@ -9,7 +9,7 @@
 import { prisma } from "@/lib/prisma";
 import { INDEX_COLLATOR, compareIndexEntries } from "@/lib/kochbuch-gruppen";
 
-export { INDEX_OTHER_KEY, ingredientGroupKey, groupIngredientIndex, cleanMainIngredients } from "@/lib/kochbuch-gruppen";
+export { INDEX_OTHER_KEY, ingredientGroupKey, groupIngredientIndex, cleanMainIngredients, parseMainIngredients } from "@/lib/kochbuch-gruppen";
 
 /** EU-Regel "hoher Eiweißgehalt": mind. 20 % der Energie aus Eiweiß (4 kcal/g). */
 export const PROTEIN_RICH_MIN_ENERGY_SHARE = 0.2;
@@ -102,8 +102,9 @@ type IndexSource = {
 
 /**
  * Alphabetischer Index über die Hauptzutaten (#169). Gleiche Namen in anderer
- * Schreibung ("aubergine", "Aubergine") ergeben einen Eintrag, jedes Rezept pro
- * Eintrag höchstens einmal.
+ * Schreibung ("aubergine", "Aubergine") und mit oder ohne Plural-n
+ * ("Kichererbse", "Kichererbsen") ergeben einen Eintrag; es gilt die längere
+ * Form. Jedes Rezept pro Eintrag höchstens einmal.
  */
 export function buildIngredientIndex(recipes: IndexSource[]): IngredientIndexEntry[] {
   const byName = new Map<string, IngredientIndexEntry>();
@@ -111,12 +112,13 @@ export function buildIngredientIndex(recipes: IndexSource[]): IngredientIndexEnt
     for (const raw of r.mainIngredients) {
       const name = raw.trim();
       if (!name) continue;
-      const key = name.toLocaleLowerCase("de");
+      const key = name.toLocaleLowerCase("de").replace(/n$/, "");
       let entry = byName.get(key);
       if (!entry) {
         entry = { name, recipes: [] };
         byName.set(key, entry);
       }
+      if (name.length > entry.name.length) entry.name = name;
       if (!entry.recipes.some((x) => x.id === r.id)) {
         entry.recipes.push({ id: r.id, title: r.title });
       }

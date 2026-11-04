@@ -49,6 +49,17 @@ export const MAIN_INGREDIENTS_MAX = 3;
 /** Grundzutaten, die nie im Index stehen, auch wenn das Modell sie nennt (kleingeschrieben). */
 const NEVER_MAIN = new Set(["salz", "meersalz", "pfeffer", "salz und pfeffer", "salz & pfeffer", "wasser"]);
 
+/** Modellantwort lesen: das erste JSON-Array im Text, auch wenn davor oder danach Erklärungen stehen. */
+export function parseMainIngredients(text: string): string[] {
+  const match = text.match(/\[[^\]]*\]/);
+  if (!match) return [];
+  try {
+    return cleanMainIngredients(JSON.parse(match[0]));
+  } catch {
+    return [];
+  }
+}
+
 /**
  * Antwort des Modells prüfen: nur nichtleere Texte, keine Grundzutaten, jede
  * Zutat einmal, höchstens `MAIN_INGREDIENTS_MAX`. Das Modell urteilt, der Code

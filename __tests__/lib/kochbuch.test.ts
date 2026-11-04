@@ -7,6 +7,7 @@ import {
   buildIngredientIndex,
   unassignedRecipes,
   cleanMainIngredients,
+  parseMainIngredients,
   ingredientGroupKey,
   groupIngredientIndex,
   NOT_COOKED_WEEKS,
@@ -121,6 +122,16 @@ describe("buildIngredientIndex", () => {
     expect(index[0].recipes.map((r) => r.id)).toEqual(["r1", "r2"]);
   });
 
+  it("führt Singular und Plural auf -n zusammen, bei jeder Reihenfolge unter der längeren Form", () => {
+    const a = { id: "r1", title: "A", mainIngredients: ["Kichererbse"] };
+    const b = { id: "r2", title: "B", mainIngredients: ["Kichererbsen"] };
+    for (const rows of [[a, b], [b, a]]) {
+      const index = buildIngredientIndex(rows);
+      expect(index.map((e) => e.name)).toEqual(["Kichererbsen"]);
+      expect(index[0].recipes.map((r) => r.id)).toEqual(["r1", "r2"]);
+    }
+  });
+
   it("lässt Rezepte ohne Urteil aus dem Index, sie landen bei unassignedRecipes", () => {
     const rows = [
       { id: "r1", title: "Zucchini", mainIngredients: [] },
@@ -146,6 +157,18 @@ describe("cleanMainIngredients", () => {
     expect(cleanMainIngredients("Linsen")).toEqual([]);
     expect(cleanMainIngredients(null)).toEqual([]);
     expect(cleanMainIngredients([1, null, "", "Linsen"])).toEqual(["Linsen"]);
+  });
+});
+
+describe("parseMainIngredients", () => {
+  it("liest das Array auch mit Codeblock oder angehängter Erklärung", () => {
+    expect(parseMainIngredients('["Linsen", "Salz"]')).toEqual(["Linsen"]);
+    expect(parseMainIngredients('```json\n["Linsen"]\n```')).toEqual(["Linsen"]);
+    expect(parseMainIngredients('["Brioche"]\n\nBegründung: Das Gericht besteht vor allem aus [Brioche].')).toEqual(["Brioche"]);
+  });
+  it("ergibt ohne gültiges Array nichts", () => {
+    expect(parseMainIngredients("keine Ahnung")).toEqual([]);
+    expect(parseMainIngredients("[kaputt]")).toEqual([]);
   });
 });
 
