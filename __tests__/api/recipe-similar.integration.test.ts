@@ -43,6 +43,7 @@ beforeAll(async () => {
   ids.aubergine = await recipe(ctx, "Gebackene Auberginen mit Walnuss-Füllung", ["Aubergine", "Walnuss"]);
   ids.pasta = await recipe(ctx, "Rauchige Pasta", ["Aubergine", "Nudeln"]);
   ids.linsen = await recipe(ctx, "Einfache Kokossuppe", ["Linsen", "Kokosmilch"]);
+  ids.coq = await recipe(ctx, "Coq au Riesling", ["Hähnchen", "Kartoffel"]);
   ids.fremd = await recipe(other, "Fremder Auflauf mit Kürbis", ["Kürbis", "Aubergine"]);
 });
 
@@ -62,6 +63,13 @@ describe("Tippfehler-Suche", () => {
   it("findet einen Tippfehler in einem Titelwort und in einer Hauptzutat", async () => {
     expect(await fuzzyRecipeIds("Auberine", ctx.familyId)).toContain(ids.aubergine);
     expect(await fuzzyRecipeIds("Kokosmlich", ctx.familyId)).toContain(ids.linsen);
+  });
+
+  it("findet über Synonyme: Huhn → Hähnchen, Pasta → Nudeln", async () => {
+    expect(await fuzzyRecipeIds("Huhn", ctx.familyId)).toEqual([ids.coq]);
+    expect(await fuzzyRecipeIds("Pasta", ctx.familyId)).toContain(ids.pasta);
+    const found = await searchRecipes("Huhn", { userId: ctx.user.id, familyId: ctx.familyId });
+    expect(found.map((r) => r.id)).toEqual([ids.coq]);
   });
 
   it("liefert nichts bei unpassendem oder zu kurzem Suchbegriff", async () => {
