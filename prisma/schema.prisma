@@ -132,6 +132,8 @@ model Recipe {
   cookTime     Int?
   instructions Json
   components   Json?
+  /// Kernnamen der Hauptzutaten für den Kochbuch-Index (#169). Leer = noch nicht beurteilt.
+  mainIngredients String[] @default([])
   imageUrl     String?
   source       RecipeSource @default(manual)
   language     String       @default("de")

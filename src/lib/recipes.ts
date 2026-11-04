@@ -13,7 +13,7 @@
 import { after } from "next/server";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { estimateNutrition } from "@/lib/ai";
+import { estimateNutrition, identifyMainIngredients } from "@/lib/ai";
 import { allowAiEnrichment } from "@/lib/ai-budget";
 import { syncProteinreichTag } from "@/lib/nutrition-helpers";
 import type { createRecipeSchema, updateRecipeSchema } from "@/lib/validators";
@@ -99,6 +99,44 @@ function scheduleNutrition(
     // die Naehrwerte gar nicht erst eingeplant wurden.
     if (process.env.NODE_ENV !== "test") {
       console.error(`[recipes] Naehrwerte fuer ${recipeId} nicht eingeplant:`, err);
+    }
+  }
+}
+
+/**
+ * Hauptzutaten fürs Kochbuch im Hintergrund beurteilen (#169). Wie die
+ * Nährwerte: Das Rezept steht auch ohne sie. Bei einem Fehlschlag bleibt das
+ * alte Urteil stehen, ein neues Rezept erscheint als "noch nicht eingeordnet".
+ */
+function scheduleMainIngredients(
+  recipeId: string,
+  familyId: string,
+  title: string,
+  ingredientNames: string[]
+): void {
+  try {
+    after(async () => {
+      try {
+        if (!(await allowAiEnrichment(familyId, `Hauptzutaten fuer ${recipeId}`))) return;
+        const others = await prisma.recipe.findMany({
+          where: { familyId, id: { not: recipeId } },
+          select: { mainIngredients: true },
+        });
+        const known = [...new Set(others.flatMap((r) => r.mainIngredients))];
+        const names = await identifyMainIngredients(title, ingredientNames, known);
+        if (!names) {
+          console.warn(`[recipes] Keine Hauptzutaten fuer ${recipeId} — altes Urteil bleibt stehen`);
+          return;
+        }
+        await prisma.recipe.update({ where: { id: recipeId }, data: { mainIngredients: names } });
+      } catch (err) {
+        console.error(`[recipes] Hauptzutaten fuer ${recipeId} fehlgeschlagen:`, err);
+      }
+    });
+  } catch (err) {
+    // `after()` wirft ausserhalb eines Request-Scopes, in den Tests ist das normal.
+    if (process.env.NODE_ENV !== "test") {
+      console.error(`[recipes] Hauptzutaten fuer ${recipeId} nicht eingeplant:`, err);
     }
   }
 }
@@ -239,6 +277,12 @@ export async function createRecipe(
     ingredients.map((i) => ({ name: i.name, amount: Number(i.amount), unit: i.unit as string })),
     recipe.servings
   );
+  scheduleMainIngredients(
+    recipe.id,
+    actor.familyId,
+    recipe.title,
+    ingredients.map((i) => i.name)
+  );
 
   return (await prisma.recipe.findUnique({
     where: { id: recipe.id },
@@ -298,6 +342,15 @@ export async function updateRecipe(
       include: RECIPE_INCLUDE,
     });
   });
+
+  if (ingredients !== undefined) {
+    scheduleMainIngredients(
+      id,
+      actor.familyId,
+      recipe.title,
+      recipe.ingredients.map((ri) => ri.ingredient.name)
+    );
+  }
 
   // Nur nachrechnen, wenn sich an der Grundlage etwas geändert hat.
   if (ingredients !== undefined || recipeData.servings !== undefined) {

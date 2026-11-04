@@ -22,3 +22,4 @@ Gerät: Railway. Die Modelle stehen fest in `src/lib/ai.ts` (`MODELS`), es gibt 
 | `classifyComponents` | Zutatenliste eines Rezepts in Bestandteile gliedern (z. B. Teig, Füllung) | Anthropic | `claude-sonnet-4-6` | wie Code | nicht gesetzt |
 | `normalizeIngredientNames` | Zutatennamen vereinheitlichen | Anthropic | `claude-haiku-5-5` | wie Code | aus |
 | `categorizeIngredients` | Zutaten in Warengruppen einsortieren | Anthropic | `claude-haiku-5-5` | wie Code | aus |
+| `identifyMainIngredients` | Hauptzutaten eines Rezepts für den Kochbuch-Index bestimmen | Anthropic | `claude-haiku-5-5` | wie Code | aus |

@@ -334,6 +334,7 @@
     "empty": "Keine passenden Rezepte.",
     "recipeCount": "{count, plural, one {# Rezept} other {# Rezepte}}",
     "unknown": "{count} unbekannt",
+    "unassigned": "Noch nicht eingeordnet",
     "filter": {
       "proteinRich": "Proteinreich",
       "fiberRich": "Ballaststoffreich",

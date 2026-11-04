@@ -9,7 +9,11 @@ import type { IngredientIndexEntry, KochbuchRecipe, Tri } from "@/lib/kochbuch";
 type FilterKey = "proteinRich" | "fiberRich" | "quick" | "notCookedRecently";
 const FILTERS: FilterKey[] = ["proteinRich", "fiberRich", "quick", "notCookedRecently"];
 
-type Data = { recipes: KochbuchRecipe[]; index: IngredientIndexEntry[] };
+type Data = {
+  recipes: KochbuchRecipe[];
+  index: IngredientIndexEntry[];
+  unassigned: { id: string; title: string }[];
+};
 
 export default function KochbuchPage() {
   const t = useTranslations("cookbook");
@@ -46,6 +50,11 @@ export default function KochbuchPage() {
   }, [data, matching]);
 
   const groups = useMemo(() => groupIngredientIndex(index), [index]);
+
+  const unassigned = useMemo(
+    () => (data ? data.unassigned.filter((r) => matching.has(r.id)) : []),
+    [data, matching]
+  );
 
   const toggle = (key: FilterKey) =>
     setActive((prev) => {
@@ -98,7 +107,7 @@ export default function KochbuchPage() {
           <p className="text-sm text-stone-500" data-testid="kochbuch-count">
             {t("recipeCount", { count: matching.size })}
           </p>
-          {groups.length === 0 ? (
+          {groups.length === 0 && unassigned.length === 0 ? (
             <p className="text-stone-600">{t("empty")}</p>
           ) : (
             <div className="space-y-6">
@@ -109,7 +118,7 @@ export default function KochbuchPage() {
                   </h2>
                   <ul className="space-y-3">
                     {g.entries.map((e) => (
-                      <li key={e.ingredientId}>
+                      <li key={e.name}>
                         <div className="font-medium text-stone-800">{e.name}</div>
                         <ul className="flex flex-wrap gap-x-3 gap-y-1 text-sm">
                           {e.recipes.map((r) => (
@@ -125,6 +134,22 @@ export default function KochbuchPage() {
                   </ul>
                 </section>
               ))}
+              {unassigned.length > 0 && (
+                <section aria-labelledby="unassigned" data-testid="kochbuch-unassigned">
+                  <h2 id="unassigned" className="text-lg font-semibold text-stone-900 border-b border-stone-200 pb-1 mb-2">
+                    {t("unassigned")}
+                  </h2>
+                  <ul className="flex flex-wrap gap-x-3 gap-y-1 text-sm">
+                    {unassigned.map((r) => (
+                      <li key={r.id}>
+                        <Link href={`/recipes/${r.id}`} className="text-stone-600 underline decoration-stone-300 hover:text-stone-900">
+                          {r.title}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
             </div>
           )}
         </>

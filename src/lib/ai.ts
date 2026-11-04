@@ -1,5 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { UNITS, UNITS_PIPE, type Unit } from "./units";
+import { MAIN_INGREDIENTS_MAX, cleanMainIngredients } from "./kochbuch-gruppen";
 
 const client = new Anthropic();
 
@@ -13,6 +14,7 @@ const MODELS = {
   estimateNutrition: "claude-sonnet-4-6",
   normalizeIngredientNames: "claude-haiku-5-5",
   categorizeIngredients: "claude-haiku-5-5",
+  identifyMainIngredients: "claude-haiku-5-5",
   classifyComponents: "claude-sonnet-4-6",
   extractRecipes: "claude-opus-4-7",
   translateRecipe: "claude-opus-4-7",
@@ -834,5 +836,52 @@ ${JSON.stringify(recipe)}`,
     return parsed as ScrapedRecipeResult;
   } catch {
     return recipe;
+  }
+}
+
+/**
+ * Hauptzutaten eines Rezepts als Kernnamen für den Kochbuch-Index (#169).
+ * `knownNames` sind die schon vergebenen Namen der Familie, damit dieselbe
+ * Zutat nicht in jedem Rezept anders heißt. Fehler und leere Antworten ergeben
+ * null: das Rezept bleibt dann "noch nicht eingeordnet".
+ */
+export async function identifyMainIngredients(
+  title: string,
+  ingredientNames: string[],
+  knownNames: string[] = []
+): Promise<string[] | null> {
+  try {
+    if (ingredientNames.length === 0) return null;
+    const response = await client.messages.create({
+      model: MODELS.identifyMainIngredients,
+      max_tokens: 200,
+      thinking: { type: "disabled" },
+      messages: [
+        {
+          role: "user",
+          content: `Du ordnest ein Rezept in das Zutaten-Register eines Kochbuchs ein. Nenne 1 bis ${MAIN_INGREDIENTS_MAX} Hauptzutaten: das, was das Gericht ausmacht und wonach man es im Register suchen würde.
+
+Regeln:
+- Nur der Kernname, ohne Menge, Zubereitung, Klammern oder Zusätze: "Auberginen (ca. 600 g)" → "Aubergine"
+- Das Grundprodukt statt Teilstück oder Sorte: "Hähnchenbrust" → "Hähnchen", "Cherrytomaten" → "Tomate", "Tellerlinsen" → "Linsen"
+- Singular, außer die Zutat wird üblicherweise im Plural genannt: "Tomate", "Kartoffel", aber "Linsen", "Kichererbsen", "Nudeln"
+- Niemals Salz, Pfeffer oder Wasser. Öl, Butter, Essig, Zucker, Mehl, Brühe, Gewürze, Kräuter, Zwiebel und Knoblauch nur, wenn sie das Gericht ausmachen (Zwiebelsuppe → "Zwiebel", Pesto → "Basilikum")
+- Lieber wenige als viele: Ein Gericht aus einer Hauptsache hat nur einen Eintrag
+- In der Sprache der Zutatenliste antworten
+${knownNames.length > 0 ? `- Diese Namen gibt es im Register schon. Verwende sie, wenn dieselbe Zutat gemeint ist: ${knownNames.join(", ")}\n` : ""}
+Rezept: ${title}
+Zutaten:
+${ingredientNames.map((n) => `- ${n}`).join("\n")}
+
+Antworte NUR mit einem JSON-Array aus Texten (kein Markdown, keine Erklärung), zum Beispiel: ["Aubergine", "Linsen"]`,
+        },
+      ],
+    });
+    const text = textFromHaikuResponse(response, "identifyMainIngredients");
+    const names = cleanMainIngredients(JSON.parse(stripMarkdownCodeBlock(text)));
+    return names.length > 0 ? names : null;
+  } catch (err) {
+    console.error("[ai] identifyMainIngredients fehlgeschlagen:", err);
+    return null;
   }
 }

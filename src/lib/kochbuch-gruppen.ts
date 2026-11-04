@@ -1,5 +1,5 @@
 /**
- * Gruppierung des Kochbuch-Zutaten-Index (#167). Eigene Datei ohne Prisma-Import,
+ * Gruppierung des Kochbuch-Zutaten-Index (#167) und Prüfung der Hauptzutaten (#169). Eigene Datei ohne Prisma-Import,
  * damit die Client-Seite sie laden kann.
  */
 export const INDEX_COLLATOR = new Intl.Collator("de", { sensitivity: "base" });
@@ -42,4 +42,29 @@ export function groupIngredientIndex<T extends { name: string }>(
     else groups.set(key, [e]);
   }
   return [...groups].map(([letter, list]) => ({ letter, entries: list }));
+}
+
+/** Höchstens so viele Hauptzutaten pro Rezept. */
+export const MAIN_INGREDIENTS_MAX = 3;
+/** Grundzutaten, die nie im Index stehen, auch wenn das Modell sie nennt (kleingeschrieben). */
+const NEVER_MAIN = new Set(["salz", "meersalz", "pfeffer", "salz und pfeffer", "salz & pfeffer", "wasser"]);
+
+/**
+ * Antwort des Modells prüfen: nur nichtleere Texte, keine Grundzutaten, jede
+ * Zutat einmal, höchstens `MAIN_INGREDIENTS_MAX`. Das Modell urteilt, der Code
+ * sorgt dafür, dass das Urteil die Form hält.
+ */
+export function cleanMainIngredients(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const item of raw) {
+    if (typeof item !== "string") continue;
+    const name = item.trim();
+    const key = name.toLocaleLowerCase("de");
+    if (!name || NEVER_MAIN.has(key) || seen.has(key)) continue;
+    seen.add(key);
+    result.push(name);
+  }
+  return result.slice(0, MAIN_INGREDIENTS_MAX);
 }
