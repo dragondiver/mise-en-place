@@ -59,6 +59,16 @@ In CI, `playwright.config.ts` serves the production build (`npm start`) rather t
 
 `main` is protected by a repository ruleset: changes go through a pull request, all five checks must pass, and force-pushes and deletion are refused — for the repository owner too. Dependabot pull requests for patch and minor bumps enable auto-merge and land on their own once green; major bumps wait for a human. `.githooks/pre-push` additionally refuses a direct push locally and scans outgoing commits with gitleaks, which catches a secret before it ever reaches the history; activate it once per clone with `git config core.hooksPath .githooks`.
 
+### Cloud sessions (claude.ai/code)
+
+The SessionStart hook (`scripts/cloud-session-start.sh`) starts Postgres, installs dependencies, migrates `mise_test` and fetches Chromium. Setup and limits: `docs/cloud-umgebung.md`.
+
+- Run `test:e2e` in the background; it can outlast the foreground limit of 10 minutes.
+- `gh pr` and `gh issue` use GraphQL and get a 403 there. Use `gh api` (REST) or the built-in GitHub tools.
+- Stop at a pull request with green CI. Never merge from a cloud session: a merge to `main` deploys to production and runs migrations.
+- Never point `DATABASE_URL` at anything but `mise_test` on localhost.
+- The `impeccable` script under Design Context exists only on Florian's Mac. Read PRODUCT.md, DESIGN.md and DESIGN.json directly instead.
+
 ### Adding tests for a new feature
 
 **New API route** → add an integration test in `__tests__/api/<route>.integration.test.ts`. Follow the pattern in `recipes.integration.test.ts`: mock only `auth-helpers`, use real Prisma against the local `mise_test` database (see above), seed with `seedTestFamily()`, clean up with `cleanupTestFamily()`.
