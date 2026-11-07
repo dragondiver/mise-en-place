@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { UNITS, toUnit } from "./units";
 import { DEFAULT_CATEGORY } from "./categories";
+import { MEAL_TYPES } from "./meal-types";
 
 export const loginSchema = z.object({
   email: z.string().email(),
@@ -88,7 +89,7 @@ export const updateRecipeSchema = createRecipeSchema.omit({ sourceUrl: true }).p
 
 export const createMealPlanSchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((s) => !isNaN(Date.parse(s)), "Invalid date"),
-  mealType: z.enum(["breakfast", "lunch", "dinner", "snack"]),
+  mealType: z.enum(MEAL_TYPES),
   recipeId: z.string().uuid(),
   servings: z.number().int().min(1).max(100).optional(),
 });

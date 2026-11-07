@@ -6,16 +6,16 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { MealSlot } from "./MealSlot";
 import { RecipePicker } from "./RecipePicker";
 import { Spinner } from "./Spinner";
+import { MEAL_TYPES, type MealType } from "@/lib/meal-types";
 
 type Meal = {
   id: string;
   date: string;
-  mealType: "breakfast" | "lunch" | "dinner" | "snack";
+  mealType: MealType;
   servings: number;
   recipe: { id: string; title: string; imageUrl: string | null };
 };
 
-const MEAL_TYPES = ["breakfast", "lunch", "dinner", "snack"] as const;
 
 function formatDate(d: Date): string {
   const year = d.getFullYear();
@@ -39,7 +39,7 @@ export function WeekCalendar() {
   const addRecipeId = searchParams.get("addRecipe");
   const [windowStart, setWindowStart] = useState(() => todayDate());
   const [meals, setMeals] = useState<Meal[]>([]);
-  const [picker, setPicker] = useState<{ date: string; mealType: "breakfast" | "lunch" | "dinner" | "snack" } | null>(null);
+  const [picker, setPicker] = useState<{ date: string; mealType: MealType } | null>(null);
   const [error, setError] = useState(false);
   const [loadingMeals, setLoadingMeals] = useState(true);
   const [addRecipeTitle, setAddRecipeTitle] = useState<string | null>(null);
