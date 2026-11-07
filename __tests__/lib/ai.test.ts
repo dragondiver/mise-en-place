@@ -519,3 +519,14 @@ describe.each([
     await expect(call()).rejects.toThrow("529 overloaded");
   });
 });
+
+describe("extractRecipesWithAI unreadable answer (#177)", () => {
+  it("throws and logs instead of returning []", async () => {
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    mockCreate.mockResolvedValue({ content: [{ type: "text", text: "{kaputt" }] });
+    await expect(extractRecipesWithAI("page")).rejects.toThrow();
+    expect(err).toHaveBeenCalled();
+    expect(JSON.stringify(err.mock.calls)).not.toContain("kaputt");
+    err.mockRestore();
+  });
+});

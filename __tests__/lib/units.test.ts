@@ -1,5 +1,5 @@
-import { describe, it, expect } from "vitest";
-import { UNITS, toUnit } from "@/lib/units";
+import { describe, it, expect, vi } from "vitest";
+import { UNITS, toUnit, toUnitOrFallback } from "@/lib/units";
 import { createRecipeSchema } from "@/lib/validators";
 import fs from "node:fs";
 import path from "node:path";
@@ -30,5 +30,22 @@ describe("units (#160)", () => {
       ingredients: [{ name: "Parmesan", amount: 4, unit: "Handvoll" }],
     });
     expect(parsed.ingredients[0].unit).toBe("handvoll");
+  });
+});
+
+describe("toUnitOrFallback (#177)", () => {
+  it("recognises an alias without warning", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(toUnitOrFallback("Tbsp.", "test")).toBe("el");
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it("falls back to stueck with a warning for unknown or non-text units", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(toUnitOrFallback("Glas", "test")).toBe("stueck");
+    expect(toUnitOrFallback(undefined, "test")).toBe("stueck");
+    expect(warn).toHaveBeenCalledTimes(2);
+    warn.mockRestore();
   });
 });

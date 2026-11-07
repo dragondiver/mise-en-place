@@ -38,3 +38,17 @@ export function toUnit(raw: string): Unit | undefined {
   const key = raw.toLowerCase().trim().replace(/\.$/, "");
   return UNIT_ALIASES[key] ?? (isUnit(key) ? key : undefined);
 }
+
+/**
+ * Unit for arbitrary input: known spellings via `toUnit`, everything else
+ * falls back to "stueck" (a list without a unit is worse than one with a
+ * wrong unit) — but loudly, with a warning naming where it happened.
+ */
+export function toUnitOrFallback(raw: unknown, context: string): Unit {
+  if (typeof raw === "string") {
+    const unit = toUnit(raw);
+    if (unit) return unit;
+  }
+  console.warn(`[${context}] unknown unit, falling back to "stueck"`, { unit: raw });
+  return "stueck";
+}
