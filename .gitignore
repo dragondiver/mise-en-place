@@ -47,6 +47,7 @@ next-env.d.ts
 # claude
 .claude/*
 !.claude/rules/
+!.claude/settings.json
 
 /src/generated/prisma
 
