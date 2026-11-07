@@ -15,6 +15,12 @@ vi.mock("@/lib/recipe-scraper", () => ({
   }),
 }));
 
+// isPublicUrl resolves the hostname. Fixed answer so the test does not depend on
+// real DNS, which sandboxes such as cloud sessions do not have.
+vi.mock("node:dns/promises", () => ({
+  lookup: async () => [{ address: "93.184.216.34", family: 4 }],
+}));
+
 describe("POST /api/recipes/import/preview", () => {
   afterEach(() => vi.restoreAllMocks());
 
