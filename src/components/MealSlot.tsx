@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import type { MealType } from "@/lib/meal-types";
 
 type Meal = {
   id: string;
-  mealType: "breakfast" | "lunch" | "dinner" | "snack";
+  mealType: MealType;
   servings: number;
   recipe: { id: string; title: string; imageUrl: string | null };
 };
@@ -21,7 +22,7 @@ export function MealSlot({
   onRemove,
   onServingsChange,
 }: {
-  mealType: "breakfast" | "lunch" | "dinner" | "snack";
+  mealType: MealType;
   meal?: Meal;
   onAdd: () => void;
   onRemove: (id: string) => void;
