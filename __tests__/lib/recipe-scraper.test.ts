@@ -1,6 +1,12 @@
 import { describe, it, expect, vi } from "vitest";
 import { parseDuration, parseIngredient, extractRecipesFromHtml, extractOgImage, scrapeRecipesFromUrl } from "@/lib/recipe-scraper";
 
+// isPublicUrl resolves the hostname. Fixed answer so the test does not depend on
+// real DNS, which sandboxes such as cloud sessions do not have.
+vi.mock("node:dns/promises", () => ({
+  lookup: async () => [{ address: "93.184.216.34", family: 4 }],
+}));
+
 describe("parseDuration", () => {
   it("parses minutes only", () => expect(parseDuration("PT30M")).toBe(30));
   it("parses hours only", () => expect(parseDuration("PT1H")).toBe(60));
