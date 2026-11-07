@@ -7,6 +7,7 @@ import Link from "next/link";
 import type { ScrapedRecipe } from "@/lib/recipe-scraper";
 import { guessComponentEmoji } from "@/lib/component-emoji";
 import { toUnit } from "@/lib/units";
+import { DEFAULT_CATEGORY } from "@/lib/categories";
 
 type Tab = "url" | "pdf" | "text";
 
@@ -378,9 +379,9 @@ export default function ImportPage() {
               name: i.name,
               amount: i.amount ?? 1,
               unit: normalizeUnit(i.unit),
-              category: "Sonstiges",
+              category: DEFAULT_CATEGORY,
             }))
-          : [{ name: "Zutat", amount: 1, unit: "stueck", category: "Sonstiges" }],
+          : [{ name: "Zutat", amount: 1, unit: "stueck", category: DEFAULT_CATEGORY }],
       components,
       imageUrl: recipe.imageUrl || undefined,
       source: "imported" as const,
@@ -418,7 +419,7 @@ export default function ImportPage() {
 
     const allIngredients = recipes.flatMap((r) =>
       r.ingredients.length > 0
-        ? r.ingredients.map((i) => ({ name: i.name, amount: i.amount ?? 1, unit: normalizeUnit(i.unit), category: "Sonstiges" as const }))
+        ? r.ingredients.map((i) => ({ name: i.name, amount: i.amount ?? 1, unit: normalizeUnit(i.unit), category: DEFAULT_CATEGORY }))
         : []
     );
     const deduped = allIngredients.filter((ing, idx, arr) =>
@@ -435,7 +436,7 @@ export default function ImportPage() {
       instructions: first.instructions.filter((s) => s.trim().length > 0).length > 0
         ? first.instructions.filter((s) => s.trim().length > 0)
         : ["Zubereitung"],
-      ingredients: deduped.length > 0 ? deduped : [{ name: "Zutat", amount: 1, unit: "stueck" as const, category: "Sonstiges" }],
+      ingredients: deduped.length > 0 ? deduped : [{ name: "Zutat", amount: 1, unit: "stueck" as const, category: DEFAULT_CATEGORY }],
       components,
       imageUrl: recipes.find((r) => r.imageUrl)?.imageUrl || undefined,
       source: "imported" as const,

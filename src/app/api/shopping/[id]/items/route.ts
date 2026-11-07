@@ -5,6 +5,7 @@ import { requireFamily, badRequest, unauthorized } from "@/lib/auth-helpers";
 import { checkItemSchema } from "@/lib/validators";
 import { addOrMergeItem } from "@/lib/shopping-merge";
 import { UNITS } from "@/lib/units";
+import { DEFAULT_CATEGORY } from "@/lib/categories";
 
 export async function PATCH(
   request: NextRequest,
@@ -48,7 +49,7 @@ const addItemSchema = z.object({
   ingredientName: z.string().min(1),
   amount: z.number().nonnegative(),
   unit: z.enum(UNITS),
-  category: z.string().default("Sonstiges"),
+  category: z.string().default(DEFAULT_CATEGORY),
 });
 
 export async function POST(

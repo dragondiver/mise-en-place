@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { UNITS } from "@/lib/units";
+import { DEFAULT_CATEGORY } from "@/lib/categories";
 
 export type IngredientRow = {
   clientId: string;
@@ -29,7 +30,7 @@ export function IngredientInput({
   }
 
   function addRow() {
-    onChange([...ingredients, { clientId: crypto.randomUUID(), name: "", amount: 0, unit: "g", category: "Sonstiges" }]);
+    onChange([...ingredients, { clientId: crypto.randomUUID(), name: "", amount: 0, unit: "g", category: DEFAULT_CATEGORY }]);
   }
 
   function removeRow(index: number) {

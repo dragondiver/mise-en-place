@@ -1,5 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { UNITS, UNITS_PIPE, toUnitOrFallback, type Unit } from "./units";
+import { INGREDIENT_CATEGORIES, DEFAULT_CATEGORY, type IngredientCategory } from "./categories";
 import { MAIN_INGREDIENTS_MAX, parseMainIngredients } from "./kochbuch-gruppen";
 
 const client = new Anthropic();
@@ -32,21 +33,6 @@ function textFromHaikuResponse(response: Anthropic.Message, caller: string): str
   return block?.type === "text" ? block.text : "[]";
 }
 
-export const INGREDIENT_CATEGORIES = [
-  "Obst & Gemüse",
-  "Fleisch & Fisch",
-  "Milchprodukte & Eier",
-  "Brot & Backwaren",
-  "Nudeln, Reis & Getreide",
-  "Konserven & Fertigprodukte",
-  "Gewürze & Kräuter",
-  "Öle & Essig",
-  "Tiefkühl",
-  "Getränke",
-  "Sonstiges",
-] as const;
-
-export type IngredientCategory = typeof INGREDIENT_CATEGORIES[number];
 
 const CATEGORY_LIST = INGREDIENT_CATEGORIES.join("|");
 
@@ -117,7 +103,7 @@ export function validateGeneratedRecipe(data: unknown): GeneratedRecipe {
         typeof ing.category === "string" &&
         (INGREDIENT_CATEGORIES as readonly string[]).includes(ing.category)
           ? ing.category
-          : "Sonstiges",
+          : DEFAULT_CATEGORY,
     })),
     tags,
     hasPhoto: typeof d.hasPhoto === "boolean" ? d.hasPhoto : undefined,
@@ -299,7 +285,7 @@ Antworte NUR mit einem JSON-Array (kein Markdown, keine Erklärung):
       typeof item.category === "string" &&
       (INGREDIENT_CATEGORIES as readonly string[]).includes(item.category)
         ? item.category
-        : "Sonstiges",
+        : DEFAULT_CATEGORY,
   }));
 }
 
@@ -543,12 +529,12 @@ Antworte NUR mit einem JSON-Array (kein Markdown, keine Erklärung):
       tail: text.slice(-200),
       err: e instanceof Error ? e.message : String(e),
     });
-    return names.map((n) => ({ original: n, canonical: n, category: "Sonstiges" }));
+    return names.map((n) => ({ original: n, canonical: n, category: DEFAULT_CATEGORY }));
   }
 
   if (!Array.isArray(parsed)) {
     console.error("[normalizeIngredientNames] response not an array", { stopReason: response.stop_reason });
-    return names.map((n) => ({ original: n, canonical: n, category: "Sonstiges" }));
+    return names.map((n) => ({ original: n, canonical: n, category: DEFAULT_CATEGORY }));
   }
 
   const categoryByKey = new Map(
@@ -556,7 +542,7 @@ Antworte NUR mit einem JSON-Array (kein Markdown, keine Erklärung):
   );
   const unmatched: string[] = [];
   const result = (parsed as Record<string, unknown>[]).map((item, i) => {
-    let category: string = "Sonstiges";
+    let category: string = DEFAULT_CATEGORY;
     if (typeof item.category === "string") {
       const matched = categoryByKey.get(normalizeForMatch(item.category));
       if (matched) {
@@ -586,7 +572,7 @@ const CATEGORIZE_CHUNK_SIZE = 40;
 
 // Assigns a shopping category to each name without touching the names themselves.
 // Used by the shopping list refresh to re-sort items whose category is stale or
-// was never assigned (manually added and scanned items default to "Sonstiges").
+// was never assigned (manually added and scanned items default to the fallback category).
 // Names the AI does not return — or returns with an unknown category — are simply
 // omitted from the result so the caller keeps the existing category.
 export async function categorizeIngredients(
@@ -618,7 +604,7 @@ Regeln:
 - Gib jeden Namen exakt so zurück wie er unten steht — nicht umbenennen, nicht übersetzen, nicht in den Singular setzen
 - Achte auf die Verarbeitungsform: "Dosentomaten" gehören zu "Konserven & Fertigprodukte", frische "Tomate" zu "Obst & Gemüse", "TK-Erbsen" zu "Tiefkühl"
 ${HERB_CATEGORY_RULE}
-- "Sonstiges" nur wenn wirklich keine andere Kategorie passt
+- "${DEFAULT_CATEGORY}" nur wenn wirklich keine andere Kategorie passt
 - ${language === "de" ? "Deutsche" : "English"} Zutatennamen
 
 Zutaten:
