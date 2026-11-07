@@ -140,7 +140,7 @@ export async function PATCH(request: NextRequest) {
   }
 
   // Re-sort the whole list by category — manual and scanned items land in
-  // "Sonstiges" when they are added, this is where they get their real
+  // the fallback category when they are added, this is where they get their real
   // Warengruppe. Best effort: a failure here must not undo the regeneration.
   let recategorized = 0;
   try {

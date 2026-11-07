@@ -26,6 +26,7 @@ import {
 } from "@/lib/recipes";
 import { canWrite, type McpPrincipal } from "@/lib/mcp-auth";
 import { UNITS } from "@/lib/units";
+import { DEFAULT_CATEGORY } from "@/lib/categories";
 
 const EINHEITEN = UNITS;
 
@@ -100,7 +101,7 @@ const zutatSchema = z.object({
     .describe(`Einheit — eine von: ${EINHEITEN.join(", ")}. 'Stück', 'tbsp', 'tsp' werden erkannt.`),
   category: z
     .string()
-    .default("Sonstiges")
+    .default(DEFAULT_CATEGORY)
     .describe("Warengruppe für die Einkaufsliste, z.B. 'Gemüse', 'Gewürze'"),
 });
 

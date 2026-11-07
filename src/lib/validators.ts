@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { UNITS, toUnit } from "./units";
+import { DEFAULT_CATEGORY } from "./categories";
 
 export const loginSchema = z.object({
   email: z.string().email(),
@@ -39,7 +40,7 @@ const unitEnum = z.enum(UNITS);
 
 export const recipeIngredientSchema = z.object({
   name: z.string().min(1).max(RECIPE_LIMITS.ingredientNameMax),
-  category: z.string().default("Sonstiges"),
+  category: z.string().default(DEFAULT_CATEGORY),
   amount: z.number().nonnegative().default(1),
   unit: z.string().transform((v) => toUnit(v) ?? v.toLowerCase().trim()).pipe(unitEnum),
 });

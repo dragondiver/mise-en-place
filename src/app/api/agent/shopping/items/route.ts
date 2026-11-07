@@ -4,12 +4,13 @@ import { prisma } from "@/lib/prisma";
 import { requireAgentAuth } from "@/lib/agent-auth";
 import { addOrMergeItem } from "@/lib/shopping-merge";
 import { UNITS } from "@/lib/units";
+import { DEFAULT_CATEGORY } from "@/lib/categories";
 
 const addItemSchema = z.object({
   name: z.string().min(1),
   amount: z.number().nonnegative().default(1),
   unit: z.enum(UNITS).default("stueck"),
-  category: z.string().default("Sonstiges"),
+  category: z.string().default(DEFAULT_CATEGORY),
 });
 
 export async function POST(request: NextRequest) {

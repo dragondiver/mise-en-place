@@ -6,6 +6,7 @@ import { useTranslations, useLocale } from "next-intl";
 import { IngredientInput, type IngredientRow } from "./IngredientInput";
 import { InstructionEditor } from "./InstructionEditor";
 import { ImageUpload } from "./ImageUpload";
+import { DEFAULT_CATEGORY } from "@/lib/categories";
 
 type RecipeSource = "manual" | "ai_generated" | "scanned";
 
@@ -31,7 +32,7 @@ const defaultData: RecipeData = {
   cookTime: 0,
   instructions: [""],
   tags: [],
-  ingredients: [{ clientId: crypto.randomUUID(), name: "", amount: 0, unit: "g", category: "Sonstiges" }],
+  ingredients: [{ clientId: crypto.randomUUID(), name: "", amount: 0, unit: "g", category: DEFAULT_CATEGORY }],
 };
 
 export function RecipeForm({

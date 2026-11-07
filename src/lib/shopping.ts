@@ -2,6 +2,7 @@ import { prisma } from "./prisma";
 import { allowAiEnrichment } from "./ai-budget";
 import { mergeListItems } from "./shopping-merge";
 import { isUnit, toUnitOrFallback, type Unit } from "./units";
+import { DEFAULT_CATEGORY } from "./categories";
 
 export type IngredientItem = {
   ingredientId: string;
@@ -110,7 +111,7 @@ export function convertAndAggregate(
 }
 
 // Re-runs AI category assignment over every ingredient on a list — including manual
-// and scanned items, which are created with the "Sonstiges" fallback and would
+// and scanned items, which are created with the fallback category and would
 // otherwise never get a proper category. Only writes categories that actually changed.
 export async function recategorizeListItems(
   listId: string,
@@ -178,7 +179,7 @@ export async function generateItemsForList(
 
   // Phase 1: AI normalizes names and assigns categories (no math)
   const uniqueNames = [...new Set(rawIngredients.map((i) => i.name))];
-  // Over budget: keep the raw names, categories fall back to "Sonstiges" below.
+  // Over budget: keep the raw names, categories fall back to the default below.
   const normalized = (await allowAiEnrichment(familyId, `Zutatennamen fuer Liste ${listId}`))
     ? await normalizeIngredientNames(uniqueNames, language)
     : [];
@@ -191,7 +192,7 @@ export async function generateItemsForList(
       name: norm?.canonical ?? ri.name,
       amount: ri.amount,
       unit: ri.unit,
-      category: norm?.category ?? "Sonstiges",
+      category: norm?.category ?? DEFAULT_CATEGORY,
     };
   });
 
