@@ -73,9 +73,16 @@ describe("convertAndAggregate", () => {
     expect(result).toHaveLength(2);
   });
 
-  it("unknown unit falls back to stueck — item NOT dropped", () => {
+  it("alias unit is recognised by toUnit (#177)", () => {
     const result = convertAndAggregate([
       { name: "Sahne", amount: 1, unit: "Packung", category: "Milchprodukte & Eier" },
+    ]);
+    expect(result[0]).toMatchObject({ unit: "packung" });
+  });
+
+  it("unknown unit falls back to stueck — item NOT dropped", () => {
+    const result = convertAndAggregate([
+      { name: "Sahne", amount: 1, unit: "Glas", category: "Milchprodukte & Eier" },
     ]);
     expect(result).toHaveLength(1);
     expect(result[0]).toMatchObject({ name: "Sahne", amount: 1, unit: "stueck" });

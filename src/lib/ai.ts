@@ -1,5 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { UNITS, UNITS_PIPE, type Unit } from "./units";
+import { UNITS, UNITS_PIPE, toUnitOrFallback, type Unit } from "./units";
 import { MAIN_INGREDIENTS_MAX, parseMainIngredients } from "./kochbuch-gruppen";
 
 const client = new Anthropic();
@@ -112,7 +112,7 @@ export function validateGeneratedRecipe(data: unknown): GeneratedRecipe {
     ingredients: (d.ingredients as Record<string, unknown>[]).map((ing) => ({
       name: typeof ing.name === "string" ? ing.name : "Unbekannt",
       amount: typeof ing.amount === "number" ? ing.amount : 1,
-      unit: typeof ing.unit === "string" ? ing.unit : "stueck",
+      unit: toUnitOrFallback(ing.unit, "validateGeneratedRecipe"),
       category:
         typeof ing.category === "string" &&
         (INGREDIENT_CATEGORIES as readonly string[]).includes(ing.category)
@@ -294,7 +294,7 @@ Antworte NUR mit einem JSON-Array (kein Markdown, keine Erklärung):
   return aiParsed.map((item: Record<string, unknown>) => ({
     name: typeof item.name === "string" ? item.name : "Unbekannt",
     amount: typeof item.amount === "number" ? item.amount : 1,
-    unit: typeof item.unit === "string" ? item.unit : "stueck",
+    unit: toUnitOrFallback(item.unit, "aggregateShoppingIngredients"),
     category:
       typeof item.category === "string" &&
       (INGREDIENT_CATEGORIES as readonly string[]).includes(item.category)
@@ -319,7 +319,6 @@ export type ScrapedRecipeResult = {
   imageUrl?: string;
 };
 
-const VALID_SHOPPING_UNITS = UNITS;
 export type ValidShoppingUnit = Unit;
 
 export type ScannedShoppingItem = {
@@ -386,7 +385,8 @@ Respond ONLY with a valid JSON array (no markdown, no explanation). If no items 
   let parsed: unknown;
   try {
     parsed = JSON.parse(cleaned);
-  } catch {
+  } catch (err) {
+    console.error("[extractShoppingItemsWithAI] JSON parse failed", { error: String(err), length: cleaned.length });
     return [];
   }
 
@@ -395,12 +395,7 @@ Respond ONLY with a valid JSON array (no markdown, no explanation). If no items 
   return (parsed as Record<string, unknown>[]).map((item) => ({
     name: typeof item.name === "string" ? item.name : "Unbekannt",
     amount: typeof item.amount === "number" && item.amount > 0 ? item.amount : 1,
-    unit: (
-      typeof item.unit === "string" &&
-      (VALID_SHOPPING_UNITS as readonly string[]).includes(item.unit)
-        ? item.unit
-        : "stueck"
-    ) as ValidShoppingUnit,
+    unit: toUnitOrFallback(item.unit, "extractShoppingItemsWithAI"),
   }));
 }
 
@@ -725,7 +720,8 @@ Antworte NUR mit JSON-Array (kein Markdown):
   let parsed: unknown;
   try {
     parsed = JSON.parse(stripMarkdownCodeBlock(text));
-  } catch {
+  } catch (err) {
+    console.error("[classifyComponentsWithAI] JSON parse failed", { error: String(err), length: text.length });
     return null;
   }
   if (!Array.isArray(parsed) || parsed.length < 2) return null;
@@ -804,8 +800,9 @@ ${text}`,
   try {
     const parsed: unknown = JSON.parse(stripMarkdownCodeBlock(content.text));
     return Array.isArray(parsed) ? (parsed as ScrapedRecipeResult[]) : [];
-  } catch {
-    return [];
+  } catch (err) {
+    console.error("[extractRecipesWithAI] JSON parse failed", { error: String(err), length: content.text.length });
+    throw new Error("AI response was not readable JSON");
   }
 }
 
@@ -834,7 +831,8 @@ ${JSON.stringify(recipe)}`,
   try {
     const parsed = JSON.parse(stripMarkdownCodeBlock(content.text));
     return parsed as ScrapedRecipeResult;
-  } catch {
+  } catch (err) {
+    console.error("[translateRecipe] JSON parse failed", { error: String(err), length: content.text.length });
     return recipe;
   }
 }

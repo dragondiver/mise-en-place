@@ -1,7 +1,7 @@
 import { prisma } from "./prisma";
 import { allowAiEnrichment } from "./ai-budget";
 import { mergeListItems } from "./shopping-merge";
-import { isUnit, type Unit } from "./units";
+import { isUnit, toUnitOrFallback, type Unit } from "./units";
 
 export type IngredientItem = {
   ingredientId: string;
@@ -80,7 +80,7 @@ export function convertAndAggregate(
   const map = new Map<string, Entry>();
 
   for (const item of items) {
-    const unit: ValidUnit = isValidUnit(item.unit) ? item.unit : "stueck";
+    const unit: ValidUnit = toUnitOrFallback(item.unit, "convertAndAggregate");
     const family = getFamily(unit);
     // Weight and volume group by family (enables cross-unit merging);
     // discrete groups by specific unit so el and tl stay separate.

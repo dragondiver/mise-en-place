@@ -55,7 +55,8 @@ export function parseMainIngredients(text: string): string[] {
   if (!match) return [];
   try {
     return cleanMainIngredients(JSON.parse(match[0]));
-  } catch {
+  } catch (err) {
+    console.error("[parseMainIngredients] JSON parse failed", { error: String(err), length: text.length });
     return [];
   }
 }
