@@ -22,7 +22,9 @@ async function sendInvitationEmail({
   inviterName: string;
   familyName: string;
 }) {
-  const appUrl = process.env.NEXTAUTH_URL ?? "https://mise-en-place-production.up.railway.app";
+  // APP_URL statt NEXTAUTH_URL: NEXTAUTH_URL zwingt next-auth auf eine einzige
+  // Adresse, die App laeuft aber unter zwei (siehe docs/eigene-domain.md).
+  const appUrl = process.env.APP_URL ?? process.env.NEXTAUTH_URL ?? "https://mise-en-place.fhuber.com";
   const settingsUrl = `${appUrl}/de/settings`;
   const safeInviterName = escapeHtml(inviterName);
   const safeFamilyName = escapeHtml(familyName);
