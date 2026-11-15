@@ -1,0 +1,217 @@
+# Agenten-API (`/api/agent/*`)
+
+Über diese Endpunkte reden Geräte ohne Browser mit mise-en-place: das
+KI-Telefon (ki-telefon), Elektra (rundfunk) und das Küchen-Display
+(kuechen-display). Diese Datei ist der Vertrag. Wer eine Route hier ändert,
+prüft die Aufrufer in den anderen Repos mit.
+
+Der Claude-Connector (`/api/mcp`) ist ein eigener Weg mit OAuth und steht im
+README.
+
+## Anmeldung
+
+Jede Anfrage braucht den Header
+
+```
+Authorization: Bearer <AGENT_SECRET>
+```
+
+Das Secret steht in der Umgebungsvariable `AGENT_SECRET`. Die Familie ergibt
+sich aus `AGENT_FAMILY_EMAIL`: Der Agent sieht und schreibt nur die Rezepte und
+die Einkaufsliste der Familie dieses Nutzers. Fehlt eins davon oder stimmt das
+Secret nicht, antwortet jede Route mit `401 {"error": "Unauthorized"}`.
+Code: `src/lib/agent-auth.ts`.
+
+Fehler kommen immer als `{"error": …}`. Bei den lesenden Suchrouten ist
+`error` ein Satz, bei POST und PUT die Feldfehler von zod
+(`{"error": {"title": ["…"]}}`).
+
+## Übersicht
+
+| Methode und Pfad | Zweck |
+|---|---|
+| `GET /api/agent/recipes` | Rezepte suchen, Kurzform zum Vorlesen |
+| `GET /api/agent/recipes/{id}/similar` | Ähnliche Rezepte, Kurzform |
+| `GET /api/agent/recipes/{id}` | Ein Rezept vollständig lesen |
+| `POST /api/agent/recipes` | Rezept anlegen |
+| `PUT /api/agent/recipes/{id}` | Rezept ändern (Teil-Update) |
+| `GET /api/agent/shopping` | Aktuelle Einkaufsliste lesen |
+| `POST /api/agent/shopping/items` | Artikel auf die Einkaufsliste setzen |
+
+## Rezepte suchen
+
+`GET /api/agent/recipes?q=…&filter=…&limit=…`
+
+Findet dieselben Rezepte wie das Suchfeld und die Filter auf der
+Kochbuch-Seite. Beide rufen `searchKochbuch` in `src/lib/kochbuch-gruppen.ts`
+auf. Das heißt:
+
+- Suche zuerst über die Hauptzutaten, ohne Rücksicht auf Groß- und
+  Kleinschreibung, Umlaute und ein Plural-n ("hahnchen" findet "Hähnchen").
+- Synonyme: "Huhn" findet "Hähnchen", "Pasta" findet "Nudeln" (Liste
+  `SEARCH_SYNONYMS`).
+- Tippfehler in einem Wort werden verziehen ("Auberine" findet "Aubergine").
+- Passt keine Hauptzutat, wird im Rezepttitel gesucht. Rezepte ohne
+  Hauptzutaten werden immer über den Titel gesucht.
+
+| Parameter | Pflicht | Bedeutung |
+|---|---|---|
+| `q` | nein | Suchtext, höchstens 200 Zeichen. Leer oder weggelassen: alle Rezepte. |
+| `filter` | nein | `proteinRich`, `fiberRich`, `quick`. Mehrere als `filter=proteinRich,quick` oder `filter=proteinRich&filter=quick`. Mehrere Filter gelten zusammen (UND). |
+| `limit` | nein | Ganze Zahl von 1 bis 20, Vorgabe 5. |
+
+Die Filter rechnet `src/lib/kochbuch.ts`, mit denselben Grenzen wie auf der
+Seite:
+
+- `proteinRich`: mindestens 20 % der Energie aus Eiweiß (Eiweiß × 4 / kcal).
+- `fiberRich`: mindestens 3 g Ballaststoffe pro 100 kcal.
+- `quick`: Vorbereiten plus Kochen höchstens 30 Minuten.
+
+Ein Rezept, dessen Wert unbekannt ist (keine Nährwerte, keine Zeiten), fällt
+bei gesetztem Filter heraus.
+
+Antwort `200`, sortiert nach Titel:
+
+```json
+{
+  "total": 3,
+  "recipes": [
+    {
+      "id": "8c1f…",
+      "title": "Coq au Riesling",
+      "mainIngredients": ["Hähnchen", "Kartoffel"],
+      "totalMinutes": 90,
+      "servings": 4
+    }
+  ]
+}
+```
+
+- `total`: Zahl aller Treffer, auch über `limit` hinaus. So kann das Gerät
+  sagen "ich habe zwölf gefunden, hier die ersten fünf".
+- `mainIngredients`: höchstens drei, die wichtigste zuerst. Kann leer sein,
+  solange das Rezept noch nicht eingeordnet ist.
+- `totalMinutes`: `prepTime + cookTime`. `null`, wenn eine der beiden Zeiten
+  fehlt.
+- `servings`: Portionen, immer gesetzt.
+
+Keine Treffer sind kein Fehler: `{"total": 0, "recipes": []}`.
+
+Fehler `400`, zum Beispiel:
+
+```json
+{ "error": "unknown filter \"vegan\", allowed: proteinRich, fiberRich, quick" }
+{ "error": "limit must be a whole number from 1 to 20" }
+{ "error": "q must be at most 200 characters" }
+```
+
+Das ganze Rezept mit Zutaten und Schritten gibt es danach über
+`GET /api/agent/recipes/{id}`.
+
+## Ähnliche Rezepte
+
+`GET /api/agent/recipes/{id}/similar`
+
+Dieselbe Ähnlichkeit wie "Ähnlich wie dieses Rezept" auf der Rezeptseite
+(`findSimilarRecipes` in `src/lib/recipes.ts`): Ähnlich ist ein Rezept, wenn
+es dieselbe wichtigste Hauptzutat hat oder mindestens zwei Hauptzutaten mit
+dem Rezept teilt. Höchstens 5, die ähnlichsten zuerst.
+
+Antwort `200`, jedes Rezept in der Kurzform der Suche plus `shared`, den
+gemeinsamen Hauptzutaten:
+
+```json
+{
+  "recipes": [
+    {
+      "id": "4b7e…",
+      "title": "Hähnchen-Curry",
+      "mainIngredients": ["Hähnchen", "Kokosmilch"],
+      "totalMinutes": 25,
+      "servings": 2,
+      "shared": ["Hähnchen"]
+    }
+  ]
+}
+```
+
+`404 {"error": "Not found"}`, wenn es das Rezept in der Familie nicht gibt.
+
+## Rezept lesen
+
+`GET /api/agent/recipes/{id}`
+
+Das vollständige Rezept mit Zutaten, Tags und Komponenten, so wie Prisma es
+mit `RECIPE_INCLUDE` liefert (`src/lib/recipes.ts`). `404`, wenn es das
+Rezept in der Familie nicht gibt.
+
+## Rezept anlegen
+
+`POST /api/agent/recipes`
+
+Body nach `createRecipeSchema` (`src/lib/validators.ts`). Pflicht sind
+`title`, `instructions` (Liste von Schritten) und `ingredients` (mindestens
+eine Zutat mit `name`, `amount`, `unit`). Einheiten: `g`, `kg`, `ml`, `l`,
+`stueck`, `el`, `tl`, `prise`, `bund`, `dose`, `packung`, `handvoll`.
+
+Antwort `201 {"id": "…", "title": "…"}`, bei ungültigem Body `400` mit den
+Feldfehlern.
+
+## Rezept ändern
+
+`PUT /api/agent/recipes/{id}`
+
+Body nach `updateRecipeSchema`: dieselben Felder wie beim Anlegen, alle
+freiwillig, dazu `rating` (1 bis 5 oder `null`). Geschrieben wird nur, was im
+Body steht. Gedacht für "mach das nochmal, aber mit Hähnchen", damit keine
+zweite, fast gleiche Fassung entsteht.
+
+Antwort `200 {"id": "…", "title": "…"}`, `400` bei ungültigem Body, `404`
+wenn es das Rezept in der Familie nicht gibt.
+
+## Einkaufsliste lesen
+
+`GET /api/agent/shopping`
+
+Die neueste Einkaufsliste der Familie:
+
+```json
+{
+  "id": "…",
+  "name": "Woche 46",
+  "items": [
+    { "id": "…", "name": "Milch", "amount": "1", "unit": "l", "checked": false }
+  ]
+}
+```
+
+`amount` ist ein String. `404 {"error": "No active list"}`, wenn die Familie
+keine Liste hat.
+
+## Artikel auf die Einkaufsliste
+
+`POST /api/agent/shopping/items`
+
+```json
+{ "name": "Milch", "amount": 1, "unit": "l", "category": "Milchprodukte" }
+```
+
+Nur `name` ist Pflicht. Vorgaben: `amount` 1, `unit` `stueck`, `category` die
+Standardkategorie. Steht der Artikel schon offen und in derselben Einheit auf
+der Liste (auch in Singular oder Plural), wird die Menge addiert. Sonst
+entsteht eine neue Zeile (`addOrMergeItem` in `src/lib/shopping-merge.ts`).
+
+Antwort `201`:
+
+```json
+{ "id": "…", "name": "Milch", "amount": "1", "unit": "l", "listId": "…", "listName": "Woche 46" }
+```
+
+`400` bei ungültigem Body, `404 {"error": "No active list"}` ohne Liste.
+
+## Tests
+
+- `__tests__/api/agent-recipes-search.integration.test.ts`: Suche und
+  ähnliche Rezepte, mit einem Block "Vertrag", der die Antwortform festhält.
+- `__tests__/api/agent-recipes-update.integration.test.ts`: Lesen und Ändern.
+- `__tests__/api/agent-shopping-items.integration.test.ts`: Einkaufsliste.

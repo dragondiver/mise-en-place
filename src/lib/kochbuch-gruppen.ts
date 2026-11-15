@@ -170,3 +170,34 @@ export function filterIndexEntries<T extends IndexEntryLike>(entries: T[], query
     .map((e) => ({ ...e, recipes: e.recipes.filter((r) => matchesIndexSearch(r.title, query)) }))
     .filter((e) => e.recipes.length > 0);
 }
+
+/** Filter des Kochbuchs (#156). Die Werte rechnet `getKochbuch`, hier steht nur der Name. */
+export type KochbuchFilter = "proteinRich" | "fiberRich" | "quick" | "notCookedRecently";
+
+type FilterableRecipe = { id: string } & Record<KochbuchFilter, boolean | null>;
+
+/**
+ * Was das Kochbuch zu Suchtext und Filtern zeigt (#159). Dieselbe Funktion für
+ * die Seite und für `GET /api/agent/recipes`, damit Elektra, Telefon und
+ * Küchen-Display dieselben Rezepte finden wie das Suchfeld.
+ *
+ * Filter wirken zusammen (UND). Nur "ja" zählt, "unbekannt" fällt heraus.
+ * Danach sucht `filterIndexEntries` im Index, Rezepte ohne Hauptzutaten werden
+ * über den Titel gesucht. `recipeIds` sind alle sichtbaren Rezepte, jedes einmal,
+ * in der Reihenfolge des Index, die nicht eingeordneten am Ende.
+ */
+export function searchKochbuch<E extends IndexEntryLike, U extends { id: string; title: string }>(
+  data: { recipes: FilterableRecipe[]; index: E[]; unassigned: U[] },
+  query: string,
+  filters: Iterable<KochbuchFilter>
+): { index: E[]; unassigned: U[]; recipeIds: string[] } {
+  const active = [...filters];
+  const matching = new Set(data.recipes.filter((r) => active.every((k) => r[k] === true)).map((r) => r.id));
+  const filtered = data.index
+    .map((e) => ({ ...e, recipes: e.recipes.filter((r) => matching.has(r.id)) }))
+    .filter((e) => e.recipes.length > 0);
+  const index = filterIndexEntries(filtered, query);
+  const unassigned = data.unassigned.filter((r) => matching.has(r.id) && matchesIndexSearch(r.title, query));
+  const recipeIds = [...new Set([...index.flatMap((e) => e.recipes.map((r) => r.id)), ...unassigned.map((r) => r.id)])];
+  return { index, unassigned, recipeIds };
+}
