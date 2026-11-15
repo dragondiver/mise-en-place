@@ -8,18 +8,24 @@ Gerätewert in 1Password ändert, trägt ihn hier mit Datum nach.
 Spalten: **Code** = Wert oder Default im Code, **Gerät** = was tatsächlich läuft
 (1Password/Unit, mit Prüfdatum), **Denken** = thinking bzw. reasoning.effort.
 
-Gerät: Railway. Die Modelle stehen fest in `src/lib/ai.ts` (`MODELS`), es gibt keine Umgebungsvariable dafür.
+Gerät: Railway. Die Modelle stehen fest in `src/lib/ai.ts` (`MODELS`, effort in `EFFORT`), es gibt keine Umgebungsvariable dafür.
+
+Opus 5.5 und Sonnet 5.5 denken immer mit, abschalten gibt einen 400. Sie laufen über `client.beta.messages` mit
+`fallbacks: "default"` (Beta `server-side-fallback-2026-07-01`): lehnt ein Sicherheitsfilter ab, versucht die API
+selbst ein Ersatzmodell. Die Sonnet-Aufrufe geben ein JSON-Schema mit (`output_config.format`), sonst
+schreibt Sonnet 5.5 bei `low` manchmal Rechenwege vor das JSON. Die Opus-Aufrufe laufen ohne Schema.
+Umgestellt am 15.11.2026, Messung alt gegen neu in der PR-Beschreibung.
 
 | Stelle (`MODELS.*` in `src/lib/ai.ts`) | Zweck | Anbieter | Code | Gerät | Denken |
 |---|---|---|---|---|---|
-| `generateRecipe` | Rezept aus einer Beschreibung erzeugen | Anthropic | `claude-sonnet-4-6` | wie Code | nicht gesetzt |
-| `scanRecipeFromImage` | Rezept von einem Foto lesen | Anthropic | `claude-opus-4-7` | wie Code | nicht gesetzt |
-| `extractRecipes` | Rezepte aus Webseite, Text oder PDF herauslösen (Import) | Anthropic | `claude-opus-4-7` | wie Code | nicht gesetzt |
-| `translateRecipe` | Rezept übersetzen | Anthropic | `claude-opus-4-7` | wie Code | nicht gesetzt |
-| `aggregateShoppingIngredients` | Zutaten mehrerer Rezepte zur Einkaufsliste zusammenfassen | Anthropic | `claude-sonnet-4-6` | wie Code | nicht gesetzt |
-| `extractShoppingItems` | Einkaufsartikel aus freiem Text lesen | Anthropic | `claude-sonnet-4-6` | wie Code | nicht gesetzt |
-| `estimateNutrition` | Nährwerte schätzen | Anthropic | `claude-sonnet-4-6` | wie Code | nicht gesetzt |
-| `classifyComponents` | Zutatenliste eines Rezepts in Bestandteile gliedern (z. B. Teig, Füllung) | Anthropic | `claude-sonnet-4-6` | wie Code | nicht gesetzt |
+| `generateRecipe` | Rezept aus einer Beschreibung erzeugen | Anthropic | `claude-sonnet-5-5` | wie Code | adaptiv, effort `low` |
+| `scanRecipeFromImage` | Rezept von einem Foto lesen | Anthropic | `claude-opus-5-5` | wie Code | adaptiv, effort `low` |
+| `extractRecipes` | Rezepte aus Webseite, Text oder PDF herauslösen (Import) | Anthropic | `claude-opus-5-5` | wie Code | adaptiv, effort `low` |
+| `translateRecipe` | Rezept übersetzen | Anthropic | `claude-opus-5-5` | wie Code | adaptiv, effort `low` |
+| `aggregateShoppingIngredients` | Zutaten mehrerer Rezepte zur Einkaufsliste zusammenfassen | Anthropic | `claude-sonnet-5-5` | wie Code | adaptiv, effort `low` |
+| `extractShoppingItems` | Einkaufsartikel aus freiem Text lesen | Anthropic | `claude-sonnet-5-5` | wie Code | adaptiv, effort `low` |
+| `estimateNutrition` | Nährwerte schätzen | Anthropic | `claude-sonnet-5-5` | wie Code | adaptiv, effort `low` |
+| `classifyComponents` | Zutatenliste eines Rezepts in Bestandteile gliedern (z. B. Teig, Füllung) | Anthropic | `claude-sonnet-5-5` | wie Code | adaptiv, effort `low` |
 | `normalizeIngredientNames` | Zutatennamen vereinheitlichen | Anthropic | `claude-haiku-5-5` | wie Code | aus |
 | `categorizeIngredients` | Zutaten in Warengruppen einsortieren | Anthropic | `claude-haiku-5-5` | wie Code | aus |
 | `identifyMainIngredients` | Hauptzutaten eines Rezepts für den Kochbuch-Index bestimmen | Anthropic | `claude-haiku-5-5` | wie Code | aus |

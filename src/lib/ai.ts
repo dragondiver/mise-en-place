@@ -6,20 +6,119 @@ import { MAIN_INGREDIENTS_MAX, parseMainIngredients } from "./kochbuch-gruppen";
 const client = new Anthropic();
 
 // Alle Modelle an einer Stelle, je Aufrufstelle. Haiku 5.5 seit #130,
-// Sonnet und Opus bewusst unveraendert (Entscheidung 11.10.2026).
+// Sonnet 5.5 und Opus 5.5 seit 15.11.2026.
 const MODELS = {
-  generateRecipe: "claude-sonnet-4-6",
-  scanRecipeFromImage: "claude-opus-4-7",
-  aggregateShoppingIngredients: "claude-sonnet-4-6",
-  extractShoppingItems: "claude-sonnet-4-6",
-  estimateNutrition: "claude-sonnet-4-6",
+  generateRecipe: "claude-sonnet-5-5",
+  scanRecipeFromImage: "claude-opus-5-5",
+  aggregateShoppingIngredients: "claude-sonnet-5-5",
+  extractShoppingItems: "claude-sonnet-5-5",
+  estimateNutrition: "claude-sonnet-5-5",
   normalizeIngredientNames: "claude-haiku-5-5",
   categorizeIngredients: "claude-haiku-5-5",
   identifyMainIngredients: "claude-haiku-5-5",
-  classifyComponents: "claude-sonnet-4-6",
-  extractRecipes: "claude-opus-4-7",
-  translateRecipe: "claude-opus-4-7",
+  classifyComponents: "claude-sonnet-5-5",
+  extractRecipes: "claude-opus-5-5",
+  translateRecipe: "claude-opus-5-5",
 } as const;
+
+type HaikuCaller = "normalizeIngredientNames" | "categorizeIngredients" | "identifyMainIngredients";
+type ThinkingCaller = Exclude<keyof typeof MODELS, HaikuCaller>;
+
+// Opus 5.5 und Sonnet 5.5 denken immer mit; ausschalten geht nicht (400).
+// effort ist der einzige Regler. "low" reicht fuer diese Extraktions- und
+// Formataufgaben, gemessen am 15.11.2026 gegen Opus 4.7 / Sonnet 4.6.
+// Das Denken zaehlt in max_tokens mit, daher die groesseren Grenzen unten.
+const EFFORT: Record<ThinkingCaller, "low" | "medium"> = {
+  generateRecipe: "low",
+  scanRecipeFromImage: "low",
+  aggregateShoppingIngredients: "low",
+  extractShoppingItems: "low",
+  estimateNutrition: "low",
+  classifyComponents: "low",
+  extractRecipes: "low",
+  translateRecipe: "low",
+};
+
+const FALLBACK_BETA = "server-side-fallback-2026-07-01";
+
+// Structured outputs nur fuer die Sonnet-Aufrufe: Ohne Schema schrieb Sonnet 5.5
+// bei effort "low" seine Rechnung gelegentlich als Text vor das JSON
+// (Naehrwerte, Messung 15.11.2026), und JSON.parse scheiterte. Opus 5.5 lieferte
+// ohne Schema in allen Laeufen sauberes JSON, mit Schema dagegen bei der
+// Uebersetzung in 3 von 12 Laeufen leere Zutaten- und Schrittlisten. Deshalb
+// laufen scan, extract und translate ohne Schema. Die Validierung im Code bleibt.
+type JsonSchema = Record<string, unknown>;
+const str = { type: "string" };
+const num = { type: "number" };
+const strList = { type: "array", items: str };
+const obj = (properties: Record<string, unknown>): JsonSchema => ({
+  type: "object",
+  properties,
+  required: Object.keys(properties),
+  additionalProperties: false,
+});
+const list = (items: unknown): JsonSchema => ({ type: "array", items });
+const unitEnum = { type: "string", enum: [...UNITS] };
+const categoryEnum = { type: "string", enum: [...INGREDIENT_CATEGORIES] };
+
+const RECIPE_FIELDS = {
+  title: str,
+  description: str,
+  servings: num,
+  prepTime: num,
+  cookTime: num,
+  instructions: strList,
+  ingredients: list(obj({ name: str, amount: num, unit: unitEnum, category: categoryEnum })),
+  tags: strList,
+};
+const SCHEMAS = {
+  generateRecipe: obj(RECIPE_FIELDS),
+  aggregateShoppingIngredients: list(obj({ name: str, amount: num, unit: unitEnum, category: categoryEnum })),
+  extractShoppingItems: list(obj({ name: str, amount: num, unit: unitEnum })),
+  estimateNutrition: obj({
+    caloriesPerServing: num,
+    proteinPerServing: num,
+    fatPerServing: num,
+    saturatedFatPerServing: num,
+    carbsPerServing: num,
+    sugarPerServing: num,
+    fiberPerServing: num,
+  }),
+  classifyComponents: list(obj({ name: str, ingredientIndices: list({ type: "integer" }) })),
+} satisfies Partial<Record<ThinkingCaller, JsonSchema>>;
+
+// Gemeinsamer Aufruf fuer Opus 5.5 und Sonnet 5.5. Lehnt ein Sicherheits-
+// filter ab, versucht die API selbst ein Ersatzmodell (fallbacks "default").
+// Bleibt es bei der Ablehnung, kommt null zurueck wie bei einer Antwort ohne
+// Text; jede Aufrufstelle behandelt das wie bisher eine leere Antwort.
+async function askClaude(
+  caller: ThinkingCaller,
+  maxTokens: number,
+  messages: Anthropic.Beta.Messages.BetaMessageParam[],
+  schema?: JsonSchema
+): Promise<string | null> {
+  const response = await client.beta.messages.create({
+    model: MODELS[caller],
+    max_tokens: maxTokens,
+    output_config: schema
+      ? { effort: EFFORT[caller], format: { type: "json_schema", schema } }
+      : { effort: EFFORT[caller] },
+    fallbacks: "default",
+    betas: [FALLBACK_BETA],
+    messages,
+  });
+  if (response.stop_reason === "refusal") {
+    console.error(`[${caller}] model refused the request`, {
+      category: response.stop_details?.category ?? null,
+    });
+    return null;
+  }
+  if (response.stop_reason === "max_tokens") {
+    console.error(`[${caller}] answer cut off at max_tokens`, { maxTokens });
+  }
+  const block = response.content.find((b) => b.type === "text");
+  return block?.type === "text" ? block.text : null;
+}
 
 // Haiku 5.5 denkt standardmaessig und kann vor dem Text einen Thinking-Block
 // liefern. Deshalb den ersten Text-Block suchen statt content[0] zu lesen.
@@ -129,10 +228,7 @@ export async function generateRecipe(params: {
     ? `Available ingredients in pantry: ${params.pantryIngredients.join(", ")}.`
     : "";
 
-  const response = await client.messages.create({
-    model: MODELS.generateRecipe,
-    max_tokens: 2000,
-    messages: [
+  const text = await askClaude("generateRecipe", 8000, [
       {
         role: "user",
         content: `Generate a recipe in ${params.language === "de" ? "German" : "English"}.
@@ -152,10 +248,9 @@ Respond ONLY with a JSON object matching this exact schema (no markdown, no expl
   "tags": ["tag1", "tag2"]
 }`,
       },
-    ],
-  });
+  ], SCHEMAS.generateRecipe);
 
-  const text = response.content[0].type === "text" ? response.content[0].text : "";
+  if (text === null) throw new Error("[generateRecipe] no answer from model");
   const cleaned = stripMarkdownCodeBlock(text);
   const parsed = JSON.parse(cleaned);
   return validateGeneratedRecipe(parsed);
@@ -183,10 +278,7 @@ export async function scanRecipeFromImage(
   const langName = language === "de" ? "Deutsche" : "Englische";
   const schema = SCAN_SCHEMA.replace("CATEGORY", CATEGORY_LIST);
 
-  const response = await client.messages.create({
-    model: MODELS.scanRecipeFromImage,
-    max_tokens: 3000,
-    messages: [
+  const text = await askClaude("scanRecipeFromImage", 8000, [
       {
         role: "user",
         content: [
@@ -223,10 +315,9 @@ ${schema}`,
           },
         ],
       },
-    ],
-  });
+  ]);
 
-  const text = response.content[0].type === "text" ? response.content[0].text : "";
+  if (text === null) throw new Error("[scanRecipeFromImage] no answer from model");
   const parsed = JSON.parse(stripMarkdownCodeBlock(text));
   return validateGeneratedRecipe(parsed);
 }
@@ -246,10 +337,7 @@ export async function aggregateShoppingIngredients(
     .map((i) => `- ${i.amount} ${i.unit} ${i.name} (${i.recipeName})`)
     .join("\n");
 
-  const response = await client.messages.create({
-    model: MODELS.aggregateShoppingIngredients,
-    max_tokens: 4000,
-    messages: [
+  const aiText = await askClaude("aggregateShoppingIngredients", 8000, [
       {
         role: "user",
         content: `Du bist ein Einkaufslisten-Assistent. Fasse diese Zutaten aus verschiedenen Rezepten zu einer optimierten Einkaufsliste zusammen.
@@ -268,10 +356,9 @@ ${ingredientLines}
 Antworte NUR mit einem JSON-Array (kein Markdown, keine Erklärung):
 [{"name": "string", "amount": number, "unit": "${UNITS_PIPE}", "category": "string"}]`,
       },
-    ],
-  });
+  ], SCHEMAS.aggregateShoppingIngredients);
 
-  const aiText = response.content[0].type === "text" ? response.content[0].text : "";
+  if (aiText === null) throw new Error("[aggregateShoppingIngredients] no answer from model");
   const aiCleaned = stripMarkdownCodeBlock(aiText);
   const aiParsed = JSON.parse(aiCleaned);
 
@@ -327,10 +414,7 @@ export async function extractShoppingItemsWithAI(
   mediaType: "image/jpeg" | "image/png" | "image/webp",
   language: string
 ): Promise<ScannedShoppingItem[]> {
-  const response = await client.messages.create({
-    model: MODELS.extractShoppingItems,
-    max_tokens: 1000,
-    messages: [
+  const text = await askClaude("extractShoppingItems", 4000, [
       {
         role: "user",
         content: [
@@ -362,10 +446,9 @@ Respond ONLY with a valid JSON array (no markdown, no explanation). If no items 
           },
         ],
       },
-    ],
-  });
+  ], SCHEMAS.extractShoppingItems);
 
-  const text = response.content[0].type === "text" ? response.content[0].text : "[]";
+  if (text === null) return [];
   const cleaned = stripMarkdownCodeBlock(text);
 
   let parsed: unknown;
@@ -410,10 +493,7 @@ export async function estimateNutrition(
       .map((i) => `- ${i.amount} ${i.unit} ${i.name}`)
       .join("\n");
 
-    const response = await client.messages.create({
-      model: MODELS.estimateNutrition,
-      max_tokens: 400,
-      messages: [
+    const text = await askClaude("estimateNutrition", 2000, [
         {
           role: "user",
           content: `Schätze die Nährwerte pro Portion für dieses Rezept mit ${servings} Portionen.
@@ -434,10 +514,9 @@ Antworte NUR mit einem JSON-Objekt (kein Markdown, keine Erklärung):
 
 Alle Werte in kcal bzw. Gramm, auf eine Dezimalstelle gerundet.`,
         },
-      ],
-    });
+    ], SCHEMAS.estimateNutrition);
 
-    const text = response.content[0].type === "text" ? response.content[0].text : "";
+    if (text === null) return null;
     const cleaned = stripMarkdownCodeBlock(text);
     const parsed = JSON.parse(cleaned) as Record<string, unknown>;
 
@@ -676,10 +755,7 @@ export async function classifyComponentsWithAI(
     ? `\nZubereitungs-Schritte (zur Kontext-Hilfe):\n${instructions.map((s, i) => `${i + 1}. ${s}`).join("\n")}`
     : "";
 
-  const response = await client.messages.create({
-    model: MODELS.classifyComponents,
-    max_tokens: 800,
-    messages: [
+  const text = await askClaude("classifyComponents", 4000, [
       {
         role: "user",
         content: `Du bekommst ein Rezept, dessen Zutaten alle in einer flachen Liste stehen. Vermutlich besteht das Rezept aber aus mehreren benannten Komponenten (z.B. "Hähnchen-Spieße + Quinoa-Taboulé + Minz-Raita").
@@ -699,10 +775,9 @@ Antworte NUR mit JSON-Array (kein Markdown):
 - Komponenten-Namen kurz und präzise (max 4 Wörter)
 - Falls keine sinnvolle Aufteilung möglich (Rezept ist wirklich nur eine Sache): []`,
       },
-    ],
-  });
+  ], SCHEMAS.classifyComponents);
 
-  const text = response.content[0].type === "text" ? response.content[0].text : "[]";
+  if (text === null) return null;
   let parsed: unknown;
   try {
     parsed = JSON.parse(stripMarkdownCodeBlock(text));
@@ -732,13 +807,10 @@ Antworte NUR mit JSON-Array (kein Markdown):
 }
 
 export async function extractRecipesWithAI(html: string, targetLanguage: string = "de"): Promise<ScrapedRecipeResult[]> {
-  const text = stripHtml(html).slice(0, 12000);
+  const pageText = stripHtml(html).slice(0, 12000);
   const langName = targetLanguage === "en" ? "English" : "Deutsch";
 
-  const response = await client.messages.create({
-    model: MODELS.extractRecipes,
-    max_tokens: 8000,
-    messages: [
+  const text = await askClaude("extractRecipes", 16000, [
       {
         role: "user",
         content: `Du siehst den Text einer Rezeptseite (aus einer Website oder einem PDF).
@@ -775,19 +847,17 @@ Jedes Rezept:
 }
 
 Seitentext:
-${text}`,
+${pageText}`,
       },
-    ],
-  });
+  ]);
 
-  const content = response.content[0];
-  if (content.type !== "text") return [];
+  if (text === null) return [];
 
   try {
-    const parsed: unknown = JSON.parse(stripMarkdownCodeBlock(content.text));
+    const parsed: unknown = JSON.parse(stripMarkdownCodeBlock(text));
     return Array.isArray(parsed) ? (parsed as ScrapedRecipeResult[]) : [];
   } catch (err) {
-    console.error("[extractRecipesWithAI] JSON parse failed", { error: String(err), length: content.text.length });
+    console.error("[extractRecipesWithAI] JSON parse failed", { error: String(err), length: text.length });
     throw new Error("AI response was not readable JSON");
   }
 }
@@ -797,10 +867,7 @@ export async function translateRecipe(
   targetLanguage: string = "de"
 ): Promise<ScrapedRecipeResult> {
   const langName = targetLanguage === "en" ? "English" : "Deutsch";
-  const response = await client.messages.create({
-    model: MODELS.translateRecipe,
-    max_tokens: 8000,
-    messages: [
+  const text = await askClaude("translateRecipe", 16000, [
       {
         role: "user",
         content: `Übersetze dieses Rezept-JSON nach ${langName}. Eigennamen ("Pad Thai", "Tarte Tatin", Eigennamen von Gerichten/Marken/Personen) bleiben unverändert. Mengen, Einheiten, Zahlen unverändert. Struktur (Schlüssel-Namen, Reihenfolge, Anzahl der Einträge) identisch lassen. Falls bereits in ${langName}: unverändert zurückgeben.
@@ -809,16 +876,14 @@ Antworte AUSSCHLIESSLICH mit dem JSON-Objekt — kein Vorwort, kein Markdown:
 
 ${JSON.stringify(recipe)}`,
       },
-    ],
-  });
+  ]);
 
-  const content = response.content[0];
-  if (content.type !== "text") return recipe;
+  if (text === null) return recipe;
   try {
-    const parsed = JSON.parse(stripMarkdownCodeBlock(content.text));
+    const parsed = JSON.parse(stripMarkdownCodeBlock(text));
     return parsed as ScrapedRecipeResult;
   } catch (err) {
-    console.error("[translateRecipe] JSON parse failed", { error: String(err), length: content.text.length });
+    console.error("[translateRecipe] JSON parse failed", { error: String(err), length: text.length });
     return recipe;
   }
 }
