@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createRecipeSchema } from "@/lib/validators";
 import { requireAgentAuth } from "@/lib/agent-auth";
+import { readJsonBody } from "@/lib/json-body";
 import { createRecipe } from "@/lib/recipes";
 import { AGENT_RECIPE_FILTERS, searchKochbuchRecipes, type AgentRecipeFilter } from "@/lib/kochbuch";
 
@@ -60,8 +61,9 @@ export async function POST(request: NextRequest) {
   const agent = await requireAgentAuth();
   if (!agent) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const body = await request.json();
-  const parsed = createRecipeSchema.safeParse(body);
+  const json = await readJsonBody(request);
+  if (!json.ok) return json.response;
+  const parsed = createRecipeSchema.safeParse(json.body);
   if (!parsed.success) {
     console.error("[POST /api/agent/recipes] Validation failed:", JSON.stringify(parsed.error.flatten().fieldErrors, null, 2));
     return NextResponse.json(
