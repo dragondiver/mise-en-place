@@ -457,6 +457,49 @@ describe("normalizeIngredientNames prompt", () => {
   });
 });
 
+// #195: Ohne brauchbare Kategorie aus der Antwort steht null da, nicht
+// "Sonstiges", damit der Aufrufer die gespeicherte Kategorie stehen lässt.
+describe("normalizeIngredientNames without a usable category", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it.each([
+    ["unreadable JSON", "[{kaputt"],
+    ["not an array", JSON.stringify({ original: "Milch" })],
+  ])("returns null categories on %s", async (_label, text) => {
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    mockCreate.mockResolvedValueOnce({ content: [{ type: "text", text }], stop_reason: "end_turn" });
+
+    await expect(normalizeIngredientNames(["Milch"], "de")).resolves.toEqual([
+      { original: "Milch", canonical: "Milch", category: null },
+    ]);
+    err.mockRestore();
+  });
+
+  it("returns null for a category outside the list and keeps the others", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    mockCreate.mockResolvedValueOnce({
+      content: [{
+        type: "text",
+        text: JSON.stringify([
+          { original: "Milch", canonical: "Milch", category: "Kühlregal" },
+          { original: "Mehl", canonical: "Mehl", category: "Nudeln, Reis & Getreide" },
+          { original: "Salz", canonical: "Salz", category: "Sonstiges" },
+        ]),
+      }],
+      stop_reason: "end_turn",
+    });
+
+    await expect(normalizeIngredientNames(["Milch", "Mehl", "Salz"], "de")).resolves.toEqual([
+      { original: "Milch", canonical: "Milch", category: null },
+      { original: "Mehl", canonical: "Mehl", category: "Nudeln, Reis & Getreide" },
+      { original: "Salz", canonical: "Salz", category: "Sonstiges" },
+    ]);
+    warn.mockRestore();
+  });
+});
+
 // Haiku 5.5 (#130): Modell, Thinking aus, Text-Block suchen, Verweigerung laut.
 describe.each([
   {

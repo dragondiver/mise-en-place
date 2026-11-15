@@ -33,7 +33,8 @@ export type RawItem = {
   name: string;
   amount: number;
   unit: string;
-  category: string;
+  // null: keine Kategorie von der KI, die gespeicherte bleibt stehen (#195)
+  category: string | null;
 };
 
 type UnitFamily = "weight" | "volume" | "discrete";
@@ -70,12 +71,12 @@ function fromBase(
 
 export function convertAndAggregate(
   items: RawItem[]
-): Array<{ name: string; amount: number; unit: ValidUnit; category: string }> {
+): Array<{ name: string; amount: number; unit: ValidUnit; category: string | null }> {
   type Entry = {
     baseAmount: number;
     family: UnitFamily;
     discreteUnit: ValidUnit;
-    category: string;
+    category: string | null;
     name: string;
   };
   const map = new Map<string, Entry>();
@@ -93,6 +94,7 @@ export function convertAndAggregate(
     const existing = map.get(key);
     if (existing) {
       existing.baseAmount += base;
+      existing.category ??= item.category;
     } else {
       map.set(key, {
         baseAmount: base,
@@ -145,13 +147,24 @@ export async function recategorizeListItems(
   return updated;
 }
 
-export async function generateItemsForList(
+export type GeneratedItem = {
+  ingredientId: string;
+  amount: number;
+  unit: ValidUnit;
+};
+
+/**
+ * Builds the Wochenplan rows for a date range without writing them to a list.
+ * Creates missing ingredients on the way. Throws when the AI call or the
+ * database fails; no list has been touched by then (#194).
+ */
+export async function buildListItems(
   familyId: string,
-  listId: string,
   startDate: Date,
   endDate: Date,
-  language: string
-): Promise<void> {
+  language: string,
+  listLabel: string
+): Promise<GeneratedItem[]> {
   // Dynamic import: ai.ts instantiates Anthropic at module scope which conflicts with jsdom unit tests.
   const { normalizeIngredientNames } = await import("./ai");
 
@@ -165,7 +178,7 @@ export async function generateItemsForList(
     },
   });
 
-  if (meals.length === 0) return;
+  if (meals.length === 0) return [];
 
   const rawIngredients = meals.flatMap((meal) =>
     meal.recipe.ingredients.map((ri) => ({
@@ -175,12 +188,12 @@ export async function generateItemsForList(
     }))
   );
 
-  if (rawIngredients.length === 0) return;
+  if (rawIngredients.length === 0) return [];
 
   // Phase 1: AI normalizes names and assigns categories (no math)
   const uniqueNames = [...new Set(rawIngredients.map((i) => i.name))];
-  // Over budget: keep the raw names, categories fall back to the default below.
-  const normalized = (await allowAiEnrichment(familyId, `Zutatennamen fuer Liste ${listId}`))
+  // Over budget: keep the raw names, no category from the AI.
+  const normalized = (await allowAiEnrichment(familyId, `Zutatennamen fuer ${listLabel}`))
     ? await normalizeIngredientNames(uniqueNames, language)
     : [];
   const normMap = new Map(normalized.map((n) => [n.original, n]));
@@ -192,7 +205,7 @@ export async function generateItemsForList(
       name: norm?.canonical ?? ri.name,
       amount: ri.amount,
       unit: ri.unit,
-      category: norm?.category ?? DEFAULT_CATEGORY,
+      category: norm?.category ?? null,
     };
   });
 
@@ -200,18 +213,39 @@ export async function generateItemsForList(
 
   const ingredientIds = new Map<string, string>();
   for (const item of aggregated) {
+    // Ingredient is shared by all families. Only a category the AI actually
+    // assigned may replace the stored one; without it (over budget, unreadable
+    // answer) the fallback is used for new ingredients only (#195).
     const ingredient = await prisma.ingredient.upsert({
       where: { name: item.name },
-      update: { category: item.category },
-      create: { name: item.name, category: item.category },
+      update: item.category ? { category: item.category } : {},
+      create: { name: item.name, category: item.category ?? DEFAULT_CATEGORY },
     });
     ingredientIds.set(item.name, ingredient.id);
   }
 
+  return aggregated.map((item) => ({
+    ingredientId: ingredientIds.get(item.name)!,
+    amount: item.amount,
+    unit: item.unit,
+  }));
+}
+
+/** Appends freshly built Wochenplan rows to an existing list. */
+export async function generateItemsForList(
+  familyId: string,
+  listId: string,
+  startDate: Date,
+  endDate: Date,
+  language: string
+): Promise<void> {
+  const items = await buildListItems(familyId, startDate, endDate, language, `Liste ${listId}`);
+  if (items.length === 0) return;
+
   await prisma.shoppingItem.createMany({
-    data: aggregated.map((item) => ({
+    data: items.map((item) => ({
       shoppingListId: listId,
-      ingredientId: ingredientIds.get(item.name)!,
+      ingredientId: item.ingredientId,
       amount: item.amount,
       unit: item.unit,
       isManual: false,

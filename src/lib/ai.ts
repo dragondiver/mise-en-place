@@ -543,7 +543,10 @@ Alle Werte in kcal bzw. Gramm, auf eine Dezimalstelle gerundet.`,
 export type NormalizedIngredient = {
   original: string;
   canonical: string;
-  category: string;
+  // null: die Antwort hatte keine brauchbare Kategorie (unlesbar, kein Array,
+  // Wert außerhalb der Liste). Der Aufrufer lässt dann die gespeicherte
+  // Kategorie stehen (#195).
+  category: IngredientCategory | null;
 };
 
 const NORMALIZE_CHUNK_SIZE = 40;
@@ -608,12 +611,12 @@ Antworte NUR mit einem JSON-Array (kein Markdown, keine Erklärung):
       tail: text.slice(-200),
       err: e instanceof Error ? e.message : String(e),
     });
-    return names.map((n) => ({ original: n, canonical: n, category: DEFAULT_CATEGORY }));
+    return names.map((n) => ({ original: n, canonical: n, category: null }));
   }
 
   if (!Array.isArray(parsed)) {
     console.error("[normalizeIngredientNames] response not an array", { stopReason: response.stop_reason });
-    return names.map((n) => ({ original: n, canonical: n, category: DEFAULT_CATEGORY }));
+    return names.map((n) => ({ original: n, canonical: n, category: null }));
   }
 
   const categoryByKey = new Map(
@@ -621,7 +624,7 @@ Antworte NUR mit einem JSON-Array (kein Markdown, keine Erklärung):
   );
   const unmatched: string[] = [];
   const result = (parsed as Record<string, unknown>[]).map((item, i) => {
-    let category: string = DEFAULT_CATEGORY;
+    let category: IngredientCategory | null = null;
     if (typeof item.category === "string") {
       const matched = categoryByKey.get(normalizeForMatch(item.category));
       if (matched) {

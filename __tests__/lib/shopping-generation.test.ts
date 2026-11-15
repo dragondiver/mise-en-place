@@ -175,5 +175,54 @@ describe("generateItemsForList", () => {
       expect.objectContaining({ data: [expect.objectContaining({ amount: 3, unit: "stueck" })] })
     );
   });
+
+  // #195: Ingredient gilt für alle Familien, der Rückfall darf eine
+  // vorhandene Kategorie nicht überschreiben.
+  it("leaves an existing category alone when the family is over budget", async () => {
+    mockPrisma.mealPlan.findMany.mockResolvedValue([makeMeal("Milch", 1, "l", 4, 4)]);
+    vi.mocked(allowAiEnrichment).mockResolvedValueOnce(false);
+
+    await generateItemsForList("fam1", "list1", new Date(), new Date(), "de");
+
+    expect(mockPrisma.ingredient.upsert).toHaveBeenCalledWith({
+      where: { name: "Milch" },
+      update: {},
+      create: { name: "Milch", category: "Sonstiges" },
+    });
+  });
+
+  it("leaves an existing category alone when the AI gives none for the ingredient", async () => {
+    mockPrisma.mealPlan.findMany.mockResolvedValue([
+      makeMeal("Milch", 1, "l", 4, 4),
+      makeMeal("Mehl", 200, "g", 4, 4),
+    ]);
+    mockNormalize.mockResolvedValue([
+      { original: "Milch", canonical: "Milch", category: null },
+    ]);
+
+    await generateItemsForList("fam1", "list1", new Date(), new Date(), "de");
+
+    expect(mockPrisma.ingredient.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { name: "Milch" }, update: {} })
+    );
+    expect(mockPrisma.ingredient.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { name: "Mehl" }, update: {} })
+    );
+  });
+
+  it("writes the category the AI assigned", async () => {
+    mockPrisma.mealPlan.findMany.mockResolvedValue([makeMeal("Milch", 1, "l", 4, 4)]);
+    mockNormalize.mockResolvedValue([
+      { original: "Milch", canonical: "Milch", category: "Milchprodukte & Eier" },
+    ]);
+
+    await generateItemsForList("fam1", "list1", new Date(), new Date(), "de");
+
+    expect(mockPrisma.ingredient.upsert).toHaveBeenCalledWith({
+      where: { name: "Milch" },
+      update: { category: "Milchprodukte & Eier" },
+      create: { name: "Milch", category: "Milchprodukte & Eier" },
+    });
+  });
 });
 
