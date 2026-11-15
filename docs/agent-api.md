@@ -24,9 +24,8 @@ Code: `src/lib/agent-auth.ts`.
 
 Fehler kommen immer als `{"error": …}`. Bei den lesenden Suchrouten ist
 `error` ein Satz, bei POST und PUT die Feldfehler von zod
-(`{"error": {"title": ["…"]}}`). Ist der Body von `POST /api/agent/recipes`
-oder `PUT /api/agent/recipes/{id}` gar kein JSON, kommt `400
-{"error": "body must be valid JSON"}`.
+(`{"error": {"title": ["…"]}}`). Ist der Body einer POST- oder PUT-Route
+gar kein JSON, kommt `400 {"error": "body must be valid JSON"}`.
 
 ## Übersicht
 
