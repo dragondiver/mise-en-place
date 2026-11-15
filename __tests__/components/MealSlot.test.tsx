@@ -53,6 +53,13 @@ describe("MealSlot servings (#150)", () => {
     expect(screen.getByRole("button", { name: "moreServings" })).toBeDisabled();
   });
 
+  it("jumps from above the limit straight to 20 on minus and keeps plus disabled", () => {
+    const onServingsChange = renderSlot(24);
+    expect(screen.getByRole("button", { name: "moreServings" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "fewerServings" }));
+    expect(onServingsChange.mock.calls).toEqual([["m1", 20]]);
+  });
+
   it("shows no stepper on an empty slot", () => {
     render(<MealSlot mealType="dinner" onAdd={vi.fn()} onRemove={vi.fn()} onServingsChange={vi.fn()} />);
     expect(screen.queryByRole("button", { name: "moreServings" })).toBeNull();

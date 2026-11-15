@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse, after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireFamily, badRequest, unauthorized } from "@/lib/auth-helpers";
-import { createMealPlanSchema, updateMealPlanSchema } from "@/lib/validators";
+import { createMealPlanSchema, updateMealPlanSchema, MEAL_SERVINGS_MAX } from "@/lib/validators";
 import { regenerateListItems } from "@/lib/shopping";
 
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
@@ -84,7 +84,8 @@ export async function POST(request: NextRequest) {
   if (!recipe) return badRequest("Recipe not found");
 
   const mealDate = new Date(parsed.data.date);
-  const servings = parsed.data.servings ?? recipe.servings;
+  // Rezepte erlauben bis 100 Portionen, der Kalender nur bis MEAL_SERVINGS_MAX.
+  const servings = Math.min(parsed.data.servings ?? recipe.servings, MEAL_SERVINGS_MAX);
 
   const meal = await prisma.mealPlan.upsert({
     where: {

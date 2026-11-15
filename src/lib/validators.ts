@@ -87,16 +87,19 @@ export const updateRecipeSchema = createRecipeSchema.omit({ sourceUrl: true }).p
   rating: z.number().int().min(1).max(5).nullable().optional(),
 });
 
+/** Obergrenze der Portionen im Kalender (Rezepte selbst erlauben bis 100). */
+export const MEAL_SERVINGS_MAX = 20;
+
 export const createMealPlanSchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((s) => !isNaN(Date.parse(s)), "Invalid date"),
   mealType: z.enum(MEAL_TYPES),
   recipeId: z.string().uuid(),
-  servings: z.number().int().min(1).max(100).optional(),
+  servings: z.number().int().min(1).max(MEAL_SERVINGS_MAX).optional(),
 });
 
 export const updateMealPlanSchema = z.object({
   id: z.string().uuid(),
-  servings: z.number().int().min(1).max(100),
+  servings: z.number().int().min(1).max(MEAL_SERVINGS_MAX),
 });
 
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
