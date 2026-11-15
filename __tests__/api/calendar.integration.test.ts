@@ -208,6 +208,23 @@ describe("POST /api/calendar", () => {
 // PATCH /api/calendar (#150)
 // ---------------------------------------------------------------------------
 
+describe("POST /api/calendar, Portionen über dem Kalender-Limit", () => {
+  it("begrenzt die Portionen eines großen Rezepts auf 20", async () => {
+    const big = await prisma.recipe.create({
+      data: { title: "Großes Rezept", servings: 60, instructions: [], familyId: ctx.familyId, createdById: ctx.user.id },
+    });
+    const res = await POST(makeRequest("POST", "/api/calendar", { recipeId: big.id, date: "2025-06-11", mealType: "dinner" }));
+    expect(res.status).toBe(201);
+    const stored = await prisma.mealPlan.findFirst({ where: { familyId: ctx.familyId, recipeId: big.id } });
+    expect(stored?.servings).toBe(20);
+  });
+
+  it("lehnt ausdrücklich angegebene 21 Portionen ab", async () => {
+    const res = await POST(makeRequest("POST", "/api/calendar", { recipeId, date: "2025-06-12", mealType: "dinner", servings: 21 }));
+    expect(res.status).toBe(400);
+  });
+});
+
 describe("PATCH /api/calendar", () => {
   async function planMeal(familyId = ctx.familyId, userId = ctx.user.id) {
     return prisma.mealPlan.create({
@@ -223,6 +240,17 @@ describe("PATCH /api/calendar", () => {
 
     const stored = await prisma.mealPlan.findUnique({ where: { id: meal.id } });
     expect(stored?.servings).toBe(5);
+  });
+
+  it("akzeptiert 20 für einen Eintrag mit mehr Portionen und lehnt 21 ab", async () => {
+    const meal = await prisma.mealPlan.create({
+      data: { familyId: ctx.familyId, recipeId, date: new Date("2025-01-16"), servings: 24, mealType: "dinner", userId: ctx.user.id },
+    });
+    const ok = await PATCH(makeRequest("PATCH", "/api/calendar", { id: meal.id, servings: 20 }));
+    expect(ok.status).toBe(200);
+    expect((await prisma.mealPlan.findUnique({ where: { id: meal.id } }))?.servings).toBe(20);
+    const tooMany = await PATCH(makeRequest("PATCH", "/api/calendar", { id: meal.id, servings: 21 }));
+    expect(tooMany.status).toBe(400);
   });
 
   it("refreshes the shopping list that covers the meal", async () => {

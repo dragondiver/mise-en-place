@@ -7,6 +7,7 @@ import { MealSlot } from "./MealSlot";
 import { RecipePicker } from "./RecipePicker";
 import { Spinner } from "./Spinner";
 import { MEAL_TYPES, type MealType } from "@/lib/meal-types";
+import { MEAL_SERVINGS_MAX } from "@/lib/validators";
 
 type Meal = {
   id: string;
@@ -147,7 +148,7 @@ export function WeekCalendar() {
   const servingsSaves = useRef(new Map<string, { timer: ReturnType<typeof setTimeout>; before: number }>());
   const changeServings = useCallback((id: string, servings: number) => {
     const current = meals.find((m) => m.id === id)?.servings;
-    if (current === undefined || servings < 1 || servings > 20) return;
+    if (current === undefined || servings < 1 || servings > MEAL_SERVINGS_MAX) return;
     setMeals((ms) => ms.map((m) => (m.id === id ? { ...m, servings } : m)));
 
     const pending = servingsSaves.current.get(id);

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type { MealType } from "@/lib/meal-types";
+import { MEAL_SERVINGS_MAX } from "@/lib/validators";
 
 type Meal = {
   id: string;
@@ -13,7 +14,6 @@ type Meal = {
 
 // Same bounds as the stepper is meant for: a household meal, not catering.
 const MIN_SERVINGS = 1;
-const MAX_SERVINGS = 20;
 
 export function MealSlot({
   mealType,
@@ -65,7 +65,7 @@ export function MealSlot({
         >
           <button
             type="button"
-            onClick={() => onServingsChange(meal.id, meal.servings - 1)}
+            onClick={() => onServingsChange(meal.id, Math.min(meal.servings - 1, MEAL_SERVINGS_MAX))}
             disabled={meal.servings <= MIN_SERVINGS}
             aria-label={t("fewerServings")}
             className="w-6 h-6 rounded-full flex items-center justify-center text-sm leading-none hover:bg-stone-200 hover:text-stone-900 disabled:opacity-30 disabled:hover:bg-transparent transition-colors touch-manipulation"
@@ -81,7 +81,7 @@ export function MealSlot({
           <button
             type="button"
             onClick={() => onServingsChange(meal.id, meal.servings + 1)}
-            disabled={meal.servings >= MAX_SERVINGS}
+            disabled={meal.servings >= MEAL_SERVINGS_MAX}
             aria-label={t("moreServings")}
             className="w-6 h-6 rounded-full flex items-center justify-center text-sm leading-none hover:bg-stone-200 hover:text-stone-900 disabled:opacity-30 disabled:hover:bg-transparent transition-colors touch-manipulation"
           >
