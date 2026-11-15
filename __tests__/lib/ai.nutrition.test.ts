@@ -4,7 +4,7 @@ const { mockCreate } = vi.hoisted(() => ({ mockCreate: vi.fn() }));
 
 vi.mock("@anthropic-ai/sdk", () => {
   function Anthropic() {
-    return { messages: { create: mockCreate } };
+    return { messages: { create: mockCreate }, beta: { messages: { create: mockCreate } } };
   }
   return { default: Anthropic };
 });

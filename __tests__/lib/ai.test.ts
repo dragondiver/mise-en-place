@@ -6,7 +6,7 @@ const { mockCreate } = vi.hoisted(() => ({ mockCreate: vi.fn() }));
 // Mock the Anthropic SDK to prevent browser-environment error at module load time
 vi.mock("@anthropic-ai/sdk", () => {
   function Anthropic() {
-    return { messages: { create: mockCreate } };
+    return { messages: { create: mockCreate }, beta: { messages: { create: mockCreate } } };
   }
   return { default: Anthropic };
 });
@@ -527,6 +527,85 @@ describe("extractRecipesWithAI unreadable answer (#177)", () => {
     await expect(extractRecipesWithAI("page")).rejects.toThrow();
     expect(err).toHaveBeenCalled();
     expect(JSON.stringify(err.mock.calls)).not.toContain("kaputt");
+    err.mockRestore();
+  });
+});
+
+describe.each([
+  {
+    fn: "scanRecipeFromImage",
+    model: "claude-opus-5-5",
+    call: () => scanRecipeFromImage("base64data", "image/jpeg", "de"),
+    payload: {
+      title: "Test",
+      servings: 2,
+      instructions: ["Schritt 1"],
+      ingredients: [{ name: "Salz", amount: 1, unit: "prise", category: "Sonstiges" }],
+    },
+    onRefusal: "throws",
+    format: undefined,
+  },
+  {
+    fn: "extractShoppingItemsWithAI",
+    model: "claude-sonnet-5-5",
+    call: () => extractShoppingItemsWithAI("base64data", "image/jpeg", "de"),
+    payload: [{ name: "Milch", amount: 1, unit: "l" }],
+    onRefusal: "empty",
+    format: "json_schema",
+  },
+])("$fn on the 5.5 generation", ({ model, call, payload, onRefusal, format }) => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it(`calls ${model} with effort, server-side fallback and no thinking switch`, async () => {
+    mockCreate.mockResolvedValueOnce({
+      content: [{ type: "text", text: JSON.stringify(payload) }],
+      stop_reason: "end_turn",
+    });
+
+    await call();
+
+    const params = mockCreate.mock.calls[0][0];
+    expect(params.model).toBe(model);
+    expect(params.output_config.effort).toBe("low");
+    expect(params.output_config.format?.type).toBe(format);
+    expect(params.fallbacks).toBe("default");
+    expect(params.betas).toEqual(["server-side-fallback-2026-07-01"]);
+    expect(params.thinking).toBeUndefined();
+    expect(params.tool_choice).toBeUndefined();
+    expect(params.temperature).toBeUndefined();
+    expect(params.max_tokens).toBeGreaterThanOrEqual(4000);
+    expect(params.messages.every((m: { role: string }) => m.role === "user")).toBe(true);
+  });
+
+  it("reads the text block behind a thinking block", async () => {
+    mockCreate.mockResolvedValueOnce({
+      content: [
+        { type: "thinking", thinking: "", signature: "sig" },
+        { type: "text", text: JSON.stringify(payload) },
+      ],
+      stop_reason: "end_turn",
+    });
+
+    const result = await call();
+    expect(Array.isArray(result) ? result.length : (result as { title: string }).title).toBeTruthy();
+  });
+
+  it("checks for a refusal before reading the content", async () => {
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    mockCreate.mockResolvedValueOnce({
+      content: [{ type: "text", text: JSON.stringify(payload) }],
+      stop_reason: "refusal",
+      stop_details: { type: "refusal", category: "cyber", explanation: null },
+    });
+
+    if (onRefusal === "throws") {
+      await expect(call()).rejects.toThrow(/no answer/);
+    } else {
+      await expect(call()).resolves.toEqual([]);
+    }
+    expect(JSON.stringify(err.mock.calls)).toContain("refused");
     err.mockRestore();
   });
 });
