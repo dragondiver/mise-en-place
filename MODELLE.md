@@ -23,7 +23,7 @@ Umgestellt am 15.11.2026, Messung alt gegen neu in der PR-Beschreibung.
 | `extractRecipes` | Rezepte aus Webseite, Text oder PDF herauslösen (Import) | Anthropic | `claude-opus-5-5` | wie Code | adaptiv, effort `low` |
 | `translateRecipe` | Rezept übersetzen | Anthropic | `claude-opus-5-5` | wie Code | adaptiv, effort `low` |
 | `aggregateShoppingIngredients` | Zutaten mehrerer Rezepte zur Einkaufsliste zusammenfassen | Anthropic | `claude-sonnet-5-5` | wie Code | adaptiv, effort `low` |
-| `extractShoppingItems` | Einkaufsartikel aus freiem Text lesen | Anthropic | `claude-sonnet-5-5` | wie Code | adaptiv, effort `low` |
+| `extractShoppingItems` | Einkaufszettel von einem Foto lesen (auch handschriftlich) | Anthropic | `claude-sonnet-5-5` | wie Code | adaptiv, effort `low` |
 | `estimateNutrition` | Nährwerte schätzen | Anthropic | `claude-sonnet-5-5` | wie Code | adaptiv, effort `low` |
 | `classifyComponents` | Zutatenliste eines Rezepts in Bestandteile gliedern (z. B. Teig, Füllung) | Anthropic | `claude-sonnet-5-5` | wie Code | adaptiv, effort `low` |
 | `normalizeIngredientNames` | Zutatennamen vereinheitlichen | Anthropic | `claude-haiku-5-5` | wie Code | aus |
