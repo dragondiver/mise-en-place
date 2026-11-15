@@ -7,9 +7,10 @@
  * ein "nein".
  */
 import { prisma } from "@/lib/prisma";
-import { INDEX_COLLATOR, compareIndexEntries, mainIngredientKey } from "@/lib/kochbuch-gruppen";
+import { INDEX_COLLATOR, compareIndexEntries, mainIngredientKey, searchKochbuch, type KochbuchFilter } from "@/lib/kochbuch-gruppen";
 
-export { INDEX_OTHER_KEY, ingredientGroupKey, groupIngredientIndex, cleanMainIngredients, parseMainIngredients, filterIndexEntries, matchesIndexSearch, expandSearchTerms } from "@/lib/kochbuch-gruppen";
+export { INDEX_OTHER_KEY, ingredientGroupKey, groupIngredientIndex, cleanMainIngredients, parseMainIngredients, filterIndexEntries, matchesIndexSearch, expandSearchTerms, searchKochbuch } from "@/lib/kochbuch-gruppen";
+export type { KochbuchFilter } from "@/lib/kochbuch-gruppen";
 
 /** EU-Regel "hoher Eiweißgehalt": mind. 20 % der Energie aus Eiweiß (4 kcal/g). */
 export const PROTEIN_RICH_MIN_ENERGY_SHARE = 0.2;
@@ -207,4 +208,65 @@ export async function getKochbuch(familyId: string, now: Date = new Date()) {
     .sort((a, b) => a.title.localeCompare(b.title, "de"));
 
   return { recipes, index: buildIngredientIndex(rows), unassigned: unassignedRecipes(rows) };
+}
+
+/** Filter, die Sprachgeräte über `GET /api/agent/recipes` setzen können (#159). */
+export const AGENT_RECIPE_FILTERS = ["proteinRich", "fiberRich", "quick"] as const satisfies readonly KochbuchFilter[];
+export type AgentRecipeFilter = (typeof AGENT_RECIPE_FILTERS)[number];
+
+/** Ein Rezept in der Kurzform für Sprachgeräte (#159): nur, was sich vorlesen lässt. */
+export type RecipeSummary = {
+  id: string;
+  title: string;
+  mainIngredients: string[];
+  totalMinutes: number | null;
+  servings: number;
+};
+
+/** Vorbereiten plus Kochen. Fehlt eine der beiden Zeiten, ist die Summe unbekannt, wie bei `isQuick`. */
+export function totalMinutes(prepTime: number | null, cookTime: number | null): number | null {
+  if (prepTime === null || prepTime === undefined || cookTime === null || cookTime === undefined) return null;
+  return prepTime + cookTime;
+}
+
+/** Kurzform der Rezepte in der Reihenfolge von `ids`, nur aus der Familie. Fehlende IDs fallen weg. */
+export async function recipeSummaries(familyId: string, ids: string[]): Promise<RecipeSummary[]> {
+  if (ids.length === 0) return [];
+  const rows = await prisma.recipe.findMany({
+    where: { familyId, id: { in: ids } },
+    select: { id: true, title: true, mainIngredients: true, prepTime: true, cookTime: true, servings: true },
+  });
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  return ids.flatMap((id) => {
+    const r = byId.get(id);
+    if (!r) return [];
+    return [
+      {
+        id: r.id,
+        title: r.title,
+        mainIngredients: r.mainIngredients,
+        totalMinutes: totalMinutes(r.prepTime, r.cookTime),
+        servings: r.servings,
+      },
+    ];
+  });
+}
+
+/**
+ * Rezeptsuche für Sprachgeräte (#159): dieselben Treffer wie Suchfeld und
+ * Filter auf der Kochbuch-Seite (`searchKochbuch`), sortiert nach Titel.
+ * `total` zählt alle Treffer, `recipes` hat höchstens `limit` davon.
+ */
+export async function searchKochbuchRecipes(
+  familyId: string,
+  query: string,
+  filters: readonly AgentRecipeFilter[],
+  limit: number,
+  now: Date = new Date()
+): Promise<{ total: number; recipes: RecipeSummary[] }> {
+  const kochbuch = await getKochbuch(familyId, now);
+  const found = new Set(searchKochbuch(kochbuch, query, filters).recipeIds);
+  // kochbuch.recipes ist schon nach Titel sortiert.
+  const ids = kochbuch.recipes.filter((r) => found.has(r.id)).map((r) => r.id);
+  return { total: ids.length, recipes: await recipeSummaries(familyId, ids.slice(0, limit)) };
 }

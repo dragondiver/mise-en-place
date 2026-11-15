@@ -3,10 +3,10 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { filterIndexEntries, groupIngredientIndex, matchesIndexSearch } from "@/lib/kochbuch-gruppen";
+import { groupIngredientIndex, searchKochbuch, type KochbuchFilter } from "@/lib/kochbuch-gruppen";
 import type { IngredientIndexEntry, KochbuchRecipe, Tri } from "@/lib/kochbuch";
 
-type FilterKey = "proteinRich" | "fiberRich" | "quick" | "notCookedRecently";
+type FilterKey = KochbuchFilter;
 const FILTERS: FilterKey[] = ["proteinRich", "fiberRich", "quick", "notCookedRecently"];
 
 type Data = {
@@ -29,43 +29,19 @@ export default function KochbuchPage() {
       .catch(() => setError(true));
   }, []);
 
-  // Filter wirken zusammen (UND). Nur "ja" zählt; "unbekannt" fällt heraus,
-  // wird aber an jedem Filter als Zahl ausgewiesen.
-  const matching = useMemo(() => {
-    if (!data) return new Map<string, KochbuchRecipe>();
-    return new Map(
-      data.recipes
-        .filter((r) => [...active].every((k) => r[k] === true))
-        .map((r) => [r.id, r])
-    );
-  }, [data, active]);
+  // Filter und Suchfeld zusammen, dieselbe Logik wie GET /api/agent/recipes (#159).
+  const { index, unassigned, recipeIds } = useMemo(
+    () => (data ? searchKochbuch(data, query, active) : { index: [], unassigned: [], recipeIds: [] }),
+    [data, query, active]
+  );
 
   const unknownCount = (key: FilterKey) =>
     data ? data.recipes.filter((r) => (r[key] as Tri) === null).length : 0;
 
-  const index = useMemo(() => {
-    if (!data) return [];
-    const filtered = data.index
-      .map((e) => ({ ...e, recipes: e.recipes.filter((r) => matching.has(r.id)) }))
-      .filter((e) => e.recipes.length > 0);
-    return filterIndexEntries(filtered, query);
-  }, [data, matching, query]);
-
   const groups = useMemo(() => groupIngredientIndex(index), [index]);
 
-  const unassigned = useMemo(
-    () =>
-      data
-        ? data.unassigned.filter((r) => matching.has(r.id) && matchesIndexSearch(r.title, query))
-        : [],
-    [data, matching, query]
-  );
-
   // Die Zahl folgt dem, was sichtbar ist: Filter und Suchfeld zusammen.
-  const visibleCount = useMemo(
-    () => new Set([...index.flatMap((e) => e.recipes.map((r) => r.id)), ...unassigned.map((r) => r.id)]).size,
-    [index, unassigned]
-  );
+  const visibleCount = recipeIds.length;
 
   const toggle = (key: FilterKey) =>
     setActive((prev) => {

@@ -14,6 +14,8 @@ import {
   rankSimilarRecipes,
   ingredientGroupKey,
   groupIngredientIndex,
+  searchKochbuch,
+  totalMinutes,
   NOT_COOKED_WEEKS,
 } from "@/lib/kochbuch";
 
@@ -314,5 +316,54 @@ describe("groupIngredientIndex", () => {
     ]);
     const keys = index.map((x) => ingredientGroupKey(x.name));
     expect(keys).toEqual(["A", "O", "O", "O", "O", "O", "#"]);
+  });
+});
+
+describe("searchKochbuch (Seite und Agenten-Suche, #159)", () => {
+  const flags = { proteinRich: null, fiberRich: null, quick: null, notCookedRecently: true };
+  const data = {
+    recipes: [
+      { id: "coq", ...flags, proteinRich: true, quick: false },
+      { id: "curry", ...flags, proteinRich: true, quick: true },
+      { id: "pasta", ...flags, quick: true },
+      { id: "neu", ...flags, quick: true },
+    ],
+    index: [
+      { name: "Aubergine", recipes: [{ id: "pasta", title: "Rauchige Pasta" }] },
+      { name: "Hähnchen", recipes: [{ id: "coq", title: "Coq au Riesling" }, { id: "curry", title: "Hähnchen-Curry" }] },
+      { name: "Nudeln", recipes: [{ id: "pasta", title: "Rauchige Pasta" }] },
+    ],
+    unassigned: [{ id: "neu", title: "Neue Hühnersuppe" }],
+  };
+
+  it("ohne Suchtext und Filter: alle Rezepte, jedes einmal, nicht eingeordnete am Ende", () => {
+    expect(searchKochbuch(data, "", []).recipeIds).toEqual(["pasta", "coq", "curry", "neu"]);
+  });
+
+  it("Huhn findet den Eintrag Hähnchen über das Synonym, nicht eingeordnete über den Titel", () => {
+    const r = searchKochbuch(data, "Huhn", []);
+    expect(r.index.map((e) => e.name)).toEqual(["Hähnchen"]);
+    expect(r.unassigned.map((x) => x.id)).toEqual(["neu"]);
+    expect(r.recipeIds).toEqual(["coq", "curry", "neu"]);
+  });
+
+  it("Filter wirken zusammen, unbekannt zählt nicht als ja", () => {
+    expect(searchKochbuch(data, "", ["proteinRich"]).recipeIds).toEqual(["coq", "curry"]);
+    expect(searchKochbuch(data, "", ["proteinRich", "quick"]).recipeIds).toEqual(["curry"]);
+    expect(searchKochbuch(data, "", ["fiberRich"]).recipeIds).toEqual([]);
+  });
+
+  it("Filter und Suchtext zusammen, nicht eingeordnete über den Titel", () => {
+    expect(searchKochbuch(data, "Huhn", ["proteinRich"]).recipeIds).toEqual(["coq", "curry"]);
+    expect(searchKochbuch(data, "suppe", ["quick"]).recipeIds).toEqual(["neu"]);
+  });
+});
+
+describe("totalMinutes", () => {
+  it("addiert Vorbereiten und Kochen, fehlt eins, ist die Summe unbekannt", () => {
+    expect(totalMinutes(10, 20)).toBe(30);
+    expect(totalMinutes(0, 0)).toBe(0);
+    expect(totalMinutes(10, null)).toBeNull();
+    expect(totalMinutes(null, null)).toBeNull();
   });
 });
