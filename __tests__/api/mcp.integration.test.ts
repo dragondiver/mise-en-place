@@ -550,7 +550,7 @@ describe("MCP-Werkzeuge", () => {
     token = (await holeToken(ctx)).accessToken;
   });
 
-  it("listet alle sechs Werkzeuge", async () => {
+  it("listet alle acht Werkzeuge", async () => {
     const response = await mcpPost(
       new Request(`${BASIS}/api/mcp`, {
         method: "POST",
@@ -565,9 +565,11 @@ describe("MCP-Werkzeuge", () => {
     const body = await response.json();
     const namen = body.result.tools.map((t: { name: string }) => t.name).sort();
     expect(namen).toEqual([
+      "add_shopping_items",
       "create_recipe",
       "delete_recipe",
       "get_recipe",
+      "get_shopping_list",
       "list_recent_recipes",
       "search_recipes",
       "update_recipe",
@@ -837,6 +839,89 @@ describe("Scopes", () => {
     expect(
       await prisma.recipe.count({
         where: { familyId: ctx.familyId, title: "Darf nicht entstehen" },
+      }),
+    ).toBe(0);
+  });
+});
+
+describe("Einkaufsliste", () => {
+  let token: string;
+  let listId: string;
+
+  beforeAll(async () => {
+    token = (await holeToken(ctx)).accessToken;
+    const liste = await prisma.shoppingList.create({
+      data: {
+        familyId: ctx.familyId,
+        name: "MCP-Testliste",
+        startDate: new Date("2026-11-16"),
+        endDate: new Date("2026-11-22"),
+      },
+    });
+    listId = liste.id;
+  });
+
+  afterAll(async () => {
+    // Zutaten sind familienübergreifend und fallen nicht mit der Familie weg.
+    await prisma.shoppingItem.deleteMany({ where: { shoppingListId: listId } });
+    await prisma.ingredient.deleteMany({ where: { name: { startsWith: "MCP-" } } });
+  });
+
+  it("setzt einen Artikel auf die Liste und führt eine zweite Meldung zusammen", async () => {
+    const erst = await rufeWerkzeug(token, "add_shopping_items", {
+      items: [{ name: "MCP-Pfefferkörner", unit: "Packung", category: "Gewürze & Kräuter" }],
+    });
+    expect(erst.isError).toBe(false);
+    expect(erst.text).toContain("MCP-Testliste");
+
+    await rufeWerkzeug(token, "add_shopping_items", {
+      items: [{ name: "MCP-Pfefferkörner", amount: 1, unit: "packung" }],
+    });
+
+    const zeilen = await prisma.shoppingItem.findMany({
+      where: { shoppingListId: listId, ingredient: { name: "MCP-Pfefferkörner" } },
+    });
+    expect(zeilen).toHaveLength(1);
+    expect(Number(zeilen[0].amount)).toBe(2);
+    expect(zeilen[0].unit).toBe("packung");
+    expect(zeilen[0].isManual).toBe(true);
+
+    const gelesen = await rufeWerkzeug(token, "get_shopping_list", {});
+    expect(gelesen.text).toContain("MCP-Pfefferkörner (2 packung)");
+  });
+
+  it("setzt bei einer unbekannten Einheit gar nichts, auch nicht die gültigen Artikel", async () => {
+    const vorher = await prisma.shoppingItem.count({ where: { shoppingListId: listId } });
+    const { text, isError } = await rufeWerkzeug(token, "add_shopping_items", {
+      items: [
+        { name: "MCP-Salz", unit: "g", amount: 500 },
+        { name: "MCP-Milch", unit: "Kanister" },
+      ],
+    });
+    expect(isError).toBe(true);
+    expect(text).toContain("Kanister");
+    expect(await prisma.shoppingItem.count({ where: { shoppingListId: listId } })).toBe(vorher);
+  });
+
+  it("lässt einen Nur-Lese-Zugang nichts auf die Liste setzen", async () => {
+    const nurLesen = await holeToken(ctx, "recipes.read");
+    const { isError, text } = await rufeWerkzeug(nurLesen.accessToken, "add_shopping_items", {
+      items: [{ name: "MCP-Verboten" }],
+    });
+    expect(isError).toBe(true);
+    expect(text).toContain("nur lesen");
+  });
+
+  it("schreibt nie in die Liste einer fremden Familie", async () => {
+    const fremdesToken = (await holeToken(fremd)).accessToken;
+    const { isError } = await rufeWerkzeug(fremdesToken, "add_shopping_items", {
+      items: [{ name: "MCP-Fremd" }],
+    });
+    // Die fremde Familie hat keine Liste — also Fehler, und meine bleibt sauber.
+    expect(isError).toBe(true);
+    expect(
+      await prisma.shoppingItem.count({
+        where: { shoppingListId: listId, ingredient: { name: "MCP-Fremd" } },
       }),
     ).toBe(0);
   });

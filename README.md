@@ -182,7 +182,7 @@ Rezepten verbinden?", darunter Name und die beiden angefragten Rechte. Wer
 nicht angemeldet ist, kommt vorher durch den normalen Login per
 E-Mail-Code.
 
-*Geprueft:* zurueck in claude.ai zeigt der Connector sechs Werkzeuge.
+*Geprueft:* zurueck in claude.ai zeigt der Connector acht Werkzeuge.
 
 **6. Einmal wirklich benutzen**
 
@@ -204,6 +204,8 @@ harmlos, erklaert aber die Zeilen nach einer Fehlersuche.
 | `get_recipe` | Rezept vollstaendig lesen |
 | `update_recipe` | Teil-Update; nur mitgeschickte Felder aendern sich |
 | `delete_recipe` | Loeschen, mit Kalender-Guard (s.u.) |
+| `add_shopping_items` | Artikel auf die neueste Einkaufsliste setzen (fuehrt gleiche Zutat + Einheit zusammen) |
+| `get_shopping_list` | Einkaufsliste lesen, nach Warengruppe |
 
 ### Beispiel
 

@@ -15,6 +15,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { authenticateMcpRequest, unauthorizedResponse } from "@/lib/mcp-auth";
 import { registerRecipeTools } from "@/lib/mcp/tools";
+import { registerShoppingTools } from "@/lib/mcp/shopping-tools";
 import { issuerUrl } from "@/lib/oauth/config";
 
 const CORS = {
@@ -34,11 +35,13 @@ async function handle(request: Request): Promise<Response> {
     { name: "mise-en-place", version: "1.0.0" },
     {
       instructions:
-        "Rezepte in mise-en-place anlegen, suchen, lesen, ändern und löschen. " +
+        "Rezepte in mise-en-place anlegen, suchen, lesen, ändern und löschen; " +
+        "Artikel auf die Einkaufsliste setzen und sie lesen. " +
         "Vor dem Löschen immer nachfragen — es gibt keinen Papierkorb.",
     },
   );
   registerRecipeTools(server, principal);
+  registerShoppingTools(server, principal);
 
   const transport = new WebStandardStreamableHTTPServerTransport({
     // Stateless: kein Sitzungs-Gedächtnis zwischen Anfragen.
