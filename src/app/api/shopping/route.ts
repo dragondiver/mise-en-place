@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireFamily, badRequest, unauthorized } from "@/lib/auth-helpers";
 import { generateShoppingListSchema } from "@/lib/validators";
-import { generateItemsForList, recategorizeListItems, regenerateListItems } from "@/lib/shopping";
+import { buildListItems, recategorizeListItems, regenerateListItems } from "@/lib/shopping";
 import { mergeListItems } from "@/lib/shopping-merge";
 
 export async function GET() {
@@ -72,10 +72,23 @@ export async function POST(request: NextRequest) {
     unit: item.unit,
   }));
 
-  // Enforce one list per family — delete all existing lists (items cascade) in a transaction
+  // Build the new rows first. If that fails (AI, database), the old list and
+  // everything added by hand stay as they are (#194), like regenerateListItems.
+  let generated;
+  try {
+    generated = await buildListItems(
+      user.familyId, startDate, endDate, body.language || "de", "neue Liste"
+    );
+  } catch (e) {
+    console.error("[shopping] create AI failed:", e);
+    return NextResponse.json({ error: "AI aggregation failed" }, { status: 502 });
+  }
+
+  // Enforce one list per family: swap old for new in one transaction
+  // (items of the old lists cascade). Carried-over manual items go along.
   const list = await prisma.$transaction(async (tx) => {
     await tx.shoppingList.deleteMany({ where: { familyId: user.familyId } });
-    return tx.shoppingList.create({
+    const created = await tx.shoppingList.create({
       data: {
         name: parsed.data.name,
         startDate,
@@ -83,29 +96,17 @@ export async function POST(request: NextRequest) {
         familyId: user.familyId,
       },
     });
+    const rows = [
+      ...generated.map((item) => ({ ...item, isManual: false })),
+      ...manualItemsToKeep.map((item) => ({ ...item, isManual: true })),
+    ];
+    if (rows.length > 0) {
+      await tx.shoppingItem.createMany({
+        data: rows.map((row) => ({ ...row, shoppingListId: created.id })),
+      });
+    }
+    return created;
   });
-
-  // Generate AI-aggregated items
-  await generateItemsForList(
-    user.familyId,
-    list.id,
-    startDate,
-    endDate,
-    body.language || "de"
-  );
-
-  // Re-insert the carried-over manual items into the new list
-  if (manualItemsToKeep.length > 0) {
-    await prisma.shoppingItem.createMany({
-      data: manualItemsToKeep.map((item) => ({
-        shoppingListId: list.id,
-        ingredientId: item.ingredientId,
-        amount: item.amount,
-        unit: item.unit,
-        isManual: true,
-      })),
-    });
-  }
 
   await mergeListItems(list.id);
 
