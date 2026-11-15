@@ -197,6 +197,45 @@ describe("PUT /api/agent/recipes/[id]", () => {
   });
 });
 
+// Ein Body, der kein JSON ist, ist ein Fehler des Aufrufers: 400 mit einem
+// Satz, wie bei den Suchparametern, keine 500 (#197).
+describe("Body ist kein JSON", () => {
+  function kaputt(method: "POST" | "PUT", path: string) {
+    return new Request(`http://localhost${path}`, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: '{"title": "Gemüse-Couscous",',
+    }) as unknown as Parameters<typeof POST>[0];
+  }
+
+  it("POST /api/agent/recipes antwortet mit 400 und legt nichts an", async () => {
+    vi.mocked(requireAgentAuth).mockResolvedValue({
+      familyId: ctx.familyId,
+      userId: ctx.user.id,
+    });
+    const vorher = await prisma.recipe.count({ where: { familyId: ctx.familyId } });
+
+    const res = await POST(kaputt("POST", "/api/agent/recipes"));
+    expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(Object.keys(body)).toEqual(["error"]);
+    expect(typeof body.error).toBe("string");
+    expect(await prisma.recipe.count({ where: { familyId: ctx.familyId } })).toBe(vorher);
+  });
+
+  it("PUT /api/agent/recipes/[id] antwortet mit 400 und lässt das Rezept stehen", async () => {
+    const id = await legeRezeptAn();
+
+    const res = await PUT(kaputt("PUT", `/api/agent/recipes/${id}`), params(id));
+    expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(Object.keys(body)).toEqual(["error"]);
+    expect(typeof body.error).toBe("string");
+    const rezept = await prisma.recipe.findUnique({ where: { id } });
+    expect(rezept?.title).toBe("Gemüse-Couscous");
+  });
+});
+
 describe("GET /api/agent/recipes/[id]", () => {
   it("liefert das Rezept samt Zutaten", async () => {
     const id = await legeRezeptAn();

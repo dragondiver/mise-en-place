@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { updateRecipeSchema } from "@/lib/validators";
 import { requireAgentAuth } from "@/lib/agent-auth";
+import { readJsonBody } from "@/lib/json-body";
 import { getRecipe, updateRecipe } from "@/lib/recipes";
 
 /**
@@ -38,7 +39,9 @@ export async function PUT(
   if (!agent) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const { id } = await params;
 
-  const body = await request.json();
+  const json = await readJsonBody(request);
+  if (!json.ok) return json.response;
+  const body = json.body;
   const parsed = updateRecipeSchema.safeParse(body);
   if (!parsed.success) {
     console.error(
