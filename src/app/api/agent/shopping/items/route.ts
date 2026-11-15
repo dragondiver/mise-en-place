@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireAgentAuth } from "@/lib/agent-auth";
+import { readJsonBody } from "@/lib/json-body";
 import { addOrMergeItem } from "@/lib/shopping-merge";
 import { UNITS } from "@/lib/units";
 import { DEFAULT_CATEGORY } from "@/lib/categories";
@@ -17,8 +18,9 @@ export async function POST(request: NextRequest) {
   const agent = await requireAgentAuth();
   if (!agent) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const body = await request.json();
-  const parsed = addItemSchema.safeParse(body);
+  const json = await readJsonBody(request);
+  if (!json.ok) return json.response;
+  const parsed = addItemSchema.safeParse(json.body);
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.flatten().fieldErrors }, { status: 400 });
   }

@@ -148,3 +148,22 @@ describe("POST /api/agent/shopping/items — Zusammenführen", () => {
     expect(merged.body.amount).toBe("3");
   });
 });
+
+// Ein Body, der kein JSON ist, ist ein Fehler des Aufrufers: 400 mit einem
+// Satz, keine 500 (#200, wie #197 bei den Rezepten).
+describe("Body ist kein JSON", () => {
+  it("POST /api/agent/shopping/items antwortet mit 400 und legt nichts an", async () => {
+    const kaputt = new Request("http://localhost/api/agent/shopping/items", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: `{"name": "${TOMATE}",`,
+    }) as unknown as Parameters<typeof POST>[0];
+
+    const res = await POST(kaputt);
+    expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(Object.keys(body)).toEqual(["error"]);
+    expect(typeof body.error).toBe("string");
+    expect(await rows()).toHaveLength(0);
+  });
+});
