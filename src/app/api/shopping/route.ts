@@ -55,23 +55,6 @@ export async function POST(request: NextRequest) {
   const startDate = new Date(parsed.data.startDate);
   const endDate = new Date(parsed.data.endDate);
 
-  // Collect all unchecked manual items from the current list (if any)
-  // plus what was added by hand onto Wochenplan rows (manualAmount)
-  const currentList = await prisma.shoppingList.findFirst({
-    where: { familyId: user.familyId },
-    include: {
-      items: {
-        where: { checked: false, OR: [{ isManual: true }, { manualAmount: { gt: 0 } }] },
-        select: { ingredientId: true, amount: true, manualAmount: true, unit: true, isManual: true },
-      },
-    },
-  });
-  const manualItemsToKeep = (currentList?.items ?? []).map((item) => ({
-    ingredientId: item.ingredientId,
-    amount: item.isManual ? item.amount : item.manualAmount,
-    unit: item.unit,
-  }));
-
   // Build the new rows first. If that fails (AI, database), the old list and
   // everything added by hand stay as they are (#194), like regenerateListItems.
   let generated;
@@ -85,8 +68,26 @@ export async function POST(request: NextRequest) {
   }
 
   // Enforce one list per family: swap old for new in one transaction
-  // (items of the old lists cascade). Carried-over manual items go along.
+  // (items of the old lists cascade). Carried-over manual items go along;
+  // they are read here so nothing added during generation gets lost.
   const list = await prisma.$transaction(async (tx) => {
+    // Unchecked manual items from the current list (if any) plus what was
+    // added by hand onto Wochenplan rows (manualAmount)
+    const currentList = await tx.shoppingList.findFirst({
+      where: { familyId: user.familyId },
+      include: {
+        items: {
+          where: { checked: false, OR: [{ isManual: true }, { manualAmount: { gt: 0 } }] },
+          select: { ingredientId: true, amount: true, manualAmount: true, unit: true, isManual: true },
+        },
+      },
+    });
+    const manualItemsToKeep = (currentList?.items ?? []).map((item) => ({
+      ingredientId: item.ingredientId,
+      amount: item.isManual ? item.amount : item.manualAmount,
+      unit: item.unit,
+    }));
+
     await tx.shoppingList.deleteMany({ where: { familyId: user.familyId } });
     const created = await tx.shoppingList.create({
       data: {

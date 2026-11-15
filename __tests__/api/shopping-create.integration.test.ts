@@ -139,6 +139,28 @@ describe("POST /api/shopping, wenn die Erzeugung wirft (#194)", () => {
       [ZUCKER, 500, "g", true],
     ].sort());
   });
+  it("nimmt eine Handzeile mit, die während der Erzeugung dazukam", async () => {
+    const res1 = await createList(makeRequest("POST", "/api/shopping", { name: "Alt", ...WEEK }));
+    const { id: oldId } = (await res1.json()) as { id: string };
+    const zucker = await prisma.ingredient.findUniqueOrThrow({ where: { name: ZUCKER } });
+
+    // Während die KI rechnet, trägt jemand Zucker in die alte Liste ein
+    vi.mocked(normalizeIngredientNames).mockImplementationOnce(async () => {
+      await prisma.shoppingItem.create({
+        data: { shoppingListId: oldId, ingredientId: zucker.id, amount: 500, unit: "g", isManual: true },
+      });
+      return [];
+    });
+    const res2 = await createList(makeRequest("POST", "/api/shopping", { name: "Neu", ...WEEK }));
+    expect(res2.status).toBe(201);
+    const { id: newId } = (await res2.json()) as { id: string };
+
+    const manual = await prisma.shoppingItem.findMany({
+      where: { shoppingListId: newId, isManual: true },
+      include: { ingredient: true },
+    });
+    expect(manual.map((i) => [i.ingredient.name, Number(i.amount)])).toEqual([[ZUCKER, 500]]);
+  });
 });
 
 describe("POST /api/shopping ohne KI-Kategorie (#195)", () => {
