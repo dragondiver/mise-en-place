@@ -1,7 +1,8 @@
 /**
  * "Neue Liste" (POST /api/shopping) mit Mahlzeiten im Zeitraum, also mit
- * echter Erzeugung: was passiert, wenn die Erzeugung wirft (#194). Echte
- * Prisma, gemockt sind nur Auth, KI und KI-Budget.
+ * echter Erzeugung: was passiert, wenn die Erzeugung wirft (#194), und was
+ * die Erzeugung in die globale Zutat schreibt, wenn die KI keine Kategorie
+ * liefert (#195). Echte Prisma, gemockt sind nur Auth, KI und KI-Budget.
  */
 import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from "vitest";
 
@@ -137,5 +138,30 @@ describe("POST /api/shopping, wenn die Erzeugung wirft (#194)", () => {
       [MILCH, 1, "l", false],
       [ZUCKER, 500, "g", true],
     ].sort());
+  });
+});
+
+describe("POST /api/shopping ohne KI-Kategorie (#195)", () => {
+  it("lässt die Kategorie der Zutat stehen, wenn das KI-Budget erschöpft ist", async () => {
+    vi.mocked(allowAiEnrichment).mockResolvedValue(false);
+
+    const res = await createList(makeRequest("POST", "/api/shopping", { name: "Woche", ...WEEK }));
+    expect(res.status).toBe(201);
+
+    expect(normalizeIngredientNames).not.toHaveBeenCalled();
+    const milch = await prisma.ingredient.findUniqueOrThrow({ where: { name: MILCH } });
+    expect(milch.category).toBe("Milchprodukte & Eier");
+  });
+
+  it("schreibt die Kategorie, wenn die KI eine liefert", async () => {
+    vi.mocked(normalizeIngredientNames).mockResolvedValueOnce([
+      { original: MILCH, canonical: MILCH, category: "Getränke" },
+    ]);
+
+    const res = await createList(makeRequest("POST", "/api/shopping", { name: "Woche", ...WEEK }));
+    expect(res.status).toBe(201);
+
+    const milch = await prisma.ingredient.findUniqueOrThrow({ where: { name: MILCH } });
+    expect(milch.category).toBe("Getränke");
   });
 });

@@ -33,7 +33,8 @@ export type RawItem = {
   name: string;
   amount: number;
   unit: string;
-  category: string;
+  // null: keine Kategorie von der KI, die gespeicherte bleibt stehen (#195)
+  category: string | null;
 };
 
 type UnitFamily = "weight" | "volume" | "discrete";
@@ -70,12 +71,12 @@ function fromBase(
 
 export function convertAndAggregate(
   items: RawItem[]
-): Array<{ name: string; amount: number; unit: ValidUnit; category: string }> {
+): Array<{ name: string; amount: number; unit: ValidUnit; category: string | null }> {
   type Entry = {
     baseAmount: number;
     family: UnitFamily;
     discreteUnit: ValidUnit;
-    category: string;
+    category: string | null;
     name: string;
   };
   const map = new Map<string, Entry>();
@@ -93,6 +94,7 @@ export function convertAndAggregate(
     const existing = map.get(key);
     if (existing) {
       existing.baseAmount += base;
+      existing.category ??= item.category;
     } else {
       map.set(key, {
         baseAmount: base,
@@ -190,7 +192,7 @@ export async function buildListItems(
 
   // Phase 1: AI normalizes names and assigns categories (no math)
   const uniqueNames = [...new Set(rawIngredients.map((i) => i.name))];
-  // Over budget: keep the raw names, categories fall back to the default below.
+  // Over budget: keep the raw names, no category from the AI.
   const normalized = (await allowAiEnrichment(familyId, `Zutatennamen fuer ${listLabel}`))
     ? await normalizeIngredientNames(uniqueNames, language)
     : [];
@@ -203,7 +205,7 @@ export async function buildListItems(
       name: norm?.canonical ?? ri.name,
       amount: ri.amount,
       unit: ri.unit,
-      category: norm?.category ?? DEFAULT_CATEGORY,
+      category: norm?.category ?? null,
     };
   });
 
@@ -211,10 +213,13 @@ export async function buildListItems(
 
   const ingredientIds = new Map<string, string>();
   for (const item of aggregated) {
+    // Ingredient is shared by all families. Only a category the AI actually
+    // assigned may replace the stored one; without it (over budget, unreadable
+    // answer) the fallback is used for new ingredients only (#195).
     const ingredient = await prisma.ingredient.upsert({
       where: { name: item.name },
-      update: { category: item.category },
-      create: { name: item.name, category: item.category },
+      update: item.category ? { category: item.category } : {},
+      create: { name: item.name, category: item.category ?? DEFAULT_CATEGORY },
     });
     ingredientIds.set(item.name, ingredient.id);
   }
