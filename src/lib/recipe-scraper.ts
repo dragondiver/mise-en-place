@@ -312,6 +312,7 @@ export async function scrapeRecipesFromUrl(url: string, targetLanguage: string =
   const ogImage = extractOgImage(html);
 
   if (!res.ok) {
+    let aiFailed = false;
     const fromLd = extractRecipesFromHtml(html);
     if (fromLd.length > 0) {
       injectOgImage(fromLd, ogImage);
@@ -320,7 +321,11 @@ export async function scrapeRecipesFromUrl(url: string, targetLanguage: string =
     }
     if (res.status >= 400 && res.status < 500 && html.length > 100) {
       const { extractRecipesWithAI } = await import("@/lib/ai");
-      const fromAI = await extractRecipesWithAI(html, targetLanguage).catch(() => []);
+      const fromAI = await extractRecipesWithAI(html, targetLanguage).catch((err) => {
+        aiFailed = true;
+        console.error("[recipe-scraper] AI extraction failed", { url, source: "html", status: res.status, error: String(err) });
+        return [];
+      });
       if (fromAI.length > 0) {
         injectOgImage(fromAI, ogImage);
         await classifyComponentsIfNeeded(fromAI);
@@ -336,7 +341,11 @@ export async function scrapeRecipesFromUrl(url: string, targetLanguage: string =
       if (jinaRes.ok) {
         const markdown = await jinaRes.text();
         const { extractRecipesWithAI } = await import("@/lib/ai");
-        const fromJina = await extractRecipesWithAI(markdown, targetLanguage).catch(() => []);
+        const fromJina = await extractRecipesWithAI(markdown, targetLanguage).catch((err) => {
+          aiFailed = true;
+          console.error("[recipe-scraper] AI extraction failed", { url, source: "jina", error: String(err) });
+          return [];
+        });
         if (fromJina.length > 0) {
           const jinaImage = extractImageFromMarkdown(markdown);
           injectOgImage(fromJina, jinaImage);
@@ -344,8 +353,12 @@ export async function scrapeRecipesFromUrl(url: string, targetLanguage: string =
           return { recipes: fromJina, via: "jina" };
         }
       }
-    } catch { /* Jina-Fehler ignorieren */ }
-    const hint = res.status >= 400 && res.status < 500
+    } catch (err) {
+      console.error("[recipe-scraper] Jina fallback failed", { url, error: String(err) });
+    }
+    const hint = aiFailed
+      ? `Die KI konnte das Rezept nicht auslesen (HTTP ${res.status}). Versuche es später noch einmal.`
+      : res.status >= 400 && res.status < 500
       ? `Diese Website blockiert automatischen Zugriff (HTTP ${res.status}). Versuche eine andere Rezeptseite.`
       : `HTTP ${res.status}`;
     throw new Error(hint);
@@ -360,7 +373,10 @@ export async function scrapeRecipesFromUrl(url: string, targetLanguage: string =
   }
 
   const { extractRecipesWithAI } = await import("@/lib/ai");
-  const fromAI = await extractRecipesWithAI(html, targetLanguage);
+  const fromAI = await extractRecipesWithAI(html, targetLanguage).catch((err) => {
+    console.error("[recipe-scraper] AI extraction failed", { url, source: "html", error: String(err) });
+    throw err;
+  });
   injectOgImage(fromAI, ogImage);
   await classifyComponentsIfNeeded(fromAI);
   return { recipes: fromAI, via: "direct" };
