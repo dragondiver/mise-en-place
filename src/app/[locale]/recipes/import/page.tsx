@@ -6,15 +6,10 @@ import { useRouter, useSearchParams, useParams } from "next/navigation";
 import Link from "next/link";
 import type { ScrapedRecipe } from "@/lib/recipe-scraper";
 import { guessComponentEmoji } from "@/lib/component-emoji";
-import { toUnit } from "@/lib/units";
+import { importUnit, mergeImportIngredients } from "@/lib/import-ingredients";
 import { DEFAULT_CATEGORY } from "@/lib/categories";
 
 type Tab = "url" | "pdf" | "text";
-
-function normalizeUnit(u: string | undefined | null): string {
-  if (!u) return "stueck";
-  return toUnit(u) ?? "stueck";
-}
 
 // A shared file (e.g. "Drucken → PDF teilen") gets coerced to text by the
 // Shortcut and lands here as a filename or binary noise rather than a recipe.
@@ -357,6 +352,18 @@ export default function ImportPage() {
       !(i.amount === undefined && i.unit === undefined && (/:$/.test(i.name) || /^für\s+(die|das|den)\s+/i.test(i.name)))
     );
 
+    if (cleanInstructions.length === 0 || realIngredients.length === 0) {
+      setImportingIndex(null);
+      setImportError(
+        cleanInstructions.length === 0 && realIngredients.length === 0
+          ? "Das Rezept hat weder Zutaten noch Zubereitungsschritte und wurde nicht importiert."
+          : realIngredients.length === 0
+            ? "Das Rezept hat keine Zutaten und wurde nicht importiert."
+            : "Das Rezept hat keine Zubereitungsschritte und wurde nicht importiert."
+      );
+      return;
+    }
+
     const components = recipe.components && recipe.components.length > 1
       ? recipe.components.map((c) => ({
           name: c.name,
@@ -372,16 +379,13 @@ export default function ImportPage() {
       servings: recipe.servings ?? 4,
       prepTime: recipe.prepTime ?? undefined,
       cookTime: recipe.cookTime ?? undefined,
-      instructions: cleanInstructions.length > 0 ? cleanInstructions : ["Zubereitung"],
-      ingredients:
-        realIngredients.length > 0
-          ? realIngredients.map((i) => ({
-              name: i.name,
-              amount: i.amount ?? 1,
-              unit: normalizeUnit(i.unit),
-              category: DEFAULT_CATEGORY,
-            }))
-          : [{ name: "Zutat", amount: 1, unit: "stueck", category: DEFAULT_CATEGORY }],
+      instructions: cleanInstructions,
+      ingredients: realIngredients.map((i) => ({
+        name: i.name,
+        amount: i.amount ?? 1,
+        unit: importUnit(i.unit),
+        category: DEFAULT_CATEGORY,
+      })),
       components,
       imageUrl: recipe.imageUrl || undefined,
       source: "imported" as const,
@@ -417,26 +421,28 @@ export default function ImportPage() {
       instructions: r.instructions.filter((s) => s.trim().length > 0),
     }));
 
-    const allIngredients = recipes.flatMap((r) =>
-      r.ingredients.length > 0
-        ? r.ingredients.map((i) => ({ name: i.name, amount: i.amount ?? 1, unit: normalizeUnit(i.unit), category: DEFAULT_CATEGORY }))
-        : []
-    );
-    const deduped = allIngredients.filter((ing, idx, arr) =>
-      arr.findIndex((x) => x.name.toLowerCase() === ing.name.toLowerCase()) === idx
-    );
-
+    const merged = mergeImportIngredients(recipes.map((r) => r.ingredients));
     const first = recipes[0];
+    const firstInstructions = first.instructions.filter((s) => s.trim().length > 0);
+
+    if (merged.length === 0 || firstInstructions.length === 0) {
+      setImportingMeal(false);
+      setImportError(
+        merged.length === 0
+          ? "Die Rezepte haben keine Zutaten und wurden nicht importiert."
+          : "Das erste Rezept hat keine Zubereitungsschritte und wurde nicht importiert."
+      );
+      return;
+    }
+
     const body = {
       title: first.title,
       description: first.description,
       servings: first.servings ?? 4,
       prepTime: recipes.reduce((s, r) => s + (r.prepTime ?? 0), 0) || undefined,
       cookTime: recipes.reduce((s, r) => s + (r.cookTime ?? 0), 0) || undefined,
-      instructions: first.instructions.filter((s) => s.trim().length > 0).length > 0
-        ? first.instructions.filter((s) => s.trim().length > 0)
-        : ["Zubereitung"],
-      ingredients: deduped.length > 0 ? deduped : [{ name: "Zutat", amount: 1, unit: "stueck" as const, category: DEFAULT_CATEGORY }],
+      instructions: firstInstructions,
+      ingredients: merged,
       components,
       imageUrl: recipes.find((r) => r.imageUrl)?.imageUrl || undefined,
       source: "imported" as const,

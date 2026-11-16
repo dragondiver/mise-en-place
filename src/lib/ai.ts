@@ -461,15 +461,33 @@ Alle Werte in kcal bzw. Gramm, auf eine Dezimalstelle gerundet.`,
     const cleaned = stripMarkdownCodeBlock(text);
     const parsed = JSON.parse(cleaned) as Record<string, unknown>;
 
-    // Missing or non-numeric fields from AI response default to 0 — estimates are soft data
+    // Ein fehlendes oder nicht numerisches Feld macht die ganze Antwort
+    // unbrauchbar (#210): sie gilt wie keine Antwort, der Aufrufer laesst den
+    // gespeicherten Wert stehen. Eine 0 als Ersatz wuerde einen echten Wert
+    // ueberschreiben und syncProteinreichTag den Tag zu Unrecht entfernen lassen.
+    const keys = [
+      "caloriesPerServing",
+      "proteinPerServing",
+      "fatPerServing",
+      "saturatedFatPerServing",
+      "carbsPerServing",
+      "sugarPerServing",
+      "fiberPerServing",
+    ] as const;
+    const bad = keys.filter((k) => typeof parsed[k] !== "number" || !Number.isFinite(parsed[k]));
+    if (bad.length > 0) {
+      console.warn(`[ai] estimateNutrition: Antwort ohne brauchbare Zahl fuer ${bad.join(", ")} — verworfen`);
+      return null;
+    }
+    const n = (k: (typeof keys)[number]) => roundOne(parsed[k] as number);
     return {
-      caloriesPerServing: roundOne(typeof parsed.caloriesPerServing === "number" ? parsed.caloriesPerServing : 0),
-      proteinPerServing: roundOne(typeof parsed.proteinPerServing === "number" ? parsed.proteinPerServing : 0),
-      fatPerServing: roundOne(typeof parsed.fatPerServing === "number" ? parsed.fatPerServing : 0),
-      saturatedFatPerServing: roundOne(typeof parsed.saturatedFatPerServing === "number" ? parsed.saturatedFatPerServing : 0),
-      carbsPerServing: roundOne(typeof parsed.carbsPerServing === "number" ? parsed.carbsPerServing : 0),
-      sugarPerServing: roundOne(typeof parsed.sugarPerServing === "number" ? parsed.sugarPerServing : 0),
-      fiberPerServing: roundOne(typeof parsed.fiberPerServing === "number" ? parsed.fiberPerServing : 0),
+      caloriesPerServing: n("caloriesPerServing"),
+      proteinPerServing: n("proteinPerServing"),
+      fatPerServing: n("fatPerServing"),
+      saturatedFatPerServing: n("saturatedFatPerServing"),
+      carbsPerServing: n("carbsPerServing"),
+      sugarPerServing: n("sugarPerServing"),
+      fiberPerServing: n("fiberPerServing"),
     };
   } catch (err) {
     // Nicht stillschweigend verwerfen: die Naehrwerte laufen als

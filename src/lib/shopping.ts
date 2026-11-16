@@ -1,99 +1,11 @@
 import { prisma } from "./prisma";
 import { allowAiEnrichment } from "./ai-budget";
 import { mergeListItems } from "./shopping-merge";
-import { toUnitOrFallback, type Unit } from "./units";
+import { convertAndAggregate, type RawItem } from "./ingredient-aggregate";
+export { convertAndAggregate, type RawItem } from "./ingredient-aggregate";
+import { type Unit } from "./units";
 import { DEFAULT_CATEGORY } from "./categories";
 
-export type IngredientItem = {
-  ingredientId: string;
-  name: string;
-  amount: number;
-  unit: string;
-  category: string;
-};
-
-export type RawItem = {
-  name: string;
-  amount: number;
-  unit: string;
-  // null: keine Kategorie von der KI, die gespeicherte bleibt stehen (#195)
-  category: string | null;
-};
-
-type UnitFamily = "weight" | "volume" | "discrete";
-
-function getFamily(unit: Unit): UnitFamily {
-  if (unit === "g" || unit === "kg") return "weight";
-  if (unit === "ml" || unit === "l") return "volume";
-  return "discrete";
-}
-
-function toBase(amount: number, unit: Unit): number {
-  if (unit === "kg") return amount * 1000;
-  if (unit === "l") return amount * 1000;
-  return amount;
-}
-
-function fromBase(
-  amount: number,
-  family: UnitFamily,
-  discreteUnit: Unit
-): { amount: number; unit: Unit } {
-  if (family === "weight") {
-    return amount >= 1000
-      ? { amount: amount / 1000, unit: "kg" }
-      : { amount, unit: "g" };
-  }
-  if (family === "volume") {
-    return amount >= 1000
-      ? { amount: amount / 1000, unit: "l" }
-      : { amount, unit: "ml" };
-  }
-  return { amount, unit: discreteUnit };
-}
-
-export function convertAndAggregate(
-  items: RawItem[]
-): Array<{ name: string; amount: number; unit: Unit; category: string | null }> {
-  type Entry = {
-    baseAmount: number;
-    family: UnitFamily;
-    discreteUnit: Unit;
-    category: string | null;
-    name: string;
-  };
-  const map = new Map<string, Entry>();
-
-  for (const item of items) {
-    const unit: Unit = toUnitOrFallback(item.unit, "convertAndAggregate");
-    const family = getFamily(unit);
-    // Weight and volume group by family (enables cross-unit merging);
-    // discrete groups by specific unit so el and tl stay separate.
-    const key =
-      family === "discrete"
-        ? `${item.name}::${unit}`
-        : `${item.name}::${family}`;
-    const base = toBase(item.amount, unit);
-    const existing = map.get(key);
-    if (existing) {
-      existing.baseAmount += base;
-      existing.category ??= item.category;
-    } else {
-      map.set(key, {
-        baseAmount: base,
-        family,
-        discreteUnit: unit,
-        category: item.category,
-        name: item.name,
-      });
-    }
-  }
-
-  return [...map.values()].map(({ baseAmount, family, discreteUnit, category, name }) => {
-    const { amount, unit } = fromBase(baseAmount, family, discreteUnit);
-    return { name, amount, unit, category };
-  });
-}
 
 // Re-runs AI category assignment over every ingredient on a list — including manual
 // and scanned items, which are created with the fallback category and would
