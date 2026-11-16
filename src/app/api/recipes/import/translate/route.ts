@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireFamily, unauthorized, badRequest } from "@/lib/auth-helpers";
-import { translateRecipe, type ScrapedRecipeResult } from "@/lib/ai";
+import { translateRecipe, TranslationFailedError, type ScrapedRecipeResult } from "@/lib/ai";
 import { checkRateLimit } from "@/lib/rate-limit";
 
 export async function POST(req: NextRequest) {
@@ -22,6 +22,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ recipe: translated });
   } catch (err) {
     console.error("[translate] failed:", err);
+    if (err instanceof TranslationFailedError) {
+      // Nicht als Erfolg melden: die Oberfläche zeigt "Übersetzung fehlgeschlagen" bei !res.ok.
+      return NextResponse.json({ error: "Translation failed", translated: false }, { status: 502 });
+    }
     return NextResponse.json({ error: "Translation failed" }, { status: 500 });
   }
 }

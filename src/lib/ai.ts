@@ -813,7 +813,10 @@ ${pageText}`,
       },
   ]);
 
-  if (text === null) return [];
+  if (text === null) {
+    console.error("[extractRecipesWithAI] no answer from model (refusal or no text block)");
+    return [];
+  }
 
   try {
     const parsed: unknown = JSON.parse(stripMarkdownCodeBlock(text));
@@ -821,6 +824,14 @@ ${pageText}`,
   } catch (err) {
     console.error("[extractRecipesWithAI] JSON parse failed", { error: String(err), length: text.length });
     throw new Error("AI response was not readable JSON");
+  }
+}
+
+/** Die Übersetzung hat kein brauchbares Ergebnis geliefert (#204). Das Original gilt als nicht übersetzt. */
+export class TranslationFailedError extends Error {
+  constructor(reason: string) {
+    super(`Translation failed: ${reason}`);
+    this.name = "TranslationFailedError";
   }
 }
 
@@ -840,13 +851,19 @@ ${JSON.stringify(recipe)}`,
       },
   ]);
 
-  if (text === null) return recipe;
+  if (text === null) {
+    console.error("[translateRecipe] no answer from model (refusal or no text block)");
+    throw new TranslationFailedError("no answer from model");
+  }
   try {
-    const parsed = JSON.parse(stripMarkdownCodeBlock(text));
+    const parsed: unknown = JSON.parse(stripMarkdownCodeBlock(text));
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      throw new Error("answer is not a recipe object");
+    }
     return parsed as ScrapedRecipeResult;
   } catch (err) {
     console.error("[translateRecipe] JSON parse failed", { error: String(err), length: text.length });
-    return recipe;
+    throw new TranslationFailedError("answer not readable");
   }
 }
 

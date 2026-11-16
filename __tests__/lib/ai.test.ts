@@ -11,7 +11,7 @@ vi.mock("@anthropic-ai/sdk", () => {
   return { default: Anthropic };
 });
 
-import { validateGeneratedRecipe, stripMarkdownCodeBlock, extractShoppingItemsWithAI, scanRecipeFromImage, extractRecipesWithAI, categorizeIngredients, normalizeIngredientNames, estimateNutrition } from "@/lib/ai";
+import { validateGeneratedRecipe, stripMarkdownCodeBlock, extractShoppingItemsWithAI, scanRecipeFromImage, extractRecipesWithAI, translateRecipe, TranslationFailedError, categorizeIngredients, normalizeIngredientNames, estimateNutrition } from "@/lib/ai";
 
 const validRecipe = {
   title: "Pasta Carbonara",
@@ -650,6 +650,35 @@ describe.each([
     }
     expect(JSON.stringify(err.mock.calls)).toContain("refused");
     err.mockRestore();
+  });
+});
+
+describe("fehlende Antwort wird nicht verschluckt (#204)", () => {
+  it("extractRecipesWithAI loggt bei fehlendem Text-Block und gibt []", async () => {
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    mockCreate.mockResolvedValue({ content: [] });
+    await expect(extractRecipesWithAI("page")).resolves.toEqual([]);
+    expect(JSON.stringify(err.mock.calls)).toContain("extractRecipesWithAI");
+    err.mockRestore();
+  });
+
+  it("translateRecipe wirft bei fehlender Antwort statt das Original zu liefern", async () => {
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    mockCreate.mockResolvedValue({ content: [] });
+    await expect(translateRecipe({ title: "x" } as never)).rejects.toBeInstanceOf(TranslationFailedError);
+    err.mockRestore();
+  });
+
+  it("translateRecipe wirft bei kaputtem JSON", async () => {
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    mockCreate.mockResolvedValue({ content: [{ type: "text", text: "{kaputt" }] });
+    await expect(translateRecipe({ title: "x" } as never)).rejects.toBeInstanceOf(TranslationFailedError);
+    err.mockRestore();
+  });
+
+  it("translateRecipe liefert die Übersetzung bei gültiger Antwort", async () => {
+    mockCreate.mockResolvedValue({ content: [{ type: "text", text: '{"title":"y"}' }] });
+    await expect(translateRecipe({ title: "x" } as never)).resolves.toEqual({ title: "y" });
   });
 });
 

@@ -156,3 +156,53 @@ describe("scrapeRecipesFromUrl — ScrapeResult", () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe("scrapeRecipesFromUrl — KI-Fehler (#204)", () => {
+  it("meldet bei 403 und KI-Fehler nicht 'blockiert' und loggt URL und Quelle", async () => {
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.resetModules();
+    vi.doMock("@/lib/ai", () => ({
+      extractRecipesWithAI: vi.fn().mockRejectedValue(new Error("AI response was not readable JSON")),
+    }));
+    const page = `<html><body>${"Rezepttext ".repeat(30)}</body></html>`;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation(async (u: string) =>
+        String(u).startsWith("https://r.jina.ai/")
+          ? new Response("# markdown", { status: 200 })
+          : new Response(page, { status: 403 })
+      )
+    );
+    const { scrapeRecipesFromUrl: scrape } = await import("@/lib/recipe-scraper");
+    await expect(scrape("https://example.com/r")).rejects.toThrow(/KI konnte das Rezept nicht auslesen/);
+    const logged = JSON.stringify(err.mock.calls);
+    expect(logged).toContain("https://example.com/r");
+    expect(logged).toContain("html");
+    expect(logged).toContain("jina");
+    vi.unstubAllGlobals();
+    vi.doUnmock("@/lib/ai");
+    err.mockRestore();
+  });
+
+  it("meldet bei 403 und leerer KI-Antwort ohne Exception ebenfalls den KI-Fehler", async () => {
+    vi.resetModules();
+    vi.doMock("@/lib/ai", () => ({ extractRecipesWithAI: vi.fn().mockResolvedValue([]) }));
+    const page = `<html><body>${"Rezepttext ".repeat(30)}</body></html>`;
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(page, { status: 403 })));
+    const { scrapeRecipesFromUrl: scrape } = await import("@/lib/recipe-scraper");
+    await expect(scrape("https://example.com/r")).rejects.toThrow(/KI konnte das Rezept nicht auslesen/);
+    vi.unstubAllGlobals();
+    vi.doUnmock("@/lib/ai");
+  });
+
+  it("behält bei 403 ohne KI-Aufruf die Blockiert-Meldung", async () => {
+    vi.resetModules();
+    vi.doMock("@/lib/ai", () => ({ extractRecipesWithAI: vi.fn().mockResolvedValue([]) }));
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("x", { status: 403 })));
+    const { scrapeRecipesFromUrl: scrape } = await import("@/lib/recipe-scraper");
+    await expect(scrape("https://example.com/r")).rejects.toThrow(/blockiert/);
+    vi.unstubAllGlobals();
+    vi.doUnmock("@/lib/ai");
+  });
+});
+
