@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { UNITS, UNITS_PIPE, toUnitOrFallback, type Unit } from "./units";
 import { INGREDIENT_CATEGORIES, DEFAULT_CATEGORY, type IngredientCategory } from "./categories";
 import { MAIN_INGREDIENTS_MAX, parseMainIngredients } from "./kochbuch-gruppen";
+import { parseStepAssignment, type AssignTab } from "./step-ingredients";
 
 const client = new Anthropic();
 
@@ -15,12 +16,17 @@ const MODELS = {
   normalizeIngredientNames: "claude-haiku-5-5",
   categorizeIngredients: "claude-haiku-5-5",
   identifyMainIngredients: "claude-haiku-5-5",
+  assignStepIngredients: "claude-haiku-5-5",
   classifyComponents: "claude-sonnet-5-5",
   extractRecipes: "claude-opus-5-5",
   translateRecipe: "claude-opus-5-5",
 } as const;
 
-type HaikuCaller = "normalizeIngredientNames" | "categorizeIngredients" | "identifyMainIngredients";
+type HaikuCaller =
+  | "normalizeIngredientNames"
+  | "categorizeIngredients"
+  | "identifyMainIngredients"
+  | "assignStepIngredients";
 type ThinkingCaller = Exclude<keyof typeof MODELS, HaikuCaller>;
 
 // Opus 5.5 und Sonnet 5.5 denken immer mit; ausschalten geht nicht (400).
@@ -913,6 +919,63 @@ Antworte NUR mit einem JSON-Array aus Texten (kein Markdown, keine Erklärung), 
     return names.length > 0 ? names : null;
   } catch (err) {
     console.error("[ai] identifyMainIngredients fehlgeschlagen:", err);
+    return null;
+  }
+}
+
+/**
+ * Ordnet jedem Schritt die Zutaten zu, die dort gebraucht werden (#221), für die
+ * Koch-Ansicht. `tabs` sind die Reiter der Koch-Ansicht (ein namenloser Reiter,
+ * wenn das Rezept keine Komponenten mit eigenen Schritten hat). Die Antwort wird
+ * gegen die echten Schritte und Zutaten geprüft (`parseStepAssignment`); Fehler,
+ * Verweigerung und unbrauchbare Antworten ergeben null: das Rezept bleibt ohne
+ * Zuordnung, die Ansicht nimmt den Namensvergleich.
+ */
+export async function assignStepIngredients(
+  title: string,
+  tabs: AssignTab[]
+): Promise<Array<Array<number[] | null> | null> | null> {
+  try {
+    if (!tabs.some((t) => t.steps.length > 0 && t.ingredients.length > 0)) return null;
+    const blocks = tabs
+      .map((tab, t) => {
+        const head = tab.name ? `Teil ${t + 1}: ${tab.name}` : `Teil ${t + 1}`;
+        return `${head}
+Zutaten:
+${tab.ingredients.map((n, i) => `${i + 1}. ${n}`).join("\n")}
+Schritte:
+${tab.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
+      })
+      .join("\n\n");
+    const response = await client.messages.create({
+      model: MODELS.assignStepIngredients,
+      max_tokens: 4000,
+      thinking: { type: "disabled" },
+      messages: [
+        {
+          role: "user",
+          content: `Du bereitest ein Rezept für die Koch-Ansicht auf. Sie zeigt zu jedem Schritt die Zutaten, die man dafür bereitstellen muss. Ordne jedem Schritt die Zutaten aus der Zutatenliste desselben Teils zu, die in diesem Schritt gebraucht werden.
+
+Regeln:
+- Eine Zutat gehört zu einem Schritt, wenn sie dort verwendet wird, auch wenn sie anders benannt ist: "Kürbis" meint den Hokkaido, "das Gemüse" meint die Gemüsezutaten dieses Teils, "würzen" meint Salz und Pfeffer, "Brühe aufgießen" meint die Brühe
+- Eine Zutat, die die Liste als eine Zeile führt ("Salz, Pfeffer"), ist eine Zutat: Wird eine der beiden gebraucht, gehört die Zeile dazu
+- Eine Zutat kann in mehreren Schritten gebraucht werden, dann steht sie bei jedem davon
+- Nur Zutaten, die der Schritt tatsächlich braucht. Ein Wort, das nur so beginnt wie eine Zutat, ist keine ("Salzkartoffeln" braucht kein Salz, "Eintopf" kein Ei), und eine bloße Nennung im Rückblick ("das Gemüse vom Anfang") braucht nichts Neues
+- Schritte ohne Zutaten (abkühlen lassen, rühren, warten) bekommen eine leere Liste
+- Nummern beziehen sich immer auf die Liste des jeweiligen Teils
+- Jeden Schritt jedes Teils nennen
+
+${title ? `Rezept: ${title}\n\n` : ""}${blocks}
+
+Antworte NUR mit einem JSON-Array (kein Markdown, keine Erklärung), ein Eintrag je Teil, zum Beispiel:
+[{"tab": 1, "steps": [{"step": 1, "ingredients": [2, 5]}, {"step": 2, "ingredients": []}]}]`,
+        },
+      ],
+    });
+    const text = textFromHaikuResponse(response, "assignStepIngredients");
+    return parseStepAssignment(text, tabs);
+  } catch (err) {
+    console.error("[ai] assignStepIngredients fehlgeschlagen:", err);
     return null;
   }
 }

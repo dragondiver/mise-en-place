@@ -11,7 +11,7 @@ vi.mock("@anthropic-ai/sdk", () => {
   return { default: Anthropic };
 });
 
-import { validateGeneratedRecipe, stripMarkdownCodeBlock, extractShoppingItemsWithAI, scanRecipeFromImage, extractRecipesWithAI, translateRecipe, TranslationFailedError, categorizeIngredients, normalizeIngredientNames, estimateNutrition } from "@/lib/ai";
+import { validateGeneratedRecipe, stripMarkdownCodeBlock, extractShoppingItemsWithAI, scanRecipeFromImage, extractRecipesWithAI, translateRecipe, TranslationFailedError, categorizeIngredients, normalizeIngredientNames, estimateNutrition, assignStepIngredients } from "@/lib/ai";
 
 const validRecipe = {
   title: "Pasta Carbonara",
@@ -714,5 +714,45 @@ describe("estimateNutrition mit fehlendem Feld (#210)", () => {
     mockCreate.mockResolvedValueOnce({ content: [{ type: "text", text: JSON.stringify(body) }], stop_reason: "end_turn" });
     await expect(estimateNutrition(ingredients, 2)).resolves.toBeNull();
     warn.mockRestore();
+  });
+});
+
+describe("assignStepIngredients (#221)", () => {
+  const tabs = [{ name: "", steps: ["Kürbis würfeln.", "Würzen."], ingredients: ["Hokkaido", "Salz, Pfeffer"] }];
+
+  beforeEach(() => mockCreate.mockReset());
+
+  it("fragt Haiku ohne Denken und gibt die geprüfte Zuordnung zurück", async () => {
+    mockCreate.mockResolvedValue({
+      stop_reason: "end_turn",
+      content: [{ type: "text", text: '[{"tab":1,"steps":[{"step":1,"ingredients":[1]},{"step":2,"ingredients":[2,9]}]}]' }],
+    });
+    const result = await assignStepIngredients("Kürbissuppe", tabs);
+    expect(result).toEqual([[[0], [1]]]);
+    const args = mockCreate.mock.calls[0][0];
+    expect(args.model).toBe("claude-haiku-5-5");
+    expect(args.thinking).toEqual({ type: "disabled" });
+    expect(args.messages[0].content).toContain("1. Hokkaido");
+    expect(args.messages[0].content).toContain("2. Würzen.");
+  });
+
+  it("gibt bei einem API-Fehler null zurück statt zu werfen", async () => {
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    mockCreate.mockRejectedValueOnce(new Error("401"));
+    expect(await assignStepIngredients("x", tabs)).toBeNull();
+    expect(err).toHaveBeenCalled();
+    err.mockRestore();
+  });
+
+  it("gibt bei einer Verweigerung null zurück", async () => {
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    mockCreate.mockResolvedValue({ stop_reason: "refusal", content: [] });
+    expect(await assignStepIngredients("x", tabs)).toBeNull();
+    err.mockRestore();
+  });
+
+  it("ruft das Modell nicht auf, wenn es nichts zuzuordnen gibt", async () => {
+    expect(await assignStepIngredients("x", [{ name: "", steps: [], ingredients: ["Mehl"] }])).toBeNull();
+    expect(mockCreate).not.toHaveBeenCalled();
   });
 });

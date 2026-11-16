@@ -10,6 +10,7 @@ import {
   sortIngredientsForStep,
   type CookRecipeInput,
 } from "@/lib/cook-view";
+import { storedStepsForTab } from "@/lib/step-ingredients";
 import styles from "../../kd.module.css";
 
 // Wie viele Zutaten links Platz haben. Gescrollt wird nicht.
@@ -24,6 +25,8 @@ type ApiRecipe = CookRecipeInput & {
   servings: number;
   prepTime: number | null;
   cookTime: number | null;
+  /** Gespeicherte Zuordnung Schritt -> Zutaten (#221); null, solange nicht berechnet. */
+  stepIngredients?: unknown;
 };
 
 function textSize(text: string): "gross" | "mittel" | "klein" {
@@ -130,7 +133,9 @@ export default function KochAnsichtPage() {
     body = <p className={styles.status}>{tCommon("loading")}</p>;
   } else {
     const step = current.steps[stepIndex] ?? "";
-    const needed = neededIngredients(step, current.ingredients);
+    // Gespeicherte Zuordnung nur, wenn sie zum heutigen Stand dieses Reiters passt.
+    const stored = storedStepsForTab(recipe.stepIngredients, tab, current);
+    const needed = neededIngredients(step, current.ingredients, stored?.[stepIndex]);
     const sorted = sortIngredientsForStep(current.ingredients.length, needed);
     const shown = sorted.slice(0, INGREDIENT_ROWS);
     const hidden = sorted.length - shown.length;
