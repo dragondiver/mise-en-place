@@ -47,6 +47,8 @@ E2E additionally needs `AUTH_SECRET`, which normally comes from `.env` — a fre
 
 Both database variables are required. `__tests__/helpers/setup-env.ts` copies `TEST_DATABASE_URL` over `DATABASE_URL`, so setting only the latter silently falls back to whatever `.env.test.local` points at. Putting both lines into `.env.test.local` (gitignored) saves the exports. `docker compose down` stops the container and keeps the data; `down -v` throws it away.
 
+Parallel local runs: `?schema=` in the URL does not separate them, because `src/lib/prisma.ts` builds the pg pool without a schema option and everything lands in `public`. Give each parallel run its own database. E2E always uses port 3000, so only one E2E run can be active at a time.
+
 ### Continuous Integration
 
 `.github/workflows/ci.yml` runs lint, typecheck, unit, integration and E2E on every push to `main` and every pull request. Integration and E2E get an ephemeral `postgres:16` service container, migrated with `prisma migrate deploy`.
