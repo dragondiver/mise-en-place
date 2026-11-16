@@ -960,10 +960,14 @@ Regeln:
 - Eine Zutat gehört zu einem Schritt, wenn sie dort verwendet wird, auch wenn sie anders benannt ist: "Kürbis" meint den Hokkaido, "das Gemüse" meint die Gemüsezutaten dieses Teils, "würzen" meint Salz und Pfeffer, "Brühe aufgießen" meint die Brühe
 - Eine Zutat, die die Liste als eine Zeile führt ("Salz, Pfeffer"), ist eine Zutat: Wird eine der beiden gebraucht, gehört die Zeile dazu
 - Eine Zutat kann in mehreren Schritten gebraucht werden, dann steht sie bei jedem davon
+- Zu jedem Schritt nur die Zutaten nennen, die in diesem Schritt neu in die Hand genommen werden
+- Eine Zubereitung, die in einem früheren Schritt entstanden ist (Paste, Sauce, Dressing, Marinade, Gewürzmischung, vorbereitetes Gemüse), zählt später nicht noch einmal mit ihren Einzelzutaten: "Makrele mit der Chermoula einreiben" nennt nur die Makrele, nicht die Zutaten der Chermoula
+- Beim Anrichten und Servieren zählt nur, was erst jetzt dazukommt (zum Beispiel Brot oder Kräuter zum Bestreuen)
+- Eine Zutat, die in Teilmengen an mehreren Stellen gebraucht wird ("2 TL Öl" hier, "restliches Öl" dort), steht bei jeder dieser Stellen, nicht nur beim ersten Mal
 - Nur Zutaten, die der Schritt tatsächlich braucht. Ein Wort, das nur so beginnt wie eine Zutat, ist keine ("Salzkartoffeln" braucht kein Salz, "Eintopf" kein Ei), und eine bloße Nennung im Rückblick ("das Gemüse vom Anfang") braucht nichts Neues
 - Schritte ohne Zutaten (abkühlen lassen, rühren, warten) bekommen eine leere Liste
 - Nummern beziehen sich immer auf die Liste des jeweiligen Teils
-- Jeden Schritt jedes Teils nennen
+- Jeden Schritt jedes Teils nennen, für jeden Schritt einen Eintrag, auch wenn er keine Zutat braucht (leere Liste). Das gilt ebenso, wenn die Schrittliste Zwischenüberschriften oder zwei Varianten hintereinander enthält
 
 ${title ? `Rezept: ${title}\n\n` : ""}${blocks}
 
