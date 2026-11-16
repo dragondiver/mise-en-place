@@ -20,7 +20,10 @@
     "noResultsHint": "Andere Suchbegriffe oder aktive Filter entfernen.",
     "clearFilters": "Filter zurücksetzen",
     "favorites": "Favoriten",
-    "recipeCount": "Rezepte"
+    "recipeCount": "Rezepte",
+    "loadError": "Rezepte konnten nicht geladen werden.",
+    "tagsLoadError": "Tags konnten nicht geladen werden, der Filter ist unvollständig.",
+    "retry": "Erneut versuchen"
   },
   "recipe": {
     "servings": "Portionen",

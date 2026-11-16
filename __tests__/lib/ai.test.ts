@@ -11,7 +11,7 @@ vi.mock("@anthropic-ai/sdk", () => {
   return { default: Anthropic };
 });
 
-import { validateGeneratedRecipe, stripMarkdownCodeBlock, extractShoppingItemsWithAI, scanRecipeFromImage, extractRecipesWithAI, translateRecipe, TranslationFailedError, categorizeIngredients, normalizeIngredientNames } from "@/lib/ai";
+import { validateGeneratedRecipe, stripMarkdownCodeBlock, extractShoppingItemsWithAI, scanRecipeFromImage, extractRecipesWithAI, translateRecipe, TranslationFailedError, categorizeIngredients, normalizeIngredientNames, estimateNutrition } from "@/lib/ai";
 
 const validRecipe = {
   title: "Pasta Carbonara",
@@ -679,5 +679,40 @@ describe("fehlende Antwort wird nicht verschluckt (#204)", () => {
   it("translateRecipe liefert die Übersetzung bei gültiger Antwort", async () => {
     mockCreate.mockResolvedValue({ content: [{ type: "text", text: '{"title":"y"}' }] });
     await expect(translateRecipe({ title: "x" } as never)).resolves.toEqual({ title: "y" });
+  });
+});
+
+describe("estimateNutrition mit fehlendem Feld (#210)", () => {
+  const full = {
+    caloriesPerServing: 500,
+    proteinPerServing: 32.04,
+    fatPerServing: 20,
+    saturatedFatPerServing: 5,
+    carbsPerServing: 40,
+    sugarPerServing: 4,
+    fiberPerServing: 6,
+  };
+  const ingredients = [{ name: "Hähnchen", amount: 200, unit: "g" }];
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("rundet eine vollstaendige Antwort", async () => {
+    mockCreate.mockResolvedValueOnce({ content: [{ type: "text", text: JSON.stringify(full) }], stop_reason: "end_turn" });
+    const r = await estimateNutrition(ingredients, 2);
+    expect(r?.proteinPerServing).toBe(32);
+    expect(r?.caloriesPerServing).toBe(500);
+  });
+
+  it.each([
+    ["Feld fehlt", { ...full, proteinPerServing: undefined }],
+    ["Feld ist ein String", { ...full, fiberPerServing: "viel" }],
+    ["Feld ist null", { ...full, sugarPerServing: null }],
+  ])("gibt null zurueck, wenn %s", async (_label, body) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    mockCreate.mockResolvedValueOnce({ content: [{ type: "text", text: JSON.stringify(body) }], stop_reason: "end_turn" });
+    await expect(estimateNutrition(ingredients, 2)).resolves.toBeNull();
+    warn.mockRestore();
   });
 });

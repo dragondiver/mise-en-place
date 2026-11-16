@@ -83,6 +83,33 @@ test.describe("Import page", () => {
     if (id) await page.request.delete(`/api/recipes/${id}`);
   });
 
+  test("zeigt eine Fehlermeldung statt Platzhalter, wenn Zutaten fehlen", async ({ authedPage: page }) => {
+    let posted = false;
+    await page.route("/api/recipes", (route) => {
+      if (route.request().method() === "POST") posted = true;
+      return route.continue();
+    });
+    await page.route("/api/recipes/import/preview", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          recipes: [{ title: "Leeres Rezept", servings: 2, instructions: ["Kochen."], ingredients: [] }],
+        }),
+      })
+    );
+
+    await page.goto("/de/recipes/import");
+    await page.locator('input[type="url"]').fill("https://example.com/leer-zutaten");
+    await page.getByRole("button", { name: /vorschau laden/i }).click();
+    await expect(page.getByText("Leeres Rezept")).toBeVisible({ timeout: 5_000 });
+    await page.getByRole("button", { name: /importieren/i }).click();
+
+    await expect(page.getByText(/keine Zutaten und wurde nicht importiert/i)).toBeVisible();
+    await expect(page).toHaveURL(/\/recipes\/import/);
+    expect(posted).toBe(false);
+  });
+
   test("imports recipe when AI returns null for optional fields", async ({ authedPage: page }) => {
     await page.route("/api/recipes/import/preview", (route) =>
       route.fulfill({

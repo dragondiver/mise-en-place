@@ -184,7 +184,18 @@ describe("scrapeRecipesFromUrl — KI-Fehler (#204)", () => {
     err.mockRestore();
   });
 
-  it("behält bei 403 ohne KI-Fehler die Blockiert-Meldung", async () => {
+  it("meldet bei 403 und leerer KI-Antwort ohne Exception ebenfalls den KI-Fehler", async () => {
+    vi.resetModules();
+    vi.doMock("@/lib/ai", () => ({ extractRecipesWithAI: vi.fn().mockResolvedValue([]) }));
+    const page = `<html><body>${"Rezepttext ".repeat(30)}</body></html>`;
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(page, { status: 403 })));
+    const { scrapeRecipesFromUrl: scrape } = await import("@/lib/recipe-scraper");
+    await expect(scrape("https://example.com/r")).rejects.toThrow(/KI konnte das Rezept nicht auslesen/);
+    vi.unstubAllGlobals();
+    vi.doUnmock("@/lib/ai");
+  });
+
+  it("behält bei 403 ohne KI-Aufruf die Blockiert-Meldung", async () => {
     vi.resetModules();
     vi.doMock("@/lib/ai", () => ({ extractRecipesWithAI: vi.fn().mockResolvedValue([]) }));
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("x", { status: 403 })));

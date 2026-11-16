@@ -331,6 +331,8 @@ export async function scrapeRecipesFromUrl(url: string, targetLanguage: string =
         await classifyComponentsIfNeeded(fromAI);
         return { recipes: fromAI, via: "direct" };
       }
+      // Leere Antwort ohne Exception (z.B. Refusal): die KI lief, die Seite ist nicht schuld.
+      aiFailed = true;
     }
     // Jina-Fallback: letzter Versuch
     try {
@@ -352,6 +354,7 @@ export async function scrapeRecipesFromUrl(url: string, targetLanguage: string =
           await classifyComponentsIfNeeded(fromJina);
           return { recipes: fromJina, via: "jina" };
         }
+        aiFailed = true;
       }
     } catch (err) {
       console.error("[recipe-scraper] Jina fallback failed", { url, error: String(err) });
