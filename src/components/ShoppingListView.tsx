@@ -3,7 +3,7 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useTranslations, useLocale } from "next-intl";
 import { Spinner } from "./Spinner";
-import { UNITS } from "@/lib/units";
+import { UNITS, isUnit, type Unit } from "@/lib/units";
 
 function fmtIso(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -36,11 +36,6 @@ type PendingDelete = {
   timeoutId: ReturnType<typeof setTimeout>;
 };
 
-type UnitKey = typeof UNITS[number];
-function isUnitKey(u: string): u is UnitKey {
-  return (UNITS as readonly string[]).includes(u);
-}
-
 type AddItemFormProps = {
   listId: string;
   standards: string[];
@@ -52,7 +47,7 @@ function AddItemForm({ listId, standards, onAdded }: AddItemFormProps) {
   const tUnits = useTranslations("units");
   const [name, setName] = useState("");
   const [amount, setAmount] = useState("");
-  const [unit, setUnit] = useState<UnitKey>("stueck");
+  const [unit, setUnit] = useState<Unit>("stueck");
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showSuggestions, setShowSuggestions] = useState(false);
@@ -132,13 +127,13 @@ function AddItemForm({ listId, standards, onAdded }: AddItemFormProps) {
         />
         <select
           value={unit}
-          onChange={(e) => setUnit(e.target.value as UnitKey)}
+          onChange={(e) => setUnit(e.target.value as Unit)}
           aria-label="Einheit"
           className="w-full border rounded-lg px-3 py-2 text-sm"
         >
           {UNITS.map((u) => (
             <option key={u} value={u}>
-              {isUnitKey(u) ? tUnits(u) : u}
+              {isUnit(u) ? tUnits(u) : u}
             </option>
           ))}
         </select>
@@ -664,7 +659,7 @@ export function ShoppingListView() {
                             return (
                               <span className="font-medium">
                                 {amount % 1 === 0 ? amount : amount.toFixed(1)}{" "}
-                                {item.unit === "stueck" ? "" : (isUnitKey(item.unit) ? tUnits(item.unit) : item.unit) + " "}
+                                {item.unit === "stueck" ? "" : (isUnit(item.unit) ? tUnits(item.unit) : item.unit) + " "}
                               </span>
                             );
                           })()}
@@ -800,7 +795,7 @@ export function ShoppingListView() {
                     >
                       {UNITS.map((u) => (
                         <option key={u} value={u}>
-                          {isUnitKey(u) ? tUnits(u) : u}
+                          {isUnit(u) ? tUnits(u) : u}
                         </option>
                       ))}
                     </select>

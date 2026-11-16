@@ -22,7 +22,6 @@ Umgestellt am 15.11.2026, Messung alt gegen neu in der PR-Beschreibung.
 | `scanRecipeFromImage` | Rezept von einem Foto lesen | Anthropic | `claude-opus-5-5` | wie Code | adaptiv, effort `low` |
 | `extractRecipes` | Rezepte aus Webseite, Text oder PDF herauslösen (Import) | Anthropic | `claude-opus-5-5` | wie Code | adaptiv, effort `low` |
 | `translateRecipe` | Rezept übersetzen | Anthropic | `claude-opus-5-5` | wie Code | adaptiv, effort `low` |
-| `aggregateShoppingIngredients` | Zutaten mehrerer Rezepte zur Einkaufsliste zusammenfassen | Anthropic | `claude-sonnet-5-5` | wie Code | adaptiv, effort `low` |
 | `extractShoppingItems` | Einkaufszettel von einem Foto lesen (auch handschriftlich) | Anthropic | `claude-sonnet-5-5` | wie Code | adaptiv, effort `low` |
 | `estimateNutrition` | Nährwerte schätzen | Anthropic | `claude-sonnet-5-5` | wie Code | adaptiv, effort `low` |
 | `classifyComponents` | Zutatenliste eines Rezepts in Bestandteile gliedern (z. B. Teig, Füllung) | Anthropic | `claude-sonnet-5-5` | wie Code | adaptiv, effort `low` |

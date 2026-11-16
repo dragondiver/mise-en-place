@@ -1,31 +1,10 @@
 import { prisma } from "./prisma";
 import { allowAiEnrichment } from "./ai-budget";
 import { mergeListItems } from "./shopping-merge";
-import { convertAndAggregate, type RawItem, type ValidUnit } from "./ingredient-aggregate";
-export { convertAndAggregate, isValidUnit, type RawItem, type ValidUnit } from "./ingredient-aggregate";
+import { convertAndAggregate, type RawItem } from "./ingredient-aggregate";
+export { convertAndAggregate, type RawItem } from "./ingredient-aggregate";
+import { type Unit } from "./units";
 import { DEFAULT_CATEGORY } from "./categories";
-
-export type IngredientItem = {
-  ingredientId: string;
-  name: string;
-  amount: number;
-  unit: string;
-  category: string;
-};
-
-export function aggregateIngredients(items: IngredientItem[]): IngredientItem[] {
-  const map = new Map<string, IngredientItem>();
-  for (const item of items) {
-    const key = `${item.ingredientId}-${item.unit}`;
-    const existing = map.get(key);
-    if (existing) {
-      existing.amount += item.amount;
-    } else {
-      map.set(key, { ...item });
-    }
-  }
-  return [...map.values()];
-}
 
 
 // Re-runs AI category assignment over every ingredient on a list — including manual
@@ -66,7 +45,7 @@ export async function recategorizeListItems(
 export type GeneratedItem = {
   ingredientId: string;
   amount: number;
-  unit: ValidUnit;
+  unit: Unit;
 };
 
 /**
