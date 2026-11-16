@@ -17,6 +17,9 @@ import { estimateNutrition, identifyMainIngredients } from "@/lib/ai";
 import { rankSimilarRecipes, type SimilarRecipe } from "@/lib/kochbuch";
 import { expandSearchTerms } from "@/lib/kochbuch-gruppen";
 import { allowAiEnrichment } from "@/lib/ai-budget";
+import { buildCookView, type CookRecipeInput } from "@/lib/cook-view";
+import { computeStepIngredients } from "@/lib/step-ingredients-ai";
+import { assignTabOf, hasCurrentAssignment, tabFingerprint } from "@/lib/step-ingredients";
 import { classifyRecipeComponents, shouldClassifyComponents } from "@/lib/component-classification";
 import { syncProteinreichTag } from "@/lib/nutrition-helpers";
 import type { createRecipeSchema, updateRecipeSchema } from "@/lib/validators";
@@ -140,6 +143,64 @@ function scheduleMainIngredients(
     // `after()` wirft ausserhalb eines Request-Scopes, in den Tests ist das normal.
     if (process.env.NODE_ENV !== "test") {
       console.error(`[recipes] Hauptzutaten fuer ${recipeId} nicht eingeplant:`, err);
+    }
+  }
+}
+
+/**
+ * Zuordnung "Schritt -> Zutaten" für die Koch-Ansicht im Hintergrund berechnen
+ * (#221). Wie Nährwerte und Hauptzutaten: Das Rezept steht auch ohne sie. Bei
+ * Fehlschlag, leerer Antwort oder ohne API-Schlüssel bleibt das Feld, wie es
+ * ist; eine veraltete Zuordnung erkennt die Ansicht am Fingerabdruck und nimmt
+ * dann den Namensvergleich. Gelesen wird das Rezept frisch aus der Datenbank,
+ * damit Schritte, Zutaten und Komponenten so sind, wie die Ansicht sie sieht.
+ */
+function scheduleStepIngredients(recipeId: string, familyId: string): void {
+  try {
+    after(async () => {
+      try {
+        const load = () =>
+          prisma.recipe.findUnique({
+            where: { id: recipeId },
+            select: {
+              title: true,
+              instructions: true,
+              components: true,
+              stepIngredients: true,
+              ingredients: { select: { amount: true, unit: true, ingredient: { select: { name: true } } } },
+            },
+          });
+        const recipe = await load();
+        if (!recipe) return;
+        const input = recipe as unknown as CookRecipeInput & { title: string };
+        // Passt die vorhandene Zuordnung noch (z. B. nur eine Menge wurde geändert),
+        // oder gibt es nichts zuzuordnen, kostet das weder Modellaufruf noch Budget.
+        if (hasCurrentAssignment(recipe.stepIngredients, buildCookView(input))) return;
+        if (!(await allowAiEnrichment(familyId, `Schritt-Zutaten fuer ${recipeId}`))) return;
+        const stored = await computeStepIngredients(input);
+        if (!stored) {
+          console.warn(`[recipes] Keine Schritt-Zutaten fuer ${recipeId} — Namensvergleich bleibt`);
+          return;
+        }
+        // Hat sich das Rezept während des Modellaufrufs geändert, ist das
+        // Ergebnis schon veraltet; der Lauf der neueren Änderung schreibt.
+        const again = await load();
+        if (!again) return;
+        const view = buildCookView(again as unknown as CookRecipeInput);
+        const fresh = view.tabs.every((tab, i) => {
+          const entry = stored.tabs[i];
+          return !entry || entry.hash === tabFingerprint(assignTabOf(tab));
+        });
+        if (!fresh) return;
+        await prisma.recipe.update({ where: { id: recipeId }, data: { stepIngredients: stored } });
+      } catch (err) {
+        console.error(`[recipes] Schritt-Zutaten fuer ${recipeId} fehlgeschlagen:`, err);
+      }
+    });
+  } catch (err) {
+    // `after()` wirft ausserhalb eines Request-Scopes, in den Tests ist das normal.
+    if (process.env.NODE_ENV !== "test") {
+      console.error(`[recipes] Schritt-Zutaten fuer ${recipeId} nicht eingeplant:`, err);
     }
   }
 }
@@ -271,6 +332,7 @@ export async function createRecipe(
     recipe.title,
     ingredients.map((i) => i.name)
   );
+  scheduleStepIngredients(recipe.id, actor.familyId);
 
   return (await prisma.recipe.findUnique({
     where: { id: recipe.id },
@@ -338,6 +400,15 @@ export async function updateRecipe(
       recipe.title,
       recipe.ingredients.map((ri) => ri.ingredient.name)
     );
+  }
+
+  // Die Koch-Ansicht hängt an Schritten, Zutaten und Komponenten.
+  if (
+    ingredients !== undefined ||
+    components !== undefined ||
+    recipeData.instructions !== undefined
+  ) {
+    scheduleStepIngredients(id, actor.familyId);
   }
 
   // Nur nachrechnen, wenn sich an der Grundlage etwas geändert hat.

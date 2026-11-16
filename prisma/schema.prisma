@@ -134,6 +134,8 @@ model Recipe {
   components   Json?
   /// Kernnamen der Hauptzutaten für den Kochbuch-Index (#169). Leer = noch nicht beurteilt.
   mainIngredients String[] @default([])
+  /// Zuordnung Schritt -> Zutaten für die Koch-Ansicht (#221), je Reiter mit Fingerabdruck. Null = nicht berechnet.
+  stepIngredients Json?
   imageUrl     String?
   source       RecipeSource @default(manual)
   language     String       @default("de")
