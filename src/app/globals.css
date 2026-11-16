@@ -41,3 +41,9 @@ h1 {
     transition-duration: 0.001ms !important;
   }
 }
+
+/* Koch-Ansicht (/kd/...): die Seite füllt den Bildschirm, das Dokument rollt nicht. */
+html:has([data-kd-root]),
+body:has([data-kd-root]) {
+  overflow: hidden;
+}

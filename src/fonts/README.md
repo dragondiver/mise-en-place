@@ -6,15 +6,16 @@ mit einem Fehler, schlägt der Build fehl — in CI wie beim Railway-Deploy, das
 `npm run build` im Dockerfile ausführt. Genau das ist am 16.08.2026 passiert
 (HTTP 404 auf die DM-Sans-Dateien), und es hat einen CI-Lauf rot gefärbt.
 
-Beide Dateien sind der **Latin-Subset**, wie ihn die vorherige Konfiguration
+Die beiden ersten Dateien sind der **Latin-Subset**, wie ihn die vorherige Konfiguration
 über `subsets: ["latin"]` angefordert hat:
 
 | Datei | Schrift | Schnitt |
 |---|---|---|
 | `DMSans-Variable-latin.woff2` | DM Sans v17 | variabel, Achse `wght` 400–700 |
 | `TenorSans-Regular-latin.woff2` | Tenor Sans v21 | 400 |
+| `HankenGrotesk-Variable.woff2` | Hanken Grotesk | variabel, Achse `wght` 100–900 (Koch-Ansicht `/kd`), Datei aus dem Entwurf in kuechen-display |
 
-Beide stehen unter der SIL Open Font License 1.1; der Lizenztext liegt je
+Alle drei stehen unter der SIL Open Font License 1.1; der Lizenztext liegt je
 Schrift daneben (`*-OFL.txt`). Die OFL verlangt, dass er beim Weitergeben der
 Dateien mitgeliefert wird — deshalb liegen sie hier und nicht nur als Verweis.
 

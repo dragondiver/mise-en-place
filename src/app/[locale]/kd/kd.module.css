@@ -1,0 +1,222 @@
+/* Koch-Ansicht fürs Küchen-Display, gesetzt in echter Größe 1280 × 800.
+   Maße und Farben aus dem Entwurf kuechen-display/docs/entwuerfe/koch-ansicht.html. */
+
+.stage {
+  --bg: #ecebe5;
+  --fg: #1b1a18;
+  --mu: #85827a;
+  --ln: rgba(0, 0, 0, 0.13);
+  --ac: #e8762b;
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.kd {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1280px;
+  height: 800px;
+  transform-origin: 0 0;
+  background: var(--bg);
+  color: var(--fg);
+  display: grid;
+  grid-template-columns: 432px 1fr;
+  font-family: var(--font-kd), "Helvetica Neue", Helvetica, sans-serif;
+  line-height: normal;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Dunkel ist vorbereitet, es gibt keinen Umschalter. */
+.stage[data-theme="dunkel"] {
+  --bg: #161513;
+  --fg: #efede6;
+  --mu: #8d8a82;
+  --ln: rgba(255, 255, 255, 0.14);
+  --ac: #f39a2b;
+}
+
+.status {
+  grid-column: 1 / -1;
+  align-self: center;
+  justify-self: center;
+  font-size: 32px;
+  color: var(--mu);
+}
+
+.links {
+  padding: 40px 28px 0 48px;
+  border-right: 1px solid var(--ln);
+  overflow: hidden;
+}
+.titel {
+  font-size: 34px;
+  font-weight: 500;
+  line-height: 1.2;
+  max-height: 82px;
+  overflow: hidden;
+}
+.daten {
+  font-size: 26px;
+  color: var(--mu);
+  margin: 8px 0 28px;
+}
+.marke {
+  font-size: 20px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: var(--mu);
+  margin-bottom: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.zutat {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 58px;
+  font-size: 28px;
+  color: var(--mu);
+  border-top: 1px solid var(--ln);
+}
+.zutat b {
+  font-weight: 400;
+  width: 92px;
+  flex: none;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.zutat span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.jetzt {
+  color: var(--fg);
+}
+.jetzt::after {
+  content: "";
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--ac);
+  margin-left: auto;
+  flex: none;
+}
+.rest {
+  font-size: 24px;
+  color: var(--mu);
+  border-top: 1px solid var(--ln);
+  padding-top: 14px;
+}
+
+.rechts {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.reiter {
+  display: flex;
+  gap: 52px;
+  height: 88px;
+  padding-left: 60px;
+  border-bottom: 1px solid var(--ln);
+  flex: none;
+  overflow: hidden;
+}
+.reiter button {
+  font: inherit;
+  font-size: 28px;
+  color: var(--mu);
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  white-space: nowrap;
+  border-bottom: 6px solid transparent;
+  margin-bottom: -1px;
+}
+.reiter button.an {
+  color: var(--fg);
+  border-bottom-color: var(--ac);
+}
+.reiter button:focus-visible {
+  outline: 2px solid var(--ac);
+  outline-offset: -2px;
+}
+.reiter small {
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+}
+
+.schritt {
+  position: relative;
+  flex: 1;
+  padding: 36px 52px 0 60px;
+  touch-action: pan-y;
+}
+.kopf {
+  display: flex;
+  align-items: flex-end;
+  gap: 20px;
+}
+.nummer {
+  font-size: 152px;
+  font-weight: 200;
+  line-height: 0.85;
+  letter-spacing: -6px;
+}
+.von {
+  font-size: 30px;
+  color: var(--mu);
+  padding-bottom: 10px;
+}
+.text {
+  font-size: 46px;
+  line-height: 1.32;
+  margin-top: 32px;
+  max-width: 740px;
+  max-height: 400px;
+  overflow: hidden;
+}
+.text[data-groesse="mittel"] {
+  font-size: 38px;
+}
+.text[data-groesse="klein"] {
+  font-size: 32px;
+}
+.leer {
+  color: var(--mu);
+}
+
+.skala {
+  position: absolute;
+  left: 60px;
+  right: 52px;
+  bottom: 36px;
+  height: 44px;
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+.skala span {
+  flex: 1;
+  height: 16px;
+  border-left: 2px solid var(--mu);
+}
+.skala span.lang {
+  height: 28px;
+}
+.skala span.an {
+  height: 44px;
+  border-left: 6px solid var(--ac);
+}
+
