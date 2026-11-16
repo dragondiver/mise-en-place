@@ -17,6 +17,7 @@ import { estimateNutrition, identifyMainIngredients } from "@/lib/ai";
 import { rankSimilarRecipes, type SimilarRecipe } from "@/lib/kochbuch";
 import { expandSearchTerms } from "@/lib/kochbuch-gruppen";
 import { allowAiEnrichment } from "@/lib/ai-budget";
+import { classifyRecipeComponents, shouldClassifyComponents } from "@/lib/component-classification";
 import { syncProteinreichTag } from "@/lib/nutrition-helpers";
 import type { createRecipeSchema, updateRecipeSchema } from "@/lib/validators";
 import type { z } from "zod";
@@ -189,32 +190,17 @@ async function classifyComponents(
   ingredients: IngredientInput,
   instructions: string[]
 ): Promise<CreateRecipeInput["components"]> {
-  const titleSuggestsMulti = /\s+mit\s+\S+\s+\S+|\s+&\s+|\s+\+\s+|\s+und\s+/i.test(title);
-  if (!titleSuggestsMulti || ingredients.length < 6) return undefined;
+  if (!shouldClassifyComponents(title, ingredients.length)) return undefined;
   if (!(await allowAiEnrichment(familyId, `Komponenten fuer "${title}"`))) return undefined;
 
-  try {
-    const { classifyComponentsWithAI } = await import("@/lib/ai");
-    const classified = await classifyComponentsWithAI(
-      title,
-      ingredients.map((i) => ({ name: i.name, amount: i.amount, unit: i.unit })),
-      instructions
-    );
-    if (!classified) return undefined;
-    const { guessComponentEmoji } = await import("@/lib/component-emoji");
-    return classified.map((c) => ({
-      name: c.name,
-      emoji: guessComponentEmoji(c.name),
-      ingredients: c.ingredientIndices
-        .map((idx) => ingredients[idx])
-        .filter(Boolean)
-        .map((i) => ({ name: i.name, amount: i.amount, unit: i.unit })),
-      instructions: [],
-    }));
-  } catch (err) {
-    console.error("[recipes] Komponenten-Klassifikation fehlgeschlagen:", err);
-    return undefined;
-  }
+  const classified = await classifyRecipeComponents({
+    title,
+    ingredients: ingredients.map((i) => ({ name: i.name, amount: i.amount, unit: i.unit })),
+    instructions,
+  });
+  if (!classified) return undefined;
+  const { guessComponentEmoji } = await import("@/lib/component-emoji");
+  return classified.map((c) => ({ ...c, emoji: guessComponentEmoji(c.name) }));
 }
 
 export type CreateOptions = {
