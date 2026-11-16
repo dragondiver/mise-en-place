@@ -41,6 +41,27 @@ describe("matchIngredientsByName", () => {
   });
 });
 
+// Bekannte Grenzen des Namensvergleichs (Stand #220). Die Tests halten fest, was
+// der Code heute tut, nicht was wünschenswert wäre. mise-en-place#221 löst das
+// durch die gespeicherte Zuordnung ab; dann dürfen diese Erwartungen fallen.
+describe("matchIngredientsByName: bekannte Fehltreffer und Lücken", () => {
+  it.each([
+    ["Salz", "Die Salzkartoffeln abgießen."],
+    ["Ei", "Den Eintopf umrühren."],
+    ["Öl", "Die Ölsardinen abtropfen lassen."],
+  ])("markiert zu viel: %s trifft ein Wort, das damit beginnt (%s)", (name, step) => {
+    expect(matchIngredientsByName(step, names(name))).toEqual([0]);
+  });
+
+  it("markiert nicht: Zutat mit Komma (\"Salz, Pfeffer\") trifft \"Salz und Pfeffer\" nicht", () => {
+    expect(matchIngredientsByName("Mit Salz und Pfeffer würzen.", names("Salz, Pfeffer"))).toEqual([]);
+  });
+
+  it("markiert nicht: Zutat mit Zusatz in Klammern (\"Zwiebel (rot)\") trifft \"Zwiebel\" nicht", () => {
+    expect(matchIngredientsByName("Zwiebel würfeln.", names("Zwiebel (rot)"))).toEqual([]);
+  });
+});
+
 describe("neededIngredients", () => {
   it("nimmt ohne gespeicherte Zuordnung den Namensvergleich", () => {
     expect(neededIngredients("Mehl sieben", names("Eier", "Mehl"))).toEqual([1]);
@@ -69,6 +90,14 @@ describe("sortIngredientsForStep", () => {
 
   it("lässt die Reihenfolge, wenn nichts benötigt wird", () => {
     expect(sortIngredientsForStep(3, []).map((s) => s.index)).toEqual([0, 1, 2]);
+  });
+
+  it("stellt auch mehr als acht benötigte Zutaten vor die übrigen, in Rezeptreihenfolge", () => {
+    const sorted = sortIngredientsForStep(12, [11, 9, 7, 5, 3, 2, 1, 0, 10, 6]);
+    expect(sorted.map((s) => s.index)).toEqual([0, 1, 2, 3, 5, 6, 7, 9, 10, 11, 4, 8]);
+    expect(sorted.map((s) => s.needed)).toEqual([...Array(10).fill(true), false, false]);
+    // Die ersten acht Zeilen am Rand sind dann nur benötigte Zutaten.
+    expect(sorted.slice(0, 8).every((s) => s.needed)).toBe(true);
   });
 });
 
