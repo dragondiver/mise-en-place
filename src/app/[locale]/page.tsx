@@ -101,12 +101,14 @@ export default function DashboardPage() {
   const [allTags, setAllTags] = useState<string[]>([]);
   const [loadingRecipes, setLoadingRecipes] = useState(true);
   const [showFilters, setShowFilters] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [tagsFailed, setTagsFailed] = useState(false);
 
   useEffect(() => {
     fetch("/api/tags")
-      .then((r) => (r.ok ? r.json() : []))
+      .then((r) => (r.ok ? r.json() : Promise.reject(r)))
       .then((tags: { name: string }[]) => setAllTags(tags.map((t) => t.name)))
-      .catch(() => {});
+      .catch(() => setTagsFailed(true));
   }, []);
 
   // Fetch only — setLoadingRecipes(true) happens during render below, the
@@ -119,8 +121,11 @@ export default function DashboardPage() {
     if (sourceFilter) params.set("source", sourceFilter);
     return fetch(`/api/recipes?${params}`)
       .then((res) => (res.ok ? res.json() : Promise.reject(res)))
-      .then((data: Recipe[]) => setRecipes(data))
-      .catch(() => {})
+      .then((data: Recipe[]) => {
+        setRecipes(data);
+        setLoadFailed(false);
+      })
+      .catch(() => setLoadFailed(true))
       .finally(() => setLoadingRecipes(false));
   }, [search, selectedTag, favoritesOnly, sourceFilter]);
 
@@ -285,6 +290,9 @@ export default function DashboardPage() {
             ))}
           </div>
           {/* Tag pills */}
+          {tagsFailed && (
+            <p role="alert" className="text-xs text-red-700">{t("tagsLoadError")}</p>
+          )}
           {allTags.length > 0 && (
             <TagFilter tags={allTags} selected={selectedTag} onSelect={setSelectedTag} />
           )}
@@ -294,6 +302,19 @@ export default function DashboardPage() {
       {/* Recipe list */}
       {loadingRecipes ? (
         <Spinner label={t("search")} />
+      ) : loadFailed ? (
+        <div role="alert" className="py-14 text-center space-y-2">
+          <p className="text-sm text-red-700">{t("loadError")}</p>
+          <button
+            onClick={() => {
+              setLoadingRecipes(true);
+              fetchRecipes();
+            }}
+            className="text-sm text-amber-700 hover:text-amber-800 font-medium transition-colors"
+          >
+            {t("retry")}
+          </button>
+        </div>
       ) : recipes.length === 0 ? (
         hasActiveFilters ? (
           <div className="py-14 text-center space-y-2">

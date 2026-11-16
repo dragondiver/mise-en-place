@@ -20,7 +20,10 @@
     "noResultsHint": "Try different search terms or remove active filters.",
     "clearFilters": "Clear filters",
     "favorites": "Favorites",
-    "recipeCount": "Recipes"
+    "recipeCount": "Recipes",
+    "loadError": "Recipes could not be loaded.",
+    "tagsLoadError": "Tags could not be loaded, so the filter is incomplete.",
+    "retry": "Try again"
   },
   "recipe": {
     "servings": "Servings",

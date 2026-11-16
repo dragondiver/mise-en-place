@@ -36,3 +36,19 @@ test.describe("Kochbuch", () => {
     await expect(page.getByRole("link", { name: "E2E Schmorgericht" })).toHaveCount(0);
   });
 });
+
+test.describe("Startseite Ladefehler", () => {
+  test("zeigt bei fehlgeschlagenem Rezepte-Laden einen Fehler statt des Leerzustands", async ({ authedPage: page }) => {
+    await page.route(/\/api\/recipes(\?.*)?$/, (route) => route.fulfill({ status: 500, body: "{}" }));
+    await page.goto("/de");
+    await expect(page.getByText("Rezepte konnten nicht geladen werden.")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText("Noch keine Rezepte")).toHaveCount(0);
+  });
+
+  test("weist bei fehlgeschlagenem Tag-Laden im Filter darauf hin", async ({ authedPage: page }) => {
+    await page.route("**/api/tags", (route) => route.fulfill({ status: 500, body: "{}" }));
+    await page.goto("/de");
+    await page.getByRole("button", { name: "Filter" }).click();
+    await expect(page.getByText("Tags konnten nicht geladen werden")).toBeVisible();
+  });
+});
