@@ -10,7 +10,6 @@ const client = new Anthropic();
 const MODELS = {
   generateRecipe: "claude-sonnet-5-5",
   scanRecipeFromImage: "claude-opus-5-5",
-  aggregateShoppingIngredients: "claude-sonnet-5-5",
   extractShoppingItems: "claude-sonnet-5-5",
   estimateNutrition: "claude-sonnet-5-5",
   normalizeIngredientNames: "claude-haiku-5-5",
@@ -31,7 +30,6 @@ type ThinkingCaller = Exclude<keyof typeof MODELS, HaikuCaller>;
 const EFFORT: Record<ThinkingCaller, "low" | "medium"> = {
   generateRecipe: "low",
   scanRecipeFromImage: "low",
-  aggregateShoppingIngredients: "low",
   extractShoppingItems: "low",
   estimateNutrition: "low",
   classifyComponents: "low",
@@ -73,7 +71,6 @@ const RECIPE_FIELDS = {
 };
 const SCHEMAS = {
   generateRecipe: obj(RECIPE_FIELDS),
-  aggregateShoppingIngredients: list(obj({ name: str, amount: num, unit: unitEnum, category: categoryEnum })),
   extractShoppingItems: list(obj({ name: str, amount: num, unit: unitEnum })),
   estimateNutrition: obj({
     caloriesPerServing: num,
@@ -322,60 +319,6 @@ ${schema}`,
   return validateGeneratedRecipe(parsed);
 }
 
-export type AggregatedIngredient = {
-  name: string;
-  amount: number;
-  unit: string;
-  category: string;
-};
-
-export async function aggregateShoppingIngredients(
-  ingredients: { name: string; amount: number; unit: string; recipeName: string }[],
-  language: string
-): Promise<AggregatedIngredient[]> {
-  const ingredientLines = ingredients
-    .map((i) => `- ${i.amount} ${i.unit} ${i.name} (${i.recipeName})`)
-    .join("\n");
-
-  const aiText = await askClaude("aggregateShoppingIngredients", 8000, [
-      {
-        role: "user",
-        content: `Du bist ein Einkaufslisten-Assistent. Fasse diese Zutaten aus verschiedenen Rezepten zu einer optimierten Einkaufsliste zusammen.
-
-Regeln:
-- Gleiche Zutaten zusammenfassen und Mengen addieren (z.B. "Zwiebel" + "Zwiebeln" = eine Position)
-- Einheiten wo sinnvoll konvertieren (z.B. 500g + 500g = 1kg)
-- Erlaubte Einheiten: ${UNITS.join(", ")}
-- Kategorien zuweisen (NUR diese verwenden): ${CATEGORY_LIST}
-- ${language === "de" ? "Deutsche" : "English"} Bezeichnungen verwenden
-- Sei pragmatisch: "Knoblauchzehe" und "Knoblauch" sind dasselbe
-
-Zutaten:
-${ingredientLines}
-
-Antworte NUR mit einem JSON-Array (kein Markdown, keine Erklärung):
-[{"name": "string", "amount": number, "unit": "${UNITS_PIPE}", "category": "string"}]`,
-      },
-  ], SCHEMAS.aggregateShoppingIngredients);
-
-  if (aiText === null) throw new Error("[aggregateShoppingIngredients] no answer from model");
-  const aiCleaned = stripMarkdownCodeBlock(aiText);
-  const aiParsed = JSON.parse(aiCleaned);
-
-  if (!Array.isArray(aiParsed)) throw new Error("Invalid response: not an array");
-
-  return aiParsed.map((item: Record<string, unknown>) => ({
-    name: typeof item.name === "string" ? item.name : "Unbekannt",
-    amount: typeof item.amount === "number" ? item.amount : 1,
-    unit: toUnitOrFallback(item.unit, "aggregateShoppingIngredients"),
-    category:
-      typeof item.category === "string" &&
-      (INGREDIENT_CATEGORIES as readonly string[]).includes(item.category)
-        ? item.category
-        : DEFAULT_CATEGORY,
-  }));
-}
-
 export type ScrapedRecipeResult = {
   title: string;
   description?: string;
@@ -392,12 +335,10 @@ export type ScrapedRecipeResult = {
   imageUrl?: string;
 };
 
-export type ValidShoppingUnit = Unit;
-
 export type ScannedShoppingItem = {
   name: string;
   amount: number;
-  unit: ValidShoppingUnit;
+  unit: Unit;
 };
 
 function stripHtml(html: string): string {

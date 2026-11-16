@@ -1,7 +1,7 @@
 import { prisma } from "./prisma";
 import { allowAiEnrichment } from "./ai-budget";
 import { mergeListItems } from "./shopping-merge";
-import { isUnit, toUnitOrFallback, type Unit } from "./units";
+import { toUnitOrFallback, type Unit } from "./units";
 import { DEFAULT_CATEGORY } from "./categories";
 
 export type IngredientItem = {
@@ -11,23 +11,6 @@ export type IngredientItem = {
   unit: string;
   category: string;
 };
-
-export function aggregateIngredients(items: IngredientItem[]): IngredientItem[] {
-  const map = new Map<string, IngredientItem>();
-  for (const item of items) {
-    const key = `${item.ingredientId}-${item.unit}`;
-    const existing = map.get(key);
-    if (existing) {
-      existing.amount += item.amount;
-    } else {
-      map.set(key, { ...item });
-    }
-  }
-  return [...map.values()];
-}
-
-export type ValidUnit = Unit;
-export const isValidUnit = isUnit;
 
 export type RawItem = {
   name: string;
@@ -39,13 +22,13 @@ export type RawItem = {
 
 type UnitFamily = "weight" | "volume" | "discrete";
 
-function getFamily(unit: ValidUnit): UnitFamily {
+function getFamily(unit: Unit): UnitFamily {
   if (unit === "g" || unit === "kg") return "weight";
   if (unit === "ml" || unit === "l") return "volume";
   return "discrete";
 }
 
-function toBase(amount: number, unit: ValidUnit): number {
+function toBase(amount: number, unit: Unit): number {
   if (unit === "kg") return amount * 1000;
   if (unit === "l") return amount * 1000;
   return amount;
@@ -54,8 +37,8 @@ function toBase(amount: number, unit: ValidUnit): number {
 function fromBase(
   amount: number,
   family: UnitFamily,
-  discreteUnit: ValidUnit
-): { amount: number; unit: ValidUnit } {
+  discreteUnit: Unit
+): { amount: number; unit: Unit } {
   if (family === "weight") {
     return amount >= 1000
       ? { amount: amount / 1000, unit: "kg" }
@@ -71,18 +54,18 @@ function fromBase(
 
 export function convertAndAggregate(
   items: RawItem[]
-): Array<{ name: string; amount: number; unit: ValidUnit; category: string | null }> {
+): Array<{ name: string; amount: number; unit: Unit; category: string | null }> {
   type Entry = {
     baseAmount: number;
     family: UnitFamily;
-    discreteUnit: ValidUnit;
+    discreteUnit: Unit;
     category: string | null;
     name: string;
   };
   const map = new Map<string, Entry>();
 
   for (const item of items) {
-    const unit: ValidUnit = toUnitOrFallback(item.unit, "convertAndAggregate");
+    const unit: Unit = toUnitOrFallback(item.unit, "convertAndAggregate");
     const family = getFamily(unit);
     // Weight and volume group by family (enables cross-unit merging);
     // discrete groups by specific unit so el and tl stay separate.
@@ -150,7 +133,7 @@ export async function recategorizeListItems(
 export type GeneratedItem = {
   ingredientId: string;
   amount: number;
-  unit: ValidUnit;
+  unit: Unit;
 };
 
 /**
