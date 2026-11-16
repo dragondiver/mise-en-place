@@ -1,6 +1,7 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from "vitest";
 import { POST } from "@/app/api/recipes/import/pdf/route";
 import { NextRequest } from "next/server";
+import { createTestPrisma } from "../helpers/integration";
 
 vi.mock("@/lib/auth-helpers", () => ({
   requireAuth: vi.fn().mockResolvedValue({ id: "u1", email: "t@t.com", familyId: "f1", name: "T", locale: "de", role: "user" }),
@@ -48,8 +49,19 @@ function makePdfRequest(): NextRequest {
   });
 }
 
+// The route counts calls per user in RateLimitLog (5 per minute). The mocked
+// user is fixed, so leftovers from the previous run would produce a 429.
+const prisma = createTestPrisma();
+const RATE_LIMIT_WHERE = { userId: "u1", action: "recipes_import_pdf" };
+
+afterAll(async () => {
+  await prisma.rateLimitLog.deleteMany({ where: RATE_LIMIT_WHERE });
+  await prisma.$disconnect();
+});
+
 describe("POST /api/recipes/import/pdf", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    await prisma.rateLimitLog.deleteMany({ where: RATE_LIMIT_WHERE });
     // The route uploads to R2 via presigned PUT URLs (see lib/r2 mock above);
     // stub the PUT itself so those non-fatal upload branches succeed.
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 200 })));

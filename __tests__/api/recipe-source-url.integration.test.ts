@@ -75,6 +75,7 @@ describe("POST /api/recipes — sourceUrl stored", () => {
   });
 
   afterAll(async () => {
+    await testPrisma.rateLimitLog.deleteMany({ where: RATE_LIMIT_WHERE });
     await cleanupTestFamily(testPrisma, ctx.familyId);
     await testPrisma.$disconnect();
   });
@@ -131,8 +132,17 @@ describe("POST /api/recipes — sourceUrl stored", () => {
 
 // ── PDF import describe block (existing) ─────────────────────────────────────
 
+// The PDF route counts calls per user in RateLimitLog (5 per minute) and the
+// mocked user is fixed, so leftovers from the previous run would give a 429.
+const RATE_LIMIT_WHERE = { userId: "u1", action: "recipes_import_pdf" };
+
+afterAll(async () => {
+  await testPrisma.rateLimitLog.deleteMany({ where: RATE_LIMIT_WHERE });
+});
+
 describe("POST /api/recipes/import/pdf — sourceUrl", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    await testPrisma.rateLimitLog.deleteMany({ where: RATE_LIMIT_WHERE });
     mockFetch.mockReset();
     // Only the presigned PUT to R2 goes through the global fetch mock now
     // (see the @/lib/r2 mock above for the signed/public URL it PUTs to).

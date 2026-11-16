@@ -1,6 +1,7 @@
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { describe, it, expect, vi, afterEach, beforeEach, afterAll } from "vitest";
 import { POST } from "@/app/api/recipes/import/preview/route";
 import { NextRequest } from "next/server";
+import { createTestPrisma } from "../helpers/integration";
 
 vi.mock("@/lib/auth-helpers", () => ({
   requireAuth: vi.fn().mockResolvedValue({ id: "u1", email: "t@t.com", familyId: "f1", name: "T", locale: "de", role: "user" }),
@@ -20,6 +21,20 @@ vi.mock("@/lib/recipe-scraper", () => ({
 vi.mock("node:dns/promises", () => ({
   lookup: async () => [{ address: "93.184.216.34", family: 4 }],
 }));
+
+// The route counts calls per user in RateLimitLog (5 per minute). The mocked
+// user is fixed, so leftovers from the previous run would produce a 429.
+const prisma = createTestPrisma();
+const RATE_LIMIT_WHERE = { userId: "u1", action: "recipes_import_preview" };
+
+beforeEach(async () => {
+  await prisma.rateLimitLog.deleteMany({ where: RATE_LIMIT_WHERE });
+});
+
+afterAll(async () => {
+  await prisma.rateLimitLog.deleteMany({ where: RATE_LIMIT_WHERE });
+  await prisma.$disconnect();
+});
 
 describe("POST /api/recipes/import/preview", () => {
   afterEach(() => vi.restoreAllMocks());
