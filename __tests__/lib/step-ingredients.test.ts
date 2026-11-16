@@ -4,6 +4,7 @@ import {
   assignTabOf,
   buildStoredStepIngredients,
   hasCurrentAssignment,
+  nothingToAssign,
   parseStepAssignment,
   storedStepsForTab,
   tabFingerprint,
@@ -143,6 +144,13 @@ describe("hasCurrentAssignment (Nachlauf)", () => {
       components: [recipe.components![0], { ...recipe.components![1], instructions: ["Tomate pürieren."] }],
     });
     expect(hasCurrentAssignment(both, changed)).toBe(false);
+  });
+
+  it("gilt ein Rezept mit Schritten, aber ohne Zutaten, als nichts zuzuordnen und damit erledigt", () => {
+    const view = buildCookView({ instructions: ["Rühren."], components: null, ingredients: [] });
+    expect(nothingToAssign(view)).toBe(true);
+    expect(hasCurrentAssignment(null, view)).toBe(true);
+    expect(nothingToAssign(buildCookView(recipe))).toBe(false);
   });
 
   it("gilt ein Rezept ohne Schritte als erledigt", () => {

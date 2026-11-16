@@ -142,9 +142,19 @@ export function storedStepsForTab(
   return entry.steps;
 }
 
-/** Hat jeder Reiter mit Schritten eine passende Zuordnung? Das Nachlauf-Skript überspringt solche Rezepte. */
+/**
+ * Hat jeder Reiter, bei dem es etwas zuzuordnen gibt (Schritte und Zutaten), eine
+ * passende Zuordnung? Gilt auch als wahr, wenn es nirgends etwas zuzuordnen gibt.
+ * Das Nachlauf-Skript und der Speicherweg rechnen dann nicht.
+ */
 export function hasCurrentAssignment(raw: unknown, view: CookView): boolean {
-  const withSteps = view.tabs.map((tab, i) => ({ tab, i })).filter(({ tab }) => tab.steps.length > 0);
-  if (withSteps.length === 0) return true; // nichts zuzuordnen
-  return withSteps.every(({ tab, i }) => storedStepsForTab(raw, i, tab) !== null);
+  const todo = view.tabs
+    .map((tab, i) => ({ tab, i }))
+    .filter(({ tab }) => tab.steps.length > 0 && tab.ingredients.length > 0);
+  return todo.every(({ tab, i }) => storedStepsForTab(raw, i, tab) !== null);
+}
+
+/** Gibt es in keinem Reiter etwas zuzuordnen (keine Schritte oder keine Zutaten)? */
+export function nothingToAssign(view: CookView): boolean {
+  return !view.tabs.some((tab) => tab.steps.length > 0 && tab.ingredients.length > 0);
 }

@@ -14,7 +14,7 @@ import { PrismaClient, Prisma } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { buildCookView, type CookRecipeInput } from "../src/lib/cook-view";
 import { computeStepIngredients } from "../src/lib/step-ingredients-ai";
-import { hasCurrentAssignment, storedStepsForTab } from "../src/lib/step-ingredients";
+import { hasCurrentAssignment, nothingToAssign, storedStepsForTab } from "../src/lib/step-ingredients";
 
 const dryRun = process.argv.includes("--dry-run");
 const all = process.argv.includes("--all");
@@ -32,8 +32,12 @@ async function main() {
     const input = r as unknown as CookRecipeInput;
     return { recipe: r, input, view: buildCookView(input) };
   });
-  const todo = all ? withView : withView.filter((x) => !hasCurrentAssignment(x.recipe.stepIngredients, x.view));
-  console.log(`${todo.length} von ${recipes.length} Rezepten zu berechnen${dryRun ? " (Probelauf, schreibt nichts)" : ""}.`);
+  // Rezepte ohne Schritte oder ohne Zutaten haben nichts zuzuordnen, auch mit --all.
+  const candidates = withView.filter((x) => !nothingToAssign(x.view));
+  const todo = all ? candidates : candidates.filter((x) => !hasCurrentAssignment(x.recipe.stepIngredients, x.view));
+  console.log(
+    `${todo.length} von ${recipes.length} Rezepten zu berechnen, ${recipes.length - candidates.length} ohne Schritte oder Zutaten (nichts zuzuordnen)${dryRun ? " (Probelauf, schreibt nichts)" : ""}.`
+  );
 
   let success = 0;
   let failed = 0;
@@ -64,7 +68,7 @@ async function main() {
     success++;
   }
 
-  console.log(`\nFertig. ${success} berechnet, ${failed} ohne Zuordnung.`);
+  console.log(`\nFertig. ${success} berechnet, ${failed} vom Modell ohne brauchbare Zuordnung.`);
 }
 
 main()

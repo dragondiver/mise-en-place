@@ -19,7 +19,7 @@ import { expandSearchTerms } from "@/lib/kochbuch-gruppen";
 import { allowAiEnrichment } from "@/lib/ai-budget";
 import { buildCookView, type CookRecipeInput } from "@/lib/cook-view";
 import { computeStepIngredients } from "@/lib/step-ingredients-ai";
-import { assignTabOf, tabFingerprint } from "@/lib/step-ingredients";
+import { assignTabOf, hasCurrentAssignment, tabFingerprint } from "@/lib/step-ingredients";
 import { classifyRecipeComponents, shouldClassifyComponents } from "@/lib/component-classification";
 import { syncProteinreichTag } from "@/lib/nutrition-helpers";
 import type { createRecipeSchema, updateRecipeSchema } from "@/lib/validators";
@@ -159,7 +159,6 @@ function scheduleStepIngredients(recipeId: string, familyId: string): void {
   try {
     after(async () => {
       try {
-        if (!(await allowAiEnrichment(familyId, `Schritt-Zutaten fuer ${recipeId}`))) return;
         const load = () =>
           prisma.recipe.findUnique({
             where: { id: recipeId },
@@ -167,12 +166,17 @@ function scheduleStepIngredients(recipeId: string, familyId: string): void {
               title: true,
               instructions: true,
               components: true,
+              stepIngredients: true,
               ingredients: { select: { amount: true, unit: true, ingredient: { select: { name: true } } } },
             },
           });
         const recipe = await load();
         if (!recipe) return;
         const input = recipe as unknown as CookRecipeInput & { title: string };
+        // Passt die vorhandene Zuordnung noch (z. B. nur eine Menge wurde geändert),
+        // oder gibt es nichts zuzuordnen, kostet das weder Modellaufruf noch Budget.
+        if (hasCurrentAssignment(recipe.stepIngredients, buildCookView(input))) return;
+        if (!(await allowAiEnrichment(familyId, `Schritt-Zutaten fuer ${recipeId}`))) return;
         const stored = await computeStepIngredients(input);
         if (!stored) {
           console.warn(`[recipes] Keine Schritt-Zutaten fuer ${recipeId} — Namensvergleich bleibt`);

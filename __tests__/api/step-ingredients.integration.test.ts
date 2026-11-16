@@ -207,12 +207,34 @@ describe("Rezept ändern", () => {
     const rezept = await angelegt();
     await updateRecipe(
       rezept.id,
-      { components: [{ name: "Alles", ingredients: [{ name: "Hokkaido Zuordnung" }], instructions: ["Kürbis würfeln."] }] },
+      {
+        components: [
+          { name: "Teig", ingredients: [{ name: "Hokkaido Zuordnung" }], instructions: ["Kürbis würfeln."] },
+          { name: "Soße", ingredients: [{ name: "Salz, Pfeffer Zuordnung" }], instructions: ["Würzen."] },
+        ],
+      },
       ["components"],
       actor()
     );
     await hintergrundAbwarten();
     expect(assignStepIngredients).toHaveBeenCalledTimes(1);
+  });
+
+  it("rechnet nicht und verbraucht kein Budget, wenn nur eine Menge geändert wird", async () => {
+    const rezept = await angelegt();
+    const vorher = await prisma.rateLimitLog.count({ where: { userId: `family:${ctx.familyId}` } });
+    await updateRecipe(
+      rezept.id,
+      { ingredients: REZEPT.ingredients.map((i) => ({ ...i, amount: 5 })) },
+      ["ingredients"],
+      actor()
+    );
+    await hintergrundAbwarten();
+    expect(assignStepIngredients).not.toHaveBeenCalled();
+    // Nährwerte und Hauptzutaten laufen bei geänderten Zutaten weiter (je 1), die Zuordnung nicht.
+    expect(await prisma.rateLimitLog.count({ where: { userId: `family:${ctx.familyId}` } })).toBe(vorher + 2);
+    const { raw, view } = await ansicht(rezept.id);
+    expect(hasCurrentAssignment(raw, view)).toBe(true);
   });
 
   it("rechnet nicht neu bei Änderungen, die die Ansicht nicht betreffen", async () => {
@@ -236,5 +258,72 @@ describe("GET /api/recipes/[id]", () => {
     const body = await res.json();
     expect(body.stepIngredients).toMatchObject({ version: 1 });
     expect(body.stepIngredients.tabs[0].steps).toEqual([[0], [1]]);
+  });
+});
+
+// Server und Ansicht an echten Daten: Was die Detail-Route liefert, muss die Ansicht
+// genauso zu Reitern bauen, wie der Server beim Speichern gerechnet hat.
+describe("Server und Koch-Ansicht stimmen überein", () => {
+  async function alsSeite(id: string) {
+    const res = await GET(makeRequest("GET", `/api/recipes/${id}`), { params: Promise.resolve({ id }) });
+    const api = await res.json();
+    return { api, view: buildCookView(api as CookRecipeInput, "de") };
+  }
+
+  // Das Modell antwortet passend zur Form der Anfrage: jeder Schritt braucht die erste Zutat.
+  function modellAntwortetJeSchritt() {
+    vi.mocked(assignStepIngredients).mockImplementationOnce(async (_t, tabs) =>
+      tabs.map((tab) => tab.steps.map(() => (tab.ingredients.length > 0 ? [0] : [])))
+    );
+  }
+
+  it("zwei Komponenten mit eigenen Schritten: jeder Reiter hat eine gültige Zuordnung", async () => {
+    modellAntwortetJeSchritt();
+    const rezept = await createRecipe(
+      {
+        ...REZEPT,
+        title: "Zwei Reiter Ansicht",
+        components: [
+          { name: "Teig", ingredients: [{ name: "Mehl Ansicht", amount: 250, unit: "g" }, { name: "Ei Ansicht", amount: 2 }], instructions: ["Mehl sieben.", "Eier unterrühren."] },
+          { name: "Soße", ingredients: [{ name: "Tomate Ansicht", amount: 1.5, unit: "kg" }], instructions: ["Tomaten kochen."] },
+        ],
+      },
+      actor()
+    );
+    await hintergrundAbwarten();
+
+    const { api, view } = await alsSeite(rezept.id);
+    expect(view.showTabs).toBe(true);
+    expect(view.tabs).toHaveLength(2);
+    view.tabs.forEach((tab, i) => {
+      const steps = storedStepsForTab(api.stepIngredients, i, tab);
+      expect(steps, `Reiter ${tab.name}`).not.toBeNull();
+      expect(steps).toHaveLength(tab.steps.length);
+    });
+    expect(hasCurrentAssignment(api.stepIngredients, view)).toBe(true);
+  });
+
+  it("Leerzeilen in den Schritten und eine Komponente ohne eigene Schritte", async () => {
+    modellAntwortetJeSchritt();
+    const rezept = await createRecipe(
+      {
+        ...REZEPT,
+        title: "Leerzeilen Ansicht",
+        instructions: ["  ", "Mehl sieben.", " ", "Backen."],
+        components: [
+          { name: "Teig", ingredients: [{ name: "Mehl Ansicht", amount: 250, unit: "g" }], instructions: ["Mehl sieben.", ""] },
+          { name: "Deko", ingredients: [{ name: "Zucker Ansicht" }], instructions: ["", "  "] },
+        ],
+      },
+      actor()
+    );
+    await hintergrundAbwarten();
+
+    const { api, view } = await alsSeite(rezept.id);
+    expect(view.showTabs).toBe(false);
+    expect(view.tabs[0].steps).toEqual(["Mehl sieben.", "Backen."]);
+    const steps = storedStepsForTab(api.stepIngredients, 0, view.tabs[0]);
+    expect(steps).toEqual([[0], [0]]);
+    expect(hasCurrentAssignment(api.stepIngredients, view)).toBe(true);
   });
 });

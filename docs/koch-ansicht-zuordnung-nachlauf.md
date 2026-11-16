@@ -35,4 +35,9 @@ Prompt).
 SELECT count(*) FROM "Recipe" WHERE "stepIngredients" IS NULL;
 ```
 
-Rezepte ohne Schritte oder ohne Zutaten bleiben leer, das ist richtig.
+Rezepte ohne Schritte oder ohne Zutaten haben nichts zuzuordnen: das Skript
+zählt sie als „nichts zuzuordnen“, rechnet sie nicht und lässt das Feld leer.
+Die Abfrage oben zählt sie deshalb mit; ein zweiter Lauf meldet trotzdem
+„0 von … zu berechnen“. „Vom Modell ohne brauchbare Zuordnung“ sind dagegen
+Rezepte, bei denen der Aufruf fehlschlug oder nichts Brauchbares kam; sie kommen
+beim nächsten Lauf wieder dran.
