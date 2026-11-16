@@ -19,27 +19,12 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return badRequest("text must be between 20 and 20000 characters");
 
   try {
-    const { extractRecipesWithAI, classifyComponentsWithAI } = await import("@/lib/ai");
+    const { extractRecipesWithAI } = await import("@/lib/ai");
+    const { classifyComponentsForRecipes } = await import("@/lib/component-classification");
     const recipes = await extractRecipesWithAI(parsed.data.text, user.locale || "de");
 
-    // Mirror the PDF route: split a dish into components when the title hints at it.
-    await Promise.all(
-      recipes
-        .filter((r) => !r.components && r.ingredients.length >= 6 && /\s+mit\s+\S+\s+\S+|\s+&\s+|\s+\+\s+|\s+und\s+/i.test(r.title))
-        .map(async (recipe) => {
-          try {
-            const classified = await classifyComponentsWithAI(recipe.title, recipe.ingredients, recipe.instructions);
-            if (!classified) return;
-            recipe.components = classified.map((c) => ({
-              name: c.name,
-              ingredients: c.ingredientIndices.map((i) => recipe.ingredients[i]).filter(Boolean),
-              instructions: [],
-            }));
-          } catch (err) {
-            console.error("[text] component classification failed:", err);
-          }
-        })
-    );
+    // Titel deutet auf mehrere Komponenten: Zutaten und Schritte aufteilen.
+    await classifyComponentsForRecipes(recipes);
 
     return NextResponse.json({ recipes });
   } catch (err) {

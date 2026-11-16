@@ -40,27 +40,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Kein Text im PDF gefunden" }, { status: 422 });
     }
 
-    const { extractRecipesWithAI, classifyComponentsWithAI } = await import("@/lib/ai");
+    const { extractRecipesWithAI } = await import("@/lib/ai");
+    const { classifyComponentsForRecipes } = await import("@/lib/component-classification");
     const recipes = await extractRecipesWithAI(text, user.locale || "de");
 
-    // For each AI-extracted recipe, classify components if the title suggests multiple
-    await Promise.all(
-      recipes
-        .filter((r) => !r.components && r.ingredients.length >= 6 && /\s+mit\s+\S+\s+\S+|\s+&\s+|\s+\+\s+|\s+und\s+/i.test(r.title))
-        .map(async (recipe) => {
-          try {
-            const classified = await classifyComponentsWithAI(recipe.title, recipe.ingredients, recipe.instructions);
-            if (!classified) return;
-            recipe.components = classified.map((c) => ({
-              name: c.name,
-              ingredients: c.ingredientIndices.map((i) => recipe.ingredients[i]).filter(Boolean),
-              instructions: [],
-            }));
-          } catch (err) {
-            console.error("[pdf] component classification failed:", err);
-          }
-        })
-    );
+    // Titel deutet auf mehrere Komponenten: Zutaten und Schritte aufteilen.
+    await classifyComponentsForRecipes(recipes);
 
     // Attempt to extract an embedded image from the PDF (non-fatal).
     //

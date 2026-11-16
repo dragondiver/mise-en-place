@@ -1,5 +1,6 @@
 import { isPublicUrl } from "@/lib/url-safety";
 import { toUnit } from "./units";
+import { assignInstructionsToComponents, classifyComponentsForRecipes } from "@/lib/component-classification";
 
 export type ScrapedComponent = {
   name: string;
@@ -165,25 +166,6 @@ function detectComponentsInIngredients(
   return null;
 }
 
-// Try to match instructions to components by looking for the component name
-// in the first words of each step. Falls back to leaving instructions empty
-// per-component (the caller still shows the flat instruction list as fallback).
-function assignInstructionsToComponents(
-  instructions: string[],
-  components: ScrapedComponent[]
-): void {
-  let currentIdx = -1;
-  for (const step of instructions) {
-    const lower = step.toLowerCase();
-    // Find which component this step most likely belongs to
-    const matchedIdx = components.findIndex((c) =>
-      c.name.toLowerCase().split(/[\s-]+/).some((word) => word.length > 3 && lower.includes(word))
-    );
-    if (matchedIdx !== -1) currentIdx = matchedIdx;
-    if (currentIdx !== -1) components[currentIdx].instructions.push(step);
-  }
-}
-
 export function extractRecipesFromHtml(html: string): ScrapedRecipe[] {
   const recipes: ScrapedRecipe[] = [];
   const scriptRegex = /<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
@@ -207,55 +189,6 @@ export function extractRecipesFromHtml(html: string): ScrapedRecipe[] {
   }
 
   return recipes;
-}
-
-// Heuristic: title suggests the recipe has multiple components (e.g. "X mit Y", "X & Y")
-function titleSuggestsMultipleComponents(title: string): boolean {
-  const lower = title.toLowerCase();
-  return /\s+mit\s+\S+\s+\S+/.test(lower) || / & |\s\+\s| und /.test(lower);
-}
-
-// For each recipe in the list, if no components were detected from the LD+JSON
-// structure but the title and ingredient count suggest multiple components,
-// ask Claude to split the flat ingredient list. Mutates recipes in place.
-async function classifyComponentsIfNeeded(recipes: ScrapedRecipe[]): Promise<void> {
-  const candidates = recipes
-    .map((r, i) => ({ recipe: r, index: i }))
-    .filter(
-      ({ recipe }) =>
-        !recipe.components &&
-        recipe.ingredients.length >= 6 &&
-        titleSuggestsMultipleComponents(recipe.title)
-    );
-
-  if (candidates.length === 0) return;
-
-  const { classifyComponentsWithAI } = await import("@/lib/ai");
-
-  await Promise.all(
-    candidates.map(async ({ recipe }) => {
-      try {
-        const classified = await classifyComponentsWithAI(
-          recipe.title,
-          recipe.ingredients,
-          recipe.instructions
-        );
-        if (!classified) return;
-
-        const components: ScrapedComponent[] = classified.map((c) => ({
-          name: c.name,
-          ingredients: c.ingredientIndices
-            .map((idx) => recipe.ingredients[idx])
-            .filter((ing): ing is NonNullable<typeof ing> => ing !== undefined),
-          instructions: [],
-        }));
-        assignInstructionsToComponents(recipe.instructions, components);
-        recipe.components = components;
-      } catch (err) {
-        console.error("[recipe-scraper] AI component classification failed:", err);
-      }
-    })
-  );
 }
 
 function injectOgImage(recipes: ScrapedRecipe[], ogImage: string | undefined): void {
@@ -316,7 +249,7 @@ export async function scrapeRecipesFromUrl(url: string, targetLanguage: string =
     const fromLd = extractRecipesFromHtml(html);
     if (fromLd.length > 0) {
       injectOgImage(fromLd, ogImage);
-      await classifyComponentsIfNeeded(fromLd);
+      await classifyComponentsForRecipes(fromLd);
       return { recipes: fromLd, via: "direct" };
     }
     if (res.status >= 400 && res.status < 500 && html.length > 100) {
@@ -328,7 +261,7 @@ export async function scrapeRecipesFromUrl(url: string, targetLanguage: string =
       });
       if (fromAI.length > 0) {
         injectOgImage(fromAI, ogImage);
-        await classifyComponentsIfNeeded(fromAI);
+        await classifyComponentsForRecipes(fromAI);
         return { recipes: fromAI, via: "direct" };
       }
       // Leere Antwort ohne Exception (z.B. Refusal): die KI lief, die Seite ist nicht schuld.
@@ -351,7 +284,7 @@ export async function scrapeRecipesFromUrl(url: string, targetLanguage: string =
         if (fromJina.length > 0) {
           const jinaImage = extractImageFromMarkdown(markdown);
           injectOgImage(fromJina, jinaImage);
-          await classifyComponentsIfNeeded(fromJina);
+          await classifyComponentsForRecipes(fromJina);
           return { recipes: fromJina, via: "jina" };
         }
         aiFailed = true;
@@ -371,7 +304,7 @@ export async function scrapeRecipesFromUrl(url: string, targetLanguage: string =
   const hasUsableInstructions = fromLd.some((r) => r.instructions.length > 0);
   if (fromLd.length > 0 && hasUsableInstructions) {
     injectOgImage(fromLd, ogImage);
-    await classifyComponentsIfNeeded(fromLd);
+    await classifyComponentsForRecipes(fromLd);
     return { recipes: fromLd, via: "direct" };
   }
 
@@ -381,6 +314,6 @@ export async function scrapeRecipesFromUrl(url: string, targetLanguage: string =
     throw err;
   });
   injectOgImage(fromAI, ogImage);
-  await classifyComponentsIfNeeded(fromAI);
+  await classifyComponentsForRecipes(fromAI);
   return { recipes: fromAI, via: "direct" };
 }
