@@ -113,20 +113,31 @@ export default function DashboardPage() {
 
   // Fetch only — setLoadingRecipes(true) happens during render below, the
   // instant a filter changes, so this effect never calls setState synchronously.
+  // Only the latest request may set state: starting a new fetch aborts the
+  // previous one, and a superseded request never touches state (#225).
+  const abortRef = useRef<AbortController | null>(null);
   const fetchRecipes = useCallback(() => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
     const params = new URLSearchParams();
     if (search) params.set("search", search);
     if (selectedTag) params.set("tag", selectedTag);
     if (favoritesOnly) params.set("favorites", "true");
     if (sourceFilter) params.set("source", sourceFilter);
-    return fetch(`/api/recipes?${params}`)
+    return fetch(`/api/recipes?${params}`, { signal: controller.signal })
       .then((res) => (res.ok ? res.json() : Promise.reject(res)))
       .then((data: Recipe[]) => {
+        if (controller.signal.aborted) return;
         setRecipes(data);
         setLoadFailed(false);
+        setLoadingRecipes(false);
       })
-      .catch(() => setLoadFailed(true))
-      .finally(() => setLoadingRecipes(false));
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        setLoadFailed(true);
+        setLoadingRecipes(false);
+      });
   }, [search, selectedTag, favoritesOnly, sourceFilter]);
 
   const filters = { search, selectedTag, favoritesOnly, sourceFilter };
@@ -143,6 +154,7 @@ export default function DashboardPage() {
 
   useEffect(() => {
     fetchRecipes();
+    return () => abortRef.current?.abort();
   }, [fetchRecipes]);
 
   const toggleFavorite = useCallback(async (recipeId: string, isFav: boolean) => {
@@ -171,7 +183,7 @@ export default function DashboardPage() {
             <h1 className="text-2xl font-semibold text-stone-900">{t("title")}</h1>
             <PageHelp pageKey="recipes" />
           </div>
-          {recipes.length > 0 && (
+          {recipes.length > 0 && !loadFailed && (
             <p className="text-xs text-stone-400 mt-0.5">{recipes.length} {t("recipeCount")}</p>
           )}
         </div>

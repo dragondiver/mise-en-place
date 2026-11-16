@@ -51,4 +51,41 @@ test.describe("Startseite Ladefehler", () => {
     await page.getByRole("button", { name: "Filter" }).click();
     await expect(page.getByText("Tags konnten nicht geladen werden")).toBeVisible();
   });
+
+  test("ein veralteter, spät scheiternder Abruf legt den Fehler nicht über neuere Daten", async ({ authedPage: page }) => {
+    const created = await page.request.post("/api/recipes", {
+      data: { title: "E2E Raceeintopf", servings: 2, prepTime: 5, cookTime: 5, instructions: ["Testen"], ingredients: [{ name: "E2E-Linse", amount: 1, unit: "stueck" }], tags: [] },
+    });
+    expect(created.ok()).toBeTruthy();
+    let calls = 0;
+    await page.route(/\/api\/recipes(\?.*)?$/, async (route) => {
+      calls += 1;
+      if (calls === 1) {
+        await new Promise((r) => setTimeout(r, 2_000));
+        await route.fulfill({ status: 500, body: "{}" }).catch(() => {});
+      } else {
+        await route.continue().catch(() => {});
+      }
+    });
+    await page.goto("/de");
+    await page.getByPlaceholder("Rezepte suchen...").fill("Raceeintopf");
+    await expect(page.getByRole("link", { name: "E2E Raceeintopf" })).toBeVisible({ timeout: 10_000 });
+    // Auf das Eintreffen der späten Fehlerantwort warten und prüfen, dass sie nichts mehr ändert.
+    await page.waitForTimeout(3_000);
+    await expect(page.getByText("Rezepte konnten nicht geladen werden.")).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "E2E Raceeintopf" })).toBeVisible();
+  });
+
+  test("zeigt im Fehlerzustand keine Rezeptzahl", async ({ authedPage: page }) => {
+    const created = await page.request.post("/api/recipes", {
+      data: { title: "E2E Raceeintopf", servings: 2, prepTime: 5, cookTime: 5, instructions: ["Testen"], ingredients: [{ name: "E2E-Linse", amount: 1, unit: "stueck" }], tags: [] },
+    });
+    expect(created.ok()).toBeTruthy();
+    await page.goto("/de");
+    await expect(page.getByText(/^\d+ Rezepte$/)).toBeVisible({ timeout: 10_000 });
+    await page.route(/\/api\/recipes(\?.*)?$/, (route) => route.fulfill({ status: 500, body: "{}" }));
+    await page.getByPlaceholder("Rezepte suchen...").fill("x");
+    await expect(page.getByText("Rezepte konnten nicht geladen werden.")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText(/^\d+ Rezepte$/)).toHaveCount(0);
+  });
 });
