@@ -346,5 +346,15 @@
       "quick": "Schnell (bis 30 min)",
       "notCookedRecently": "Lange nicht gekocht"
     }
+  },
+  "cook": {
+    "ingredients": "Zutaten",
+    "ingredientsOf": "Zutaten {name}",
+    "more": "+ {count} weitere",
+    "of": "von {total}",
+    "progress": "Schritt {step} von {total}",
+    "servings": "{count} Portionen",
+    "minutes": "{count} min",
+    "noSteps": "Dieses Rezept hat keine Schritte."
   }
 }

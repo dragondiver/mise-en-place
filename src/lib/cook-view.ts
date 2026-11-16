@@ -1,0 +1,145 @@
+/**
+ * Reine Logik der Koch-Ansicht (/kd/recipes/[id]): welche Schritte und Zutaten
+ * es gibt, welche Zutat zu welchem Schritt gehört und in welcher Reihenfolge
+ * die Zutaten am Rand stehen. Kein React, keine Datenbank.
+ */
+
+export type CookIngredient = {
+  name: string;
+  /** Menge, schon als Text formatiert ("300", "1,5"); leer, wenn es keine gibt. */
+  amount: string;
+  /** Einheiten-Schlüssel ("g", "el") oder leer. */
+  unit: string;
+};
+
+export type CookTab = {
+  /** Name der Komponente; leer, wenn es keine Reiter gibt. */
+  name: string;
+  emoji?: string;
+  steps: string[];
+  ingredients: CookIngredient[];
+};
+
+export type CookView = {
+  tabs: CookTab[];
+  /** Reiterzeile zeigen? Nur bei mehr als einer Komponente mit eigenen Schritten. */
+  showTabs: boolean;
+};
+
+export type CookRecipeInput = {
+  instructions: string[];
+  components: Array<{
+    name: string;
+    emoji?: string;
+    ingredients: Array<{ name: string; amount?: number; unit?: string }>;
+    instructions: string[];
+  }> | null;
+  ingredients: Array<{ amount: string; unit: string; ingredient: { name: string } }>;
+};
+
+function formatAmount(value: number | undefined | null, locale: string): string {
+  if (value == null || !Number.isFinite(value)) return "";
+  return value.toLocaleString(locale, { maximumFractionDigits: 2 });
+}
+
+function cleanSteps(steps: string[] | null | undefined): string[] {
+  return (steps ?? []).map((s) => s.trim()).filter(Boolean);
+}
+
+/**
+ * Baut aus dem Rezept, wie es `GET /api/recipes/[id]` liefert, die Reiter.
+ * Reiter gibt es nur, wenn mindestens zwei Komponenten eigene Schritte haben;
+ * dann besteht jeder Reiter aus einer solchen Komponente und ihren Zutaten.
+ * Sonst gibt es einen namenlosen Reiter mit den `instructions` des Rezepts und
+ * allen Zutaten. Sind die `instructions` leer, aber genau eine Komponente hat
+ * Schritte, gelten deren Schritte.
+ */
+export function buildCookView(recipe: CookRecipeInput, locale = "de"): CookView {
+  const withSteps = (recipe.components ?? []).filter((c) => cleanSteps(c.instructions).length > 0);
+
+  if (withSteps.length > 1) {
+    return {
+      showTabs: true,
+      tabs: withSteps.map((c) => ({
+        name: c.name,
+        emoji: c.emoji,
+        steps: cleanSteps(c.instructions),
+        ingredients: c.ingredients.map((i) => ({
+          name: i.name,
+          amount: formatAmount(i.amount, locale),
+          unit: i.unit ?? "",
+        })),
+      })),
+    };
+  }
+
+  const flatSteps = cleanSteps(recipe.instructions);
+  return {
+    showTabs: false,
+    tabs: [
+      {
+        name: "",
+        steps: flatSteps.length > 0 ? flatSteps : cleanSteps(withSteps[0]?.instructions),
+        ingredients: recipe.ingredients.map((ri) => ({
+          name: ri.ingredient.name,
+          amount: formatAmount(Number(ri.amount), locale),
+          unit: ri.unit,
+        })),
+      },
+    ],
+  };
+}
+
+/**
+ * Namensvergleich: Der Zutatenname kommt im Schritttext vor, Groß- und
+ * Kleinschreibung egal. Er muss an einer Wortgrenze beginnen, damit "Ei" nicht
+ * in "Reis" gefunden wird; am Ende darf das Wort weitergehen ("Zwiebel" in
+ * "Zwiebeln"). Gibt die Indizes der Zutaten zurück, in Rezeptreihenfolge.
+ */
+export function matchIngredientsByName(step: string, ingredients: Pick<CookIngredient, "name">[]): number[] {
+  const text = step.toLocaleLowerCase();
+  const hits: number[] = [];
+  ingredients.forEach((ing, index) => {
+    const name = ing.name.trim().toLocaleLowerCase();
+    if (!name) return;
+    let from = 0;
+    for (;;) {
+      const at = text.indexOf(name, from);
+      if (at === -1) return;
+      const before = at === 0 ? "" : text[at - 1];
+      if (before === "" || !/\p{L}|\p{N}/u.test(before)) {
+        hits.push(index);
+        return;
+      }
+      from = at + 1;
+    }
+  });
+  return hits;
+}
+
+/**
+ * Welche Zutaten ein Schritt braucht. `stored` ist die Stelle für eine
+ * gespeicherte Zuordnung (mise-en-place#221): Ist sie da, gilt sie und der
+ * Namensvergleich bleibt aus; sonst entscheidet der Namensvergleich.
+ */
+export function neededIngredients(
+  step: string,
+  ingredients: Pick<CookIngredient, "name">[],
+  stored?: number[] | null
+): number[] {
+  if (stored) return stored.filter((i) => Number.isInteger(i) && i >= 0 && i < ingredients.length);
+  return matchIngredientsByName(step, ingredients);
+}
+
+/**
+ * Reihenfolge am Rand: erst die benötigten, dann die übrigen; innerhalb jeder
+ * Gruppe die Reihenfolge des Rezepts.
+ */
+export function sortIngredientsForStep(count: number, needed: number[]): Array<{ index: number; needed: boolean }> {
+  const set = new Set(needed);
+  const all = Array.from({ length: count }, (_, index) => index);
+  return [
+    ...all.filter((i) => set.has(i)).map((index) => ({ index, needed: true })),
+    ...all.filter((i) => !set.has(i)).map((index) => ({ index, needed: false })),
+  ];
+}
