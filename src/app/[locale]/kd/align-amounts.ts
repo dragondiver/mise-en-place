@@ -1,3 +1,8 @@
+/** Mindestbreite der Mengenspalte in der Koch-Ansicht (px). */
+export const KOCH_AMOUNT_MIN = 92;
+/** Mindestbreite der Mengenspalte in der Übersicht (px). */
+export const UEBERSICHT_AMOUNT_MIN = 104;
+
 /**
  * Gemeinsame Breite der Mengenspalte: Je Gruppe (eine Liste oder eine Spalte) bekommen alle
  * `<b>`-Mengen die Breite der längsten, mindestens `min` px. So stehen die Namen in einer Flucht,

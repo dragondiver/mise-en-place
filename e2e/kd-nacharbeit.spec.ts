@@ -416,6 +416,29 @@ test.describe("Feinschliff Zutatenlisten", () => {
     }
   });
 
+  test("Nach dem Ausrichten stimmt \"+ N weitere\" mit den wirklich verborgenen Zeilen überein, auch nach einem Schrittwechsel", async ({ authedPage: page }) => {
+    const id = await createRecipe(page, recipe);
+    await page.goto(`/de/kd/recipes/${id}?servings=4`);
+    await expect(page.getByTestId("kd-nummer")).toHaveText("1", { timeout: 15_000 });
+    const check = async () => {
+      const liste = page.getByTestId("kd-zutaten");
+      const real = await liste.evaluate(
+        (el) => (Array.from(el.children) as HTMLElement[]).filter((r) => r.offsetTop + r.offsetHeight > el.scrollTop + el.clientHeight + 1).length
+      );
+      expect(real).toBeGreaterThan(0);
+      await expect(page.getByTestId("kd-rest")).toHaveText(`+ ${real} weitere`);
+      await expect(page.getByTestId("kd-rest")).toHaveAttribute("data-more", "true");
+    };
+    await check();
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByTestId("kd-nummer")).toHaveText("2");
+    await check();
+    // Am Ende der Liste ist nichts mehr verborgen: Hinweis und unterer Verlauf gehen aus.
+    await page.getByTestId("kd-zutaten").evaluate((el) => (el.scrollTop = el.scrollHeight));
+    await expect(page.getByTestId("kd-rest")).toHaveAttribute("data-more", "false");
+    await expect(page.getByTestId("kd-rest")).toHaveText("");
+  });
+
   test("Oben in der Koch-Zutatenliste liegt ein Verlauf, solange oben etwas verborgen ist", async ({ authedPage: page }, testInfo) => {
     const id = await createRecipe(page, recipe);
     await page.goto(`/de/kd/recipes/${id}?servings=4`);
