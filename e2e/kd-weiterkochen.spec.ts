@@ -41,9 +41,11 @@ const zutaten = (page: Page) => page.getByTestId("kd-zutaten");
 const weiter = (page: Page) => page.getByTestId("kd-weiterkochen");
 
 /**
- * Ein Schritt weiter per Taste. Im Dev-Server kann die Seite kurz nach dem Laden noch
- * einmal neu aufgebaut werden und schluckt die erste Taste; deshalb drücken wir nur,
- * solange der Schritt noch `from` ist (idempotent), bis `to` dasteht.
+ * Ein Schritt weiter per Taste. Die Koch-Ansicht setzt ihren keydown-Listener erst in einem
+ * Effekt nach dem Render, in dem die Schrittnummer erscheint; ein Tastendruck in diesem
+ * Fenster trifft noch den alten Listener und geht verloren (wahrscheinliche Ursache, nicht
+ * belegt). Deshalb drücken wir nur, solange der Schritt noch `from` ist (idempotent), bis
+ * `to` dasteht.
  */
 async function stepTo(page: Page, from: string, to: string) {
   await expect(async () => {

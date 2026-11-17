@@ -7,8 +7,13 @@ const NOW = new Date("2026-11-20T12:00:00Z");
 function advisory(id: string, name: string, severity = "high") {
   return { source: 1, name, dependency: name, title: `Titel ${id}`, url: `https://github.com/advisories/${id}`, severity, range: "<=1" };
 }
-function report(vulnerabilities: Record<string, unknown>) {
-  return JSON.stringify({ auditReportVersion: 2, vulnerabilities, metadata: {} });
+function report(vulnerabilities: Record<string, unknown>, metadata?: unknown) {
+  const count = (sev: string) => Object.values(vulnerabilities).filter((v) => (v as { severity?: string }).severity === sev).length;
+  return JSON.stringify({
+    auditReportVersion: 2,
+    vulnerabilities,
+    metadata: metadata === undefined ? { vulnerabilities: { info: 0, low: 0, moderate: count("moderate"), high: count("high"), critical: count("critical") } } : metadata,
+  });
 }
 const picomatch = { name: "picomatch", severity: "high", via: [advisory(GHSA, "picomatch")], effects: ["@parcel/watcher"] };
 const watcher = { name: "@parcel/watcher", severity: "high", via: ["picomatch"], effects: [] };
@@ -65,6 +70,46 @@ describe("evaluateAudit", () => {
     expect(evaluateAudit(report({ "@parcel/watcher": watcher }), { now: NOW }).ok).toBe(false);
     const noId = { name: "foo", severity: "high", via: [{ name: "foo", title: "x", url: "https://example.test/x" }] };
     expect(evaluateAudit(report({ foo: noId }), { now: NOW }).ok).toBe(false);
+  });
+
+  it("via-Objekt ohne name mit geduldeter GHSA-URL: rot", () => {
+    const { name: _n, ...noName } = advisory(GHSA, "picomatch");
+    const pm = { name: "picomatch", severity: "high", via: [noName] };
+    expect(evaluateAudit(report({ picomatch: pm }), { now: NOW }).ok).toBe(false);
+  });
+
+  it("unbekannte oder fehlende Stufe: rot", () => {
+    for (const severity of [undefined, "HIGH", "severe", 3, null]) {
+      const v = { name: "foo", ...(severity === undefined ? {} : { severity }), via: [advisory("GHSA-aaaa-bbbb-cccc", "foo")] };
+      expect(evaluateAudit(report({ foo: v }, { vulnerabilities: { high: 0, critical: 0 } }), { now: NOW }).ok).toBe(false);
+    }
+  });
+
+  it("Zusammenfassung meldet high, die Liste enthält keinen Eintrag dieser Stufe: rot", () => {
+    const mod = { name: "foo", severity: "moderate", via: [advisory("GHSA-aaaa-bbbb-cccc", "foo", "moderate")] };
+    expect(evaluateAudit(report({ foo: mod }, { vulnerabilities: { high: 1, critical: 0 } }), { now: NOW }).ok).toBe(false);
+    expect(evaluateAudit(report({}, { vulnerabilities: { high: 0, critical: 2 } }), { now: NOW }).ok).toBe(false);
+  });
+
+  it("metadata.vulnerabilities fehlt oder ist unlesbar: rot", () => {
+    for (const meta of [{}, null, { vulnerabilities: "x" }, { vulnerabilities: { high: 0 } }]) {
+      expect(evaluateAudit(report({ picomatch, "@parcel/watcher": watcher }, meta), { now: NOW }).ok).toBe(false);
+    }
+    expect(evaluateAudit(JSON.stringify({ auditReportVersion: 2, vulnerabilities: {} }), { now: NOW }).ok).toBe(false);
+  });
+
+  it("Kreis in der via-Kette ohne Advisory an der Wurzel: rot", () => {
+    const a = { name: "a", severity: "high", via: ["b"] };
+    const b = { name: "b", severity: "high", via: ["a"] };
+    const r = evaluateAudit(report({ a, b }), { now: NOW });
+    expect(r.ok).toBe(false);
+    expect(r.lines.join("\n")).toContain("keine Advisory an der Wurzel");
+  });
+
+  it("Kreis mit geduldetem Advisory an der Wurzel: grün", () => {
+    const a = { name: "a", severity: "high", via: ["b", advisory(GHSA, "picomatch")] };
+    const b = { name: "b", severity: "high", via: ["a"] };
+    expect(evaluateAudit(report({ a, b }), { now: NOW }).ok).toBe(true);
   });
 
   it("moderate Funde: grün wie bisher", () => {

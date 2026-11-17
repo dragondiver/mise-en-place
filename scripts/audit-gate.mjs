@@ -35,6 +35,7 @@ export const EXCEPTIONS = [
 ];
 
 const FAILING_SEVERITIES = new Set(["high", "critical"]);
+const KNOWN_SEVERITIES = new Set(["info", "low", "moderate", "high", "critical"]);
 const GHSA_RE = /GHSA-[0-9a-z]{4}-[0-9a-z]{4}-[0-9a-z]{4}/i;
 
 /**
@@ -64,33 +65,61 @@ export function evaluateAudit(jsonText, { now = new Date(), exceptions = EXCEPTI
   const problems = [];
   const todayIso = now.toISOString().slice(0, 10);
 
-  /** Gibt null zurück, wenn der Eintrag geduldet ist, sonst den Grund. */
+  // Zusammenfassung von npm: ohne sie (oder ohne Zahlen) können wir die Liste nicht gegenprüfen.
+  const summary = report.metadata?.vulnerabilities;
+  if (!summary || typeof summary !== "object" || !Number.isFinite(summary.high) || !Number.isFinite(summary.critical)) {
+    return fail("metadata.vulnerabilities fehlt oder ist unlesbar; die Liste lässt sich nicht gegenprüfen.");
+  }
+
+  /**
+   * Beurteilt einen Eintrag. Gibt { problem, advisories } zurück: `problem` ist null,
+   * wenn alles geduldet ist; `advisories` zählt die geduldeten Advisories an der Wurzel
+   * der Kette. Eine Kette ohne Advisory (z. B. ein Kreis) ist kein Beleg für "geduldet".
+   */
   function judge(name, trail) {
-    if (trail.includes(name)) return null; // Kreis: kein neuer Grund
+    if (trail.includes(name)) return { problem: null, advisories: 0 }; // Kreis: liefert selbst nichts
     const v = vulns[name];
-    if (!v || !Array.isArray(v.via) || v.via.length === 0) return `${name}: keine Quelle bekannt`;
+    if (!v || !Array.isArray(v.via) || v.via.length === 0) return { problem: `${name}: keine Quelle bekannt`, advisories: 0 };
+    let advisories = 0;
     for (const via of v.via) {
       if (typeof via === "string") {
-        if (!vulns[via]) return `${name}: Quelle "${via}" ist unbekannt`;
+        if (!vulns[via]) return { problem: `${name}: Quelle "${via}" ist unbekannt`, advisories: 0 };
         const inner = judge(via, [...trail, name]);
-        if (inner) return inner;
+        if (inner.problem) return inner;
+        advisories += inner.advisories;
         continue;
       }
       const id = typeof via?.url === "string" ? via.url.match(GHSA_RE)?.[0]?.toLowerCase() : undefined;
-      if (!id) return `${name}: Advisory ohne GHSA-ID (${via?.title ?? "ohne Titel"})`;
+      if (!id) return { problem: `${name}: Advisory ohne GHSA-ID (${via?.title ?? "ohne Titel"})`, advisories: 0 };
       seenGhsa.add(id);
-      const ex = exceptions.find((e) => e.ghsa.toLowerCase() === id && (!via.name || e.package === via.name));
-      if (!ex) return `${name}: ${id} (${via.title ?? "ohne Titel"}) ist nicht geduldet`;
-      if (todayIso > ex.expires) return `${name}: Ausnahme abgelaufen für ${ex.ghsa} (bis ${ex.expires}, ${ex.issue})`;
+      // Ohne Paketname in der Quelle bleibt das Tor zu.
+      const ex = exceptions.find((e) => e.ghsa.toLowerCase() === id && typeof via.name === "string" && e.package === via.name);
+      if (!ex) return { problem: `${name}: ${id} (${via.title ?? "ohne Titel"}) ist nicht geduldet`, advisories: 0 };
+      if (todayIso > ex.expires) {
+        return { problem: `${name}: Ausnahme abgelaufen für ${ex.ghsa} (bis ${ex.expires}, ${ex.issue})`, advisories: 0 };
+      }
+      advisories += 1;
     }
-    return null;
+    return { problem: null, advisories };
   }
 
+  let checked = 0;
   for (const [name, v] of Object.entries(vulns)) {
+    if (!KNOWN_SEVERITIES.has(v?.severity)) {
+      problems.push(`${name}: unbekannte oder fehlende Stufe (${JSON.stringify(v?.severity)})`);
+      continue;
+    }
     if (!FAILING_SEVERITIES.has(v.severity)) continue;
-    const problem = judge(name, []);
+    checked += 1;
+    const { problem, advisories } = judge(name, []);
     if (problem) problems.push(`${v.severity}: ${problem}`);
+    else if (advisories === 0) problems.push(`${v.severity}: ${name}: keine Advisory an der Wurzel der Kette (Kreis?)`);
     else lines.push(`geduldet (${v.severity}): ${name}`);
+  }
+  if (summary.high + summary.critical > 0 && checked === 0) {
+    problems.push(
+      `metadata meldet ${summary.high} high und ${summary.critical} critical, aber die Liste enthält keinen Eintrag dieser Stufen`
+    );
   }
 
   // Auch geduldete IDs in Einträgen unterhalb von high sehen wir, damit die Warnung stimmt.
