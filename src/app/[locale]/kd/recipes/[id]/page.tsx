@@ -152,11 +152,15 @@ function KochAnsicht({ id }: { id: string }) {
   const [fontsTick, setFontsTick] = useState(0);
   useEffect(() => {
     let alive = true;
-    document.fonts?.ready.then(() => {
+    const remeasure = () => {
       if (alive) setFontsTick((n) => n + 1);
-    });
+    };
+    // Schrift schon geladen (ready) oder erst nach dem ersten Messen geladen (loadingdone): jeweils neu messen.
+    document.fonts?.ready.then(remeasure);
+    document.fonts?.addEventListener?.("loadingdone", remeasure);
     return () => {
       alive = false;
+      document.fonts?.removeEventListener?.("loadingdone", remeasure);
     };
   }, []);
   const stepText = current?.steps[stepIndex] ?? "";
@@ -265,7 +269,11 @@ function KochAnsicht({ id }: { id: string }) {
                   role="tab"
                   aria-selected={i === tab}
                   className={i === tab ? styles.an : ""}
-                  onClick={() => setTab(i)}
+                  onClick={() => {
+                    setTab(i);
+                    // Ein Reiterwechsel beginnt jeden Schritt wieder auf Seite 1.
+                    setSubState({ key: "", n: 0 });
+                  }}
                 >
                   {x.emoji ? `${x.emoji} ` : ""}
                   {x.name}

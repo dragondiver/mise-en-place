@@ -42,6 +42,12 @@ export function paginate(text: string, fits: (page: string) => boolean): string[
       pages.push(build(rest));
       break;
     }
+    // Das letzte Wort steht allein: Es bekommt seine Seite ohne "…" (die letzte Seite endet nie damit;
+    // ein überlanges Wort bricht per CSS um).
+    if (rest === 1) {
+      pages.push(build(1));
+      break;
+    }
     // Größtes n, für das die Seite samt "…" passt (die Passung nimmt mit n nur ab).
     let lo = 1;
     let hi = rest - 1;

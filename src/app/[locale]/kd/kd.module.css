@@ -205,6 +205,8 @@
   margin-bottom: 100px;
   max-width: 740px;
   overflow: hidden;
+  /* Ein überlanges Wort (URL) bricht um, statt seitlich abgeschnitten zu werden. */
+  overflow-wrap: anywhere;
 }
 .leer {
   color: var(--mu);

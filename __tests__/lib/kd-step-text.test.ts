@@ -62,6 +62,14 @@ describe("paginate", () => {
     expect(pages.flatMap((p) => p.split(" ").filter((w) => w !== "…")).join(" ")).toBe("Donaudampfschifffahrtsgesellschaft und mehr");
   });
 
+  it("die letzte Seite endet nie mit …, auch wenn das letzte Wort allein nicht passt", () => {
+    for (const text of ["kurz Donaudampfschifffahrtsgesellschaft", "Donaudampfschifffahrtsgesellschaft", "a b c d e f g h Donaudampfschifffahrtsgesellschaft"]) {
+      const pages = paginate(text, cap(8));
+      expect(pages.at(-1)!.endsWith("…")).toBe(false);
+      pages.slice(0, -1).forEach((p) => expect(p.endsWith(" …")).toBe(true));
+    }
+  });
+
   it("leerer Text: eine Seite", () => {
     expect(paginate("   ", cap(5))).toEqual(["   "]);
   });

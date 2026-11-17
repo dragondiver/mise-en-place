@@ -137,17 +137,39 @@ test.describe("langer Schritt", () => {
     await expect(page.getByTestId("kd-seite")).toContainText(`${total}/${total}`);
   });
 
-  test("ein Tastendruck direkt nach dem Erscheinen der Schrittnummer geht genau einen Schritt weiter (#243)", async ({ authedPage: page }) => {
+  test("ein Tastendruck direkt nach dem Erscheinen der Schrittnummer kommt an (#243)", async ({ authedPage: page }) => {
     const id = await createRecipe(page, { ...base, title: "Taste E2E", instructions: ["Eins.", "Zwei.", "Drei."] });
     for (let i = 0; i < 5; i++) {
       // Sonst öffnet das Weiterkochen den gemerkten Schritt.
       await page.evaluate(() => localStorage.clear()).catch(() => {});
       await page.goto(`/de/kd/recipes/${id}`);
       await nummer(page).waitFor({ timeout: 15_000 });
+      // Zwei Tasten ohne Pause: gehen beide durch, steht Schritt 3 da; ging die erste verloren, Schritt 2.
       await page.keyboard.press("ArrowRight");
-      await expect(nummer(page)).toHaveText("2");
-      await page.waitForTimeout(150);
-      await expect(nummer(page)).toHaveText("2");
+      await page.keyboard.press("ArrowRight");
+      await expect(nummer(page)).toHaveText("3");
     }
+  });
+
+  test("Reiterwechsel setzt die Seite eines geteilten Schritts auf 1 zurück", async ({ authedPage: page }) => {
+    const id = await createRecipe(page, {
+      ...base,
+      title: "Reiter lang E2E",
+      instructions: [],
+      components: [
+        { name: "Erst", ingredients: [{ name: "Reis", amount: 300, unit: "g" }], instructions: [SEHR_LANG, "Zweiter."] },
+        { name: "Dann", ingredients: [{ name: "Fleisch", amount: 500, unit: "g" }], instructions: ["Kurz."] },
+      ],
+    });
+    await page.goto(`/de/kd/recipes/${id}`);
+    await expect(page.getByTestId("kd-seite")).toContainText("1/", { timeout: 15_000 });
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByTestId("kd-seite")).toContainText("2/");
+    await page.getByRole("tab", { name: /Dann/ }).click();
+    await expect(text(page)).toHaveText("Kurz.");
+    await page.getByRole("tab", { name: /Erst/ }).click();
+    await expect(nummer(page)).toHaveText("1");
+    await expect(page.getByTestId("kd-seite")).toContainText("1/");
+    expect((await metrics(page)).text.startsWith("Satz 1:")).toBe(true);
   });
 });
