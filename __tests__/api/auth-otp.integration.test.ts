@@ -23,11 +23,15 @@ import { createTestPrisma, makeRequest } from "../helpers/integration";
 
 const prisma = createTestPrisma();
 const TEST_EMAIL = "otp-integration@test.example";
+const OTHER_EMAIL = "otp-integration-other@test.example";
 
 async function clean() {
   await prisma.verificationToken.deleteMany({ where: { identifier: TEST_EMAIL } });
   await prisma.rateLimitLog.deleteMany({
-    where: { userId: TEST_EMAIL, action: { in: ["auth_send_code", "auth_verify_code_fail"] } },
+    where: {
+      userId: { in: [TEST_EMAIL, OTHER_EMAIL] },
+      action: { in: ["auth_send_code", "auth_verify_code_fail"] },
+    },
   });
 }
 
@@ -111,5 +115,51 @@ describe("consumeCode", () => {
     });
     const ok = await consumeCode(TEST_EMAIL, code);
     expect(ok).toBe(false);
+  });
+
+  describe("send limit reset", () => {
+    const sendCount = (userId: string) =>
+      prisma.rateLimitLog.count({ where: { userId, action: "auth_send_code" } });
+
+    it("resets the send count for the address after a correct code, leaves other addresses alone", async () => {
+      const { storeCode, generateCode } = await import("@/lib/otp");
+      for (let i = 0; i < 3; i++) {
+        await POST(makeRequest("POST", "/api/auth/send-code", { email: TEST_EMAIL }) as never);
+      }
+      await prisma.rateLimitLog.create({ data: { userId: OTHER_EMAIL, action: "auth_send_code" } });
+      expect(await sendCount(TEST_EMAIL)).toBe(3);
+
+      const code = generateCode();
+      await storeCode(TEST_EMAIL, code);
+      expect(await consumeCode(TEST_EMAIL, code)).toBe(true);
+
+      expect(await sendCount(TEST_EMAIL)).toBe(0);
+      expect(await sendCount(OTHER_EMAIL)).toBe(1);
+      const again = await POST(makeRequest("POST", "/api/auth/send-code", { email: TEST_EMAIL }) as never);
+      expect(again.status).toBe(200);
+    });
+
+    it("keeps the send count after a wrong code", async () => {
+      const { storeCode, generateCode } = await import("@/lib/otp");
+      for (let i = 0; i < 3; i++) {
+        await POST(makeRequest("POST", "/api/auth/send-code", { email: TEST_EMAIL }) as never);
+      }
+      await storeCode(TEST_EMAIL, generateCode());
+      expect(await consumeCode(TEST_EMAIL, "not-the-code")).toBe(false);
+      expect(await sendCount(TEST_EMAIL)).toBe(3);
+    });
+
+    it("keeps the send count after an expired code", async () => {
+      const { storeCode, generateCode } = await import("@/lib/otp");
+      await POST(makeRequest("POST", "/api/auth/send-code", { email: TEST_EMAIL }) as never);
+      const code = generateCode();
+      await storeCode(TEST_EMAIL, code);
+      await prisma.verificationToken.updateMany({
+        where: { identifier: TEST_EMAIL },
+        data: { expires: new Date(Date.now() - 1000) },
+      });
+      expect(await consumeCode(TEST_EMAIL, code)).toBe(false);
+      expect(await sendCount(TEST_EMAIL)).toBe(1);
+    });
   });
 });
