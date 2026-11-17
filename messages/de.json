@@ -383,6 +383,7 @@
     "stepsInParts": "{count, plural, one {# Schritt} other {# Schritte}} in {parts} Teilen",
     "go": "Los",
     "searchFailed": "Suche geht gerade nicht",
-    "resume": "Weiterkochen"
+    "resume": "Weiterkochen",
+    "continued": "{page}/{total} · weiter"
   }
 }

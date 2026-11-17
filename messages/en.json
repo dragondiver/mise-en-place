@@ -383,6 +383,7 @@
     "stepsInParts": "{count, plural, one {# step} other {# steps}} in {parts} parts",
     "go": "Go",
     "searchFailed": "Search is not working right now",
-    "resume": "Keep cooking"
+    "resume": "Keep cooking",
+    "continued": "{page}/{total} · next"
   }
 }
