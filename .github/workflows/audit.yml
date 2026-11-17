@@ -49,5 +49,7 @@ jobs:
 
       # Der zweite ist das Tor: nur ausnutzbare Advisories im
       # Produktionsbaum. Was hier rot wird, laeuft wirklich auf Railway.
+      # Wie `npm audit --audit-level=high --omit=dev`, nur mit einer kurzen,
+      # befristeten Liste geduldeter Advisories (scripts/audit-gate.mjs, #238).
       - name: Ausnutzbare Advisories im Produktionsbaum
-        run: npm audit --audit-level=high --omit=dev
+        run: node scripts/audit-gate.mjs
