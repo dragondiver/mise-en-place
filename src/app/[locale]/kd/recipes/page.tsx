@@ -6,7 +6,9 @@ import { useLocale, useTranslations } from "next-intl";
 import type { KdRecipeCard, KdTodayEntry } from "@/lib/kd-data";
 import { dayChangedSince } from "@/lib/kd-today";
 import { loadResume, type KdResume } from "@/lib/kd-resume";
+import { FitTitle } from "../fit-title";
 import { useFit } from "../use-fit";
+import { useScrollList } from "../use-scroll-list";
 import styles from "../kd.module.css";
 
 const SEARCH_ID = "kd-suche";
@@ -25,7 +27,8 @@ export default function RezeptAuswahlPage() {
   const t = useTranslations("kd");
   const tCook = useTranslations("cook");
   const tCommon = useTranslations("common");
-  const { stageRef, transform } = useFit();
+  // Mit der Bildschirmtastatur (Fenster nur noch 1280 × 484) bleibt die Fläche in voller Breite, oben ausgerichtet.
+  const { stageRef, transform, height } = useFit({ keepWidthWhenShort: true });
 
   const [today, setToday] = useState<KdTodayEntry[] | null>(null);
   const [favorites, setFavorites] = useState<KdRecipeCard[] | null>(null);
@@ -35,9 +38,8 @@ export default function RezeptAuswahlPage() {
   const [resume, setResume] = useState<KdResume | null>(null);
   const [searchFailed, setSearchFailed] = useState(false);
   const [tick, setTick] = useState(0);
-  const [bar, setBar] = useState<{ top: number; height: number } | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
-  const listRef = useRef<HTMLDivElement>(null);
+  const { ref: listRef, bar, resetScroll, scrollPage } = useScrollList<HTMLDivElement>();
 
   // Heute und Favoriten laden: beim Öffnen, wenn die Seite wieder sichtbar wird
   // und wenn sich der Berliner Kalendertag geändert hat (Minutentakt, nichts
@@ -128,33 +130,20 @@ export default function RezeptAuswahlPage() {
   const hasToday = (today?.length ?? 0) > 0;
   const hasLeft = hasToday || resume !== null;
 
-  function measure() {
-    const el = listRef.current;
-    if (!el || el.scrollHeight <= el.clientHeight + 1) {
-      setBar(null);
-      return;
-    }
-    const track = el.clientHeight;
-    setBar({ top: (track * el.scrollTop) / el.scrollHeight, height: (track * el.clientHeight) / el.scrollHeight });
-  }
-
+  // Neue Liste (Suche, Favoriten, Laden): wieder nach oben.
   useLayoutEffect(() => {
-    if (listRef.current) listRef.current.scrollTop = 0;
-    measure();
-  }, [shown, hasLeft]);
+    resetScroll();
+  }, [shown, hasLeft, resetScroll]);
 
   // Elektra blättert über Pfeil hoch und runter am window: eine Bildschirmhöhe je Druck.
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-      const el = listRef.current;
-      if (!el) return;
-      e.preventDefault();
-      el.scrollBy({ top: e.key === "ArrowDown" ? el.clientHeight : -el.clientHeight, behavior: "instant" });
+      if (scrollPage(e.key === "ArrowDown" ? 1 : -1)) e.preventDefault();
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [scrollPage]);
 
   function clear() {
     const el = inputRef.current;
@@ -178,7 +167,11 @@ export default function RezeptAuswahlPage() {
 
   return (
     <div className={styles.stage} ref={stageRef} data-kd-root data-theme="hell">
-      <div className={`${styles.kd} ${hasLeft ? "" : styles.voll}`} style={{ transform }}>
+      <div
+        className={`${styles.kd} ${hasLeft ? "" : styles.voll} ${height !== undefined ? styles.kompakt : ""}`}
+        style={{ transform, height }}
+        data-testid="kd-flaeche"
+      >
         {error ? (
           <p className={styles.status}>{tCommon("loadFailed")}</p>
         ) : loading ? (
@@ -193,7 +186,9 @@ export default function RezeptAuswahlPage() {
                 {resume && (
                   <Link href={`/${locale}/kd/recipes/${encodeURIComponent(resume.recipeId)}`} className={`${styles.knopf} ${styles.weiter}`} data-testid="kd-weiterkochen">
                     <div className={styles.marke}>{t("resume")}</div>
-                    <div className={styles.titel}>{resume.title}</div>
+                    <div className={styles.weiterZeile}>
+                      <FitTitle text={resume.title} className={styles.titel} />
+                    </div>
                     <div className={styles.daten}>
                       {[resume.part, tCook("progress", { step: Math.min(resume.steps[resume.tab] ?? 0, Math.max(0, resume.total - 1)) + 1, total: Math.max(1, resume.total) })]
                         .filter(Boolean)
@@ -210,7 +205,7 @@ export default function RezeptAuswahlPage() {
                   >
                     <div className={styles.marke}>{t(`today.${e.mealType}`)}</div>
                     <div className={styles.bild} style={imageStyle(e.recipe.imageUrl)} />
-                    <div className={styles.titel}>{e.recipe.title}</div>
+                    <FitTitle text={e.recipe.title} className={`${styles.titel} ${crowd}`} />
                     <div className={styles.daten}>{meta(e.servings, e.recipe.minutes)}</div>
                   </Link>
                 ))}
@@ -225,6 +220,21 @@ export default function RezeptAuswahlPage() {
                   placeholder={t("searchPlaceholder")}
                   autoComplete="off"
                   aria-label={t("searchLabel")}
+                  // Tippt man selbst ins Feld, kommt die Bildschirmtastatur wie gewohnt: inputmode zurück,
+                  // und war das Feld schon über das Mikrofon fokussiert, wird neu fokussiert.
+                  onPointerDown={(e) => {
+                    const el = e.currentTarget;
+                    if (el.inputMode === "none") {
+                      el.inputMode = "";
+                      if (document.activeElement === el) {
+                        el.blur();
+                        requestAnimationFrame(() => el.focus());
+                      }
+                    }
+                  }}
+                  onBlur={(e) => {
+                    e.currentTarget.inputMode = "";
+                  }}
                 />
                 {query && (
                   <button type="button" className={`${styles.knopf} ${styles.leeren}`} aria-label={t("clearSearch")} onClick={clear}>
@@ -236,7 +246,16 @@ export default function RezeptAuswahlPage() {
                   className={`${styles.knopf} ${styles.mikro}`}
                   aria-label={t("dictate")}
                   data-kd-diktat={SEARCH_ID}
-                  onClick={() => inputRef.current?.focus()}
+                  // Das Mikrofon soll die Bildschirmtastatur nicht aufklappen (sie macht das Fenster nur 484 px
+                  // hoch). inputmode="none" schon bei pointerdown, vor jedem Klick und vor dem Fokus, auch dem
+                  // der Kiosk-Erweiterung, die in der Capture-Phase des Klicks auf [data-kd-diktat] fokussiert.
+                  onPointerDownCapture={() => {
+                    if (inputRef.current) inputRef.current.inputMode = "none";
+                  }}
+                  onClick={() => {
+                    if (inputRef.current) inputRef.current.inputMode = "none";
+                    inputRef.current?.focus();
+                  }}
                 >
                   <svg viewBox="0 0 24 24" aria-hidden="true">
                     <rect x="9" y="3" width="6" height="11" rx="3" />
@@ -247,7 +266,7 @@ export default function RezeptAuswahlPage() {
               <div className={styles.listenkopf}>
                 <span className={styles.marke}>{searching ? t("results") : t("favorites")}</span>
               </div>
-              <div className={styles.liste} ref={listRef} onScroll={measure} data-testid="kd-liste">
+              <div className={styles.liste} ref={listRef} data-testid="kd-liste">
                 {searching && searchFailed ? (
                   <div className={styles.nichts} data-testid="kd-suchfehler">
                     {t("searchFailed")}
@@ -262,6 +281,7 @@ export default function RezeptAuswahlPage() {
                       key={r.id}
                       href={`/${locale}/kd/recipes/${r.id}/overview`}
                       className={`${styles.knopf} ${styles.fav}`}
+                      draggable={false}
                       data-testid="kd-rezept"
                     >
                       <div className={styles.bild} style={imageStyle(r.imageUrl)} />

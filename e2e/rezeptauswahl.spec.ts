@@ -286,7 +286,7 @@ test.describe("Übersicht", () => {
     await expect(page.getByText("Wochenplan 20 · Rezept 4")).toBeVisible();
   });
 
-  test("Komponenten: nach Teil getrennt, viele Zutaten enden mit „+ n weitere“", async ({ authedPage: page }) => {
+  test("Komponenten: nach Teil getrennt, viele Zutaten rollen senkrecht", async ({ authedPage: page }) => {
     const many = {
       title: "Menü E2E",
       servings: 4,
@@ -312,16 +312,22 @@ test.describe("Übersicht", () => {
     await expect(page.getByText("Vorspeise")).toBeVisible();
     await expect(page.getByText("Hauptgang")).toBeVisible();
     await expect(page.getByTestId("kd-umfang")).toHaveText("3 Schritte in 2 Teilen");
-    // 18 Zeilen (16 Zutaten, 2 Überschriften) passen in zwei Spalten à 10.
-    await expect(page.getByTestId("kd-rest")).toHaveCount(0);
+    // 18 Zeilen (16 Zutaten, 2 Überschriften) passen ohne Rollen.
+    await expect(page.getByTestId("kd-lauf")).toHaveCount(0);
     await expect(page.getByTestId("kd-zeile")).toHaveCount(16);
 
-    // Mehr Zutaten, als Platz ist.
+    // Mehr Zutaten, als Platz ist: alle sind da, die Liste rollt senkrecht, der Laufbalken erscheint.
     const huge = { ...many, title: "Riesig E2E", ingredients: Array.from({ length: 30 }, (_, i) => ({ name: `Zutat${i + 1}`, amount: 1, unit: "g" })), components: undefined };
     const id2 = await createRecipe(page, huge);
     await page.goto(`/de/kd/recipes/${id2}/overview`);
-    await expect(page.getByTestId("kd-rest")).toHaveText("+ 11 weitere", { timeout: 15_000 });
-    await expect(page.getByTestId("kd-zeile")).toHaveCount(19);
+    await expect(page.getByTestId("kd-zeile")).toHaveCount(30, { timeout: 15_000 });
+    await expect(page.getByTestId("kd-lauf")).toBeVisible();
+    await expect(page.getByTestId("kd-rest")).toHaveCount(0);
+    const bereit = page.getByTestId("kd-bereit");
+    expect(await bereit.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+    expect(await bereit.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await bereit.evaluate((el) => (el.scrollTop = el.scrollHeight));
+    await expect(page.getByTestId("kd-zeile").last()).toBeInViewport();
     await noVerticalScroll(page);
   });
 });

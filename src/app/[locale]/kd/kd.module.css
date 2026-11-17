@@ -61,6 +61,7 @@
   line-height: 1.2;
   max-height: 82px;
   overflow: hidden;
+  overflow-wrap: anywhere;
 }
 .daten {
   font-size: 26px;
@@ -81,22 +82,31 @@
   display: flex;
   align-items: center;
   gap: 16px;
-  height: 52px;
+  min-height: 52px;
+  padding: 5px 0;
+  box-sizing: border-box;
   font-size: 28px;
   color: var(--mu);
   border-top: 1px solid var(--ln);
 }
 .zutat b {
   font-weight: 400;
-  width: 92px;
+  /* Mindestens 92 px, damit die Namen fluchten; lange Mengen ("10 Stück") machen die Spalte breiter,
+     und der Abstand (gap) bleibt immer sichtbar. */
+  min-width: 92px;
   flex: none;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
+/* Namen dürfen auf zwei Zeilen umbrechen (die Zeile wird höher), erst danach "…". */
 .zutat span {
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+  line-height: 1.15;
+  min-width: 0;
 }
 .jetzt {
   color: var(--fg);
@@ -111,10 +121,45 @@
   flex: none;
 }
 .rest {
+  flex: none;
+  height: 44px;
+  display: flex;
+  align-items: center;
   font-size: 24px;
   color: var(--mu);
   border-top: 1px solid var(--ln);
-  padding-top: 14px;
+}
+
+/* Koch-Ansicht, linke Spalte: Titel, Daten, Zutatenliste (rollt senkrecht) und der Hinweis "+ N weitere". */
+.kochLinks {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.zutatenListe {
+  position: relative; /* offsetParent der Zeilen: der Hinweis "+ N weitere" rechnet mit offsetTop */
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.kochLinks .rest {
+  position: relative;
+}
+/* Kurzer Verlauf zur Hintergrundfarbe über dem Hinweis: keine angeschnittene Schrift direkt darüber.
+   Die Liste rollt unverändert, der Verlauf liegt nur darüber und fängt keine Tipps ab. */
+.kochLinks .rest::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: 28px;
+  background: linear-gradient(to bottom, transparent, var(--bg));
+  pointer-events: none;
+}
+.zutatenListe::-webkit-scrollbar {
+  display: none;
 }
 
 .rechts {
@@ -177,7 +222,7 @@
 }
 .nummer {
   font-size: 152px;
-  font-weight: 200;
+  font-weight: 300; /* bei 200 liest sich die Eins wie ein Haken */
   line-height: 0.85;
   letter-spacing: -6px;
 }
@@ -404,7 +449,7 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   grid-auto-rows: 155px;
-  column-gap: 40px;
+  column-gap: 32px;
   align-content: start;
 }
 .liste::-webkit-scrollbar {
@@ -415,29 +460,33 @@
 }
 .fav {
   display: grid;
-  grid-template-columns: 104px 1fr;
-  gap: 18px;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 16px;
   align-items: center;
   border-top: 1px solid var(--ln);
   scroll-snap-align: start;
   min-width: 0;
 }
 .fav .bild {
-  width: 104px;
-  height: 104px;
+  width: 96px;
+  height: 96px;
 }
 .fav b {
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  overflow-wrap: anywhere;
   font-size: 28px;
   font-weight: 500;
   line-height: 1.2;
 }
+/* "6 Portionen · 110 min" bricht nie um. */
 .fav small {
   display: block;
-  font-size: 24px;
+  white-space: nowrap;
+  overflow: hidden;
+  font-size: 22px;
   color: var(--mu);
   margin-top: 6px;
 }
@@ -451,8 +500,8 @@
   position: absolute;
   right: 22px;
   top: 152px;
+  bottom: 28px;
   width: 4px;
-  height: 620px;
   background: var(--ln);
   border-radius: 2px;
 }
@@ -518,12 +567,29 @@
   font-size: 28px;
   flex: none;
 }
+/* Zutaten in der Übersicht: zwei Spalten, die zusammen senkrecht rollen; der Laufbalken sitzt rechts. */
+.bereitWrap {
+  position: relative;
+  height: 560px;
+  flex: none;
+}
+.bereitWrap .lauf {
+  top: 30px;
+  bottom: 0;
+}
 .bereit {
   display: grid;
   grid-template-columns: 1fr 1fr;
   column-gap: 48px;
-  height: 520px;
+  align-items: start;
+  height: 100%;
+  overflow-y: auto;
+  scrollbar-width: none;
   padding: 30px 52px 0 60px;
+  box-sizing: border-box;
+}
+.bereit::-webkit-scrollbar {
+  display: none;
 }
 .spalte {
   min-width: 0;
@@ -539,26 +605,28 @@
   display: flex;
   align-items: center;
   gap: 14px;
-  height: 46px;
+  min-height: 46px;
+  padding: 4px 0;
+  box-sizing: border-box;
   font-size: 24px;
   border-top: 1px solid var(--ln);
 }
 .bereit .zeile b {
   font-weight: 400;
-  width: 104px;
+  min-width: 104px;
   flex: none;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
+/* Namen umbrechen auf zwei Zeilen, erst danach "…". */
 .bereit .zeile span {
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
-}
-.bereit .rest {
-  height: 46px;
-  display: flex;
-  align-items: center;
-  padding-top: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.15;
+  min-width: 0;
 }
 .losleiste {
   position: absolute;
@@ -616,18 +684,23 @@
   margin-bottom: 26px;
   border-bottom: 1px solid var(--ln);
 }
-.weiter .titel {
+.weiterZeile {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 16px;
 }
-.weiter .titel::before {
+.weiterZeile::before {
   content: "";
   width: 14px;
   height: 14px;
   border-radius: 50%;
   background: var(--ac);
   flex: none;
+  margin-top: 14px;
+}
+.weiterZeile .titel {
+  flex: 1;
+  min-width: 0;
 }
 .weiter .daten {
   margin: 6px 0 0 30px;
@@ -644,4 +717,15 @@
 }
 .mitweiter.viele .heute .bild {
   height: 50px;
+}
+
+/* Fenster deutlich niedriger als 800/1280 der Breite (Bildschirmtastatur offen): Die Fläche behält die
+   volle Breite und sitzt oben; die Trefferliste nimmt die Höhe, die sichtbar ist. */
+.kompakt .liste {
+  height: auto;
+  flex: 1;
+  min-height: 0;
+}
+.kompakt .lauf {
+  bottom: 0;
 }
