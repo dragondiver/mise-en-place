@@ -1,0 +1,231 @@
+"use client";
+
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useLocale, useTranslations } from "next-intl";
+import type { KdRecipeCard, KdTodayEntry } from "@/lib/kd-data";
+import { useFit } from "../use-fit";
+import styles from "../kd.module.css";
+
+const SEARCH_ID = "kd-suche";
+const SEARCH_DELAY_MS = 250;
+
+type ListResponse = { mode: "favorites" | "search"; query: string; recipes: KdRecipeCard[] };
+
+function imageStyle(url: string | null): React.CSSProperties | undefined {
+  return url ? { backgroundImage: `url(${JSON.stringify(url)})` } : undefined;
+}
+
+export default function RezeptAuswahlPage() {
+  const locale = useLocale();
+  const t = useTranslations("kd");
+  const tCook = useTranslations("cook");
+  const tCommon = useTranslations("common");
+  const { stageRef, transform } = useFit();
+
+  const [today, setToday] = useState<KdTodayEntry[] | null>(null);
+  const [favorites, setFavorites] = useState<KdRecipeCard[] | null>(null);
+  const [error, setError] = useState(false);
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<KdRecipeCard[] | null>(null);
+  const [bar, setBar] = useState<{ top: number; height: number } | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([
+      fetch("/api/kd/today").then((r) => (r.ok ? r.json() : Promise.reject(new Error("today")))),
+      fetch("/api/kd/recipes").then((r) => (r.ok ? r.json() : Promise.reject(new Error("recipes")))),
+    ])
+      .then(([td, fav]: [{ entries: KdTodayEntry[] }, ListResponse]) => {
+        if (cancelled) return;
+        setToday(td.entries);
+        setFavorites(fav.recipes);
+      })
+      .catch(() => {
+        if (!cancelled) setError(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Das Suchfeld ist nicht gesteuert und hört selbst auf "input": Die Kiosk-
+  // Erweiterung setzt das Diktat von außen (value plus input-Ereignis), und
+  // React würde ein so gesetztes value bei einem gesteuerten Feld übergehen.
+  // Als Ref-Callback, weil das Feld erst nach dem Laden der Daten erscheint.
+  const searchRef = useCallback((el: HTMLInputElement | null) => {
+    inputRef.current = el;
+    if (!el) return;
+    function onInput() {
+      const value = el!.value;
+      setQuery(value);
+      if (!value.trim()) setResults(null);
+    }
+    el.addEventListener("input", onInput);
+    return () => el.removeEventListener("input", onInput);
+  }, []);
+
+  const trimmed = query.trim();
+  useEffect(() => {
+    if (!trimmed) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      fetch(`/api/kd/recipes?q=${encodeURIComponent(trimmed)}`)
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error("search"))))
+        .then((data: ListResponse) => {
+          if (!cancelled) setResults(data.recipes);
+        })
+        .catch(() => {
+          if (!cancelled) setError(true);
+        });
+    }, SEARCH_DELAY_MS);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [trimmed]);
+
+  const searching = trimmed.length > 0;
+  const shown = searching ? results : favorites;
+  const hasToday = (today?.length ?? 0) > 0;
+
+  function measure() {
+    const el = listRef.current;
+    if (!el || el.scrollHeight <= el.clientHeight + 1) {
+      setBar(null);
+      return;
+    }
+    const track = el.clientHeight;
+    setBar({ top: (track * el.scrollTop) / el.scrollHeight, height: (track * el.clientHeight) / el.scrollHeight });
+  }
+
+  useLayoutEffect(() => {
+    if (listRef.current) listRef.current.scrollTop = 0;
+    measure();
+  }, [shown, hasToday]);
+
+  // Elektra blättert über Pfeil hoch und runter am window: eine Bildschirmhöhe je Druck.
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+      const el = listRef.current;
+      if (!el) return;
+      e.preventDefault();
+      el.scrollBy({ top: e.key === "ArrowDown" ? el.clientHeight : -el.clientHeight, behavior: "instant" });
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  function clear() {
+    const el = inputRef.current;
+    if (el) {
+      el.value = "";
+      el.focus();
+    }
+    setQuery("");
+    setResults(null);
+  }
+
+  function meta(servings: number, minutes: number | null) {
+    return [tCook("servings", { count: servings }), minutes ? tCook("minutes", { count: minutes }) : null]
+      .filter(Boolean)
+      .join(" · ");
+  }
+
+  const loading = !error && (today === null || favorites === null);
+  const crowd = (today?.length ?? 0) > 2 ? styles.viele : (today?.length ?? 0) === 2 ? styles.zwei : "";
+
+  return (
+    <div className={styles.stage} ref={stageRef} data-kd-root data-theme="hell">
+      <div className={`${styles.kd} ${hasToday ? "" : styles.voll}`} style={{ transform }}>
+        {error ? (
+          <p className={styles.status}>{tCommon("loadFailed")}</p>
+        ) : loading ? (
+          <p className={styles.status}>{tCommon("loading")}</p>
+        ) : (
+          <>
+            {hasToday && (
+              <div className={`${styles.links} ${crowd}`} data-testid="kd-heute">
+                {today!.map((e) => (
+                  <Link
+                    key={e.mealType}
+                    href={`/${locale}/kd/recipes/${e.recipe.id}/overview?plan=${e.servings}`}
+                    className={`${styles.knopf} ${styles.heute}`}
+                    data-testid="kd-heute-eintrag"
+                  >
+                    <div className={styles.marke}>{t(`today.${e.mealType}`)}</div>
+                    <div className={styles.bild} style={imageStyle(e.recipe.imageUrl)} />
+                    <div className={styles.titel}>{e.recipe.title}</div>
+                    <div className={styles.daten}>{meta(e.servings, e.recipe.minutes)}</div>
+                  </Link>
+                ))}
+              </div>
+            )}
+            <div className={styles.rechts}>
+              <div className={styles.suche}>
+                <input
+                  id={SEARCH_ID}
+                  ref={searchRef}
+                  type="search"
+                  placeholder={t("searchPlaceholder")}
+                  autoComplete="off"
+                  aria-label={t("searchLabel")}
+                />
+                {query && (
+                  <button type="button" className={`${styles.knopf} ${styles.leeren}`} aria-label={t("clearSearch")} onClick={clear}>
+                    ×
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className={`${styles.knopf} ${styles.mikro}`}
+                  aria-label={t("dictate")}
+                  data-kd-diktat={SEARCH_ID}
+                  onClick={() => inputRef.current?.focus()}
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="9" y="3" width="6" height="11" rx="3" />
+                    <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />
+                  </svg>
+                </button>
+              </div>
+              <div className={styles.listenkopf}>
+                <span className={styles.marke}>{searching ? t("results") : t("favorites")}</span>
+              </div>
+              <div className={styles.liste} ref={listRef} onScroll={measure} data-testid="kd-liste">
+                {shown === null ? null : shown.length === 0 ? (
+                  <div className={styles.nichts} data-testid="kd-nichts">
+                    {searching ? t("nothingFound", { query: trimmed }) : t("noFavorites")}
+                  </div>
+                ) : (
+                  shown.map((r) => (
+                    <Link
+                      key={r.id}
+                      href={`/${locale}/kd/recipes/${r.id}/overview`}
+                      className={`${styles.knopf} ${styles.fav}`}
+                      data-testid="kd-rezept"
+                    >
+                      <div className={styles.bild} style={imageStyle(r.imageUrl)} />
+                      <div>
+                        <b>{r.title}</b>
+                        <small>{meta(r.servings, r.minutes)}</small>
+                      </div>
+                    </Link>
+                  ))
+                )}
+              </div>
+              {bar && (
+                <div className={styles.lauf} data-testid="kd-lauf">
+                  <i style={{ top: bar.top, height: bar.height }} />
+                </div>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
