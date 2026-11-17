@@ -91,6 +91,8 @@ test.describe("Rezeptauswahl", () => {
     await expect(mikro).toHaveAttribute("data-kd-diktat", "kd-suche");
     const feld = page.locator("#kd-suche");
     await expect(feld).toHaveAttribute("type", "search");
+    // globals.css setzt für input sonst max(16px, 1em) !important.
+    expect(await feld.evaluate((el) => getComputedStyle(el).fontSize)).toBe("28px");
     await expect(feld).not.toBeFocused();
     await mikro.click();
     await expect(feld).toBeFocused();

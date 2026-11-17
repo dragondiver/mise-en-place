@@ -173,3 +173,33 @@ describe("buildCookView", () => {
     expect(view.showTabs).toBe(false);
   });
 });
+
+describe("buildCookView mit Portionen", () => {
+  const recipe = {
+    servings: 4,
+    instructions: ["Mehl und Eier verrühren."],
+    components: null,
+    ingredients: [
+      { amount: "250", unit: "g", ingredient: { name: "Mehl" } },
+      { amount: "1", unit: "prise", ingredient: { name: "Salz" } },
+    ],
+  } satisfies CookRecipeInput;
+
+  it("rechnet die Mengen um, Prise bleibt", () => {
+    const view = buildCookView(recipe, "de", 2);
+    expect(view.tabs[0].ingredients.map((i) => i.amount)).toEqual(["125", "1"]);
+  });
+
+  it("ohne Portionen oder bei gleichen Portionen bleiben die Mengen", () => {
+    expect(buildCookView(recipe).tabs[0].ingredients[0].amount).toBe("250");
+    expect(buildCookView(recipe, "de", 4).tabs[0].ingredients[0].amount).toBe("250");
+  });
+
+  it("die gespeicherte Zuordnung Schritt -> Zutaten passt auch nach dem Umrechnen", async () => {
+    const { tabFingerprint, assignTabOf, storedStepsForTab } = await import("@/lib/step-ingredients");
+    const at4 = buildCookView(recipe, "de", 4).tabs[0];
+    const stored = { version: 1, tabs: [{ hash: tabFingerprint(assignTabOf(at4)), steps: [[0]] }] };
+    const at8 = buildCookView(recipe, "de", 8).tabs[0];
+    expect(storedStepsForTab(stored, 0, at8)).toEqual([[0]]);
+  });
+});

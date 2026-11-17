@@ -1,3 +1,5 @@
+import { scaleAmount } from "@/lib/kd-servings";
+
 /**
  * Reine Logik der Koch-Ansicht (/kd/recipes/[id]): welche Schritte und Zutaten
  * es gibt, welche Zutat zu welchem Schritt gehört und in welcher Reihenfolge
@@ -27,6 +29,8 @@ export type CookView = {
 };
 
 export type CookRecipeInput = {
+  /** Portionen des Rezepts; nur nötig, wenn buildCookView auf andere Portionen umrechnet. */
+  servings?: number;
   instructions: string[];
   components: Array<{
     name: string;
@@ -47,14 +51,20 @@ function cleanSteps(steps: string[] | null | undefined): string[] {
 }
 
 /**
- * Baut aus dem Rezept, wie es `GET /api/recipes/[id]` liefert, die Reiter.
+ * Baut aus dem Rezept, wie es `GET /api/recipes/[id]` liefert, die Reiter. Mit `servings` (und `recipe.servings`) sind die Mengen auf diese Portionen umgerechnet.
  * Reiter gibt es nur, wenn mindestens zwei Komponenten eigene Schritte haben;
  * dann besteht jeder Reiter aus einer solchen Komponente und ihren Zutaten.
  * Sonst gibt es einen namenlosen Reiter mit den `instructions` des Rezepts und
  * allen Zutaten. Sind die `instructions` leer, aber genau eine Komponente hat
  * Schritte, gelten deren Schritte.
  */
-export function buildCookView(recipe: CookRecipeInput, locale = "de"): CookView {
+export function buildCookView(recipe: CookRecipeInput, locale = "de", servings?: number): CookView {
+  // Mengen auf `servings` umrechnen (kd-servings); ohne Angabe bleiben sie, wie sie sind.
+  const amount = (value: number | undefined | null, unit: string | undefined) =>
+    formatAmount(
+      servings != null && recipe.servings != null ? scaleAmount(value, unit, recipe.servings, servings) : value,
+      locale
+    );
   const withSteps = (recipe.components ?? []).filter((c) => cleanSteps(c.instructions).length > 0);
 
   if (withSteps.length > 1) {
@@ -66,7 +76,7 @@ export function buildCookView(recipe: CookRecipeInput, locale = "de"): CookView 
         steps: cleanSteps(c.instructions),
         ingredients: c.ingredients.map((i) => ({
           name: i.name,
-          amount: formatAmount(i.amount, locale),
+          amount: amount(i.amount, i.unit),
           unit: i.unit ?? "",
         })),
       })),
@@ -82,7 +92,7 @@ export function buildCookView(recipe: CookRecipeInput, locale = "de"): CookView 
         steps: flatSteps.length > 0 ? flatSteps : cleanSteps(withSteps[0]?.instructions),
         ingredients: recipe.ingredients.map((ri) => ({
           name: ri.ingredient.name,
-          amount: formatAmount(Number(ri.amount), locale),
+          amount: amount(Number(ri.amount), ri.unit),
           unit: ri.unit,
         })),
       },

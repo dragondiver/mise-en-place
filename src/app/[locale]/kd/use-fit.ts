@@ -20,5 +20,5 @@ export function useFit() {
     return () => window.removeEventListener("resize", measure);
   }, []);
 
-  return { stageRef, transform: `translate(${fit.x}px, ${fit.y}px) scale(${fit.scale})` };
+  return { stageRef, scale: fit.scale, transform: `translate(${fit.x}px, ${fit.y}px) scale(${fit.scale})` };
 }
