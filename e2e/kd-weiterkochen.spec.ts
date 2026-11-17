@@ -40,20 +40,6 @@ const nummer = (page: Page) => page.getByTestId("kd-nummer");
 const zutaten = (page: Page) => page.getByTestId("kd-zutaten");
 const weiter = (page: Page) => page.getByTestId("kd-weiterkochen");
 
-/**
- * Ein Schritt weiter per Taste. Die Koch-Ansicht setzt ihren keydown-Listener erst in einem
- * Effekt nach dem Render, in dem die Schrittnummer erscheint; ein Tastendruck in diesem
- * Fenster trifft noch den alten Listener und geht verloren (wahrscheinliche Ursache, nicht
- * belegt). Deshalb drücken wir nur, solange der Schritt noch `from` ist (idempotent), bis
- * `to` dasteht.
- */
-async function stepTo(page: Page, from: string, to: string) {
-  await expect(async () => {
-    if ((await nummer(page).textContent()) === from) await page.keyboard.press("ArrowRight");
-    await expect(nummer(page)).toHaveText(to, { timeout: 1000 });
-  }).toPass({ timeout: 10_000 });
-}
-
 test.describe("Koch-Ansicht: Portionen, Zurück, Weiterkochen", () => {
   test("Los mit anderen Portionen, zwei Schritte, zurück, Weiterkochen, Tipp führt in denselben Schritt", async ({ authedPage: page }, testInfo) => {
     const id = await createRecipe(page, curry);
@@ -71,8 +57,10 @@ test.describe("Koch-Ansicht: Portionen, Zurück, Weiterkochen", () => {
     await expect(zutaten(page)).toContainText("1 Prise");
     await page.screenshot({ path: testInfo.outputPath("koch-ansicht.png") });
 
-    await stepTo(page, "1", "2");
-    await stepTo(page, "2", "3");
+    await page.keyboard.press("ArrowRight");
+    await expect(nummer(page)).toHaveText("2");
+    await page.keyboard.press("ArrowRight");
+    await expect(nummer(page)).toHaveText("3");
 
     await page.getByRole("link", { name: "Rezepte" }).click();
     await expect(page).toHaveURL(/\/de\/kd\/recipes$/);
@@ -94,7 +82,8 @@ test.describe("Koch-Ansicht: Portionen, Zurück, Weiterkochen", () => {
     const b = await createRecipe(page, pasta);
     await page.goto(`/de/kd/recipes/${a}?servings=4`);
     await expect(nummer(page)).toHaveText("1", { timeout: 15_000 });
-    await stepTo(page, "1", "2");
+    await page.keyboard.press("ArrowRight");
+    await expect(nummer(page)).toHaveText("2");
 
     await page.goto(`/de/kd/recipes/${b}/overview`);
     await page.getByRole("link", { name: "Los" }).click();
@@ -150,7 +139,8 @@ test.describe("Koch-Ansicht: Portionen, Zurück, Weiterkochen", () => {
     const id = await createRecipe(page, curry);
     await page.goto(`/de/kd/recipes/${id}?servings=2`);
     await expect(nummer(page)).toHaveText("1", { timeout: 15_000 });
-    await stepTo(page, "1", "2");
+    await page.keyboard.press("ArrowRight");
+    await expect(nummer(page)).toHaveText("2");
 
     await page.goto(`/de/kd/recipes/${id}?servings=8`);
     await expect(nummer(page)).toHaveText("2", { timeout: 15_000 });
@@ -196,7 +186,8 @@ test.describe("Koch-Ansicht: Portionen, Zurück, Weiterkochen", () => {
     });
     await page.goto(`/de/kd/recipes/${id}?servings=2`);
     await expect(nummer(page)).toHaveText("1", { timeout: 15_000 });
-    await stepTo(page, "1", "2");
+    await page.keyboard.press("ArrowRight");
+    await expect(nummer(page)).toHaveText("2");
   });
 });
 
@@ -225,7 +216,8 @@ test.describe("Platz für die Rückweg-Leiste (oben links bis y 66 frei)", () =>
     expect(rest.y + rest.height).toBeLessThanOrEqual(800);
 
     // Tipp links im Schrittbereich blättert weiter zurück, der Zurück-Knopf stört nicht.
-    await stepTo(page, "1", "2");
+    await page.keyboard.press("ArrowRight");
+    await expect(nummer(page)).toHaveText("2");
     const schritt = (await page.getByTestId("kd-schritt").boundingBox())!;
     await page.mouse.click(schritt.x + schritt.width * 0.25, schritt.y + schritt.height * 0.5);
     await expect(nummer(page)).toHaveText("1");

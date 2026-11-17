@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
@@ -13,6 +13,7 @@ import {
 } from "@/lib/cook-view";
 import { storedStepsForTab } from "@/lib/step-ingredients";
 import { buildResume, clearResume, loadResume, saveResume, startServings, startState } from "@/lib/kd-resume";
+import { paginate, sizeCandidates } from "@/lib/kd-step-text";
 import { useFit } from "../../use-fit";
 import styles from "../../kd.module.css";
 
@@ -30,12 +31,6 @@ type ApiRecipe = CookRecipeInput & {
   /** Gespeicherte Zuordnung Schritt -> Zutaten (#221); null, solange nicht berechnet. */
   stepIngredients?: unknown;
 };
-
-function textSize(text: string): "gross" | "mittel" | "klein" {
-  if (text.length > 260) return "klein";
-  if (text.length > 170) return "mittel";
-  return "gross";
-}
 
 export default function KochAnsichtPage() {
   const { id } = useParams<{ id: string }>();
@@ -106,24 +101,92 @@ function KochAnsicht({ id }: { id: string }) {
     );
   }, [id, recipe, servings, view, tab, stand, currentName, stepCount]);
 
+  // Lange Schritte, die auch in 24 px nicht auf einen Bildschirm passen, laufen über mehrere
+  // Seiten (Nummer und Skala bleiben). `sub` ist die Seite des aktuellen Schritts.
+  const stepKey = `${tab}:${stepIndex}`;
+  const [subState, setSubState] = useState({ key: "", n: 0 });
+  const [pageCount, setPageCount] = useState(1);
+  // Beim Zurückgehen in einen geteilten Schritt steht n auf "ganz hinten" und gilt als letzte Seite.
+  const sub = subState.key === stepKey ? Math.min(subState.n, pageCount - 1) : 0;
+
   function go(direction: 1 | -1) {
     if (!current) return;
+    if (direction === 1 && sub < pageCount - 1) {
+      setSubState({ key: stepKey, n: sub + 1 });
+      return;
+    }
+    if (direction === -1 && sub > 0) {
+      setSubState({ key: stepKey, n: sub - 1 });
+      return;
+    }
+    const now = Math.min(stand[tab] ?? 0, current.steps.length - 1);
+    const target = Math.max(0, Math.min(current.steps.length - 1, now + direction));
+    if (target === now) return;
+    setSubState({ key: `${tab}:${target}`, n: direction === 1 ? 0 : Number.MAX_SAFE_INTEGER });
     setStand((prev) => {
       const next = [...prev];
-      const now = Math.min(next[tab] ?? 0, current.steps.length - 1);
-      next[tab] = Math.max(0, Math.min(current.steps.length - 1, now + direction));
+      next[tab] = target;
       return next;
     });
   }
 
+  // Der Listener hängt ab dem ersten Einhängen der Seite einmal an window und ruft immer die
+  // neueste go() auf (#243). Vorher wurde er in einem Effekt nach jedem Render neu gesetzt; ein
+  // Tastendruck direkt nach dem Erscheinen der Schrittnummer traf noch den alten Listener.
+  const goRef = useRef(go);
+  useLayoutEffect(() => {
+    goRef.current = go;
+  });
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (e.key === "ArrowRight") go(1);
-      if (e.key === "ArrowLeft") go(-1);
+      if (e.key === "ArrowRight") goRef.current(1);
+      if (e.key === "ArrowLeft") goRef.current(-1);
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  });
+  }, []);
+
+  // Schrifthöhe: Der Text startet in seiner Stufe und wird nach dem Layout gemessen, bis er in den
+  // Kasten passt (bis 24 px). Passt er auch dann nicht, wird er in Seiten geteilt.
+  const textRef = useRef<HTMLDivElement>(null);
+  const [fontsTick, setFontsTick] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    const remeasure = () => {
+      if (alive) setFontsTick((n) => n + 1);
+    };
+    // Schrift schon geladen (ready) oder erst nach dem ersten Messen geladen (loadingdone): jeweils neu messen.
+    document.fonts?.ready.then(remeasure);
+    document.fonts?.addEventListener?.("loadingdone", remeasure);
+    return () => {
+      alive = false;
+      document.fonts?.removeEventListener?.("loadingdone", remeasure);
+    };
+  }, []);
+  const stepText = current?.steps[stepIndex] ?? "";
+  const showTabs = view?.showTabs ?? false;
+  const textShown = view !== null && stepCount > 0;
+  useLayoutEffect(() => {
+    const el = textRef.current;
+    if (!el) return;
+    const fits = (t: string) => {
+      el.textContent = t;
+      return el.scrollHeight <= el.clientHeight;
+    };
+    let pages = [stepText];
+    let size = sizeCandidates(stepText).find((c) => {
+      el.style.fontSize = `${c}px`;
+      return fits(stepText);
+    });
+    if (size === undefined) {
+      size = sizeCandidates(stepText).at(-1)!;
+      el.style.fontSize = `${size}px`;
+      pages = paginate(stepText, fits);
+    }
+    el.style.fontSize = `${size}px`;
+    el.textContent = pages[Math.min(sub, pages.length - 1)];
+    setPageCount(pages.length);
+  }, [stepText, showTabs, textShown, fontsTick, sub]);
 
   function onPointerDown(e: React.PointerEvent) {
     pointer.current = { x: e.clientX, y: e.clientY };
@@ -206,7 +269,11 @@ function KochAnsicht({ id }: { id: string }) {
                   role="tab"
                   aria-selected={i === tab}
                   className={i === tab ? styles.an : ""}
-                  onClick={() => setTab(i)}
+                  onClick={() => {
+                    setTab(i);
+                    // Ein Reiterwechsel beginnt jeden Schritt wieder auf Seite 1.
+                    setSubState({ key: "", n: 0 });
+                  }}
                 >
                   {x.emoji ? `${x.emoji} ` : ""}
                   {x.name}
@@ -233,10 +300,13 @@ function KochAnsicht({ id }: { id: string }) {
                     {stepIndex + 1}
                   </div>
                   <div className={styles.von}>{t("of", { total: stepCount })}</div>
+                  {pageCount > 1 && (
+                    <div className={styles.fortsetzung} data-testid="kd-seite">
+                      {tKd("continued", { page: Math.min(sub, pageCount - 1) + 1, total: pageCount })}
+                    </div>
+                  )}
                 </div>
-                <div className={styles.text} data-groesse={textSize(step)} data-testid="kd-text">
-                  {step}
-                </div>
+                <div className={styles.text} ref={textRef} data-testid="kd-text" />
                 <div
                   className={styles.skala}
                   role="progressbar"
