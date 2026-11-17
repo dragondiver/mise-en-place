@@ -79,7 +79,7 @@
   display: flex;
   align-items: center;
   gap: 16px;
-  height: 58px;
+  height: 52px;
   font-size: 28px;
   color: var(--mu);
   border-top: 1px solid var(--ln);
@@ -253,7 +253,7 @@
   align-items: center;
   gap: 10px;
   height: 64px;
-  margin: -16px 0 8px -12px;
+  margin: 26px 0 8px -12px; /* Tippfläche beginnt bei y 66: darüber liegt die Rückweg-Leiste des Kiosks (bis y 58) */
   padding: 0 12px;
   font-size: 24px;
   color: var(--mu);
@@ -585,4 +585,48 @@
   border-right: 3px solid var(--bg);
   border-top: 3px solid var(--bg);
   transform: rotate(45deg);
+}
+
+/* Auswahl: erste Marke links frühestens bei y 72 (Rückweg-Leiste des Kiosks bis y 58). */
+.auswahlLinks {
+  padding-top: 72px;
+}
+.voll .suche {
+  padding-left: 184px; /* Suchfeld und Mikrofon liegen sonst unter der Leiste (x 8 bis 168) */
+}
+.weiter {
+  display: block;
+  width: 100%;
+  padding-bottom: 24px;
+  margin-bottom: 26px;
+  border-bottom: 1px solid var(--ln);
+}
+.weiter .titel {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.weiter .titel::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--ac);
+  flex: none;
+}
+.weiter .daten {
+  margin: 6px 0 0 30px;
+}
+.mitweiter .heute .bild {
+  height: 270px;
+}
+.mitweiter.zwei .heute .bild {
+  height: 110px;
+}
+.mitweiter.zwei .heute + .heute {
+  margin-top: 20px;
+  padding-top: 18px;
+}
+.mitweiter.viele .heute .bild {
+  height: 50px;
 }

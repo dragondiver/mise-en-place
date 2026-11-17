@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useWakeLock } from "@/hooks/useWakeLock";
@@ -11,14 +12,14 @@ import {
   type CookRecipeInput,
 } from "@/lib/cook-view";
 import { storedStepsForTab } from "@/lib/step-ingredients";
+import { buildResume, clearResume, loadResume, saveResume, startServings, startState } from "@/lib/kd-resume";
+import { useFit } from "../../use-fit";
 import styles from "../../kd.module.css";
 
 // Wie viele Zutaten links Platz haben. Gescrollt wird nicht.
 const INGREDIENT_ROWS = 8;
 const SWIPE_MIN_PX = 60;
 const TAP_MAX_PX = 12;
-const DESIGN_WIDTH = 1280;
-const DESIGN_HEIGHT = 800;
 
 type ApiRecipe = CookRecipeInput & {
   title: string;
@@ -39,6 +40,7 @@ export default function KochAnsichtPage() {
   const { id } = useParams<{ id: string }>();
   const locale = useLocale();
   const t = useTranslations("cook");
+  const tKd = useTranslations("kd");
   const tCommon = useTranslations("common");
   const tUnits = useTranslations("units");
 
@@ -46,9 +48,8 @@ export default function KochAnsichtPage() {
   const [error, setError] = useState(false);
   const [tab, setTab] = useState(0);
   const [stand, setStand] = useState<number[]>([]);
-  const [scale, setScale] = useState(1);
-  const [offset, setOffset] = useState({ x: 0, y: 0 });
-  const stageRef = useRef<HTMLDivElement>(null);
+  const [servings, setServings] = useState<number | null>(null);
+  const { stageRef, transform, scale } = useFit();
   const pointer = useRef<{ x: number; y: number } | null>(null);
 
   useWakeLock(true);
@@ -56,11 +57,23 @@ export default function KochAnsichtPage() {
   useEffect(() => {
     let cancelled = false;
     fetch(`/api/recipes/${id}`)
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("load"))))
+      .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
       .then((data: ApiRecipe) => {
-        if (!cancelled) setRecipe(data);
+        if (cancelled) return;
+        // Portionen aus der Adresse, sonst vom gemerkten Stand desselben Rezepts, sonst vom Rezept;
+        // der Stand (Reiter, Schritte) kommt vom gemerkten Stand, wenn er zu diesem Rezept gehört.
+        const resume = loadResume();
+        const param = new URLSearchParams(window.location.search).get("servings");
+        const counts = buildCookView(data).tabs.map((x) => x.steps.length);
+        const state = startState(resume, id, counts);
+        setServings(startServings(param, resume, id, data.servings));
+        setTab(state.tab);
+        setStand(state.steps);
+        setRecipe(data);
       })
-      .catch(() => {
+      .catch((reason) => {
+        // Gibt es das Rezept nicht mehr, ist auch der gemerkte Stand dazu hinfällig.
+        if (reason === 404) clearResume(id);
         if (!cancelled) setError(true);
       });
     return () => {
@@ -68,25 +81,23 @@ export default function KochAnsichtPage() {
     };
   }, [id]);
 
-  const view = useMemo(() => (recipe ? buildCookView(recipe, locale) : null), [recipe, locale]);
-
-  // Das Display ist 1280 × 800; auf anderen Größen wird die Fläche eingepasst.
-  useLayoutEffect(() => {
-    function fit() {
-      const w = stageRef.current?.clientWidth ?? window.innerWidth;
-      const h = stageRef.current?.clientHeight ?? window.innerHeight;
-      const s = Math.min(w / DESIGN_WIDTH, h / DESIGN_HEIGHT);
-      setScale(s);
-      setOffset({ x: (w - DESIGN_WIDTH * s) / 2, y: (h - DESIGN_HEIGHT * s) / 2 });
-    }
-    fit();
-    window.addEventListener("resize", fit);
-    return () => window.removeEventListener("resize", fit);
-  }, []);
+  const view = useMemo(
+    () => (recipe && servings != null ? buildCookView(recipe, locale, servings) : null),
+    [recipe, servings, locale]
+  );
 
   const current = view?.tabs[tab] ?? view?.tabs[0];
   const stepCount = current?.steps.length ?? 0;
   const stepIndex = Math.min(stand[tab] ?? 0, Math.max(0, stepCount - 1));
+
+  // Stand merken: beim Öffnen und bei jedem Schritt- oder Reiterwechsel.
+  const currentName = current?.name ?? "";
+  useEffect(() => {
+    if (!recipe || servings == null || !view) return;
+    saveResume(
+      buildResume({ recipeId: id, title: recipe.title, servings, tab, steps: stand, part: currentName, total: stepCount })
+    );
+  }, [id, recipe, servings, view, tab, stand, currentName, stepCount]);
 
   function go(direction: 1 | -1) {
     if (!current) return;
@@ -129,7 +140,7 @@ export default function KochAnsichtPage() {
   let body: React.ReactNode;
   if (error) {
     body = <p className={styles.status}>{tCommon("loadFailed")}</p>;
-  } else if (!recipe || !view || !current) {
+  } else if (!recipe || !view || !current || servings == null) {
     body = <p className={styles.status}>{tCommon("loading")}</p>;
   } else {
     const step = current.steps[stepIndex] ?? "";
@@ -140,7 +151,7 @@ export default function KochAnsichtPage() {
     const shown = sorted.slice(0, INGREDIENT_ROWS);
     const hidden = sorted.length - shown.length;
     const meta = [
-      t("servings", { count: recipe.servings }),
+      t("servings", { count: servings }),
       recipe.prepTime || recipe.cookTime
         ? t("minutes", { count: (recipe.prepTime ?? 0) + (recipe.cookTime ?? 0) })
         : null,
@@ -151,6 +162,9 @@ export default function KochAnsichtPage() {
     body = (
       <>
         <div className={styles.links}>
+          <Link href={`/${locale}/kd/recipes`} className={`${styles.knopf} ${styles.zurueck}`}>
+            {tKd("back")}
+          </Link>
           <div className={styles.titel}>{recipe.title}</div>
           <div className={styles.daten}>{meta}</div>
           <div className={styles.marke}>
@@ -241,7 +255,7 @@ export default function KochAnsichtPage() {
     <div className={styles.stage} ref={stageRef} data-kd-root data-theme="hell">
       <div
         className={styles.kd}
-        style={{ transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})` }}
+        style={{ transform }}
       >
         {body}
       </div>

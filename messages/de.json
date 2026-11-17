@@ -382,6 +382,7 @@
     "steps": "{count, plural, one {# Schritt} other {# Schritte}}",
     "stepsInParts": "{count, plural, one {# Schritt} other {# Schritte}} in {parts} Teilen",
     "go": "Los",
-    "searchFailed": "Suche geht gerade nicht"
+    "searchFailed": "Suche geht gerade nicht",
+    "resume": "Weiterkochen"
   }
 }

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import type { KdRecipeCard, KdTodayEntry } from "@/lib/kd-data";
 import { dayChangedSince } from "@/lib/kd-today";
+import { loadResume, type KdResume } from "@/lib/kd-resume";
 import { useFit } from "../use-fit";
 import styles from "../kd.module.css";
 
@@ -31,6 +32,7 @@ export default function RezeptAuswahlPage() {
   const [error, setError] = useState(false);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<KdRecipeCard[] | null>(null);
+  const [resume, setResume] = useState<KdResume | null>(null);
   const [searchFailed, setSearchFailed] = useState(false);
   const [tick, setTick] = useState(0);
   const [bar, setBar] = useState<{ top: number; height: number } | null>(null);
@@ -53,6 +55,7 @@ export default function RezeptAuswahlPage() {
         .then(([td, fav]: [TodayResponse, ListResponse]) => {
           if (cancelled) return;
           loadedDate.current = td.date;
+          setResume(loadResume());
           setToday(td.entries);
           setFavorites(fav.recipes);
         })
@@ -123,6 +126,7 @@ export default function RezeptAuswahlPage() {
   const searching = trimmed.length > 0;
   const shown = searching ? results : favorites;
   const hasToday = (today?.length ?? 0) > 0;
+  const hasLeft = hasToday || resume !== null;
 
   function measure() {
     const el = listRef.current;
@@ -137,7 +141,7 @@ export default function RezeptAuswahlPage() {
   useLayoutEffect(() => {
     if (listRef.current) listRef.current.scrollTop = 0;
     measure();
-  }, [shown, hasToday]);
+  }, [shown, hasLeft]);
 
   // Elektra blättert über Pfeil hoch und runter am window: eine Bildschirmhöhe je Druck.
   useEffect(() => {
@@ -174,16 +178,30 @@ export default function RezeptAuswahlPage() {
 
   return (
     <div className={styles.stage} ref={stageRef} data-kd-root data-theme="hell">
-      <div className={`${styles.kd} ${hasToday ? "" : styles.voll}`} style={{ transform }}>
+      <div className={`${styles.kd} ${hasLeft ? "" : styles.voll}`} style={{ transform }}>
         {error ? (
           <p className={styles.status}>{tCommon("loadFailed")}</p>
         ) : loading ? (
           <p className={styles.status}>{tCommon("loading")}</p>
         ) : (
           <>
-            {hasToday && (
-              <div className={`${styles.links} ${crowd}`} data-testid="kd-heute">
-                {today!.map((e) => (
+            {hasLeft && (
+              <div
+                className={`${styles.links} ${styles.auswahlLinks} ${crowd} ${resume ? styles.mitweiter : ""}`}
+                data-testid="kd-heute"
+              >
+                {resume && (
+                  <Link href={`/${locale}/kd/recipes/${resume.recipeId}`} className={`${styles.knopf} ${styles.weiter}`} data-testid="kd-weiterkochen">
+                    <div className={styles.marke}>{t("resume")}</div>
+                    <div className={styles.titel}>{resume.title}</div>
+                    <div className={styles.daten}>
+                      {[resume.part, tCook("progress", { step: Math.min(resume.steps[resume.tab] ?? 0, Math.max(0, resume.total - 1)) + 1, total: Math.max(1, resume.total) })]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </div>
+                  </Link>
+                )}
+                {(today ?? []).map((e) => (
                   <Link
                     key={e.mealType}
                     href={`/${locale}/kd/recipes/${e.recipe.id}/overview?plan=${e.servings}`}
