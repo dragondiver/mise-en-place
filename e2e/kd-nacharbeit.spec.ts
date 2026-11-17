@@ -143,6 +143,21 @@ test.describe("Scrollen mit dem Finger (Ziehen mit der Maus)", () => {
     await page.mouse.wheel(0, 400);
     await expect.poll(() => top(liste)).toBeGreaterThan(before);
 
+    // Ein Zug, der in der Liste beginnt und außerhalb endet, verschluckt keinen späteren Tipp.
+    const lb = (await liste.boundingBox())!;
+    await page.mouse.move(lb.x + 200, lb.y + 200);
+    await page.mouse.down();
+    await page.mouse.move(lb.x + 200, lb.y - 40, { steps: 6 });
+    await page.mouse.move(lb.x - 20, 20, { steps: 4 }); // links oben, außerhalb der Liste
+    await page.mouse.up();
+    await page.waitForTimeout(50);
+    // Ein Tipp, der nicht mit der Maus beginnt (Tastatur: Enter auf dem Link), kommt durch.
+    await page.getByTestId("kd-rezept").first().focus();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/overview$/);
+    await page.goBack();
+    await expect(page.getByTestId("kd-rezept")).toHaveCount(25, { timeout: 15_000 });
+
     // Ein Tipp ohne Zug öffnet weiter die Übersicht.
     await page.getByTestId("kd-rezept").first().click();
     await expect(page).toHaveURL(/\/overview$/);

@@ -66,6 +66,11 @@ export function useScrollList<T extends HTMLElement>(onMeasure?: (el: T) => void
       }
       function onUp() {
         end();
+        // Der Klick nach einem Zug kommt direkt nach pointerup. Danach (auch wenn der Zug außerhalb der Liste
+        // endete und gar kein Klick auf die Liste kam) gilt wieder jeder Tipp.
+        setTimeout(() => {
+          moved = false;
+        }, 0);
       }
       function onCancel() {
         // Der Browser rollt selbst (echtes Touch-Rollen): raushalten.
@@ -73,8 +78,8 @@ export function useScrollList<T extends HTMLElement>(onMeasure?: (el: T) => void
         end();
       }
       function onDown(e: PointerEvent) {
+        moved = false; // vor jedem Return: ein neuer Tipp ist nie der Rest eines alten Zugs
         if (e.pointerType === "touch" || e.button !== 0) return;
-        moved = false;
         const rect = el!.getBoundingClientRect();
         const scale = el!.offsetWidth > 0 ? rect.width / el!.offsetWidth : 1;
         drag = { y: e.clientY, x: e.clientX, top: el!.scrollTop, scale: scale || 1, rolling: false };

@@ -143,6 +143,21 @@
   overflow-y: auto;
   scrollbar-width: none;
 }
+.kochLinks .rest {
+  position: relative;
+}
+/* Kurzer Verlauf zur Hintergrundfarbe über dem Hinweis: keine angeschnittene Schrift direkt darüber.
+   Die Liste rollt unverändert, der Verlauf liegt nur darüber und fängt keine Tipps ab. */
+.kochLinks .rest::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: 28px;
+  background: linear-gradient(to bottom, transparent, var(--bg));
+  pointer-events: none;
+}
 .zutatenListe::-webkit-scrollbar {
   display: none;
 }
@@ -207,7 +222,7 @@
 }
 .nummer {
   font-size: 152px;
-  font-weight: 200;
+  font-weight: 300; /* bei 200 liest sich die Eins wie ein Haken */
   line-height: 0.85;
   letter-spacing: -6px;
 }
