@@ -736,6 +736,23 @@ describe("assignStepIngredients (#221)", () => {
     expect(args.messages[0].content).toContain("2. Würzen.");
   });
 
+  it("der Prompt enthält die Regeln gegen Wiederholungen (#232)", async () => {
+    mockCreate.mockResolvedValue({
+      stop_reason: "end_turn",
+      content: [{ type: "text", text: '[{"tab":1,"steps":[{"step":1,"ingredients":[1]},{"step":2,"ingredients":[]}]}]' }],
+    });
+    await assignStepIngredients("Kürbissuppe", tabs);
+    const content: string = mockCreate.mock.calls[0][0].messages[0].content;
+    expect(content).toContain("nur die Zutaten nennen, die in diesem Schritt neu in die Hand genommen werden");
+    expect(content).toContain("zählt später nicht noch einmal mit ihren Einzelzutaten");
+    expect(content).toContain("Makrele mit der Chermoula einreiben");
+    expect(content).toContain("Beim Anrichten und Servieren zählt nur, was erst jetzt dazukommt");
+    expect(content).toContain("in Teilmengen an mehreren Stellen gebraucht wird");
+    expect(content).toContain("nicht nur beim ersten Mal");
+    expect(content).toContain("auch wenn er keine Zutat braucht (leere Liste)");
+    expect(content).toContain("Zwischenüberschriften oder zwei Varianten");
+  });
+
   it("gibt bei einem API-Fehler null zurück statt zu werfen", async () => {
     const err = vi.spyOn(console, "error").mockImplementation(() => {});
     mockCreate.mockRejectedValueOnce(new Error("401"));
