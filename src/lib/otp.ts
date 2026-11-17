@@ -4,6 +4,11 @@ import { prisma } from "./prisma";
 const CODE_TTL_MS = 10 * 60 * 1000; // 10 minutes
 const MAX_ATTEMPTS = 5;
 
+// RateLimitLog actions of the login flow. send-code counts the first one,
+// consumeCode the second and resets both after a successful verification.
+export const ACTION_SEND_CODE = "auth_send_code";
+export const ACTION_VERIFY_CODE_FAIL = "auth_verify_code_fail";
+
 export function generateCode(): string {
   return String(crypto.randomInt(0, 1_000_000)).padStart(6, "0");
 }
@@ -38,7 +43,7 @@ export async function consumeCode(email: string, code: string): Promise<boolean>
     const attempts = await prisma.rateLimitLog.count({
       where: {
         userId: identifier,
-        action: "auth_verify_code_fail",
+        action: ACTION_VERIFY_CODE_FAIL,
         createdAt: { gte: new Date(Date.now() - CODE_TTL_MS) },
       },
     });
@@ -46,7 +51,7 @@ export async function consumeCode(email: string, code: string): Promise<boolean>
       await prisma.verificationToken.deleteMany({ where: { identifier } });
     } else {
       await prisma.rateLimitLog.create({
-        data: { userId: identifier, action: "auth_verify_code_fail" },
+        data: { userId: identifier, action: ACTION_VERIFY_CODE_FAIL },
       });
     }
     return false;
@@ -56,8 +61,11 @@ export async function consumeCode(email: string, code: string): Promise<boolean>
     return false;
   }
   await prisma.verificationToken.deleteMany({ where: { identifier } });
+  // A correct code resets the failed-attempt count and the send limit for this
+  // address: whoever holds the code reads that mailbox, so the flood protection
+  // has done its job.
   await prisma.rateLimitLog.deleteMany({
-    where: { userId: identifier, action: "auth_verify_code_fail" },
+    where: { userId: identifier, action: { in: [ACTION_VERIFY_CODE_FAIL, ACTION_SEND_CODE] } },
   });
   return true;
 }
