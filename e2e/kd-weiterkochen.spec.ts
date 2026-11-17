@@ -151,6 +151,29 @@ test.describe("Koch-Ansicht: Portionen, Zurück, Weiterkochen", () => {
     await expect(page.getByText("8 Portionen · 40 min")).toBeVisible({ timeout: 15_000 });
   });
 
+  test("Client-Navigation von Rezept A zu B schreibt nie B mit dem Titel von A", async ({ authedPage: page }) => {
+    const a = await createRecipe(page, curry);
+    const b = await createRecipe(page, pasta);
+    await page.addInitScript((k) => {
+      const log: string[] = [];
+      (window as unknown as { __writes: string[] }).__writes = log;
+      const orig = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key: string, value: string) {
+        if (key === k) log.push(value);
+        return orig.call(this, key, value);
+      };
+    }, KEY);
+    await page.goto(`/de/kd/recipes/${a}?servings=4`);
+    await expect(nummer(page)).toHaveText("1", { timeout: 15_000 });
+    await page.evaluate((url) => (window as unknown as { next: { router: { push: (u: string) => void } } }).next.router.push(url), `/de/kd/recipes/${b}?servings=2`);
+    await expect(page.getByTestId("kd-zutaten")).toContainText("Spaghetti", { timeout: 15_000 });
+    const writes = (await page.evaluate(() => (window as unknown as { __writes: string[] }).__writes)).map((w) => JSON.parse(w) as { recipeId: string; title: string });
+    expect(writes.length).toBeGreaterThan(1);
+    expect(writes.filter((w) => w.recipeId === b).map((w) => w.title)).toEqual(expect.arrayContaining(["Pasta E2E"]));
+    expect(writes.some((w) => w.recipeId === b && w.title !== "Pasta E2E")).toBe(false);
+    expect(writes.some((w) => w.recipeId === a && w.title !== "Linsencurry E2E")).toBe(false);
+  });
+
   test("ohne localStorage funktioniert die Koch-Ansicht", async ({ authedPage: page }) => {
     const id = await createRecipe(page, curry);
     await page.addInitScript(() => {

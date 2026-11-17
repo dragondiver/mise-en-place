@@ -22,6 +22,7 @@ const SWIPE_MIN_PX = 60;
 const TAP_MAX_PX = 12;
 
 type ApiRecipe = CookRecipeInput & {
+  id: string;
   title: string;
   servings: number;
   prepTime: number | null;
@@ -38,6 +39,11 @@ function textSize(text: string): "gross" | "mittel" | "klein" {
 
 export default function KochAnsichtPage() {
   const { id } = useParams<{ id: string }>();
+  // Pro Rezept ein eigener Zustand: bei Client-Navigation von Rezept A zu B bleibt nichts von A stehen.
+  return <KochAnsicht key={id} id={id} />;
+}
+
+function KochAnsicht({ id }: { id: string }) {
   const locale = useLocale();
   const t = useTranslations("cook");
   const tKd = useTranslations("kd");
@@ -93,7 +99,8 @@ export default function KochAnsichtPage() {
   // Stand merken: beim Öffnen und bei jedem Schritt- oder Reiterwechsel.
   const currentName = current?.name ?? "";
   useEffect(() => {
-    if (!recipe || servings == null || !view) return;
+    // Nur schreiben, wenn das geladene Rezept zur Adresse gehört.
+    if (!recipe || recipe.id !== id || servings == null || !view) return;
     saveResume(
       buildResume({ recipeId: id, title: recipe.title, servings, tab, steps: stand, part: currentName, total: stepCount })
     );

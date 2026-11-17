@@ -327,7 +327,8 @@
   min-width: 0;
   height: 64px;
   font: inherit;
-  font-size: 28px;
+  /* !important, weil globals.css für alle input-Felder font-size: max(16px, 1em) !important setzt; das Display ist 1280 px fest und braucht keinen iOS-Zoomschutz. */
+  font-size: 28px !important;
   color: var(--fg);
   background: none;
   border: 0;

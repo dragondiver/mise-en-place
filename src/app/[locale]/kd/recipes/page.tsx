@@ -191,7 +191,7 @@ export default function RezeptAuswahlPage() {
                 data-testid="kd-heute"
               >
                 {resume && (
-                  <Link href={`/${locale}/kd/recipes/${resume.recipeId}`} className={`${styles.knopf} ${styles.weiter}`} data-testid="kd-weiterkochen">
+                  <Link href={`/${locale}/kd/recipes/${encodeURIComponent(resume.recipeId)}`} className={`${styles.knopf} ${styles.weiter}`} data-testid="kd-weiterkochen">
                     <div className={styles.marke}>{t("resume")}</div>
                     <div className={styles.titel}>{resume.title}</div>
                     <div className={styles.daten}>
