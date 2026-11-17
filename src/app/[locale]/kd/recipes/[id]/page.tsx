@@ -15,6 +15,7 @@ import { storedStepsForTab } from "@/lib/step-ingredients";
 import { buildResume, clearResume, loadResume, saveResume, startServings, startState } from "@/lib/kd-resume";
 import { paginate, sizeCandidates } from "@/lib/kd-step-text";
 import { parseServingsParam } from "@/lib/kd-servings";
+import { alignAmounts, KOCH_AMOUNT_MIN } from "../../align-amounts";
 import { FitTitle } from "../../fit-title";
 import { useFit } from "../../use-fit";
 import { useScrollList } from "../../use-scroll-list";
@@ -55,13 +56,15 @@ function KochAnsicht({ id }: { id: string }) {
   const router = useRouter();
   // Zutatenliste links: rollt senkrecht; "+ N weitere" zählt, was unten noch verborgen ist.
   const [hiddenBelow, setHiddenBelow] = useState(0);
+  const [scrolledDown, setScrolledDown] = useState(false);
   const { ref: zutatenRef, resetScroll: zutatenNachOben } = useScrollList<HTMLDivElement>((el) => {
     let n = 0;
     for (const row of Array.from(el.children) as HTMLElement[]) {
       if (row.offsetTop + row.offsetHeight > el.scrollTop + el.clientHeight + 1) n += 1;
     }
     setHiddenBelow(n);
-  });
+    setScrolledDown(el.scrollTop > 1);
+  }, (el) => alignAmounts([el], KOCH_AMOUNT_MIN));
   const { stageRef, transform, scale } = useFit();
   const pointer = useRef<{ x: number; y: number } | null>(null);
 
@@ -263,23 +266,26 @@ function KochAnsicht({ id }: { id: string }) {
           <div className={styles.marke}>
             {current.name ? t("ingredientsOf", { name: current.name }) : t("ingredients")}
           </div>
-          <div className={styles.zutatenListe} ref={zutatenRef} data-testid="kd-zutaten">
-            {sorted.map(({ index, needed: isNeeded }) => {
-              const ing = current.ingredients[index];
-              const unit = ing.unit && tUnits.has(ing.unit as never) ? tUnits(ing.unit as never) : ing.unit;
-              return (
-                <div
-                  key={index}
-                  className={`${styles.zutat} ${isNeeded ? styles.jetzt : ""}`}
-                  data-needed={isNeeded ? "true" : "false"}
-                >
-                  <b>{[ing.amount, unit].filter(Boolean).join(" ")}</b>
-                  <span>{ing.name}</span>
-                </div>
-              );
-            })}
+          <div className={styles.zutatenWrap}>
+            <div className={styles.fadeOben} data-an={scrolledDown ? "true" : "false"} data-testid="kd-fade-oben" />
+            <div className={styles.zutatenListe} ref={zutatenRef} data-testid="kd-zutaten">
+              {sorted.map(({ index, needed: isNeeded }) => {
+                const ing = current.ingredients[index];
+                const unit = ing.unit && tUnits.has(ing.unit as never) ? tUnits(ing.unit as never) : ing.unit;
+                return (
+                  <div
+                    key={index}
+                    className={`${styles.zutat} ${isNeeded ? styles.jetzt : ""}`}
+                    data-needed={isNeeded ? "true" : "false"}
+                  >
+                    <b>{[ing.amount, unit].filter(Boolean).join(" ")}</b>
+                    <span>{ing.name}</span>
+                  </div>
+                );
+              })}
+            </div>
           </div>
-          <div className={styles.rest} data-testid="kd-rest">
+          <div className={styles.rest} data-more={hiddenBelow > 0 ? "true" : "false"} data-testid="kd-rest">
             {hiddenBelow > 0 ? t("more", { count: hiddenBelow }) : ""}
           </div>
         </div>

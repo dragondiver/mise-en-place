@@ -311,25 +311,148 @@ test.describe("Bildschirmtastatur (Fenster 1280 × 484)", () => {
     await shot(page, testInfo, "auswahl-tastatur");
   });
 
-  test("Mikrofon setzt inputmode none schon bei pointerdown; tippt man ins Feld, kommt es zurück", async ({ authedPage: page }) => {
+  test("Mit Kiosk-Erweiterung fokussiert das Mikrofon das Feld nicht, ein von außen gesetzter Wert sucht trotzdem", async ({ authedPage: page }) => {
+    const id = await createRecipe(page, { title: "Diktat E2E", servings: 2, instructions: ["x"], tags: [], ingredients: [{ name: "Reis", amount: 1, unit: "g" }] });
+    await page.request.post(`/api/recipes/${id}/favorite`);
     await page.goto("/de/kd/recipes");
     const feld = page.locator("#kd-suche");
     await expect(feld).toBeVisible({ timeout: 15_000 });
-    const mikro = page.locator("[data-kd-diktat]");
-    expect(await feld.evaluate((el: HTMLInputElement) => el.inputMode)).toBe("");
+    // Die Erweiterung hängt #kuechen-rueckweg direkt unter <html> ein.
+    await page.evaluate(() => {
+      const el = document.createElement("div");
+      el.id = "kuechen-rueckweg";
+      document.documentElement.appendChild(el);
+    });
+    await page.locator("[data-kd-diktat]").click();
+    expect(await page.evaluate(() => document.activeElement?.id)).not.toBe("kd-suche");
+    await expect(feld).not.toBeFocused();
 
-    const mb = (await mikro.boundingBox())!;
-    await page.mouse.move(mb.x + mb.width / 2, mb.y + mb.height / 2);
-    await page.mouse.down();
-    expect(await feld.evaluate((el: HTMLInputElement) => el.inputMode)).toBe("none"); // vor dem Klick
-    await page.mouse.up();
-    await expect(feld).toBeFocused();
-    expect(await feld.evaluate((el: HTMLInputElement) => el.inputMode)).toBe("none");
+    // Die Erweiterung schreibt das Diktat per Wert plus input-Ereignis; das Feld hat keinen Fokus.
+    await feld.evaluate((el: HTMLInputElement) => {
+      el.value = "Diktat";
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await expect(page.getByTestId("kd-rezept").locator("b")).toHaveText(["Diktat E2E"]);
+    await expect(feld).not.toBeFocused();
+  });
 
-    // Ein Tipp ins Feld selbst: inputmode zurück (die Tastatur darf wie gewohnt kommen).
-    const fb = (await feld.boundingBox())!;
-    await page.mouse.click(fb.x + 40, fb.y + fb.height / 2);
+  test("Ohne Kiosk-Erweiterung bekommt das Feld den Fokus (Rückfall am Rechner)", async ({ authedPage: page }) => {
+    await page.goto("/de/kd/recipes");
+    const feld = page.locator("#kd-suche");
+    await expect(feld).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator("#kuechen-rueckweg")).toHaveCount(0);
+    await page.locator("[data-kd-diktat]").click();
     await expect(feld).toBeFocused();
-    expect(await feld.evaluate((el: HTMLInputElement) => el.inputMode)).toBe("");
+  });
+});
+
+test.describe("Feinschliff Zutatenlisten", () => {
+  const zutaten = [
+    { name: "Zucker", amount: 40, unit: "g" },
+    { name: "Hähnchenstücke, geteilt", amount: 10, unit: "stueck" },
+    { name: "Zwiebeln", amount: 1.5, unit: "stueck" },
+    { name: "Olivenöl", amount: 4, unit: "el" },
+    { name: "Rote Zwiebeln, fein gehackt", amount: 2, unit: "el" },
+    { name: "Kardamomkapseln im Mörser zerstoßen", amount: 1, unit: "packung" },
+    ...Array.from({ length: 14 }, (_, i) => ({ name: `Zutat${i + 1}`, amount: 1, unit: "g" })),
+  ];
+  const recipe = { title: "Flucht E2E", servings: 4, instructions: ["Zucker schmelzen.", "Fertig."], tags: [], ingredients: zutaten };
+
+  async function widths(rows: Locator) {
+    return rows.evaluateAll((els) =>
+      els.map((el) => ({ b: el.querySelector("b")!.getBoundingClientRect().width, nameLeft: Math.round(el.querySelector("span")!.getBoundingClientRect().left) }))
+    );
+  }
+
+  test("Koch-Ansicht: gemeinsame Mengenbreite, Namen in einer Flucht", async ({ authedPage: page }) => {
+    const id = await createRecipe(page, recipe);
+    await page.goto(`/de/kd/recipes/${id}?servings=4`);
+    await expect(page.getByTestId("kd-nummer")).toHaveText("1", { timeout: 15_000 });
+    const w = await widths(page.locator('[data-testid="kd-zutaten"] > div'));
+    expect(w.length).toBe(20);
+    const widest = Math.max(...w.map((x) => x.b));
+    for (const x of w) expect(Math.abs(x.b - widest)).toBeLessThan(1.5);
+    expect(widest).toBeGreaterThanOrEqual(92);
+    expect(new Set(w.map((x) => x.nameLeft)).size).toBe(1);
+  });
+
+  test("Übersicht: je Spalte eine Mengenbreite, Namen in einer Flucht", async ({ authedPage: page }) => {
+    const id = await createRecipe(page, recipe);
+    await page.goto(`/de/kd/recipes/${id}/overview`);
+    await expect(page.getByTestId("kd-zeile").first()).toBeVisible({ timeout: 15_000 });
+    for (const col of await page.locator('[data-testid="kd-bereit"] > div').all()) {
+      const w = await widths(col.locator('[data-testid="kd-zeile"]'));
+      if (w.length === 0) continue;
+      const widest = Math.max(...w.map((x) => x.b));
+      for (const x of w) expect(Math.abs(x.b - widest)).toBeLessThan(1.5);
+      expect(widest).toBeGreaterThanOrEqual(104);
+      expect(new Set(w.map((x) => x.nameLeft)).size).toBe(1);
+    }
+  });
+
+  test("Namen brechen an Wortgrenzen, mit Silbentrennung (hyphens auto) und erst zuletzt mitten im Wort", async ({ authedPage: page }) => {
+    const id = await createRecipe(page, recipe);
+    for (const url of [`/de/kd/recipes/${id}?servings=4`, `/de/kd/recipes/${id}/overview`]) {
+      await page.goto(url);
+      const zeilen = url.includes("overview") ? page.getByTestId("kd-zeile") : page.locator('[data-testid="kd-zutaten"] > div');
+      await expect(zeilen.first()).toBeVisible({ timeout: 15_000 });
+      const row = zeilen.filter({ hasText: "Rote Zwiebeln, fein" });
+      const css = await zeilen.filter({ hasText: "Hähnchenstücke" }).locator("span").evaluate((el) => ({ h: getComputedStyle(el).hyphens, w: getComputedStyle(el).overflowWrap, lang: el.closest("[lang]")?.getAttribute("lang") }));
+      expect(css).toEqual({ h: "auto", w: "break-word", lang: "de" });
+      const lines = await row.locator("span").evaluate((span) => {
+        // Jedes Wort für sich: belegt es mehr als ein Rechteck, ist es mitten im Wort umgebrochen.
+        const node = span.firstChild as Text;
+        const words = (node.textContent ?? "").split(/(?<=\s)/);
+        let offset = 0;
+        return words.map((w) => {
+          const r = document.createRange();
+          r.setStart(node, offset);
+          r.setEnd(node, offset + w.trimEnd().length);
+          offset += w.length;
+          return { word: w.trim(), rects: r.getClientRects().length };
+        });
+      });
+      for (const l of lines) expect(l.rects, `${url}: ${l.word}`).toBe(1);
+    }
+  });
+
+  test("Nach dem Ausrichten stimmt \"+ N weitere\" mit den wirklich verborgenen Zeilen überein, auch nach einem Schrittwechsel", async ({ authedPage: page }) => {
+    const id = await createRecipe(page, recipe);
+    await page.goto(`/de/kd/recipes/${id}?servings=4`);
+    await expect(page.getByTestId("kd-nummer")).toHaveText("1", { timeout: 15_000 });
+    const check = async () => {
+      const liste = page.getByTestId("kd-zutaten");
+      const real = await liste.evaluate(
+        (el) => (Array.from(el.children) as HTMLElement[]).filter((r) => r.offsetTop + r.offsetHeight > el.scrollTop + el.clientHeight + 1).length
+      );
+      expect(real).toBeGreaterThan(0);
+      await expect(page.getByTestId("kd-rest")).toHaveText(`+ ${real} weitere`);
+      await expect(page.getByTestId("kd-rest")).toHaveAttribute("data-more", "true");
+    };
+    await check();
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByTestId("kd-nummer")).toHaveText("2");
+    await check();
+    // Am Ende der Liste ist nichts mehr verborgen: Hinweis und unterer Verlauf gehen aus.
+    await page.getByTestId("kd-zutaten").evaluate((el) => (el.scrollTop = el.scrollHeight));
+    await expect(page.getByTestId("kd-rest")).toHaveAttribute("data-more", "false");
+    await expect(page.getByTestId("kd-rest")).toHaveText("");
+  });
+
+  test("Oben in der Koch-Zutatenliste liegt ein Verlauf, solange oben etwas verborgen ist", async ({ authedPage: page }, testInfo) => {
+    const id = await createRecipe(page, recipe);
+    await page.goto(`/de/kd/recipes/${id}?servings=4`);
+    await expect(page.getByTestId("kd-nummer")).toHaveText("1", { timeout: 15_000 });
+    const fade = page.getByTestId("kd-fade-oben");
+    const liste = page.getByTestId("kd-zutaten");
+    await expect(fade).toHaveAttribute("data-an", "false");
+    expect(await fade.evaluate((el) => getComputedStyle(el).opacity)).toBe("0");
+    await drag(page, liste, -200);
+    await expect.poll(() => top(liste)).toBeGreaterThan(60);
+    await expect(fade).toHaveAttribute("data-an", "true");
+    await expect.poll(() => fade.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
+    await shot(page, testInfo, "koch-zutaten-gerollt");
+    await liste.evaluate((el) => (el.scrollTop = 0));
+    await expect(fade).toHaveAttribute("data-an", "false");
   });
 });

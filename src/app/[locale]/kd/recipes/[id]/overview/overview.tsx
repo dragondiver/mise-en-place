@@ -7,6 +7,7 @@ import { useLocale, useTranslations } from "next-intl";
 import type { CookRecipeInput } from "@/lib/cook-view";
 import { layoutOverview, buildOverviewParts, stepSummary } from "@/lib/kd-overview";
 import { clampServings, KD_SERVINGS_MAX, KD_SERVINGS_MIN } from "@/lib/kd-servings";
+import { alignAmounts, UEBERSICHT_AMOUNT_MIN } from "../../../align-amounts";
 import { FitTitle } from "../../../fit-title";
 import { useFit } from "../../../use-fit";
 import { useScrollList } from "../../../use-scroll-list";
@@ -28,7 +29,7 @@ export function Overview({ id, plan, servings: servingsParam }: { id: string; pl
   const tUnits = useTranslations("units");
   const { stageRef, transform } = useFit();
   const router = useRouter();
-  const { ref: listRef, bar } = useScrollList<HTMLDivElement>();
+  const { ref: listRef, bar } = useScrollList<HTMLDivElement>(undefined, (el) => alignAmounts(Array.from(el.children), UEBERSICHT_AMOUNT_MIN));
 
   const [recipe, setRecipe] = useState<ApiRecipe | null>(null);
   const [error, setError] = useState(false);

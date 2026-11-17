@@ -17,12 +17,14 @@ export type ScrollBar = { top: number; height: number };
  * - Liefert außerdem den Laufbalken (Lage und Höhe in Pixeln der Liste) und ruft `onMeasure` nach
  *   jedem Messen auf.
  */
-export function useScrollList<T extends HTMLElement>(onMeasure?: (el: T) => void) {
+export function useScrollList<T extends HTMLElement>(onMeasure?: (el: T) => void, onContent?: (el: T) => void) {
   const elRef = useRef<T | null>(null);
   const [bar, setBar] = useState<ScrollBar | null>(null);
   const measureRef = useRef(onMeasure);
+  const contentRef = useRef(onContent);
   useEffect(() => {
     measureRef.current = onMeasure;
+    contentRef.current = onContent;
   });
 
   const measure = useCallback(() => {
@@ -104,13 +106,24 @@ export function useScrollList<T extends HTMLElement>(onMeasure?: (el: T) => void
       el.addEventListener("click", onClickCapture, true);
       el.addEventListener("dragstart", onDragStart);
       el.addEventListener("scroll", measure, { passive: true });
-      const ro = new ResizeObserver(measure);
+      // Inhalt oder Größe geändert (nicht beim Rollen): messen und `onContent` rufen.
+      // Erst ausrichten (ändert Umbruch und Zeilenhöhen), dann messen: Laufbalken, "+ N weitere" und die
+      // Verläufe rechnen sonst mit den alten Maßen.
+      const content = () => {
+        contentRef.current?.(el);
+        measure();
+      };
+      const ro = new ResizeObserver(content);
       ro.observe(el);
-      const mo = new MutationObserver(measure);
+      const mo = new MutationObserver(content);
       mo.observe(el, { childList: true, subtree: true, characterData: true });
-      measure();
+      content();
+      // Die Breite der Mengen hängt von der Schrift ab: nach dem Laden (und bei jedem späteren Laden) neu.
+      document.fonts?.ready.then(content);
+      document.fonts?.addEventListener?.("loadingdone", content);
 
       return () => {
+        document.fonts?.removeEventListener?.("loadingdone", content);
         end();
         el.removeEventListener("pointerdown", onDown);
         el.removeEventListener("click", onClickCapture, true);
