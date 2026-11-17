@@ -356,5 +356,32 @@
     "servings": "{count} servings",
     "minutes": "{count} min",
     "noSteps": "This recipe has no steps."
+  },
+  "kd": {
+    "favorites": "Favourites",
+    "results": "Results",
+    "searchPlaceholder": "Search recipes",
+    "searchLabel": "Search recipes",
+    "clearSearch": "Clear search",
+    "dictate": "Dictate",
+    "nothingFound": "Nothing found for “{query}”",
+    "noFavorites": "No favourites yet.",
+    "today": {
+      "breakfast": "Breakfast today",
+      "lunch": "Lunch today",
+      "dinner": "Dinner today",
+      "snack": "Snack today"
+    },
+    "back": "Recipes",
+    "ingredientsReady": "Get the ingredients ready",
+    "servingsLabel": "Servings",
+    "fewer": "One serving fewer",
+    "more": "One serving more",
+    "originPlan": "Meal plan {plan} · Recipe {recipe}",
+    "originRecipe": "Recipe {recipe}",
+    "steps": "{count, plural, one {# step} other {# steps}}",
+    "stepsInParts": "{count, plural, one {# step} other {# steps}} in {parts} parts",
+    "go": "Go",
+    "searchFailed": "Search is not working right now"
   }
 }

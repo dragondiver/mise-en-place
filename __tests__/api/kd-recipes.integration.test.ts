@@ -1,0 +1,185 @@
+/**
+ * Integration test für die Routen des Küchen-Displays (/api/kd/today und
+ * /api/kd/recipes) gegen eine echte Datenbank. Nur Auth ist gemockt.
+ */
+import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
+
+vi.mock("@/lib/prisma", async () => {
+  const { PrismaClient } = await import("@prisma/client");
+  const { PrismaPg } = await import("@prisma/adapter-pg");
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new Error("DATABASE_URL not set for integration tests");
+  return { prisma: new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) }) };
+});
+
+vi.mock("@/lib/auth-helpers", () => ({
+  requireFamily: vi.fn(),
+  badRequest: (m: string) => new Response(JSON.stringify({ error: m }), { status: 400 }),
+  unauthorized: () => new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401 }),
+}));
+
+import { GET as TODAY } from "@/app/api/kd/today/route";
+import { GET as LIST } from "@/app/api/kd/recipes/route";
+import { requireFamily } from "@/lib/auth-helpers";
+import { kdToday } from "@/lib/kd-data";
+import { berlinDateString } from "@/lib/kd-today";
+import { createTestPrisma, seedTestFamily, cleanupTestFamily, makeRequest, type TestContext } from "../helpers/integration";
+
+const prisma = createTestPrisma();
+let ctx: TestContext;
+let other: TestContext;
+let partner: { id: string };
+let stranger: { id: string };
+const ids: Record<string, string> = {};
+
+async function recipe(c: TestContext, title: string, extra: Record<string, unknown> = {}) {
+  const r = await prisma.recipe.create({
+    data: { title, instructions: [], familyId: c.familyId, createdById: c.user.id, servings: 4, ...extra },
+  });
+  return r.id;
+}
+
+beforeAll(async () => {
+  ctx = await seedTestFamily(prisma);
+  other = await seedTestFamily(prisma);
+  partner = await prisma.user.create({
+    data: { email: `partner-${ctx.familyId}@test.example`, name: "Partner", passwordHash: "x", familyId: ctx.familyId },
+  });
+  stranger = await prisma.user.create({
+    data: { email: `stranger-${ctx.familyId}@test.example`, name: "Fremd", passwordHash: "x", familyId: other.familyId },
+  });
+
+  ids.linsen = await recipe(ctx, "Linsencurry", { prepTime: 10, cookTime: 30, imageUrl: "https://example.test/linsen.jpg" });
+  ids.pasta = await recipe(ctx, "Pasta Pomodoro");
+  ids.eigen = await recipe(ctx, "Eigener Favorit");
+  ids.suppe = await recipe(ctx, "Gemüsesuppe");
+  ids.komp = await recipe(ctx, "Ofengericht", {
+    components: [{ name: "Ofen", ingredients: [{ name: "Hokkaido-Kürbis", amount: 1, unit: "stueck" }], instructions: ["x"] }],
+  });
+  ids.fremd = await recipe(other, "Fremdes Linsencurry");
+
+  const kuerbis = await prisma.ingredient.upsert({ where: { name: "Kürbis-KD-Test" }, update: {}, create: { name: "Kürbis-KD-Test" } });
+  await prisma.recipeIngredient.create({ data: { recipeId: ids.suppe, ingredientId: kuerbis.id, amount: 1, unit: "stueck" } });
+
+  // Favoriten: Partner markiert Linsencurry, der Benutzer der Familie Pasta; ein Fremder markiert Fremdes
+  // und, über die Familiengrenze hinweg, auch Eigener Favorit (darf nicht zählen).
+  await prisma.userFavorite.createMany({
+    data: [
+      { userId: partner.id, recipeId: ids.linsen },
+      { userId: ctx.user.id, recipeId: ids.pasta },
+      { userId: stranger.id, recipeId: ids.fremd },
+      { userId: stranger.id, recipeId: ids.eigen },
+    ],
+  });
+});
+
+afterAll(async () => {
+  await prisma.userFavorite.deleteMany({ where: { userId: { in: [partner.id, stranger.id] } } });
+  await prisma.recipeIngredient.deleteMany({ where: { recipeId: ids.suppe } });
+  await prisma.ingredient.deleteMany({ where: { name: "Kürbis-KD-Test" } });
+  await cleanupTestFamily(prisma, ctx.familyId);
+  await cleanupTestFamily(prisma, other.familyId);
+  await prisma.$disconnect();
+});
+
+beforeEach(() => {
+  vi.mocked(requireFamily).mockResolvedValue(ctx.user as never);
+});
+
+async function list(q?: string) {
+  const res = await LIST(makeRequest("GET", "/api/kd/recipes", undefined, q ? { q } : undefined));
+  expect(res.status).toBe(200);
+  return (await res.json()) as { mode: string; recipes: Array<{ id: string; title: string; minutes: number | null; imageUrl: string | null }> };
+}
+
+describe("GET /api/kd/recipes ohne q: Favoriten der Familie", () => {
+  it("enthält die Favoriten eines anderen Mitglieds und die eigenen, nicht die einer fremden Familie", async () => {
+    const body = await list();
+    expect(body.mode).toBe("favorites");
+    expect(body.recipes.map((r) => r.title)).toEqual(["Linsencurry", "Pasta Pomodoro"]);
+  });
+
+  it("liefert Zeit und Bild", async () => {
+    const linsen = (await list()).recipes.find((r) => r.id === ids.linsen)!;
+    expect(linsen.minutes).toBe(40);
+    expect(linsen.imageUrl).toBe("https://example.test/linsen.jpg");
+    expect((await list()).recipes.find((r) => r.id === ids.pasta)!.minutes).toBeNull();
+  });
+
+  it("schneidet die Favoriten nicht ab", async () => {
+    const many = await Promise.all(Array.from({ length: 105 }, (_, i) => recipe(ctx, `Massenfavorit ${i}`)));
+    await prisma.userFavorite.createMany({ data: many.map((recipeId) => ({ userId: partner.id, recipeId })) });
+    expect((await list()).recipes).toHaveLength(107);
+    await prisma.userFavorite.deleteMany({ where: { recipeId: { in: many } } });
+  });
+
+  it("verlangt Anmeldung", async () => {
+    vi.mocked(requireFamily).mockResolvedValue(null);
+    expect((await LIST(makeRequest("GET", "/api/kd/recipes"))).status).toBe(401);
+    expect((await TODAY()).status).toBe(401);
+  });
+});
+
+describe("GET /api/kd/recipes?q=", () => {
+  it("trifft Titel, auch ohne Groß/Klein, und keine fremde Familie", async () => {
+    const body = await list("linsen");
+    expect(body.mode).toBe("search");
+    expect(body.recipes.map((r) => r.id)).toEqual([ids.linsen]);
+  });
+
+  it("trifft Zutaten (RecipeIngredient) und Zutaten der Komponenten", async () => {
+    const ids_ = (await list("kürbis")).recipes.map((r) => r.id);
+    expect(ids_).toContain(ids.suppe);
+    expect(ids_).toContain(ids.komp);
+    expect(ids_).not.toContain(ids.pasta);
+  });
+
+  it("sucht in allen Rezepten, nicht nur in Favoriten", async () => {
+    expect((await list("Gemüsesuppe")).recipes.map((r) => r.id)).toEqual([ids.suppe]);
+  });
+
+  it("nimmt Tippfehler mit (fuzzyRecipeIds)", async () => {
+    expect((await list("Linsencury")).recipes.map((r) => r.id)).toContain(ids.linsen);
+  });
+
+  it("ohne Treffer: leere Liste", async () => {
+    expect((await list("xyzxyz")).recipes).toEqual([]);
+  });
+});
+
+describe("heute geplant", () => {
+  it("liefert den Plan von heute in Tagesreihenfolge mit den Portionen des Plans", async () => {
+    const today = berlinDateString(new Date());
+    await prisma.mealPlan.createMany({
+      data: [
+        { date: new Date(today), mealType: "dinner", servings: 2, recipeId: ids.pasta, userId: ctx.user.id, familyId: ctx.familyId },
+        { date: new Date(today), mealType: "lunch", servings: 3, recipeId: ids.linsen, userId: ctx.user.id, familyId: ctx.familyId },
+        { date: new Date("2001-01-01"), mealType: "dinner", servings: 9, recipeId: ids.suppe, userId: ctx.user.id, familyId: ctx.familyId },
+      ],
+    });
+    const res = await TODAY();
+    const body = (await res.json()) as { date: string; entries: Array<{ mealType: string; servings: number; recipe: { id: string } }> };
+    expect(body.date).toBe(today);
+    expect(body.entries.map((e) => [e.mealType, e.servings, e.recipe.id])).toEqual([
+      ["lunch", 3, ids.linsen],
+      ["dinner", 2, ids.pasta],
+    ]);
+  });
+
+  it("nimmt den Berliner Tag, wenn es in UTC noch gestern ist", async () => {
+    await prisma.mealPlan.create({
+      data: { date: new Date("2031-03-05"), mealType: "dinner", servings: 5, recipeId: ids.suppe, userId: ctx.user.id, familyId: ctx.familyId },
+    });
+    expect((await kdToday(ctx.familyId, new Date("2031-03-04T23:30:00Z"))).entries.map((e) => e.servings)).toEqual([5]);
+    expect((await kdToday(ctx.familyId, new Date("2031-03-04T22:30:00Z"))).entries).toEqual([]);
+  });
+
+  it("zeigt nichts aus dem Plan einer fremden Familie", async () => {
+    const today = berlinDateString(new Date());
+    await prisma.mealPlan.create({
+      data: { date: new Date(today), mealType: "breakfast", servings: 1, recipeId: ids.fremd, userId: stranger.id, familyId: other.familyId },
+    });
+    const body = (await (await TODAY()).json()) as { entries: Array<{ mealType: string }> };
+    expect(body.entries.map((e) => e.mealType)).not.toContain("breakfast");
+  });
+});

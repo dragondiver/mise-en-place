@@ -116,6 +116,7 @@
 }
 
 .rechts {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -220,3 +221,368 @@
   border-left: 6px solid var(--ac);
 }
 
+
+/* ===== Auswahl und Übersicht, aus kuechen-display/docs/entwuerfe/rezeptauswahl.html ===== */
+
+.knopf {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+  text-decoration: none;
+}
+.knopf:focus-visible {
+  outline: 2px solid var(--ac);
+  outline-offset: 2px;
+}
+.kd.voll {
+  grid-template-columns: 1fr;
+}
+.bild {
+  border-radius: 4px;
+  background-color: var(--leer, rgba(0, 0, 0, 0.06));
+  background-size: cover;
+  background-position: center;
+  flex: none;
+}
+.zurueck {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 64px;
+  margin: -16px 0 8px -12px;
+  padding: 0 12px;
+  font-size: 24px;
+  color: var(--mu);
+}
+.zurueck::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  border-left: 3px solid currentColor;
+  border-bottom: 3px solid currentColor;
+  transform: rotate(45deg);
+  margin-right: 2px;
+}
+
+.heute {
+  display: block;
+  width: 100%;
+}
+.heute .bild {
+  width: 356px;
+  height: 420px;
+  margin-bottom: 26px;
+}
+.heute .titel {
+  font-size: 42px;
+  line-height: 1.15;
+}
+.heute + .heute {
+  margin-top: 30px;
+  padding-top: 26px;
+  border-top: 1px solid var(--ln);
+}
+.zwei .heute .bild {
+  height: 190px;
+  margin-bottom: 16px;
+}
+.zwei .heute .titel {
+  font-size: 30px;
+}
+.zwei .heute .daten {
+  font-size: 24px;
+  margin-bottom: 0;
+}
+.viele .heute .bild {
+  height: 90px;
+  margin-bottom: 10px;
+}
+.viele .heute .titel {
+  font-size: 26px;
+}
+.viele .heute .daten {
+  font-size: 22px;
+  margin: 4px 0 0;
+}
+.viele .heute + .heute {
+  margin-top: 14px;
+  padding-top: 12px;
+}
+
+.suche {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  height: 88px;
+  padding: 0 28px 0 60px;
+  border-bottom: 1px solid var(--ln);
+  flex: none;
+}
+.suche input {
+  flex: 1;
+  min-width: 0;
+  height: 64px;
+  font: inherit;
+  font-size: 28px;
+  color: var(--fg);
+  background: none;
+  border: 0;
+  outline: 0;
+  padding: 0;
+  -webkit-appearance: none;
+  appearance: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.suche input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+.suche input::placeholder {
+  color: var(--mu);
+}
+.leeren {
+  width: 64px;
+  height: 64px;
+  font-size: 36px;
+  color: var(--mu);
+  text-align: center !important;
+}
+.mikro {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: var(--ac);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.mikro svg {
+  width: 30px;
+  height: 30px;
+  stroke: var(--bg);
+  fill: none;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+.listenkopf {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  padding: 26px 52px 0 60px;
+  height: 64px;
+  flex: none;
+}
+.listenkopf .marke {
+  margin: 0;
+}
+.liste {
+  height: 620px;
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+  padding: 0 52px 0 60px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-auto-rows: 155px;
+  column-gap: 40px;
+  align-content: start;
+}
+.liste::-webkit-scrollbar {
+  display: none;
+}
+.voll .liste {
+  grid-template-columns: 1fr 1fr 1fr;
+}
+.fav {
+  display: grid;
+  grid-template-columns: 104px 1fr;
+  gap: 18px;
+  align-items: center;
+  border-top: 1px solid var(--ln);
+  scroll-snap-align: start;
+  min-width: 0;
+}
+.fav .bild {
+  width: 104px;
+  height: 104px;
+}
+.fav b {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 28px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+.fav small {
+  display: block;
+  font-size: 24px;
+  color: var(--mu);
+  margin-top: 6px;
+}
+.nichts {
+  grid-column: 1 / -1;
+  font-size: 32px;
+  color: var(--mu);
+  padding-top: 24px;
+}
+.lauf {
+  position: absolute;
+  right: 22px;
+  top: 152px;
+  width: 4px;
+  height: 620px;
+  background: var(--ln);
+  border-radius: 2px;
+}
+.lauf i {
+  position: absolute;
+  left: -1px;
+  width: 6px;
+  border-radius: 3px;
+  background: var(--mu);
+}
+
+.ueber .bild {
+  width: 356px;
+  height: 210px;
+  margin-bottom: 20px;
+}
+.ueber .daten {
+  margin-bottom: 26px;
+}
+.portionen {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.portionen button {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  border: 1px solid var(--ln);
+  font-size: 40px;
+  font-weight: 300;
+  display: grid;
+  place-items: center;
+  text-align: center;
+}
+.portionen div {
+  flex: 1;
+  text-align: center;
+}
+.portionen strong {
+  display: block;
+  font-size: 56px;
+  font-weight: 200;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.portionen span {
+  font-size: 24px;
+  color: var(--mu);
+}
+.herkunft {
+  font-size: 24px;
+  color: var(--mu);
+  margin-top: 14px;
+  text-align: center;
+}
+.kopfzeile {
+  display: flex;
+  align-items: center;
+  height: 88px;
+  padding-left: 60px;
+  border-bottom: 1px solid var(--ln);
+  font-size: 28px;
+  flex: none;
+}
+.bereit {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 48px;
+  height: 520px;
+  padding: 30px 52px 0 60px;
+}
+.spalte {
+  min-width: 0;
+}
+.bereit .marke {
+  margin: 0;
+  padding-top: 6px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+}
+.bereit .zeile {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 46px;
+  font-size: 24px;
+  border-top: 1px solid var(--ln);
+}
+.bereit .zeile b {
+  font-weight: 400;
+  width: 104px;
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.bereit .zeile span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bereit .rest {
+  height: 46px;
+  display: flex;
+  align-items: center;
+  padding-top: 0;
+}
+.losleiste {
+  position: absolute;
+  left: 60px;
+  right: 52px;
+  bottom: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.losleiste > span {
+  font-size: 24px;
+  color: var(--mu);
+}
+.los {
+  display: inline-flex;
+  align-items: center;
+  gap: 18px;
+  height: 88px;
+  padding: 0 36px 0 12px;
+  border: 1px solid var(--ln);
+  border-radius: 44px;
+  font-size: 30px;
+}
+.los i {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: var(--ac);
+  position: relative;
+}
+.los i::after {
+  content: "";
+  position: absolute;
+  left: 22px;
+  top: 24px;
+  width: 14px;
+  height: 14px;
+  border-right: 3px solid var(--bg);
+  border-top: 3px solid var(--bg);
+  transform: rotate(45deg);
+}

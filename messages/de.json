@@ -356,5 +356,32 @@
     "servings": "{count} Portionen",
     "minutes": "{count} min",
     "noSteps": "Dieses Rezept hat keine Schritte."
+  },
+  "kd": {
+    "favorites": "Favoriten",
+    "results": "Treffer",
+    "searchPlaceholder": "Rezept suchen",
+    "searchLabel": "Rezept suchen",
+    "clearSearch": "Suche leeren",
+    "dictate": "Diktieren",
+    "nothingFound": "Nichts gefunden für „{query}“",
+    "noFavorites": "Noch keine Favoriten.",
+    "today": {
+      "breakfast": "Heute früh",
+      "lunch": "Heute Mittag",
+      "dinner": "Heute Abend",
+      "snack": "Heute Snack"
+    },
+    "back": "Rezepte",
+    "ingredientsReady": "Zutaten bereitstellen",
+    "servingsLabel": "Portionen",
+    "fewer": "Eine Portion weniger",
+    "more": "Eine Portion mehr",
+    "originPlan": "Wochenplan {plan} · Rezept {recipe}",
+    "originRecipe": "Rezept {recipe}",
+    "steps": "{count, plural, one {# Schritt} other {# Schritte}}",
+    "stepsInParts": "{count, plural, one {# Schritt} other {# Schritte}} in {parts} Teilen",
+    "go": "Los",
+    "searchFailed": "Suche geht gerade nicht"
   }
 }
