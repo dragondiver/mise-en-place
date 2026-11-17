@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { berlinDateString, sortByMealType } from "@/lib/kd-today";
+import { berlinDateString, dayChangedSince, sortByMealType } from "@/lib/kd-today";
 
 describe("berlinDateString", () => {
   it("nimmt den Berliner Tag, wenn UTC noch beim Vortag ist (Winter)", () => {
@@ -23,5 +23,15 @@ describe("sortByMealType", () => {
   it("ordnet nach Tagesreihenfolge", () => {
     const sorted = sortByMealType([{ mealType: "dinner" as const }, { mealType: "lunch" as const }, { mealType: "snack" as const }, { mealType: "breakfast" as const }]);
     expect(sorted.map((e) => e.mealType)).toEqual(["breakfast", "lunch", "dinner", "snack"]);
+  });
+});
+
+describe("dayChangedSince", () => {
+  it("meldet den Wechsel um Mitternacht Berliner Zeit, nicht um Mitternacht UTC", () => {
+    expect(dayChangedSince("2026-11-17", new Date("2026-11-17T22:59:00Z"))).toBe(false);
+    expect(dayChangedSince("2026-11-17", new Date("2026-11-17T23:00:00Z"))).toBe(true);
+  });
+  it("meldet nichts, solange noch nichts geladen wurde", () => {
+    expect(dayChangedSince(null, new Date("2030-01-01T00:00:00Z"))).toBe(false);
   });
 });

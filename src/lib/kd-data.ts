@@ -37,7 +37,12 @@ const CARD_SELECT = {
 
 type CardRow = Prisma.RecipeGetPayload<{ select: typeof CARD_SELECT }>;
 
-export const KD_LIST_LIMIT = 100;
+/**
+ * Obergrenze der Suchtreffer. Sie ist nur Schutz vor einer unbegrenzten Antwort
+ * und liegt weit über jeder Rezeptsammlung einer Familie; die Favoriten haben
+ * keine Grenze, damit nichts still fehlt.
+ */
+export const KD_LIST_LIMIT = 1000;
 
 export function toCard(r: CardRow): KdRecipeCard {
   const minutes = (r.prepTime ?? 0) + (r.cookTime ?? 0);
@@ -69,7 +74,6 @@ export async function kdFavorites(familyId: string): Promise<KdRecipeCard[]> {
     where: { familyId, favorites: { some: { user: { familyId } } } },
     select: CARD_SELECT,
     orderBy: { title: "asc" },
-    take: KD_LIST_LIMIT,
   });
   return rows.map(toCard);
 }

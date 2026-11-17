@@ -22,3 +22,8 @@ export function berlinDateString(now: Date = new Date()): string {
 export function sortByMealType<T extends { mealType: MealType }>(entries: T[]): T[] {
   return [...entries].sort((a, b) => MEAL_TYPES.indexOf(a.mealType) - MEAL_TYPES.indexOf(b.mealType));
 }
+
+/** Ist "heute" seit dem letzten Laden ein anderer Berliner Kalendertag geworden? */
+export function dayChangedSince(loadedDate: string | null, now: Date = new Date()): boolean {
+  return loadedDate !== null && loadedDate !== berlinDateString(now);
+}

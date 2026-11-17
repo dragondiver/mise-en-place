@@ -106,6 +106,13 @@ describe("GET /api/kd/recipes ohne q: Favoriten der Familie", () => {
     expect((await list()).recipes.find((r) => r.id === ids.pasta)!.minutes).toBeNull();
   });
 
+  it("schneidet die Favoriten nicht ab", async () => {
+    const many = await Promise.all(Array.from({ length: 105 }, (_, i) => recipe(ctx, `Massenfavorit ${i}`)));
+    await prisma.userFavorite.createMany({ data: many.map((recipeId) => ({ userId: partner.id, recipeId })) });
+    expect((await list()).recipes).toHaveLength(107);
+    await prisma.userFavorite.deleteMany({ where: { recipeId: { in: many } } });
+  });
+
   it("verlangt Anmeldung", async () => {
     vi.mocked(requireFamily).mockResolvedValue(null);
     expect((await LIST(makeRequest("GET", "/api/kd/recipes"))).status).toBe(401);

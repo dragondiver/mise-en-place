@@ -4,12 +4,15 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import type { KdRecipeCard, KdTodayEntry } from "@/lib/kd-data";
+import { dayChangedSince } from "@/lib/kd-today";
 import { useFit } from "../use-fit";
 import styles from "../kd.module.css";
 
 const SEARCH_ID = "kd-suche";
 const SEARCH_DELAY_MS = 250;
+const REFRESH_CHECK_MS = 60_000;
 
+type TodayResponse = { date: string; entries: KdTodayEntry[] };
 type ListResponse = { mode: "favorites" | "search"; query: string; recipes: KdRecipeCard[] };
 
 function imageStyle(url: string | null): React.CSSProperties | undefined {
@@ -28,26 +31,50 @@ export default function RezeptAuswahlPage() {
   const [error, setError] = useState(false);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<KdRecipeCard[] | null>(null);
+  const [searchFailed, setSearchFailed] = useState(false);
+  const [tick, setTick] = useState(0);
   const [bar, setBar] = useState<{ top: number; height: number } | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
+  // Heute und Favoriten laden: beim Öffnen, wenn die Seite wieder sichtbar wird
+  // und wenn sich der Berliner Kalendertag geändert hat (Minutentakt, nichts
+  // bewegt sich auf dem Bildschirm). Ein Fehlschlag beim Auffrischen lässt die
+  // alte Anzeige stehen; nur das erste Laden zeigt den Fehler.
+  const loadedDate = useRef<string | null>(null);
   useEffect(() => {
     let cancelled = false;
-    Promise.all([
-      fetch("/api/kd/today").then((r) => (r.ok ? r.json() : Promise.reject(new Error("today")))),
-      fetch("/api/kd/recipes").then((r) => (r.ok ? r.json() : Promise.reject(new Error("recipes")))),
-    ])
-      .then(([td, fav]: [{ entries: KdTodayEntry[] }, ListResponse]) => {
-        if (cancelled) return;
-        setToday(td.entries);
-        setFavorites(fav.recipes);
-      })
-      .catch(() => {
-        if (!cancelled) setError(true);
-      });
+    let first = true;
+    function load() {
+      Promise.all([
+        fetch("/api/kd/today").then((r) => (r.ok ? r.json() : Promise.reject(new Error("today")))),
+        fetch("/api/kd/recipes").then((r) => (r.ok ? r.json() : Promise.reject(new Error("recipes")))),
+      ])
+        .then(([td, fav]: [TodayResponse, ListResponse]) => {
+          if (cancelled) return;
+          loadedDate.current = td.date;
+          setToday(td.entries);
+          setFavorites(fav.recipes);
+        })
+        .catch(() => {
+          if (!cancelled && first) setError(true);
+        })
+        .finally(() => {
+          first = false;
+        });
+    }
+    function onVisible() {
+      if (document.visibilityState === "visible") load();
+    }
+    load();
+    document.addEventListener("visibilitychange", onVisible);
+    const timer = setInterval(() => {
+      if (dayChangedSince(loadedDate.current)) load();
+    }, REFRESH_CHECK_MS);
     return () => {
       cancelled = true;
+      document.removeEventListener("visibilitychange", onVisible);
+      clearInterval(timer);
     };
   }, []);
 
@@ -61,6 +88,8 @@ export default function RezeptAuswahlPage() {
     function onInput() {
       const value = el!.value;
       setQuery(value);
+      setSearchFailed(false);
+      setTick((n) => n + 1); // jede Eingabe versucht die Suche neu, auch nach einem Fehler
       if (!value.trim()) setResults(null);
     }
     el.addEventListener("input", onInput);
@@ -78,14 +107,18 @@ export default function RezeptAuswahlPage() {
           if (!cancelled) setResults(data.recipes);
         })
         .catch(() => {
-          if (!cancelled) setError(true);
+          // Nur die Liste meldet es; Heute und Favoriten bleiben stehen.
+          if (!cancelled) {
+            setResults(null);
+            setSearchFailed(true);
+          }
         });
     }, SEARCH_DELAY_MS);
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [trimmed]);
+  }, [trimmed, tick]);
 
   const searching = trimmed.length > 0;
   const shown = searching ? results : favorites;
@@ -127,6 +160,7 @@ export default function RezeptAuswahlPage() {
     }
     setQuery("");
     setResults(null);
+    setSearchFailed(false);
   }
 
   function meta(servings: number, minutes: number | null) {
@@ -196,7 +230,11 @@ export default function RezeptAuswahlPage() {
                 <span className={styles.marke}>{searching ? t("results") : t("favorites")}</span>
               </div>
               <div className={styles.liste} ref={listRef} onScroll={measure} data-testid="kd-liste">
-                {shown === null ? null : shown.length === 0 ? (
+                {searching && searchFailed ? (
+                  <div className={styles.nichts} data-testid="kd-suchfehler">
+                    {t("searchFailed")}
+                  </div>
+                ) : shown === null ? null : shown.length === 0 ? (
                   <div className={styles.nichts} data-testid="kd-nichts">
                     {searching ? t("nothingFound", { query: trimmed }) : t("noFavorites")}
                   </div>

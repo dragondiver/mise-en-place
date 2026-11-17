@@ -174,6 +174,51 @@ test.describe("Rezeptauswahl", () => {
     await expect(page.getByRole("button", { name: "Suche leeren" })).toHaveCount(0);
   });
 
+  test("Suche scheitert: Heute und Favoriten bleiben, Meldung in der Liste, nächste Eingabe versucht es neu", async ({ authedPage: page }) => {
+    const a = await createRecipe(page, curry);
+    const b = await createRecipe(page, pasta);
+    await favorite(page, a);
+    await plan(page, "dinner", b, 2);
+
+    let failed = false;
+    await page.route("**/api/kd/recipes?q=*", async (route) => {
+      if (!failed) {
+        failed = true;
+        await route.fulfill({ status: 500, body: "{}" });
+      } else {
+        await route.continue();
+      }
+    });
+
+    await page.goto("/de/kd/recipes");
+    await expect(rows(page)).toHaveCount(1, { timeout: 15_000 });
+    const feld = page.locator("#kd-suche");
+    await feld.fill("linsen");
+    await expect(page.getByTestId("kd-suchfehler")).toHaveText("Suche geht gerade nicht");
+    await expect(page.getByTestId("kd-heute-eintrag")).toHaveCount(1);
+    await expect(feld).toBeVisible();
+    await expect(page.getByText("Fehler beim Laden")).toHaveCount(0);
+
+    await feld.fill("linsenc");
+    await expect(titles(page)).toHaveText(["Linsencurry E2E"]);
+    await expect(page.getByTestId("kd-suchfehler")).toHaveCount(0);
+  });
+
+  test("Heute und Favoriten laden neu, wenn die Seite wieder sichtbar wird", async ({ authedPage: page }) => {
+    const a = await createRecipe(page, curry);
+    await page.goto("/de/kd/recipes");
+    await expect(page.getByTestId("kd-liste")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("kd-heute")).toHaveCount(0);
+    await expect(rows(page)).toHaveCount(0);
+
+    await favorite(page, a);
+    await plan(page, "lunch", a, 3);
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await expect(page.getByTestId("kd-heute-eintrag")).toHaveCount(1);
+    await expect(page.getByTestId("kd-heute-eintrag")).toContainText("3 Portionen");
+    await expect(rows(page)).toHaveCount(1);
+  });
+
   test("lange Liste: Laufbalken, Pfeil runter und hoch blättern um eine Bildschirmhöhe", async ({ authedPage: page }, testInfo) => {
     for (let i = 1; i <= 25; i++) {
       const id = await createRecipe(page, { ...pasta, title: `Rezept ${String(i).padStart(2, "0")} E2E` });

@@ -381,6 +381,7 @@
     "originRecipe": "Recipe {recipe}",
     "steps": "{count, plural, one {# step} other {# steps}}",
     "stepsInParts": "{count, plural, one {# step} other {# steps}} in {parts} parts",
-    "go": "Go"
+    "go": "Go",
+    "searchFailed": "Search is not working right now"
   }
 }
