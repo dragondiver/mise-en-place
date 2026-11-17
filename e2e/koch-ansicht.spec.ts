@@ -176,7 +176,7 @@ test.describe("Koch-Ansicht", () => {
     await page.request.delete(`/api/recipes/${id}`);
   });
 
-  test("viele Zutaten: nicht rollen, benötigte oben, Rest als „+ n weitere“", async ({ authedPage: page }) => {
+  test("viele Zutaten: rollen senkrecht, benötigte oben, „+ n weitere“ zählt das Verborgene", async ({ authedPage: page }) => {
     const many = {
       ...flat,
       title: "Viele Zutaten E2E",
@@ -190,8 +190,14 @@ test.describe("Koch-Ansicht", () => {
     await page.goto(`/de/kd/recipes/${id}`);
     await expect(page.getByTestId("kd-schritt")).toBeVisible({ timeout: 15_000 });
     await expect(needed(page)).toHaveText(["Zimt", "Milch"]);
-    await expect(page.locator('[data-testid="kd-zutaten"] > div')).toHaveCount(8);
-    await expect(page.getByText("+ 5 weitere")).toBeVisible();
+    const rows = page.locator('[data-testid="kd-zutaten"] > div');
+    await expect(rows).toHaveCount(13);
+    // Ein Teil der Zeilen liegt unter dem sichtbaren Rand; der Hinweis zählt genau diese.
+    const below = await page.getByTestId("kd-zutaten").evaluate((el) =>
+      (Array.from(el.children) as HTMLElement[]).filter((r) => r.offsetTop + r.offsetHeight > el.scrollTop + el.clientHeight + 1).length
+    );
+    expect(below).toBeGreaterThan(0);
+    await expect(page.getByTestId("kd-rest")).toHaveText(`+ ${below} weitere`);
     await noVerticalScroll(page);
     await page.request.delete(`/api/recipes/${id}`);
   });

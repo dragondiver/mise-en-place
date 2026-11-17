@@ -63,40 +63,36 @@ function part(name: string, n: number): OverviewPart {
 }
 
 describe("layoutOverview", () => {
-  it("füllt zwei Spalten, alles passt", () => {
+  const count = (cols: ReturnType<typeof layoutOverview>) => cols[0].length + cols[1].length;
+
+  it("bis 20 Zeilen: erste Spalte bis 10, der Rest rechts", () => {
     const l = layoutOverview([part("", 14)]);
-    expect(l.columns[0]).toHaveLength(10);
-    expect(l.columns[1]).toHaveLength(4);
-    expect(l.hidden).toBe(0);
+    expect(l[0]).toHaveLength(10);
+    expect(l[1]).toHaveLength(4);
   });
 
-  it("genau 20 Zutaten passen ohne Rest", () => {
+  it("genau 20 Zeilen: 10 und 10", () => {
     const l = layoutOverview([part("", 20)]);
-    expect(l.hidden).toBe(0);
-    expect(l.columns[1]).toHaveLength(10);
+    expect([l[0].length, l[1].length]).toEqual([10, 10]);
   });
 
-  it("zu viele: letzte Zeile der zweiten Spalte bleibt frei, Rest wird gezählt", () => {
+  it("mehr als 20: beide Spalten gleich lang, nichts geht verloren (die Liste rollt)", () => {
     const l = layoutOverview([part("", 25)]);
-    expect(l.columns[0]).toHaveLength(10);
-    expect(l.columns[1]).toHaveLength(9);
-    expect(l.hidden).toBe(6);
+    expect(count(l)).toBe(25);
+    expect([l[0].length, l[1].length]).toEqual([13, 12]);
   });
 
   it("setzt Überschriften vor ihre Zutaten und lässt keine am Spaltenende allein", () => {
     const l = layoutOverview([part("A", 9), part("B", 3)]);
-    // Spalte 1: Überschrift A + 9 Zutaten = 10 Zeilen; B beginnt oben in Spalte 2.
-    expect(l.columns[0]).toHaveLength(10);
-    expect(l.columns[1][0]).toMatchObject({ kind: "heading", name: "B" });
+    expect(l[0]).toHaveLength(10);
+    expect(l[1][0]).toMatchObject({ kind: "heading", name: "B" });
     const l2 = layoutOverview([part("A", 8), part("B", 3)]);
-    expect(l2.columns[0]).toHaveLength(9);
-    expect(l2.columns[1][0]).toMatchObject({ kind: "heading", name: "B" });
-  });
-
-  it("zählt Überschriften nicht als versteckte Zutaten", () => {
-    const l = layoutOverview([part("A", 12), part("B", 12)]);
-    const shown = [...l.columns[0], ...l.columns[1]].filter((r) => r.kind === "ingredient").length;
-    expect(shown + l.hidden).toBe(24);
+    expect(l2[0]).toHaveLength(9);
+    expect(l2[1][0]).toMatchObject({ kind: "heading", name: "B" });
+    // Auch bei der gleichmäßigen Teilung.
+    const l3 = layoutOverview([part("A", 12), part("B", 12)]);
+    expect(count(l3)).toBe(26);
+    expect(l3[0].at(-1)!.kind).toBe("ingredient");
   });
 });
 

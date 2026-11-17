@@ -192,7 +192,7 @@ test.describe("Koch-Ansicht: Portionen, Zurück, Weiterkochen", () => {
 });
 
 test.describe("Platz für die Rückweg-Leiste (oben links bis y 66 frei)", () => {
-  test("Koch-Ansicht: ‹ Rezepte ab y 66, mindestens 64 hoch; acht Zutatenzeilen passen ohne Scrollen", async ({ authedPage: page }) => {
+  test("Koch-Ansicht: ‹ Rezepte ab y 66, mindestens 64 hoch; Zutatenliste und Hinweis passen in 800 px", async ({ authedPage: page }) => {
     const many = {
       title: "Viele Zutaten E2E",
       servings: 4,
@@ -208,12 +208,16 @@ test.describe("Platz für die Rückweg-Leiste (oben links bis y 66 frei)", () =>
     expect(back.y).toBeGreaterThanOrEqual(66);
     expect(back.height).toBeGreaterThanOrEqual(64);
 
-    const rows = page.locator('[data-testid="kd-zutaten"] > div');
-    await expect(rows).toHaveCount(8);
-    const last = (await rows.nth(7).boundingBox())!;
-    const rest = (await page.getByText("+ 5 weitere").boundingBox())!;
-    expect(last.y + last.height).toBeLessThanOrEqual(rest.y + 1);
+    const liste = page.getByTestId("kd-zutaten");
+    await expect(liste.locator("> div")).toHaveCount(13);
+    const box = (await liste.boundingBox())!;
+    const rest = (await page.getByTestId("kd-rest").boundingBox())!;
+    // Mindestens sieben Zeilen sind ganz zu sehen; der Hinweis steht unter der Liste und innerhalb der 800 px.
+    const visible = await liste.evaluate((el) => (Array.from(el.children) as HTMLElement[]).filter((r) => r.offsetTop + r.offsetHeight <= el.clientHeight + 1).length);
+    expect(visible).toBeGreaterThanOrEqual(7);
+    expect(box.y + box.height).toBeLessThanOrEqual(rest.y + 1);
     expect(rest.y + rest.height).toBeLessThanOrEqual(800);
+    await expect(page.getByTestId("kd-rest")).toHaveText(`+ ${13 - visible} weitere`);
 
     // Tipp links im Schrittbereich blättert weiter zurück, der Zurück-Knopf stört nicht.
     await page.keyboard.press("ArrowRight");

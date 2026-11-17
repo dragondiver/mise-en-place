@@ -52,44 +52,25 @@ export type OverviewRow =
   | { kind: "heading"; name: string; emoji?: string }
   | { kind: "ingredient"; ingredient: CookIngredient };
 
-export type OverviewLayout = {
-  /** Zwei Spalten, jede höchstens `rowsPerColumn` Zeilen. */
-  columns: [OverviewRow[], OverviewRow[]];
-  /** Zutaten, die keinen Platz mehr hatten. */
-  hidden: number;
-};
-
-/** Zeilen je Spalte in der Übersicht (46 px je Zeile in 490 px Höhe). */
+/** Zeilen je Spalte, bis zu denen die erste Spalte vor der zweiten gefüllt wird (46 px je Zeile in 490 px Höhe). */
 export const OVERVIEW_ROWS_PER_COLUMN = 10;
 
 /**
- * Verteilt Überschriften und Zutaten auf zwei Spalten. Eine Überschrift steht
- * nie allein am Spaltenende. Passt nicht alles, bleibt in der zweiten Spalte
- * die letzte Zeile für "+ N weitere" frei; `hidden` zählt nur Zutaten.
+ * Verteilt Überschriften und Zutaten auf zwei Spalten, die zusammen senkrecht gerollt werden.
+ * Bis 2 × `rowsPerColumn` Zeilen füllt die erste Spalte bis `rowsPerColumn`, der Rest steht
+ * rechts (nichts muss gerollt werden). Bei mehr Zeilen werden beide Spalten gleich lang, damit
+ * die Liste nach unten rollt statt seitlich überzulaufen. Eine Überschrift steht nie allein
+ * am Ende einer Spalte.
  */
-export function layoutOverview(parts: OverviewPart[], rowsPerColumn = OVERVIEW_ROWS_PER_COLUMN): OverviewLayout {
+export function layoutOverview(parts: OverviewPart[], rowsPerColumn = OVERVIEW_ROWS_PER_COLUMN): [OverviewRow[], OverviewRow[]] {
   const rows: OverviewRow[] = parts.flatMap((p) => [
     ...(p.name ? [{ kind: "heading", name: p.name, emoji: p.emoji } as OverviewRow] : []),
     ...p.ingredients.map((ingredient) => ({ kind: "ingredient", ingredient }) as OverviewRow),
   ]);
-
-  function fill(capacity: number, from: number): { taken: OverviewRow[]; next: number } {
-    const taken: OverviewRow[] = [];
-    let i = from;
-    while (i < rows.length && taken.length < capacity) {
-      // Überschrift ohne Platz für ihre erste Zutat: in die nächste Spalte.
-      if (rows[i].kind === "heading" && taken.length + 1 >= capacity) break;
-      taken.push(rows[i]);
-      i++;
-    }
-    return { taken, next: i };
-  }
-
-  const first = fill(rowsPerColumn, 0);
-  let second = fill(rowsPerColumn, first.next);
-  if (second.next < rows.length) second = fill(rowsPerColumn - 1, first.next);
-  const hidden = rows.slice(second.next).filter((r) => r.kind === "ingredient").length;
-  return { columns: [first.taken, second.taken], hidden };
+  let split = rows.length <= rowsPerColumn * 2 ? Math.min(rows.length, rowsPerColumn) : Math.ceil(rows.length / 2);
+  // Überschrift am Ende der ersten Spalte: in die zweite.
+  if (split > 0 && split < rows.length && rows[split - 1].kind === "heading") split -= 1;
+  return [rows.slice(0, split), rows.slice(split)];
 }
 
 /** "N Schritte in M Teilen": Zahl der Schritte und der Teile mit Schritten. */

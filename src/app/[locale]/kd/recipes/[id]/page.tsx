@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useWakeLock } from "@/hooks/useWakeLock";
 import {
@@ -14,11 +14,12 @@ import {
 import { storedStepsForTab } from "@/lib/step-ingredients";
 import { buildResume, clearResume, loadResume, saveResume, startServings, startState } from "@/lib/kd-resume";
 import { paginate, sizeCandidates } from "@/lib/kd-step-text";
+import { parseServingsParam } from "@/lib/kd-servings";
+import { FitTitle } from "../../fit-title";
 import { useFit } from "../../use-fit";
+import { useScrollList } from "../../use-scroll-list";
 import styles from "../../kd.module.css";
 
-// Wie viele Zutaten links Platz haben. Gescrollt wird nicht.
-const INGREDIENT_ROWS = 8;
 const SWIPE_MIN_PX = 60;
 const TAP_MAX_PX = 12;
 
@@ -50,6 +51,17 @@ function KochAnsicht({ id }: { id: string }) {
   const [tab, setTab] = useState(0);
   const [stand, setStand] = useState<number[]>([]);
   const [servings, setServings] = useState<number | null>(null);
+  const [plan, setPlan] = useState<number | null>(null);
+  const router = useRouter();
+  // Zutatenliste links: rollt senkrecht; "+ N weitere" zählt, was unten noch verborgen ist.
+  const [hiddenBelow, setHiddenBelow] = useState(0);
+  const { ref: zutatenRef, resetScroll: zutatenNachOben } = useScrollList<HTMLDivElement>((el) => {
+    let n = 0;
+    for (const row of Array.from(el.children) as HTMLElement[]) {
+      if (row.offsetTop + row.offsetHeight > el.scrollTop + el.clientHeight + 1) n += 1;
+    }
+    setHiddenBelow(n);
+  });
   const { stageRef, transform, scale } = useFit();
   const pointer = useRef<{ x: number; y: number } | null>(null);
 
@@ -68,6 +80,7 @@ function KochAnsicht({ id }: { id: string }) {
         const counts = buildCookView(data).tabs.map((x) => x.steps.length);
         const state = startState(resume, id, counts);
         setServings(startServings(param, resume, id, data.servings));
+        setPlan(parseServingsParam(new URLSearchParams(window.location.search).get("plan")));
         setTab(state.tab);
         setStand(state.steps);
         setRecipe(data);
@@ -101,6 +114,11 @@ function KochAnsicht({ id }: { id: string }) {
     );
   }, [id, recipe, servings, view, tab, stand, currentName, stepCount]);
 
+  // Beim Schrittwechsel springt die Zutatenliste nach oben (die benötigten stehen oben).
+  useLayoutEffect(() => {
+    zutatenNachOben();
+  }, [tab, stepIndex, zutatenNachOben]);
+
   // Lange Schritte, die auch in 24 px nicht auf einen Bildschirm passen, laufen über mehrere
   // Seiten (Nummer und Skala bleiben). `sub` ist die Seite des aktuellen Schritts.
   const stepKey = `${tab}:${stepIndex}`;
@@ -121,7 +139,14 @@ function KochAnsicht({ id }: { id: string }) {
     }
     const now = Math.min(stand[tab] ?? 0, current.steps.length - 1);
     const target = Math.max(0, Math.min(current.steps.length - 1, now + direction));
-    if (target === now) return;
+    if (target === now) {
+      // Zurück im ersten Schritt (erste Seite) des ersten Reiters: zur Übersicht mit den Portionen von hier.
+      // In anderen Reitern bleibt es ohne Wirkung. Der Weiterkochen-Stand bleibt erhalten.
+      if (direction === -1 && tab === 0 && now === 0 && servings != null) {
+        router.push(`/${locale}/kd/recipes/${id}/overview?servings=${servings}${plan != null ? `&plan=${plan}` : ""}`);
+      }
+      return;
+    }
     setSubState({ key: `${tab}:${target}`, n: direction === 1 ? 0 : Number.MAX_SAFE_INTEGER });
     setStand((prev) => {
       const next = [...prev];
@@ -218,8 +243,6 @@ function KochAnsicht({ id }: { id: string }) {
     const stored = storedStepsForTab(recipe.stepIngredients, tab, current);
     const needed = neededIngredients(step, current.ingredients, stored?.[stepIndex]);
     const sorted = sortIngredientsForStep(current.ingredients.length, needed);
-    const shown = sorted.slice(0, INGREDIENT_ROWS);
-    const hidden = sorted.length - shown.length;
     const meta = [
       t("servings", { count: servings }),
       recipe.prepTime || recipe.cookTime
@@ -231,17 +254,17 @@ function KochAnsicht({ id }: { id: string }) {
 
     body = (
       <>
-        <div className={styles.links}>
+        <div className={`${styles.links} ${styles.kochLinks}`}>
           <Link href={`/${locale}/kd/recipes`} className={`${styles.knopf} ${styles.zurueck}`}>
             {tKd("back")}
           </Link>
-          <div className={styles.titel}>{recipe.title}</div>
-          <div className={styles.daten}>{meta}</div>
+          <FitTitle text={recipe.title} className={styles.titel} data-testid="kd-titel" />
+          <div className={styles.daten} data-testid="kd-daten">{meta}</div>
           <div className={styles.marke}>
             {current.name ? t("ingredientsOf", { name: current.name }) : t("ingredients")}
           </div>
-          <div data-testid="kd-zutaten">
-            {shown.map(({ index, needed: isNeeded }) => {
+          <div className={styles.zutatenListe} ref={zutatenRef} data-testid="kd-zutaten">
+            {sorted.map(({ index, needed: isNeeded }) => {
               const ing = current.ingredients[index];
               const unit = ing.unit && tUnits.has(ing.unit as never) ? tUnits(ing.unit as never) : ing.unit;
               return (
@@ -256,7 +279,9 @@ function KochAnsicht({ id }: { id: string }) {
               );
             })}
           </div>
-          {hidden > 0 && <div className={styles.rest}>{t("more", { count: hidden })}</div>}
+          <div className={styles.rest} data-testid="kd-rest">
+            {hiddenBelow > 0 ? t("more", { count: hiddenBelow }) : ""}
+          </div>
         </div>
 
         <div className={styles.rechts}>

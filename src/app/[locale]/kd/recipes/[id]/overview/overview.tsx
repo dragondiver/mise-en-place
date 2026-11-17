@@ -1,12 +1,15 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import type { CookRecipeInput } from "@/lib/cook-view";
 import { layoutOverview, buildOverviewParts, stepSummary } from "@/lib/kd-overview";
 import { clampServings, KD_SERVINGS_MAX, KD_SERVINGS_MIN } from "@/lib/kd-servings";
+import { FitTitle } from "../../../fit-title";
 import { useFit } from "../../../use-fit";
+import { useScrollList } from "../../../use-scroll-list";
 import styles from "../../../kd.module.css";
 
 type ApiRecipe = CookRecipeInput & {
@@ -17,13 +20,15 @@ type ApiRecipe = CookRecipeInput & {
   imageUrl: string | null;
 };
 
-export function Overview({ id, plan }: { id: string; plan: number | null }) {
+export function Overview({ id, plan, servings: servingsParam }: { id: string; plan: number | null; servings: number | null }) {
   const locale = useLocale();
   const t = useTranslations("kd");
   const tCook = useTranslations("cook");
   const tCommon = useTranslations("common");
   const tUnits = useTranslations("units");
   const { stageRef, transform } = useFit();
+  const router = useRouter();
+  const { ref: listRef, bar } = useScrollList<HTMLDivElement>();
 
   const [recipe, setRecipe] = useState<ApiRecipe | null>(null);
   const [error, setError] = useState(false);
@@ -44,29 +49,47 @@ export function Overview({ id, plan }: { id: string; plan: number | null }) {
     };
   }, [id]);
 
-  const servings = chosen ?? clampServings(plan ?? recipe?.servings) ?? KD_SERVINGS_MIN;
-  const layout = useMemo(
+  const servings = chosen ?? clampServings(servingsParam ?? plan ?? recipe?.servings) ?? KD_SERVINGS_MIN;
+  const columns = useMemo(
     () => (recipe ? layoutOverview(buildOverviewParts(recipe, servings, locale)) : null),
     [recipe, servings, locale]
   );
   const summary = useMemo(() => (recipe ? stepSummary(recipe, locale) : null), [recipe, locale]);
 
+  // "Los" (und ArrowRight, damit Elektras "weiter" hier ebenfalls greift) öffnet die Koch-Ansicht;
+  // der Plan reist mit, damit "zurück" aus Schritt 1 wieder die Zeile "Wochenplan N · Rezept M" zeigt.
+  const losHref = `/${locale}/kd/recipes/${id}?servings=${servings}${plan != null ? `&plan=${plan}` : ""}`;
+  const losRef = useRef({ href: losHref, ready: false });
+  useEffect(() => {
+    losRef.current = { href: losHref, ready: recipe !== null };
+  });
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "ArrowRight" && losRef.current.ready) {
+        e.preventDefault();
+        router.push(losRef.current.href);
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [router]);
+
   let body: React.ReactNode;
   if (error) {
     body = <p className={styles.status}>{tCommon("loadFailed")}</p>;
-  } else if (!recipe || !layout || !summary) {
+  } else if (!recipe || !columns || !summary) {
     body = <p className={styles.status}>{tCommon("loading")}</p>;
   } else {
     const minutes = (recipe.prepTime ?? 0) + (recipe.cookTime ?? 0);
     const unitLabel = (unit: string) => (unit && tUnits.has(unit as never) ? tUnits(unit as never) : unit);
     body = (
       <>
-        <div className={styles.links}>
+        <div className={`${styles.links} ${styles.ueber}`}>
           <Link href={`/${locale}/kd/recipes`} className={`${styles.knopf} ${styles.zurueck}`}>
             {t("back")}
           </Link>
-          <div className={styles.bild} style={recipe.imageUrl ? { backgroundImage: `url(${JSON.stringify(recipe.imageUrl)})` } : undefined} />
-          <div className={styles.titel}>{recipe.title}</div>
+          {recipe.imageUrl && <div className={styles.bild} data-testid="kd-bild" style={{ backgroundImage: `url(${JSON.stringify(recipe.imageUrl)})` }} />}
+          <FitTitle text={recipe.title} className={styles.titel} data-testid="kd-titel" />
           <div className={styles.daten}>{minutes > 0 ? tCook("minutes", { count: minutes }) : " "}</div>
           <div className={styles.portionen}>
             <button
@@ -101,29 +124,31 @@ export function Overview({ id, plan }: { id: string; plan: number | null }) {
 
         <div className={styles.rechts}>
           <div className={styles.kopfzeile}>{t("ingredientsReady")}</div>
-          <div className={styles.bereit} data-testid="kd-bereit">
-            {layout.columns.map((rows, c) => (
-              <div key={c} className={styles.spalte}>
-                {rows.map((row, i) =>
-                  row.kind === "heading" ? (
-                    <div key={i} className={styles.marke}>
-                      {row.emoji ? `${row.emoji} ` : ""}
-                      {row.name}
-                    </div>
-                  ) : (
-                    <div key={i} className={styles.zeile} data-testid="kd-zeile">
-                      <b>{[row.ingredient.amount, unitLabel(row.ingredient.unit)].filter(Boolean).join(" ")}</b>
-                      <span>{row.ingredient.name}</span>
-                    </div>
-                  )
-                )}
-                {c === 1 && layout.hidden > 0 && (
-                  <div className={`${styles.rest} ${styles.zeile}`} data-testid="kd-rest">
-                    {tCook("more", { count: layout.hidden })}
-                  </div>
-                )}
+          <div className={styles.bereitWrap}>
+            <div className={styles.bereit} ref={listRef} data-testid="kd-bereit">
+              {columns.map((rows, c) => (
+                <div key={c} className={styles.spalte}>
+                  {rows.map((row, i) =>
+                    row.kind === "heading" ? (
+                      <div key={i} className={styles.marke}>
+                        {row.emoji ? `${row.emoji} ` : ""}
+                        {row.name}
+                      </div>
+                    ) : (
+                      <div key={i} className={styles.zeile} data-testid="kd-zeile">
+                        <b>{[row.ingredient.amount, unitLabel(row.ingredient.unit)].filter(Boolean).join(" ")}</b>
+                        <span>{row.ingredient.name}</span>
+                      </div>
+                    )
+                  )}
+                </div>
+              ))}
+            </div>
+            {bar && (
+              <div className={styles.lauf} data-testid="kd-lauf">
+                <i style={{ top: bar.top, height: bar.height }} />
               </div>
-            ))}
+            )}
           </div>
           <div className={styles.losleiste}>
             <span data-testid="kd-umfang">
@@ -131,7 +156,7 @@ export function Overview({ id, plan }: { id: string; plan: number | null }) {
                 ? t("stepsInParts", { count: summary.steps, parts: summary.parts })
                 : t("steps", { count: summary.steps })}
             </span>
-            <Link href={`/${locale}/kd/recipes/${id}?servings=${servings}`} className={`${styles.knopf} ${styles.los}`}>
+            <Link href={losHref} className={`${styles.knopf} ${styles.los}`}>
               <i />
               {t("go")}
             </Link>
