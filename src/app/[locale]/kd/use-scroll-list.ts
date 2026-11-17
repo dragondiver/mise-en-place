@@ -17,12 +17,14 @@ export type ScrollBar = { top: number; height: number };
  * - Liefert außerdem den Laufbalken (Lage und Höhe in Pixeln der Liste) und ruft `onMeasure` nach
  *   jedem Messen auf.
  */
-export function useScrollList<T extends HTMLElement>(onMeasure?: (el: T) => void) {
+export function useScrollList<T extends HTMLElement>(onMeasure?: (el: T) => void, onContent?: (el: T) => void) {
   const elRef = useRef<T | null>(null);
   const [bar, setBar] = useState<ScrollBar | null>(null);
   const measureRef = useRef(onMeasure);
+  const contentRef = useRef(onContent);
   useEffect(() => {
     measureRef.current = onMeasure;
+    contentRef.current = onContent;
   });
 
   const measure = useCallback(() => {
@@ -104,11 +106,16 @@ export function useScrollList<T extends HTMLElement>(onMeasure?: (el: T) => void
       el.addEventListener("click", onClickCapture, true);
       el.addEventListener("dragstart", onDragStart);
       el.addEventListener("scroll", measure, { passive: true });
-      const ro = new ResizeObserver(measure);
+      // Inhalt oder Größe geändert (nicht beim Rollen): messen und `onContent` rufen.
+      const content = () => {
+        measure();
+        contentRef.current?.(el);
+      };
+      const ro = new ResizeObserver(content);
       ro.observe(el);
-      const mo = new MutationObserver(measure);
+      const mo = new MutationObserver(content);
       mo.observe(el, { childList: true, subtree: true, characterData: true });
-      measure();
+      content();
 
       return () => {
         end();

@@ -104,7 +104,9 @@
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  overflow-wrap: anywhere;
+  /* Erst an Wortgrenzen, dann mit Silbentrennung (lang der Seite), erst zuletzt mitten im Wort. */
+  hyphens: auto;
+  overflow-wrap: break-word;
   line-height: 1.15;
   min-width: 0;
 }
@@ -136,6 +138,29 @@
   flex-direction: column;
   min-height: 0;
 }
+.zutatenWrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+/* Oben derselbe kurze Verlauf wie unten über dem Hinweis, nur sichtbar, wenn oben etwas verborgen ist. */
+.fadeOben {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 28px;
+  z-index: 1;
+  background: linear-gradient(to top, transparent, var(--bg));
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.fadeOben[data-an="true"] {
+  opacity: 1;
+}
 .zutatenListe {
   position: relative; /* offsetParent der Zeilen: der Hinweis "+ N weitere" rechnet mit offsetTop */
   flex: 1;
@@ -148,7 +173,7 @@
 }
 /* Kurzer Verlauf zur Hintergrundfarbe über dem Hinweis: keine angeschnittene Schrift direkt darüber.
    Die Liste rollt unverändert, der Verlauf liegt nur darüber und fängt keine Tipps ab. */
-.kochLinks .rest::before {
+.kochLinks .rest[data-more="true"]::before {
   content: "";
   position: absolute;
   left: 0;
@@ -624,7 +649,9 @@
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  overflow-wrap: anywhere;
+  /* Erst an Wortgrenzen, dann mit Silbentrennung (lang der Seite), erst zuletzt mitten im Wort. */
+  hyphens: auto;
+  overflow-wrap: break-word;
   line-height: 1.15;
   min-width: 0;
 }

@@ -220,21 +220,6 @@ export default function RezeptAuswahlPage() {
                   placeholder={t("searchPlaceholder")}
                   autoComplete="off"
                   aria-label={t("searchLabel")}
-                  // Tippt man selbst ins Feld, kommt die Bildschirmtastatur wie gewohnt: inputmode zurück,
-                  // und war das Feld schon über das Mikrofon fokussiert, wird neu fokussiert.
-                  onPointerDown={(e) => {
-                    const el = e.currentTarget;
-                    if (el.inputMode === "none") {
-                      el.inputMode = "";
-                      if (document.activeElement === el) {
-                        el.blur();
-                        requestAnimationFrame(() => el.focus());
-                      }
-                    }
-                  }}
-                  onBlur={(e) => {
-                    e.currentTarget.inputMode = "";
-                  }}
                 />
                 {query && (
                   <button type="button" className={`${styles.knopf} ${styles.leeren}`} aria-label={t("clearSearch")} onClick={clear}>
@@ -246,14 +231,12 @@ export default function RezeptAuswahlPage() {
                   className={`${styles.knopf} ${styles.mikro}`}
                   aria-label={t("dictate")}
                   data-kd-diktat={SEARCH_ID}
-                  // Das Mikrofon soll die Bildschirmtastatur nicht aufklappen (sie macht das Fenster nur 484 px
-                  // hoch). inputmode="none" schon bei pointerdown, vor jedem Klick und vor dem Fokus, auch dem
-                  // der Kiosk-Erweiterung, die in der Capture-Phase des Klicks auf [data-kd-diktat] fokussiert.
-                  onPointerDownCapture={() => {
-                    if (inputRef.current) inputRef.current.inputMode = "none";
-                  }}
+                  // Am Display übernimmt die Kiosk-Erweiterung (Element #kuechen-rueckweg direkt unter <html>)
+                  // das Diktat und schreibt den Text per Wert plus input-Ereignis ins Feld. Das Feld bekommt dann
+                  // keinen Fokus, weil am Pi schon der Fokus die Bildschirmtastatur aufklappt (inputmode="none"
+                  // half dort nicht, gemessen). Ohne Erweiterung (Rechner) bleibt es beim Fokus als Rückfall.
                   onClick={() => {
-                    if (inputRef.current) inputRef.current.inputMode = "none";
+                    if (document.getElementById("kuechen-rueckweg")) return;
                     inputRef.current?.focus();
                   }}
                 >
