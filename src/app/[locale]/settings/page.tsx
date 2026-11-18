@@ -22,6 +22,7 @@ function AdminSection() {
   const [inviteError, setInviteError] = useState("");
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState("");
 
   const loadData = useCallback(() => {
     Promise.all([fetch("/api/admin/users"), fetch("/api/admin/invitations")]).then(
@@ -62,8 +63,18 @@ function AdminSection() {
   async function deleteUser(id: string) {
     setDeletingId(id);
     setConfirmDeleteId(null);
-    await fetch(`/api/admin/users/${id}`, { method: "DELETE" });
-    setUsers((prev) => prev.filter((u) => u.id !== id));
+    setDeleteError("");
+    try {
+      const res = await fetch(`/api/admin/users/${id}`, { method: "DELETE" });
+      if (res.ok) {
+        setUsers((prev) => prev.filter((u) => u.id !== id));
+      } else {
+        const data = await res.json().catch(() => ({})) as { error?: string };
+        setDeleteError(data.error ?? "Nutzer konnte nicht gelöscht werden");
+      }
+    } catch {
+      setDeleteError("Nutzer konnte nicht gelöscht werden");
+    }
     setDeletingId(null);
   }
 
@@ -74,6 +85,9 @@ function AdminSection() {
       {/* Users */}
       <div className="space-y-2">
         <h3 className="text-sm font-medium text-stone-500">Nutzer ({users.length})</h3>
+        {deleteError && (
+          <p role="alert" className="text-xs text-red-600">{deleteError}</p>
+        )}
         <ul className="divide-y divide-stone-100">
           {users.map((u) => (
             <li key={u.id} className="py-2 flex items-center gap-2">

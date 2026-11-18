@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin, unauthorized } from "@/lib/auth-helpers";
 import { prisma } from "@/lib/prisma";
+import { Prisma } from "@prisma/client";
 
 export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const admin = await requireAdmin();
@@ -12,6 +13,21 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
     return NextResponse.json({ error: "Eigenen Account nicht löschbar" }, { status: 400 });
   }
 
-  await prisma.user.delete({ where: { id } }).catch(() => null);
+  try {
+    await prisma.user.delete({ where: { id } });
+  } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError) {
+      // Unbekannte ID: nichts zu löschen, Ergebnis ist das gewünschte.
+      if (err.code === "P2025") return new NextResponse(null, { status: 204 });
+      if (err.code === "P2003") {
+        return NextResponse.json(
+          { error: "Nutzer hat noch Rezepte, Wochenpläne oder verschickte Einladungen und kann nicht gelöscht werden" },
+          { status: 409 }
+        );
+      }
+    }
+    console.error("Admin: Nutzer löschen fehlgeschlagen", err);
+    return NextResponse.json({ error: "Nutzer konnte nicht gelöscht werden" }, { status: 500 });
+  }
   return new NextResponse(null, { status: 204 });
 }
