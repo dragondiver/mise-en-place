@@ -97,3 +97,35 @@ describe("DELETE /api/admin/users/[id]", () => {
     expect(res.status).toBe(204);
   });
 });
+
+describe("GET /api/admin/users: was beim Löschen mitgeht", () => {
+  it("liefert Favoriten- und Notizzahl, auch für Notizen an fremden Rezepten", async () => {
+    const { GET } = await import("@/app/api/admin/users/route");
+    const u = await addUser("counts");
+    const r1 = await prisma.recipe.create({
+      data: { title: "Fremd 1", familyId: ctx.familyId, createdById: ctx.user.id, instructions: ["x"] },
+    });
+    const r2 = await prisma.recipe.create({
+      data: { title: "Fremd 2", familyId: ctx.familyId, createdById: ctx.user.id, instructions: ["x"] },
+    });
+    await prisma.userFavorite.createMany({
+      data: [{ userId: u.id, recipeId: r1.id }, { userId: u.id, recipeId: r2.id }],
+    });
+    await prisma.recipeNote.create({ data: { userId: u.id, recipeId: r1.id, text: "Notiz" } as never });
+    const res = await GET();
+    const row = (await res.json()).find((x: { id: string }) => x.id === u.id);
+    expect(row.favoriteCount).toBe(2);
+    expect(row.noteCount).toBe(1);
+    // Nutzer ohne beides: Zahlen sind 0
+    const plain = await addUser("zero");
+    const row0 = (await (await GET()).json()).find((x: { id: string }) => x.id === plain.id);
+    expect(row0.favoriteCount).toBe(0);
+    expect(row0.noteCount).toBe(0);
+  });
+
+  it("lehnt Nicht-Admins ab (401)", async () => {
+    const { GET } = await import("@/app/api/admin/users/route");
+    vi.mocked(requireAdmin).mockResolvedValueOnce(null as never);
+    expect((await GET()).status).toBe(401);
+  });
+});

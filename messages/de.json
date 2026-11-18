@@ -185,6 +185,9 @@
     "hasAccount": "Schon ein Konto?"
   },
   "settings": {
+    "adminDeleteConfirm": "Löschen?",
+    "adminDeleteFavorites": "{count, plural, one {1 Favorit geht mit.} other {# Favoriten gehen mit.}}",
+    "adminDeleteNotes": "{count, plural, one {1 Rezeptnotiz geht mit.} other {# Rezeptnotizen gehen mit.}}",
     "title": "Einstellungen",
     "language": "Sprache",
     "profile": "Profil",
