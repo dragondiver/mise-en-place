@@ -146,6 +146,8 @@ describe("PUT /api/recipes/[id] — abgeleiteter Tag proteinreich (#208)", () =>
     );
     expect(res.status).toBe(200);
     expect(await tagNamen(rezept.id)).toEqual(["proteinreich", "schnell", "vegetarisch"]);
+    const body = await res.json();
+    expect(body.tags.map((t: { tag: { name: string } }) => t.tag.name).sort()).toEqual(["proteinreich", "schnell", "vegetarisch"]);
   });
 
   it("speichert ein gesendetes proteinreich nicht, wenn die Regel nicht erfüllt ist", async () => {

@@ -397,6 +397,8 @@ export async function updateRecipe(
     if (tags !== undefined) {
       const toNum = (v: unknown) => (v === null || v === undefined ? null : Number(v));
       await syncProteinreichTag(id, toNum(updated.proteinPerServing), toNum(updated.caloriesPerServing), tx);
+      // Antwort nach dem Abgleich lesen, sonst fehlt der neue Tag darin.
+      return (await tx.recipe.findUnique({ where: { id }, include: RECIPE_INCLUDE }))!;
     }
     return updated;
   });
