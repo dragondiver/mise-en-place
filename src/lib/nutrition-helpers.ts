@@ -1,7 +1,8 @@
 import type { Prisma } from "@prisma/client";
 import { isProteinRich } from "@/lib/protein-rich";
 
-const PROTEINREICH_TAG = "proteinreich";
+/** Abgeleiteter Tag: kommt nie vom Client, sondern aus den Nährwerten (#208). */
+export const PROTEINREICH_TAG = "proteinreich";
 
 /**
  * Setzt oder entfernt den Tag `proteinreich` nach derselben Regel wie der

@@ -38,7 +38,11 @@ async function main() {
     if (want === has) continue;
     const werte = `${r.proteinPerServing ?? "?"} g Eiweiß, ${r.caloriesPerServing ?? "?"} kcal`;
     if (!dryRun) {
-      if (want) await prisma.recipeTag.create({ data: { recipeId: r.id, tagId: tag!.id } });
+      if (want) await prisma.recipeTag.upsert({
+          where: { recipeId_tagId: { recipeId: r.id, tagId: tag!.id } },
+          update: {},
+          create: { recipeId: r.id, tagId: tag!.id },
+        });
       else await prisma.recipeTag.deleteMany({ where: { recipeId: r.id, tagId: tag!.id } });
     }
     console.log(`${want ? "+" : "-"} ${r.title} (${werte})`);

@@ -100,6 +100,22 @@ describe("POST /api/recipes", () => {
     expect(inDb!.title).toBe("Spaghetti Carbonara");
   });
 
+  it("übernimmt kein vom Client gesendetes proteinreich (abgeleiteter Tag, #208)", async () => {
+    const res = await POST(
+      makeRequest("POST", "/api/recipes", {
+        title: "Tag-Test proteinreich",
+        servings: 4,
+        instructions: ["Schritt 1"],
+        ingredients: [{ name: "Zutat", amount: 1, unit: "stueck", category: "Sonstiges" }],
+        tags: ["proteinreich", "schnell"],
+        source: "manual",
+      }),
+    );
+    expect(res.status).toBe(201);
+    const body = await res.json();
+    expect(body.tags.map((t: { tag: { name: string } }) => t.tag.name)).toEqual(["schnell"]);
+  });
+
   it("creates a recipe with source=imported and persists to DB", async () => {
     const req = makeRequest("POST", "/api/recipes", {
       title: "Imported Recipe",
