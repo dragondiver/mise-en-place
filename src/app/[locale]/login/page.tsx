@@ -18,6 +18,8 @@ function GoogleIcon() {
 
 type Step = "email" | "code";
 
+const NOT_INVITED_MESSAGE = "Dieses Konto ist nicht eingeladen. Bitte wende dich an einen Admin.";
+
 export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
@@ -61,7 +63,11 @@ export default function LoginPage() {
     });
     setLoading(false);
     if (result?.error) {
-      setError("Code ungültig oder abgelaufen. Bitte erneut anfordern.");
+      setError(
+        result.code === "NotInvited"
+          ? NOT_INVITED_MESSAGE
+          : "Code ungültig oder abgelaufen. Bitte erneut anfordern.",
+      );
       setCode("");
       return;
     }
@@ -121,7 +127,7 @@ export default function LoginPage() {
         <div className="bg-white rounded-2xl shadow-sm border border-stone-200 p-8 space-y-4">
           {(isNotInvited || error) && (
             <div className="bg-amber-50 border border-amber-200 text-amber-800 text-sm rounded-xl px-4 py-3 text-center">
-              {error || "Dieses Konto ist nicht eingeladen. Bitte wende dich an einen Admin."}
+              {error || NOT_INVITED_MESSAGE}
             </div>
           )}
 

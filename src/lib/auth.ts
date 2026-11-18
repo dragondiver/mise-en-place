@@ -3,7 +3,7 @@ import Google from "next-auth/providers/google";
 import Credentials from "next-auth/providers/credentials";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import { prisma } from "./prisma";
-import { consumeCode } from "./otp";
+import { authorizeEmailOtp } from "./otp-authorize";
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
   adapter: PrismaAdapter(prisma),
@@ -24,30 +24,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         email: { label: "Email", type: "email" },
         code: { label: "Code", type: "text" },
       },
-      async authorize(credentials) {
-        const email = typeof credentials?.email === "string" ? credentials.email.trim().toLowerCase() : "";
-        const code = typeof credentials?.code === "string" ? credentials.code.trim() : "";
-        if (!email || !/^\d{6}$/.test(code)) return null;
-
-        const ok = await consumeCode(email, code);
-        if (!ok) return null;
-
-        let user = await prisma.user.findUnique({
-          where: { email },
-          select: { id: true, email: true, name: true },
-        });
-        if (!user) {
-          // Check siteInvite before creating user (signIn callback also checks; this prevents leak)
-          const invite = await prisma.siteInvite.findUnique({ where: { email } });
-          if (!invite || invite.usedAt) return null;
-          const fallbackName = email.split("@")[0] ?? "Koch";
-          user = await prisma.user.create({
-            data: { email, name: fallbackName, emailVerified: new Date() },
-            select: { id: true, email: true, name: true },
-          });
-        }
-        return { id: user.id, email: user.email, name: user.name };
-      },
+      authorize: authorizeEmailOtp,
     }),
   ],
   callbacks: {
