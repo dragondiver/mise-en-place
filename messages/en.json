@@ -185,6 +185,9 @@
     "hasAccount": "Already have an account?"
   },
   "settings": {
+    "adminDeleteConfirm": "Delete?",
+    "adminDeleteFavorites": "{count, plural, one {1 favorite goes with it.} other {# favorites go with it.}}",
+    "adminDeleteNotes": "{count, plural, one {1 recipe note goes with it.} other {# recipe notes go with it.}}",
     "title": "Settings",
     "language": "Language",
     "profile": "Profile",

@@ -10,10 +10,11 @@ import { CategorySortOrder } from "@/components/CategorySortOrder";
 import { ShoppingStandards } from "@/components/ShoppingStandards";
 import { PageHelp } from "@/components/PageHelp";
 
-type SiteUser = { id: string; name: string; email: string; role: string; createdAt: string };
+type SiteUser = { id: string; name: string; email: string; role: string; createdAt: string; favoriteCount: number; noteCount: number };
 type SiteInvite = { id: string; email: string; createdAt: string; usedAt: string | null };
 
 function AdminSection() {
+  const t = useTranslations("settings");
   const { data: session } = useSession();
   const [users, setUsers] = useState<SiteUser[]>([]);
   const [invites, setInvites] = useState<SiteInvite[]>([]);
@@ -104,7 +105,11 @@ function AdminSection() {
               {u.id !== session?.user?.id && (
                 confirmDeleteId === u.id ? (
                   <div className="flex items-center gap-1 flex-shrink-0">
-                    <span className="text-xs text-stone-500">Löschen?</span>
+                    <span className="text-xs text-stone-500">
+                      {t("adminDeleteConfirm")}
+                      {u.favoriteCount > 0 && ` ${t("adminDeleteFavorites", { count: u.favoriteCount })}`}
+                      {u.noteCount > 0 && ` ${t("adminDeleteNotes", { count: u.noteCount })}`}
+                    </span>
                     <button
                       onClick={() => deleteUser(u.id)}
                       disabled={deletingId === u.id}
