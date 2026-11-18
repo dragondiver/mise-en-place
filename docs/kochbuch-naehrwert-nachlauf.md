@@ -45,3 +45,16 @@ Datei im Repo. Die Ausgabe zeigt je Rezept `✓` (mit kcal und Eiweiß), `⚠`
 - Im Kochbuch (`/kochbuch`) zeigt der Filter hinter „Proteinreich“ und
   „Ballaststoffreich“ die Zahl der verbleibenden unbekannten Rezepte.
 - Erneuter Lauf ist ungefährlich: er fasst nur Rezepte ohne Kalorien an.
+
+## Tag `proteinreich` neu setzen (#208)
+
+Der Tag folgt seit #208 derselben Regel wie der Kochbuch-Filter (`isProteinRich`,
+mind. 20 % der Energie aus Eiweiß); die frühere 25-g-Schwelle entfällt. Bestehende
+Tags stammen noch aus der alten Regel und werden einmalig abgeglichen:
+
+```bash
+DATABASE_URL="postgresql://…" npx tsx scripts/backfill-proteinreich.ts --dry-run   # nur anzeigen
+DATABASE_URL="postgresql://…" npx tsx scripts/backfill-proteinreich.ts             # schreiben
+```
+
+Kein KI-Aufruf. Ausgabe: eine Zeile je geändertem Rezept (`+` gesetzt, `-` entfernt).

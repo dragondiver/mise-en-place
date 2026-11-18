@@ -124,3 +124,49 @@ describe("PUT /api/recipes/[id] — nur ein Feld senden", () => {
     expect(tags).toHaveLength(0);
   });
 });
+
+describe("PUT /api/recipes/[id] — abgeleiteter Tag proteinreich (#208)", () => {
+  async function mitNaehrwerten(protein: number, kcal: number) {
+    const rezept = await legeRezeptAn();
+    await prisma.recipe.update({
+      where: { id: rezept.id },
+      data: { proteinPerServing: protein, caloriesPerServing: kcal },
+    });
+    return rezept;
+  }
+  const tagNamen = async (recipeId: string) =>
+    (await prisma.recipeTag.findMany({ where: { recipeId }, include: { tag: true } })).map((t) => t.tag.name).sort();
+
+  it("behält proteinreich, wenn nur die Tags bearbeitet werden und die Regel erfüllt ist", async () => {
+    const rezept = await mitNaehrwerten(30, 400);
+
+    const res = await PUT(
+      makeRequest("PUT", `/api/recipes/${rezept.id}`, { tags: ["schnell", "vegetarisch"] }),
+      params(rezept.id),
+    );
+    expect(res.status).toBe(200);
+    expect(await tagNamen(rezept.id)).toEqual(["proteinreich", "schnell", "vegetarisch"]);
+    const body = await res.json();
+    expect(body.tags.map((t: { tag: { name: string } }) => t.tag.name).sort()).toEqual(["proteinreich", "schnell", "vegetarisch"]);
+  });
+
+  it("speichert ein gesendetes proteinreich nicht, wenn die Regel nicht erfüllt ist", async () => {
+    const rezept = await mitNaehrwerten(30, 900);
+
+    await PUT(
+      makeRequest("PUT", `/api/recipes/${rezept.id}`, { tags: ["proteinreich", "schnell"] }),
+      params(rezept.id),
+    );
+    expect(await tagNamen(rezept.id)).toEqual(["schnell"]);
+  });
+
+  it("speichert ein gesendetes proteinreich nicht, wenn es keine Nährwerte gibt", async () => {
+    const rezept = await legeRezeptAn();
+
+    await PUT(
+      makeRequest("PUT", `/api/recipes/${rezept.id}`, { tags: ["proteinreich"] }),
+      params(rezept.id),
+    );
+    expect(await tagNamen(rezept.id)).toEqual([]);
+  });
+});

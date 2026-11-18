@@ -21,7 +21,7 @@ import { buildCookView, type CookRecipeInput } from "@/lib/cook-view";
 import { computeStepIngredients } from "@/lib/step-ingredients-ai";
 import { assignTabOf, hasCurrentAssignment, tabFingerprint } from "@/lib/step-ingredients";
 import { classifyRecipeComponents, shouldClassifyComponents } from "@/lib/component-classification";
-import { syncProteinreichTag } from "@/lib/nutrition-helpers";
+import { PROTEINREICH_TAG, syncProteinreichTag } from "@/lib/nutrition-helpers";
 import type { createRecipeSchema, updateRecipeSchema } from "@/lib/validators";
 import type { z } from "zod";
 
@@ -69,7 +69,7 @@ async function writeNutrition(
         fiberPerServing: nutrition.fiberPerServing,
       },
     });
-    await syncProteinreichTag(recipeId, nutrition.proteinPerServing, tx);
+    await syncProteinreichTag(recipeId, nutrition.proteinPerServing, nutrition.caloriesPerServing, tx);
   });
   return true;
 }
@@ -213,7 +213,8 @@ function scheduleStepIngredients(recipeId: string, familyId: string): void {
  * die gegen die entfernte DB in den Timeout.
  */
 async function upsertTags(tags: string[]): Promise<{ tagId: string }[]> {
-  const names = tags.map((t) => t.trim().toLowerCase());
+  // `proteinreich` ist abgeleitet (isProteinRich) und nie Sache des Clients (#208).
+  const names = tags.map((t) => t.trim().toLowerCase()).filter((n) => n !== PROTEINREICH_TAG);
   if (names.length === 0) return [];
   await prisma.tag.createMany({ data: names.map((name) => ({ name })), skipDuplicates: true });
   const rows = await prisma.tag.findMany({ where: { name: { in: names } }, select: { id: true } });
@@ -380,7 +381,7 @@ export async function updateRecipe(
     if (ingredients !== undefined) {
       await tx.recipeIngredient.deleteMany({ where: { recipeId: id } });
     }
-    return tx.recipe.update({
+    const updated = await tx.recipe.update({
       where: { id },
       data: {
         ...recipeData,
@@ -391,6 +392,15 @@ export async function updateRecipe(
       },
       include: RECIPE_INCLUDE,
     });
+    // Die Tags wurden ersetzt: den abgeleiteten Tag aus den gespeicherten
+    // Nährwerten neu setzen, ohne KI-Aufruf (#208).
+    if (tags !== undefined) {
+      const toNum = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+      await syncProteinreichTag(id, toNum(updated.proteinPerServing), toNum(updated.caloriesPerServing), tx);
+      // Antwort nach dem Abgleich lesen, sonst fehlt der neue Tag darin.
+      return (await tx.recipe.findUnique({ where: { id }, include: RECIPE_INCLUDE }))!;
+    }
+    return updated;
   });
 
   if (ingredients !== undefined) {
