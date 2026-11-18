@@ -73,8 +73,23 @@ describe("DELETE /api/admin/users/[id]", () => {
     });
     const res = await call(u.id);
     expect(res.status).toBe(409);
-    expect((await res.json()).error).toMatch(/Rezepte oder Wochenpläne/);
+    expect((await res.json()).error).toMatch(/Rezepte, Wochenpläne oder verschickte Einladungen/);
     expect(await prisma.user.findUnique({ where: { id: u.id } })).not.toBeNull();
+  });
+
+  it("lehnt einen Nutzer mit verschickter Einladung ab (409), Zeile bleibt", async () => {
+    const u = await addUser("invite");
+    const inv = await prisma.invitation.create({
+      data: { familyId: ctx.familyId, inviterId: u.id, inviteeEmail: "eingeladen@test.example" },
+    });
+    try {
+      const res = await call(u.id);
+      expect(res.status).toBe(409);
+      expect((await res.json()).error).toMatch(/verschickte Einladungen/);
+      expect(await prisma.user.findUnique({ where: { id: u.id } })).not.toBeNull();
+    } finally {
+      await prisma.invitation.delete({ where: { id: inv.id } });
+    }
   });
 
   it("gibt 204 bei unbekannter ID", async () => {

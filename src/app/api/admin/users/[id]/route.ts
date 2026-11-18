@@ -21,7 +21,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
       if (err.code === "P2025") return new NextResponse(null, { status: 204 });
       if (err.code === "P2003") {
         return NextResponse.json(
-          { error: "Nutzer hat noch Rezepte oder Wochenpläne und kann nicht gelöscht werden" },
+          { error: "Nutzer hat noch Rezepte, Wochenpläne oder verschickte Einladungen und kann nicht gelöscht werden" },
           { status: 409 }
         );
       }
