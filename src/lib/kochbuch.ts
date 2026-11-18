@@ -7,46 +7,21 @@
  * ein "nein".
  */
 import { prisma } from "@/lib/prisma";
+import { isProteinRich, toHundredths, type Tri, type NumLike } from "@/lib/protein-rich";
+
+export { isProteinRich, PROTEIN_RICH_MIN_ENERGY_SHARE } from "@/lib/protein-rich";
+export type { Tri } from "@/lib/protein-rich";
 import { INDEX_COLLATOR, compareIndexEntries, mainIngredientKey, searchKochbuch, type KochbuchFilter } from "@/lib/kochbuch-gruppen";
 
 export { INDEX_OTHER_KEY, ingredientGroupKey, groupIngredientIndex, cleanMainIngredients, parseMainIngredients, filterIndexEntries, matchesIndexSearch, expandSearchTerms, searchKochbuch } from "@/lib/kochbuch-gruppen";
 export type { KochbuchFilter } from "@/lib/kochbuch-gruppen";
 
-/** EU-Regel "hoher Eiweißgehalt": mind. 20 % der Energie aus Eiweiß (4 kcal/g). */
-export const PROTEIN_RICH_MIN_ENERGY_SHARE = 0.2;
-/** 1 / 0,20 als ganze Zahl, für den exakten Vergleich in `isProteinRich`. */
-const PROTEIN_RICH_MIN_ENERGY_SHARE_RECIPROCAL = 5;
 /** Vorschlag in #156: mind. 3 g Ballaststoffe pro 100 kcal. */
 export const FIBER_RICH_MIN_G_PER_100_KCAL = 3;
 /** Schnell: Vorbereiten plus Kochen höchstens so viele Minuten. */
 export const QUICK_MAX_MINUTES = 30;
 /** Lange nicht gekocht: zuletzt geplant vor mehr als so vielen Wochen (oder nie). */
 export const NOT_COOKED_WEEKS = 6;
-
-export type Tri = boolean | null;
-
-type NumLike = number | string | { toString(): string } | null | undefined;
-
-/** In Hundertsteln als ganze Zahl, damit Grenzwerte mit Nachkommastellen exakt treffen (2,8 g * 4 = 11,2 ist als Float nicht gleich 56 * 0,2). */
-function toHundredths(v: NumLike): number | null {
-  const n = toNum(v);
-  return n === null ? null : Math.round(n * 100);
-}
-
-function toNum(v: NumLike): number | null {
-  if (v === null || v === undefined) return null;
-  const n = typeof v === "number" ? v : Number(v.toString());
-  return Number.isFinite(n) ? n : null;
-}
-
-/** proteinPerServing * 4 / caloriesPerServing >= 0.20. Ohne Werte (oder 0 kcal): unbekannt. */
-export function isProteinRich(protein: NumLike, calories: NumLike): Tri {
-  const p = toHundredths(protein);
-  const kcal = toHundredths(calories);
-  if (p === null || kcal === null || kcal <= 0) return null;
-  // p * 4 / kcal >= 0,20 <=> p * 4 * 5 >= kcal, ohne Division und ohne Float-Konstante.
-  return p * 4 * PROTEIN_RICH_MIN_ENERGY_SHARE_RECIPROCAL >= kcal;
-}
 
 /** fiberPerServing / caloriesPerServing * 100 >= 3. Ohne Werte (oder 0 kcal): unbekannt. */
 export function isFiberRich(fiber: NumLike, calories: NumLike): Tri {

@@ -57,7 +57,7 @@ async function main() {
             fiberPerServing: nutrition.fiberPerServing,
           },
         });
-        await syncProteinreichTag(recipe.id, nutrition.proteinPerServing, tx);
+        await syncProteinreichTag(recipe.id, nutrition.proteinPerServing, nutrition.caloriesPerServing, tx);
       });
 
       console.log(`✓ (${Math.round(nutrition.caloriesPerServing)} kcal, ${nutrition.proteinPerServing.toFixed(1)} g Eiweiß)`);

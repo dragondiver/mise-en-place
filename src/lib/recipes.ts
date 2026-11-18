@@ -69,7 +69,7 @@ async function writeNutrition(
         fiberPerServing: nutrition.fiberPerServing,
       },
     });
-    await syncProteinreichTag(recipeId, nutrition.proteinPerServing, tx);
+    await syncProteinreichTag(recipeId, nutrition.proteinPerServing, nutrition.caloriesPerServing, tx);
   });
   return true;
 }
