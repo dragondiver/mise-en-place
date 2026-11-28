@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import type { CookRecipeInput } from "@/lib/cook-view";
 import { layoutOverview, buildOverviewParts, stepSummary } from "@/lib/kd-overview";
-import { clampServings, KD_SERVINGS_MAX, KD_SERVINGS_MIN } from "@/lib/kd-servings";
+import { initialServings, KD_SERVINGS_MIN, maxServings } from "@/lib/kd-servings";
 import { alignAmounts, UEBERSICHT_AMOUNT_MIN } from "../../../align-amounts";
 import { FitTitle } from "../../../fit-title";
 import { useFit } from "../../../use-fit";
@@ -50,7 +50,10 @@ export function Overview({ id, plan, servings: servingsParam }: { id: string; pl
     };
   }, [id]);
 
-  const servings = chosen ?? clampServings(servingsParam ?? plan ?? recipe?.servings) ?? KD_SERVINGS_MIN;
+  const startValue = initialServings(servingsParam ?? plan ?? recipe?.servings) ?? KD_SERVINGS_MIN;
+  const servings = chosen ?? startValue;
+  // Der Plus-Knopf reicht bis 12 oder, bei einem größeren Startwert, bis dorthin.
+  const servingsMax = maxServings(startValue);
   const columns = useMemo(
     () => (recipe ? layoutOverview(buildOverviewParts(recipe, servings, locale)) : null),
     [recipe, servings, locale]
@@ -110,8 +113,8 @@ export function Overview({ id, plan, servings: servingsParam }: { id: string; pl
               type="button"
               className={styles.knopf}
               aria-label={t("more")}
-              disabled={servings >= KD_SERVINGS_MAX}
-              onClick={() => setChosen(Math.min(KD_SERVINGS_MAX, servings + 1))}
+              disabled={servings >= servingsMax}
+              onClick={() => setChosen(Math.min(servingsMax, servings + 1))}
             >
               +
             </button>
