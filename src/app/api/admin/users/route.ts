@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAdmin, unauthorized } from "@/lib/auth-helpers";
 import { prisma } from "@/lib/prisma";
+import { USER_DELETE_BLOCKER_SELECT, userDeleteBlockers } from "@/lib/admin-users";
 
 export async function GET() {
   const user = await requireAdmin();
@@ -15,7 +16,7 @@ export async function GET() {
       createdAt: true,
       familyId: true,
       // Was beim Löschen mitgeht (onDelete: Cascade); der Löschdialog nennt es.
-      _count: { select: { favorites: true, recipeNotes: true } },
+      _count: { select: { favorites: true, recipeNotes: true, ...USER_DELETE_BLOCKER_SELECT } },
     },
     orderBy: { createdAt: "asc" },
   });
@@ -23,6 +24,7 @@ export async function GET() {
     ...u,
     favoriteCount: _count.favorites,
     noteCount: _count.recipeNotes,
+    ...userDeleteBlockers(_count),
   }));
   return NextResponse.json(users);
 }

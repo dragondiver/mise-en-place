@@ -123,6 +123,44 @@ describe("GET /api/admin/users: was beim Löschen mitgeht", () => {
     expect(row0.noteCount).toBe(0);
   });
 
+  it("liefert Zähler und deletable passend zur 409-Prüfung der Löschroute", async () => {
+    const { GET } = await import("@/app/api/admin/users/route");
+    const find = async (id: string) =>
+      (await (await GET()).json()).find((x: { id: string }) => x.id === id);
+
+    const free = await addUser("blk-free");
+    const withRecipe = await addUser("blk-recipe");
+    const withPlan = await addUser("blk-plan");
+    const withInvite = await addUser("blk-invite");
+    const recipe = await prisma.recipe.create({
+      data: { title: "Gesperrt", familyId: ctx.familyId, createdById: withRecipe.id, instructions: ["x"] },
+    });
+    const other = await prisma.recipe.create({
+      data: { title: "Plan", familyId: ctx.familyId, createdById: ctx.user.id, instructions: ["x"] },
+    });
+    await prisma.mealPlan.create({
+      data: { date: new Date("2031-01-01"), mealType: "dinner", recipeId: other.id, userId: withPlan.id, familyId: ctx.familyId },
+    });
+    const inv = await prisma.invitation.create({
+      data: { familyId: ctx.familyId, inviterId: withInvite.id, inviteeEmail: "blk@test.example" },
+    });
+    try {
+      expect(await find(free.id)).toMatchObject({ deletable: true, recipeCount: 0, mealPlanCount: 0, sentInvitationCount: 0 });
+      expect(await find(withRecipe.id)).toMatchObject({ deletable: false, recipeCount: 1 });
+      expect(await find(withPlan.id)).toMatchObject({ deletable: false, mealPlanCount: 1 });
+      expect(await find(withInvite.id)).toMatchObject({ deletable: false, sentInvitationCount: 1 });
+      // Die Löschroute sagt dasselbe
+      expect((await call(withRecipe.id)).status).toBe(409);
+      expect((await call(withPlan.id)).status).toBe(409);
+      expect((await call(withInvite.id)).status).toBe(409);
+      expect((await call(free.id)).status).toBe(204);
+    } finally {
+      await prisma.invitation.delete({ where: { id: inv.id } });
+      await prisma.mealPlan.deleteMany({ where: { userId: withPlan.id } });
+      await prisma.recipe.delete({ where: { id: recipe.id } });
+    }
+  });
+
   it("lehnt Nicht-Admins ab (401)", async () => {
     const { GET } = await import("@/app/api/admin/users/route");
     vi.mocked(requireAdmin).mockResolvedValueOnce(null as never);

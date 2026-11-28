@@ -9,8 +9,9 @@ import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { CategorySortOrder } from "@/components/CategorySortOrder";
 import { ShoppingStandards } from "@/components/ShoppingStandards";
 import { PageHelp } from "@/components/PageHelp";
+import { AdminUserDeleteControl, type AdminDeleteInfo } from "@/components/AdminUserDeleteControl";
 
-type SiteUser = { id: string; name: string; email: string; role: string; createdAt: string; favoriteCount: number; noteCount: number };
+type SiteUser = AdminDeleteInfo & { id: string; name: string; email: string; role: string; createdAt: string };
 type SiteInvite = { id: string; email: string; createdAt: string; usedAt: string | null };
 
 function AdminSection() {
@@ -21,7 +22,6 @@ function AdminSection() {
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteStatus, setInviteStatus] = useState<"idle" | "loading" | "done" | "error">("idle");
   const [inviteError, setInviteError] = useState("");
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState("");
 
@@ -51,7 +51,7 @@ function AdminSection() {
       loadData();
     } else {
       const data = await res.json() as { error?: string };
-      setInviteError(data.error ?? "Fehler");
+      setInviteError(data.error ?? t("adminError"));
       setInviteStatus("error");
     }
   }
@@ -63,7 +63,6 @@ function AdminSection() {
 
   async function deleteUser(id: string) {
     setDeletingId(id);
-    setConfirmDeleteId(null);
     setDeleteError("");
     try {
       const res = await fetch(`/api/admin/users/${id}`, { method: "DELETE" });
@@ -71,21 +70,21 @@ function AdminSection() {
         setUsers((prev) => prev.filter((u) => u.id !== id));
       } else {
         const data = await res.json().catch(() => ({})) as { error?: string };
-        setDeleteError(data.error ?? "Nutzer konnte nicht gelöscht werden");
+        setDeleteError(data.error ?? t("adminDeleteFailed"));
       }
     } catch {
-      setDeleteError("Nutzer konnte nicht gelöscht werden");
+      setDeleteError(t("adminDeleteFailed"));
     }
     setDeletingId(null);
   }
 
   return (
     <div className="bg-white rounded-xl border border-amber-200 p-6 space-y-5">
-      <h2 className="font-semibold text-stone-900">Admin</h2>
+      <h2 className="font-semibold text-stone-900">{t("adminTitle")}</h2>
 
       {/* Users */}
       <div className="space-y-2">
-        <h3 className="text-sm font-medium text-stone-500">Nutzer ({users.length})</h3>
+        <h3 className="text-sm font-medium text-stone-500">{t("adminUsers", { count: users.length })}</h3>
         {deleteError && (
           <p role="alert" className="text-xs text-red-600">{deleteError}</p>
         )}
@@ -100,39 +99,14 @@ function AdminSection() {
                 <p className="text-xs text-stone-400 truncate">{u.email}</p>
               </div>
               {u.role === "admin" && (
-                <span className="text-[10px] font-semibold px-1.5 py-0.5 bg-amber-100 text-amber-700 rounded-full flex-shrink-0">Admin</span>
+                <span className="text-[10px] font-semibold px-1.5 py-0.5 bg-amber-100 text-amber-700 rounded-full flex-shrink-0">{t("adminBadge")}</span>
               )}
               {u.id !== session?.user?.id && (
-                confirmDeleteId === u.id ? (
-                  <div className="flex items-center gap-1 flex-shrink-0">
-                    <span className="text-xs text-stone-500">
-                      {t("adminDeleteConfirm")}
-                      {u.favoriteCount > 0 && ` ${t("adminDeleteFavorites", { count: u.favoriteCount })}`}
-                      {u.noteCount > 0 && ` ${t("adminDeleteNotes", { count: u.noteCount })}`}
-                    </span>
-                    <button
-                      onClick={() => deleteUser(u.id)}
-                      disabled={deletingId === u.id}
-                      className="px-2 py-0.5 text-xs font-medium bg-red-500 text-white rounded-md hover:bg-red-600 disabled:opacity-50 transition-colors"
-                    >
-                      Ja
-                    </button>
-                    <button
-                      onClick={() => setConfirmDeleteId(null)}
-                      className="px-2 py-0.5 text-xs text-stone-400 hover:text-stone-700 transition-colors"
-                    >
-                      Nein
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    onClick={() => setConfirmDeleteId(u.id)}
-                    disabled={deletingId === u.id}
-                    className="text-xs text-stone-300 hover:text-red-500 transition-colors flex-shrink-0 disabled:opacity-50"
-                  >
-                    löschen
-                  </button>
-                )
+                <AdminUserDeleteControl
+                  user={u}
+                  busy={deletingId === u.id}
+                  onDelete={() => deleteUser(u.id)}
+                />
               )}
             </li>
           ))}
@@ -141,13 +115,13 @@ function AdminSection() {
 
       {/* Invites */}
       <div className="space-y-2 pt-3 border-t">
-        <h3 className="text-sm font-medium text-stone-500">Einladungen</h3>
+        <h3 className="text-sm font-medium text-stone-500">{t("adminInvitations")}</h3>
         <form onSubmit={sendInvite} className="flex gap-2">
           <input
             type="email"
             value={inviteEmail}
             onChange={(e) => { setInviteEmail(e.target.value); setInviteStatus("idle"); }}
-            placeholder="neue@email.de"
+            placeholder={t("adminInvitePlaceholder")}
             required
             className="flex-1 border border-stone-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
           />
@@ -156,10 +130,10 @@ function AdminSection() {
             disabled={inviteStatus === "loading"}
             className="bg-stone-900 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-stone-800 disabled:opacity-50 transition-colors"
           >
-            Einladen
+            {t("adminInviteButton")}
           </button>
         </form>
-        {inviteStatus === "done" && <p className="text-green-600 text-xs">Einladung gespeichert.</p>}
+        {inviteStatus === "done" && <p className="text-green-600 text-xs">{t("adminInviteSaved")}</p>}
         {inviteStatus === "error" && <p className="text-red-500 text-xs">{inviteError}</p>}
 
         {invites.length > 0 && (
@@ -170,8 +144,8 @@ function AdminSection() {
                   {inv.email}
                 </span>
                 {inv.usedAt
-                  ? <span className="text-[10px] text-stone-400">verwendet</span>
-                  : <button onClick={() => revokeInvite(inv.id)} className="text-xs text-stone-300 hover:text-red-500 transition-colors flex-shrink-0">entfernen</button>
+                  ? <span className="text-[10px] text-stone-400">{t("adminInviteUsed")}</span>
+                  : <button onClick={() => revokeInvite(inv.id)} className="text-xs text-stone-300 hover:text-red-500 transition-colors flex-shrink-0">{t("adminInviteRemove")}</button>
                 }
               </li>
             ))}
