@@ -275,13 +275,13 @@ test.describe("Übersicht", () => {
     await expect(page.getByTestId("kd-schritt")).toBeVisible({ timeout: 15_000 });
   });
 
-  test("Grenzen 1 bis 12", async ({ authedPage: page }) => {
+  test("Grenzen: Minus bis 1, Plus bis 12 oder bis zum Startwert", async ({ authedPage: page }) => {
     const id = await createRecipe(page, curry);
     await page.goto(`/de/kd/recipes/${id}/overview?plan=1`);
     await expect(page.getByTestId("kd-portionen")).toHaveText("1", { timeout: 15_000 });
     await expect(page.getByRole("button", { name: "Eine Portion weniger" })).toBeDisabled();
     await page.goto(`/de/kd/recipes/${id}/overview?plan=20`);
-    await expect(page.getByTestId("kd-portionen")).toHaveText("12", { timeout: 15_000 });
+    await expect(page.getByTestId("kd-portionen")).toHaveText("20", { timeout: 15_000 });
     await expect(page.getByRole("button", { name: "Eine Portion mehr" })).toBeDisabled();
     await expect(page.getByText("Wochenplan 20 · Rezept 4")).toBeVisible();
   });

@@ -84,7 +84,8 @@ describe("startServings", () => {
   it("ohne gültige Adresse: gemerkte Portionen desselben Rezepts", () => {
     expect(startServings(null, base, "r1", 4)).toBe(3);
     expect(startServings("0", base, "r1", 4)).toBe(3);
-    expect(startServings("13", base, "r1", 4)).toBe(3);
+    expect(startServings("13", base, "r1", 4)).toBe(13);
+    expect(startServings("101", base, "r1", 4)).toBe(3);
     expect(startServings("abc", base, "r1", 4)).toBe(3);
   });
   it("sonst die Portionen des Rezepts, auch über 12", () => {

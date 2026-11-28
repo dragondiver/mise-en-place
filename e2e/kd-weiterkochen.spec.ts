@@ -148,7 +148,7 @@ test.describe("Koch-Ansicht: Portionen, Zurück, Weiterkochen", () => {
     await expect(zutaten(page)).toContainText("500 g");
 
     // Ungültige Angabe: gemerkte Portionen (8).
-    await page.goto(`/de/kd/recipes/${id}?servings=99`);
+    await page.goto(`/de/kd/recipes/${id}?servings=101`);
     await expect(page.getByText("8 Portionen · 40 min")).toBeVisible({ timeout: 15_000 });
   });
 

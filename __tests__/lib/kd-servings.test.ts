@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { clampServings, formatQuantity, parseServingsParam, scaleAmount } from "@/lib/kd-servings";
+import { initialServings, maxServings, formatQuantity, parseServingsParam, scaleAmount } from "@/lib/kd-servings";
 
 describe("scaleAmount", () => {
   it("rechnet Menge × Portionen / Rezeptportionen", () => {
@@ -43,12 +43,20 @@ describe("formatQuantity", () => {
   });
 });
 
-describe("clampServings / parseServingsParam", () => {
-  it("legt Portionen auf 1 bis 12", () => {
-    expect(clampServings(0)).toBe(1);
-    expect(clampServings(20)).toBe(12);
-    expect(clampServings(3.4)).toBe(3);
-    expect(clampServings(undefined)).toBeNull();
+describe("initialServings / maxServings / parseServingsParam", () => {
+  it("Startwert: mindestens 1, nach oben offen; Plus-Grenze ab 12", () => {
+    expect(initialServings(0)).toBe(1);
+    expect(initialServings(-3)).toBe(1);
+    expect(initialServings(16)).toBe(16);
+    expect(initialServings(20)).toBe(20);
+    expect(initialServings(3.4)).toBe(3);
+    expect(initialServings(undefined)).toBeNull();
+    expect(initialServings(null)).toBeNull();
+    expect(initialServings(NaN)).toBeNull();
+    expect(initialServings(Infinity)).toBeNull();
+    expect(maxServings(4)).toBe(12);
+    expect(maxServings(12)).toBe(12);
+    expect(maxServings(16)).toBe(16);
   });
   it("liest nur ganze positive Zahlen", () => {
     expect(parseServingsParam("4")).toBe(4);

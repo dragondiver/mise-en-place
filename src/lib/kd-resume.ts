@@ -5,7 +5,7 @@
  * Lese- und Schreibfunktionen am Ende nehmen den Speicher als Argument.
  */
 import { berlinDateString } from "@/lib/kd-today";
-import { KD_SERVINGS_MAX, KD_SERVINGS_MIN, parseServingsParam } from "@/lib/kd-servings";
+import { KD_SERVINGS_MIN, parseServingsParam } from "@/lib/kd-servings";
 
 export const KD_RESUME_KEY = "kd-weiterkochen";
 
@@ -83,7 +83,7 @@ export function clampToRecipe(resume: KdResume, stepCounts: number[]): { tab: nu
 }
 
 /**
- * Portionen beim Öffnen der Koch-Ansicht: die Adresse (?servings, 1 bis 12), wenn
+ * Portionen beim Öffnen der Koch-Ansicht: die Adresse (?servings, 1 bis 100), wenn
  * sie eine gültige Zahl nennt; sonst die gemerkten Portionen desselben Rezepts;
  * sonst die des Rezepts.
  */
@@ -93,7 +93,7 @@ export function startServings(
   recipeId: string,
   recipeServings: number
 ): number {
-  const fromUrl = parseServingsParam(param, KD_SERVINGS_MAX);
+  const fromUrl = parseServingsParam(param);
   if (fromUrl != null) return fromUrl;
   if (resume && resume.recipeId === recipeId) return resume.servings;
   return recipeServings;

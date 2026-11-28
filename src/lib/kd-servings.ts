@@ -12,10 +12,18 @@ export const KD_SERVINGS_MAX = 12;
 /** Einheiten, die man nicht sinnvoll umrechnet: halbe Prisen gibt es nicht. */
 const UNSCALED_UNITS = new Set(["prise"]);
 
-/** Ganze Zahl in den Bereich des Displays (1 bis 12) legen; Unbrauchbares wird null. */
-export function clampServings(value: number | null | undefined): number | null {
+/**
+ * Startwert der Portionen: ganze Zahl, mindestens 1, nach oben nicht begrenzt
+ * (ein Rezept mit 16 Portionen öffnet mit 16). Unbrauchbares wird null.
+ */
+export function initialServings(value: number | null | undefined): number | null {
   if (value == null || !Number.isFinite(value)) return null;
-  return Math.min(KD_SERVINGS_MAX, Math.max(KD_SERVINGS_MIN, Math.round(value)));
+  return Math.max(KD_SERVINGS_MIN, Math.round(value));
+}
+
+/** Obergrenze des Plus-Knopfs: 12, bei einem größeren Startwert dieser Wert. */
+export function maxServings(start: number): number {
+  return Math.max(KD_SERVINGS_MAX, start);
 }
 
 /**

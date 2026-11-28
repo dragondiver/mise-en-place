@@ -49,6 +49,28 @@ async function drag(page: Page, target: Locator, dy: number) {
 const top = (l: Locator) => l.evaluate((el) => el.scrollTop);
 
 test.describe("Zurück zur Übersicht", () => {
+  test("Rezept mit 16 Portionen öffnet mit 16; Plus gilt bis 16, Los und Zurück behalten 16", async ({ authedPage: page }) => {
+    const id = await createRecipe(page, { ...rich, imageUrl: undefined, title: "Sechzehn E2E", servings: 16 });
+    await page.goto(`/de/kd/recipes/${id}/overview`);
+    const anzahl = page.getByTestId("kd-portionen");
+    await expect(anzahl).toHaveText("16", { timeout: 15_000 });
+    await expect(page.getByRole("button", { name: "Eine Portion mehr" })).toBeDisabled();
+    await page.getByRole("button", { name: "Eine Portion weniger" }).click();
+    await expect(anzahl).toHaveText("15");
+    await page.getByRole("button", { name: "Eine Portion mehr" }).click();
+    await expect(anzahl).toHaveText("16");
+
+    await page.keyboard.press("ArrowRight");
+    await expect(page).toHaveURL(new RegExp(`/de/kd/recipes/${id}\\?servings=16$`));
+    await expect(page.getByText("16 Portionen")).toBeVisible({ timeout: 15_000 });
+    const resume = await page.evaluate(() => JSON.parse(localStorage.getItem("kd-weiterkochen") ?? "{}"));
+    expect(resume.servings).toBe(16);
+
+    await page.keyboard.press("ArrowLeft");
+    await expect(page).toHaveURL(/\/overview\?servings=16$/);
+    await expect(anzahl).toHaveText("16", { timeout: 15_000 });
+  });
+
   test("aus Schritt 1 zur Übersicht mit denselben Portionen; ArrowRight dort startet", async ({ authedPage: page }) => {
     const id = await createRecipe(page, { ...rich, imageUrl: undefined, title: "Zurück E2E" });
     await page.goto(`/de/kd/recipes/${id}/overview?plan=3&servings=6`);
