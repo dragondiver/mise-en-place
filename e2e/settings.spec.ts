@@ -33,53 +33,43 @@ test.describe("Settings", () => {
   });
 
   test("can remove a family member", async ({ authedPage: page }) => {
-    // Create a second test user and invite them into the family
-    // We use the API to invite them and then sign them in to accept
     const secondEmail = `e2e-remove-target-${Date.now()}@test.example`;
+    const headers = { "Content-Type": "application/json" };
 
-    // Sign in second user to create their account
-    await page.request.get(`/api/auth/test-signin?email=${encodeURIComponent(secondEmail)}`);
-
-    // Invite second user to first user's family
-    await page.request.post("/api/family/invite", {
-      data: { email: secondEmail },
-      headers: { "Content-Type": "application/json" },
-    });
-
-    // Accept invitation as second user (need second user's session)
-    // Get the invitation ID first
-    const sentRes = await page.request.get("/api/family/invite/sent");
-    const sent = await sentRes.json() as Array<{ id: string; inviteeEmail: string | null }>;
-    const inv = sent.find((i) => i.inviteeEmail === secondEmail);
-
-    if (inv) {
-      // Accept as second user - need a separate request context
-      const secondCtx = await playwrightRequest.newContext({ baseURL: "http://localhost:3000" });
+    // Own request context: signing in via page.request would replace the page's session cookie
+    const secondCtx = await playwrightRequest.newContext({ baseURL: "http://localhost:3000" });
+    try {
       await secondCtx.get(`/api/auth/test-signin?email=${encodeURIComponent(secondEmail)}`);
-      await secondCtx.post("/api/family/invite/respond", {
-        data: { invitationId: inv.id, action: "accept" },
-        headers: { "Content-Type": "application/json" },
+      await page.request.post("/api/family/invite", { data: { email: secondEmail }, headers });
+      const sent = (await (await page.request.get("/api/family/invite/sent")).json()) as Array<{
+        id: string;
+        inviteeEmail: string | null;
+      }>;
+      const inv = sent.find((i) => i.inviteeEmail === secondEmail);
+      expect(inv).toBeTruthy();
+      const accepted = await secondCtx.post("/api/family/invite/respond", {
+        data: { invitationId: inv!.id, action: "accept" },
+        headers,
       });
+      expect(accepted.ok()).toBe(true);
+    } finally {
       await secondCtx.dispose();
     }
 
-    // Reload family to see both members
-    await page.goto("/de/settings");
+    try {
+      await page.goto("/de/settings");
+      await expect(page.getByText(secondEmail, { exact: true })).toBeVisible();
 
-    // Verify second user appears
-    await page.waitForTimeout(500); // brief wait for state to settle
+      // Remove the second member via the confirm prompt
+      await page.getByRole("button", { name: "Entfernen", exact: true }).first().click();
+      await expect(page.getByText("Entfernen?", { exact: true })).toBeVisible();
+      await page.getByRole("button", { name: "Ja", exact: true }).click();
 
-    // Click the "Entfernen" button (there should be one for the non-self member)
-    const removeButtons = page.getByRole("button", { name: /entfernen/i });
-    const count = await removeButtons.count();
-    if (count > 0) {
-      await removeButtons.first().click();
-      // After removal, the remove button should disappear (only 1 member left = no remove buttons)
-      await expect(page.getByRole("button", { name: /entfernen/i })).toHaveCount(0, { timeout: 5_000 });
+      // The member itself is gone, not just the button
+      await expect(page.getByText(secondEmail, { exact: true })).toHaveCount(0, { timeout: 5_000 });
+    } finally {
+      await page.request.delete(`/api/auth/test-cleanup?email=${encodeURIComponent(secondEmail)}`);
     }
-
-    // Cleanup: remove second user from DB
-    await page.request.delete(`/api/auth/test-cleanup?email=${encodeURIComponent(secondEmail)}`);
   });
   test("confirm prompts for removing a member and cancelling an invitation are translated (en)", async ({ authedPage: page }) => {
     const memberEmail = `e2e-remove-target-${Date.now()}@test.example`;
