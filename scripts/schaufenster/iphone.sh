@@ -45,7 +45,10 @@ for sprache in de en; do
     name="${ansicht%%|*}"; pfad="${ansicht#*|}"
     warte_auf_safari "$BASIS$pfad"
     sleep 7
-    xcrun simctl io "$GERAET" screenshot "$ZIEL/ios-$name-$sprache.png" 2>/dev/null
-    echo "$ZIEL/ios-$name-$sprache.png"
+    roh="$(mktemp -t ios).png"
+    xcrun simctl io "$GERAET" screenshot "$roh" 2>/dev/null
+    npx tsx scripts/schaufenster/webp.ts "$roh" "$ZIEL/ios-$name-$sprache.webp"
+    rm -f "$roh"
+    echo "$ZIEL/ios-$name-$sprache.webp"
   done
 done

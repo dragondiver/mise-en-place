@@ -2,9 +2,13 @@
  * Screenshots für die Projektseite (mise-en-place#264): Weboberfläche am Desktop
  * (1440 × 900) und Küchen-Display /kd (1280 × 800), je auf Deutsch und Englisch.
  *
- * Startet einen eigenen Next-Dev-Server auf Port 3000 mit Platzhalter-Schlüsseln
- * (RESEND_API_KEY=e2e-no-mail, ANTHROPIC_API_KEY=e2e-no-ai wie in playwright.config.ts)
- * und den Rezeptfoto-Server auf Port 3100. Läuft auf Port 3000 oder 3100 schon etwas,
+ * Startet einen eigenen Next-Dev-Server auf Port 3000 und den Rezeptfoto-Server auf Port 3100.
+ * Der Server bekommt nur eine kleine, ausdrückliche Umgebung: Resend und Anthropic mit den
+ * Platzhaltern aus playwright.config.ts, alle anderen externen Dienste, die der Code oder
+ * .env.example nennen (R2, Google, AGENT_SECRET, ...), leer. Next lädt zwar .env und .env.local
+ * aus dem Repo, füllt damit aber nur Variablen auf, die in der Umgebung fehlen; ausdrücklich
+ * gesetzte, auch leere, gewinnen. Ein Name, den weder der Code noch .env.example kennen, käme
+ * aus einer .env im Repo durch. Läuft auf Port 3000 oder 3100 schon etwas,
  * bricht das Skript ab: ein fremder Dev-Server mit echten Schlüsseln wird nie benutzt.
  *
  * Voraussetzung: Datenbank mise_test migriert, seed.ts gelaufen.
@@ -16,7 +20,7 @@
  * Mit --nur-server startet es nur die beiden Server und wartet (für die iPhone-Bilder,
  * siehe iphone.sh).
  *
- * Ergebnis: docs/projekt/bilder/<web|kd>-<ansicht>-<de|en>.png. Die App kennt keinen
+ * Ergebnis: docs/projekt/bilder/<web|kd>-<ansicht>-<de|en>.webp. Die App kennt keinen
  * Dunkelmodus (DESIGN.md), deshalb gibt es nur hell.
  */
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
@@ -26,6 +30,7 @@ import { mkdir } from "node:fs/promises";
 import { chromium, type Page } from "@playwright/test";
 import { ANMELDUNG, BILDER_URL, pruefeDatenbank } from "./seed";
 import { starteBilderServer } from "./bilder-server";
+import { alsWebp } from "./webp";
 import { REZEPTE, type Sprache } from "./rezepte";
 
 const PORT = 3000;
@@ -128,7 +133,8 @@ async function main() {
     }
   }
 
-  // Nur das Nötige, mit Platzhaltern: ein Lauf versendet keine Mail und ruft keine KI auf.
+  // Nur das Nötige. Resend und Anthropic bekommen Platzhalter (kein Mailversand, kein KI-Aufruf),
+  // die übrigen externen Dienste leere Werte, damit eine .env im Repo sie nicht auffüllt.
   const env = {
     PATH: process.env.PATH ?? "",
     HOME: process.env.HOME ?? "",
@@ -140,6 +146,20 @@ async function main() {
     NEXTAUTH_URL: BASIS,
     RESEND_API_KEY: "e2e-no-mail",
     ANTHROPIC_API_KEY: "e2e-no-ai",
+    R2_ACCOUNT_ID: "",
+    R2_ACCESS_KEY_ID: "",
+    R2_SECRET_ACCESS_KEY: "",
+    R2_BUCKET_NAME: "",
+    R2_PUBLIC_URL: "",
+    GOOGLE_CLIENT_ID: "",
+    GOOGLE_CLIENT_SECRET: "",
+    AGENT_SECRET: "",
+    AGENT_FAMILY_EMAIL: "",
+    NEXTAUTH_SECRET: "",
+    MCP_ISSUER_URL: "",
+    APP_URL: "",
+    EMAIL_FROM: "",
+    ADMIN_EMAILS: "",
     NEXT_TELEMETRY_DISABLED: "1",
   };
   const bilder = await starteBilderServer(3100);
@@ -203,8 +223,8 @@ async function main() {
           await a.vorher?.(page, sprache);
           await bereit(page);
           await page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
-          const datei = path.join(ZIEL, `${gruppe}-${a.name}-${sprache}.png`);
-          await page.screenshot({ path: datei, fullPage: a.ganzeSeite ?? false });
+          const datei = path.join(ZIEL, `${gruppe}-${a.name}-${sprache}.webp`);
+          await alsWebp(await page.screenshot({ fullPage: a.ganzeSeite ?? false }), datei);
           console.log(datei);
         }
         await context.close();

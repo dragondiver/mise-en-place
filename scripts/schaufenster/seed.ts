@@ -20,7 +20,7 @@
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool } from "pg";
-import { E2E_DATABASE_NAME, databaseNameFromUrl } from "../../src/lib/test-auth";
+import { datenbankFehler } from "./pruefung";
 import { NAEHRWERTE, REZEPTE, TAGS, type Sprache } from "./rezepte";
 
 export type Mitglied = { email: string; name: string };
@@ -55,21 +55,11 @@ export const ANMELDUNG: Record<Sprache, string> = {
 
 export const BILDER_URL = process.env.BILDER_URL ?? "http://localhost:3100";
 
-/** Bricht ab, wenn DATABASE_URL nicht die Wegwerf-Datenbank auf localhost ist. */
+/** Bricht ab, wenn DATABASE_URL nicht die Wegwerf-Datenbank auf localhost ist (Prüfung in pruefung.ts). */
 export function pruefeDatenbank(url: string | undefined = process.env.DATABASE_URL): void {
-  const name = databaseNameFromUrl(url);
-  let host = "";
-  try {
-    host = new URL(url ?? "").hostname;
-  } catch {
-    // host bleibt leer und fällt unten durch
-  }
-  const lokal = ["localhost", "127.0.0.1", "::1", "[::1]"].includes(host);
-  if (name !== E2E_DATABASE_NAME || !lokal) {
-    console.error(
-      `ABBRUCH: Das Seed läuft nur gegen die Datenbank "${E2E_DATABASE_NAME}" auf localhost.\n` +
-        `DATABASE_URL zeigt auf Datenbank "${name ?? "(keine)"}", Host "${host || "(keiner)"}". Nichts wurde verändert.`,
-    );
+  const fehler = datenbankFehler(url);
+  if (fehler) {
+    console.error(`ABBRUCH: Das Seed läuft nur gegen die Datenbank "mise_test" auf localhost.\n${fehler} Nichts wurde verändert.`);
     process.exit(1);
   }
 }
