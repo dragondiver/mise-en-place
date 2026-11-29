@@ -1,7 +1,7 @@
 /* Sprachwahl Deutsch/Englisch für die Projektseite.
    Texte stehen doppelt im HTML (lang="de" / lang="en"), das CSS blendet die andere Sprache aus.
-   Bilder tragen data-bild="name" und bekommen je Sprache name-de.webp bzw. name-en.webp.
-   Attribute stehen als data-alt-de/-en bzw. data-aria-de/-en. */
+   Bilder stehen je Sprache als eigenes img (lang="de"/"en"), das CSS blendet das andere aus,
+   so lädt der Browser nur die Bilder der gewählten Sprache. Attribute: data-aria-de/-en. */
 (function () {
   "use strict";
   var root = document.documentElement;
@@ -21,17 +21,8 @@
     root.lang = s;
     var t = root.getAttribute("data-titel-" + s);
     if (t) document.title = t;
-    [].forEach.call(document.querySelectorAll("[data-bild]"), function (img) {
-      var neu = "bilder/" + img.getAttribute("data-bild") + "-" + s + ".webp";
-      if (img.getAttribute("src") !== neu) img.setAttribute("src", neu);
-      var alt = img.getAttribute("data-alt-" + s);
-      if (alt) img.alt = alt;
-    });
     [].forEach.call(document.querySelectorAll("[data-aria-" + s + "]"), function (e) {
       e.setAttribute("aria-label", e.getAttribute("data-aria-" + s));
-    });
-    [].forEach.call(document.querySelectorAll("a[data-bild-link]"), function (a) {
-      a.setAttribute("href", "bilder/" + a.getAttribute("data-bild-link") + "-" + s + ".webp");
     });
     [].forEach.call(document.querySelectorAll(".sprachwahl"), function (b) {
       b.setAttribute("aria-label", s === "de" ? "Switch to English" : "Auf Deutsch umschalten");
