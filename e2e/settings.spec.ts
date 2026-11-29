@@ -81,4 +81,50 @@ test.describe("Settings", () => {
     // Cleanup: remove second user from DB
     await page.request.delete(`/api/auth/test-cleanup?email=${encodeURIComponent(secondEmail)}`);
   });
+  test("confirm prompts for removing a member and cancelling an invitation are translated (en)", async ({ authedPage: page }) => {
+    const memberEmail = `e2e-remove-target-${Date.now()}@test.example`;
+    const inviteeEmail = `e2e-pending-${Date.now()}@test.example`;
+    const headers = { "Content-Type": "application/json" };
+
+    // Second user joins the family so a "remove member" button exists
+    // (own request context: signing in via page.request would replace the page's session cookie)
+    const secondCtx = await playwrightRequest.newContext({ baseURL: "http://localhost:3000" });
+    await secondCtx.get(`/api/auth/test-signin?email=${encodeURIComponent(memberEmail)}`);
+    await page.request.post("/api/family/invite", { data: { email: memberEmail }, headers });
+    // Pending invitation to an unknown address so a "cancel invitation" button exists
+    await page.request.post("/api/family/invite", { data: { email: inviteeEmail }, headers });
+    const sent = (await (await page.request.get("/api/family/invite/sent")).json()) as Array<{
+      id: string;
+      inviteeEmail: string | null;
+    }>;
+    const inv = sent.find((i) => i.inviteeEmail === memberEmail);
+    expect(inv).toBeTruthy();
+    await secondCtx.post("/api/family/invite/respond", {
+      data: { invitationId: inv!.id, action: "accept" },
+      headers,
+    });
+    await secondCtx.dispose();
+
+    try {
+      await page.goto("/en/settings");
+      const german = ["Entfernen?", "Absagen?", "Ja", "Nein"];
+
+      // Remove member prompt
+      await page.getByRole("button", { name: "Remove", exact: true }).first().click();
+      await expect(page.getByText("Remove?", { exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Yes", exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: "No", exact: true })).toBeVisible();
+      for (const w of german) await expect(page.getByText(w, { exact: true })).toHaveCount(0);
+      await page.getByRole("button", { name: "No", exact: true }).click();
+
+      // Cancel invitation prompt
+      await page.getByRole("button", { name: "Cancel", exact: true }).first().click();
+      await expect(page.getByText("Cancel?", { exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Yes", exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: "No", exact: true })).toBeVisible();
+      for (const w of german) await expect(page.getByText(w, { exact: true })).toHaveCount(0);
+    } finally {
+      await page.request.delete(`/api/auth/test-cleanup?email=${encodeURIComponent(memberEmail)}`);
+    }
+  });
 });

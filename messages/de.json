@@ -223,6 +223,8 @@
     "sentInvitations": "Gesendete Einladungen",
     "cancelInvitation": "Zurückziehen",
     "cancelInvitationConfirm": "Einladung zurückziehen?",
+    "removeMemberConfirm": "Entfernen?",
+    "cancelInvitationAsk": "Absagen?",
     "removeMember": "Entfernen",
     "pendingInvitations": "Offene Einladungen",
     "invitedBy": "{name} lädt dich in die Familie \"{family}\" ein",
@@ -250,6 +252,8 @@
     "notFound": "Nicht gefunden",
     "loadFailed": "Fehler beim Laden",
     "saveFailed": "Fehler beim Speichern",
+    "yes": "Ja",
+    "no": "Nein",
     "add": "Hinzufügen"
   },
   "help": {

@@ -223,6 +223,8 @@
     "sentInvitations": "Sent Invitations",
     "cancelInvitation": "Cancel",
     "cancelInvitationConfirm": "Cancel invitation?",
+    "removeMemberConfirm": "Remove?",
+    "cancelInvitationAsk": "Cancel?",
     "removeMember": "Remove",
     "pendingInvitations": "Pending Invitations",
     "invitedBy": "{name} invites you to the family \"{family}\"",
@@ -250,6 +252,8 @@
     "notFound": "Not found",
     "loadFailed": "Failed to load",
     "saveFailed": "Failed to save",
+    "yes": "Yes",
+    "no": "No",
     "add": "Add"
   },
   "help": {
