@@ -11,6 +11,7 @@ on:
   push:
     branches: [main]
   pull_request:
+    paths: [package.json, package-lock.json]
   schedule:
     # 05:30 UTC, shortly before the daily code review routine reads the repos.
     - cron: "30 5 * * *"
