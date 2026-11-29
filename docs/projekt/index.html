@@ -159,7 +159,7 @@
 <div class="blatt-kopf"><span class="nr">2</span><h2><span lang="de">Verbindungen</span><span lang="en">Connections</span></h2></div>
 
 <figure class="diagramm" style="overflow-x:auto">
-<svg viewBox="0 0 900 400" role="img" style="min-width:640px" data-aria-de="Skizze: Das KI-Telefon ruft die Agent-API auf, Elektra holt ihre Werkzeuge vom Werkzeugdienst des KI-Telefons, claude.ai ruft den MCP-Endpunkt auf, das Küchen-Display öffnet die Ansicht kd. Die App spricht mit PostgreSQL, der Anthropic-API und Cloudflare R2." data-aria-en="Sketch: The KI-Telefon calls the agent API, Elektra gets its tools from the tool service of the KI-Telefon, claude.ai calls the MCP endpoint, the kitchen display opens the kd view. The app talks to PostgreSQL, the Anthropic API and Cloudflare R2." aria-label="Skizze: Das KI-Telefon ruft die Agent-API auf, Elektra holt ihre Werkzeuge vom Werkzeugdienst des KI-Telefons, claude.ai ruft den MCP-Endpunkt auf, das Küchen-Display öffnet die Ansicht kd. Die App spricht mit PostgreSQL, der Anthropic-API und Cloudflare R2.">
+<svg viewBox="0 0 900 400" role="img" style="min-width:640px" data-aria-de="Skizze: Das KI-Telefon ruft die Agent-API auf, Elektra holt ihre Werkzeuge vom Werkzeugdienst auf telefon-ki, claude.ai und die Claude-Apps rufen den MCP-Endpunkt auf, das Küchen-Display öffnet die Ansicht kd. Die App spricht mit PostgreSQL, der Anthropic-API und Cloudflare R2." data-aria-en="Sketch: The KI-Telefon calls the agent API, Elektra gets its tools from the tool service on telefon-ki, claude.ai and the Claude apps call the MCP endpoint, the kitchen display opens the kd view. The app talks to PostgreSQL, the Anthropic API and Cloudflare R2." aria-label="Skizze: Das KI-Telefon ruft die Agent-API auf, Elektra holt ihre Werkzeuge vom Werkzeugdienst auf telefon-ki, claude.ai und die Claude-Apps rufen den MCP-Endpunkt auf, das Küchen-Display öffnet die Ansicht kd. Die App spricht mit PostgreSQL, der Anthropic-API und Cloudflare R2.">
 <defs><marker id="pf" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="pfeil"/></marker></defs>
 
 <rect class="mitte" x="330" y="110" width="240" height="130" rx="14"/>
@@ -172,15 +172,16 @@
 <text class="m" x="115" y="90" text-anchor="middle">ki-telefon</text>
 <rect class="kasten" x="20" y="136" width="190" height="64" rx="10"/>
 <text class="t" x="115" y="164" text-anchor="middle">Elektra</text>
-<text class="m" x="115" y="186" text-anchor="middle">rundfunk</text>
+<text class="m" x="115" y="186" text-anchor="middle">rundfunk (Bridge)</text>
 <path class="draht" d="M210 72 H270 Q290 72 290 92 V150 Q290 170 310 170 H328" marker-end="url(#pf)"/>
 <text class="m lila" x="222" y="62">/api/agent/* · <tspan lang="de">Bearer-Secret</tspan><tspan lang="en">bearer secret</tspan></text>
 <path class="draht" d="M115 136 V104" marker-end="url(#pf)"/>
-<text class="m lila" x="128" y="124"><tspan lang="de">Werkzeugdienst</tspan><tspan lang="en">tool service</tspan></text>
+<text class="m lila" x="128" y="118"><tspan lang="de">Werkzeugdienst</tspan><tspan lang="en">tool service</tspan></text>
+<text class="m lila" x="128" y="133"><tspan lang="de">auf telefon-ki</tspan><tspan lang="en">on telefon-ki</tspan></text>
 
 <rect class="kasten" x="690" y="40" width="190" height="64" rx="10"/>
 <text class="t" x="785" y="68" text-anchor="middle">claude.ai</text>
-<text class="m" x="785" y="90" text-anchor="middle">Custom Connector</text>
+<text class="m" x="785" y="90" text-anchor="middle">Claude-Apps · Connector</text>
 <path class="draht" d="M690 72 H640 Q620 72 620 92 V150 Q620 170 600 170 H572" marker-end="url(#pf)"/>
 <text class="m lila" x="640" y="124">/api/mcp</text>
 <text class="m lila" x="640" y="146">OAuth</text>
@@ -224,8 +225,8 @@
 <div>
 <h3><span lang="de">Küchen-Display</span><span lang="en">Kitchen display</span></h3>
 <span class="ort mono">/kd/recipes</span>
-<p lang="de">Drei Ansichten für einen Bildschirm im Querformat, mit großer Schrift und wenig Text. Die Ansicht merkt sich im Browser, welches Rezept mit wie vielen Portionen offen ist und bei welchem Schritt es steht, und hält den Bildschirm wach. Pfeil rechts und links blättern; das Küchen-Display (das Gerät) löst diese Tasten über Sprachbefehle aus.</p>
-<p lang="en">Three views for a landscape screen, with large type and little text. The view remembers in the browser which recipe is open with how many servings and at which step, and keeps the screen awake. Arrow right and left turn the steps; the kitchen display (the device) triggers these keys with voice commands.</p>
+<p lang="de">Drei Ansichten für einen Bildschirm im Querformat, mit großer Schrift und wenig Text. Die Ansicht merkt sich im Browser, welches Rezept mit wie vielen Portionen offen ist und bei welchem Schritt es steht, und hält den Bildschirm wach. Pfeil rechts und links blättern; Elektra und Wischgesten am Küchen-Display (dem Gerät) lösen diese Tasten aus.</p>
+<p lang="en">Three views for a landscape screen, with large type and little text. The view remembers in the browser which recipe is open with how many servings and at which step, and keeps the screen awake. Arrow right and left turn the steps; Elektra and swipe gestures on the kitchen display (the device) trigger these keys.</p>
 </div>
 </div>
 
