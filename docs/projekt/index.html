@@ -65,8 +65,8 @@
 </li>
 <li>
 <div class="gericht"><strong><span lang="de">Import</span><span lang="en">Import</span></strong><span class="punkte"></span><span class="ort mono">/recipes/import</span></div>
-<p lang="de">Aus einer Webadresse (mit Vorschau), einem PDF mit Bildern oder aus Freitext, auf Wunsch übersetzt. Ein Foto liest <span class="mono">/recipes/scan</span>.</p>
-<p lang="en">From a web address (with a preview), a PDF with images or free text, translated on request. A photo is read by <span class="mono">/recipes/scan</span>.</p>
+<p lang="de">Aus einer Webadresse (mit Vorschau), einem PDF mit Bildern oder aus Freitext, auf Wunsch übersetzt. Fotos liest <span class="mono">/recipes/scan</span> ein.</p>
+<p lang="en">From a web address (with a preview), a PDF with images or free text, translated on request. Photos are read in at <span class="mono">/recipes/scan</span>.</p>
 </li>
 <li>
 <div class="gericht"><strong><span lang="de">Wochenplan</span><span lang="en">Weekly plan</span></strong><span class="punkte"></span><span class="ort mono">/calendar</span></div>
@@ -85,8 +85,8 @@
 </li>
 <li>
 <div class="gericht"><strong><span lang="de">Vorschläge</span><span lang="en">Suggestions</span></strong><span class="punkte"></span><span class="ort mono">/suggestions</span></div>
-<p lang="de">Fünf Rezepte, die in den 14 zuletzt geplanten Mahlzeiten nicht vorkommen, das am längsten unveränderte zuerst. Auf Wunsch erzeugt Claude ein neues Rezept nach Küche und Vorlieben.</p>
-<p lang="en">Five recipes that do not appear in the 14 most recently planned meals, the one unchanged for longest first. On request, Claude generates a new recipe by cuisine and preferences.</p>
+<p lang="de">Fünf Rezepte, die in den 14 zuletzt eingetragenen Mahlzeiten (nach Datum) nicht vorkommen, das am längsten unveränderte zuerst. Auf Wunsch erzeugt Claude ein neues Rezept nach Küche und Vorlieben.</p>
+<p lang="en">Five recipes that do not appear in the 14 most recently entered meals (by date), the one unchanged for longest first. On request, Claude generates a new recipe by cuisine and preferences.</p>
 </li>
 </ul>
 
@@ -212,8 +212,8 @@
 <span class="ort mono">/api/agent/*</span>
 <p lang="de">Für Geräte ohne Browser. Jede Anfrage trägt ein geteiltes Secret im Header. Der Agent sieht und schreibt nur, was zur Familie des konfigurierten Nutzers gehört. Das KI-Telefon legt darüber ein Rezept an, das im Gespräch entstanden ist, und ändert es später („mach das für vier Leute“).</p>
 <p lang="en">For devices without a browser. Every request carries a shared secret in its header. The agent sees and writes only what belongs to the family of the configured user. The KI-Telefon uses it to save a recipe that came up in a conversation and to change it later (“make that for four people”).</p>
-<p lang="de">Der Vertrag steht in <a href="https://github.com/dragondiver/mise-en-place/blob/main/docs/agent-api.md">docs/agent-api.md</a>. Wer eine Route ändert, prüft die Aufrufer in den anderen Repos mit.</p>
-<p lang="en">The contract is in <a href="https://github.com/dragondiver/mise-en-place/blob/main/docs/agent-api.md">docs/agent-api.md</a>. Anyone changing a route checks the callers in the other repos too.</p>
+<p lang="de">Der Vertrag steht in <a href="https://github.com/dragondiver/mise-en-place/blob/main/docs/agent-api.md">docs/agent-api.md</a>.</p>
+<p lang="en">The contract is in <a href="https://github.com/dragondiver/mise-en-place/blob/main/docs/agent-api.md">docs/agent-api.md</a>.</p>
 </div>
 <div>
 <h3><span lang="de">MCP-Server</span><span lang="en">MCP server</span></h3>
@@ -398,8 +398,8 @@
 <div class="zweispaltig">
 <div>
 <h3><span lang="de">Ohne Secrets</span><span lang="en">Without secrets</span></h3>
-<p lang="de">Die gesamte Pipeline braucht kein Repository-Secret. Anthropic, R2 und Resend sind in den Unit- und Integrationstests gemockt, die E2E-Specs fangen Anfragen des Browsers mit <span class="mono">page.route()</span> ab, und der Server läuft mit Platzhalter-Schlüsseln. Dadurch prüft die CI auch Dependabot-Pull-Requests vollständig, die keine Secrets bekommen.</p>
-<p lang="en">The whole pipeline needs no repository secret. Anthropic, R2 and Resend are mocked in the unit and integration tests, the E2E specs intercept the browser's requests with <span class="mono">page.route()</span>, and the server runs with placeholder keys. That way CI also tests Dependabot pull requests in full, which receive no secrets.</p>
+<p lang="de">Anthropic, R2 und Resend sind in den Unit- und Integrationstests gemockt, die E2E-Specs fangen Anfragen des Browsers mit <span class="mono">page.route()</span> ab, und der Server läuft mit Platzhalter-Schlüsseln. Die Pipeline braucht deshalb kein Repository-Secret und prüft auch Dependabot-Pull-Requests vollständig, die keine Secrets bekommen.</p>
+<p lang="en">Anthropic, R2 and Resend are mocked in the unit and integration tests, the E2E specs intercept the browser's requests with <span class="mono">page.route()</span>, and the server runs with placeholder keys. The pipeline therefore needs no repository secret and also tests Dependabot pull requests in full, which receive no secrets.</p>
 </div>
 <div>
 <h3><span lang="de">Weitere Prüfungen</span><span lang="en">Further checks</span></h3>
