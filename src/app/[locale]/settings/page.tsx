@@ -611,19 +611,19 @@ export default function SettingsPage() {
                 {member.id !== session?.user?.id && (
                   confirmRemoveId === member.id ? (
                     <div className="flex items-center gap-1">
-                      <span className="text-xs text-stone-500">Entfernen?</span>
+                      <span className="text-xs text-stone-500">{t("removeMemberConfirm")}</span>
                       <button
                         onClick={() => removeMember(member.id)}
                         disabled={removingId === member.id}
                         className="px-2 py-0.5 text-xs font-medium bg-red-500 text-white rounded-md hover:bg-red-600 disabled:opacity-50 transition-colors"
                       >
-                        Ja
+                        {tCommon("yes")}
                       </button>
                       <button
                         onClick={() => setConfirmRemoveId(null)}
                         className="px-2 py-0.5 text-xs text-stone-400 hover:text-stone-700 transition-colors"
                       >
-                        Nein
+                        {tCommon("no")}
                       </button>
                     </div>
                   ) : (
@@ -681,19 +681,19 @@ export default function SettingsPage() {
                   </div>
                   {confirmCancelId === inv.id ? (
                     <div className="flex items-center gap-1 shrink-0">
-                      <span className="text-xs text-stone-500">Absagen?</span>
+                      <span className="text-xs text-stone-500">{t("cancelInvitationAsk")}</span>
                       <button
                         onClick={() => { setCancelingId(inv.id); cancelInvitation(inv.id); setConfirmCancelId(null); }}
                         disabled={cancelingId === inv.id}
                         className="px-2 py-0.5 text-xs font-medium bg-red-500 text-white rounded-md hover:bg-red-600 disabled:opacity-50 transition-colors"
                       >
-                        Ja
+                        {tCommon("yes")}
                       </button>
                       <button
                         onClick={() => setConfirmCancelId(null)}
                         className="px-2 py-0.5 text-xs text-stone-400 hover:text-stone-700 transition-colors"
                       >
-                        Nein
+                        {tCommon("no")}
                       </button>
                     </div>
                   ) : (
