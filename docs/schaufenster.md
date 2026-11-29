@@ -50,7 +50,7 @@ Das Seed bricht ab, wenn `DATABASE_URL` nicht auf die Datenbank `mise_test` auf 
 `::1`) zeigt. Die Prüfung in `pruefung.ts` liest die URL mit `pg-connection-string`, also so, wie der Treiber sie
 nimmt, und lehnt `?host=`, `?hostaddr=` und `?port=` in der Query sowie Socket-Pfade ab; den Datenbanknamen
 vergleicht sie mit `E2E_DATABASE_NAME` aus `src/lib/test-auth.ts`. Ein Test dafür liegt in
-`__tests__/lib/schaufenster-pruefung.test.ts`. Gegen Railway oder eine andere Datenbank verändert das Seed nichts. Am Ende der Arbeit: `docker compose down -v` wirft die Daten weg.
+`__tests__/lib/schaufenster-pruefung.test.ts`. Gegen Railway oder eine andere Datenbank verändert das Seed nichts. Die Prüfung sieht nur die URL, nicht den Port: Ein SSH-Tunnel, der `localhost:5432` auf eine fremde Datenbank namens `mise_test` umleitet, würde sie umgehen. Am Ende der Arbeit: `docker compose down -v` wirft die Daten weg.
 
 ## Rezeptfotos erzeugen
 
@@ -135,12 +135,13 @@ scripts/schaufenster/iphone.sh            # Standard: iPhone 17 Pro
 scripts/schaufenster/iphone.sh "iPhone 18 Pro"
 ```
 
-Das Skript bootet den Simulator, meldet Safari über die test-signin-URL an und nimmt mit
+Das Skript bootet den Simulator, meldet Safari über die test-signin-URL an (deutsch über `localhost`, englisch über `127.0.0.1`: Safari hält Cookies je Host, so bleibt die Anmeldung der einen Familie von der anderen getrennt) und nimmt mit
 `xcrun simctl io <gerät> screenshot` je Sprache Rezeptliste, Rezept und Einkaufsliste auf
 (`docs/projekt/bilder/ios-<ansicht>-<de|en>.webp`, Umwandlung mit `webp.ts`).
 
 Stolpersteine beim ersten Start des Simulators:
 
+- Beim ersten Aufruf ist die Seite manchmal noch leer oder lädt noch. Das Skript erkennt das an der Dateigröße, wartet und nimmt bis zu viermal neu auf, sonst bricht es ab.
 - `openurl` läuft in einen Timeout, solange der Simulator noch hochfährt. Das Skript versucht es bis zu 30 Mal.
 - Beim allerersten Safari-Start erscheinen Startseite und ein Hinweis „Lesezeichen, Menü …“. Den Hinweis mit
   dem X wegtippen und das Skript neu starten, sonst ist er in der ersten Aufnahme.
@@ -153,7 +154,7 @@ Danach beide Server mit Strg+C beenden und `xcrun simctl shutdown booted` ausfü
 
 ## Bilder prüfen
 
-Vor dem Einchecken jedes Bild ansehen: keine Fehlermeldung, keine leere Ansicht, kein „E2E Tester“, keine Adresse
+Vor dem Einchecken jedes Bild ansehen, zum Beispiel als Kontaktbogen: keine Fehlerseite, keine leere Ansicht, kein Ladekreisel, die Sprache der Daten passt zur Sprache der Oberfläche, kein „E2E Tester“, keine Adresse
 mit `@test.example`. Wer Rezepte oder Oberfläche geändert hat, läuft Seed und beide Screenshot-Skripte neu.
 
 ## Bekannte Unschärfen der englischen Bilder

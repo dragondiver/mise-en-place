@@ -7,7 +7,6 @@
 set -euo pipefail
 
 GERAET="${1:-iPhone 17 Pro}"
-BASIS="http://localhost:3000"
 ZIEL="docs/projekt/bilder"
 mkdir -p "$ZIEL"
 
@@ -28,9 +27,13 @@ rezept_id() {
 }
 
 for sprache in de en; do
+  # Je Sprache ein eigener Hostname: Safari hält Cookies je Host, so bleibt die deutsche Anmeldung
+  # (localhost) von der englischen (127.0.0.1) getrennt und nichts wird versehentlich wiederverwendet.
   if [ "$sprache" = de ]; then
+    BASIS="http://localhost:3000"
     email="mara.lindner@schaufenster.example"; titel="Shakshuka mit Feta"
   else
+    BASIS="http://127.0.0.1:3000"
     email="nora.marlowe@schaufenster.example"; titel="Shakshuka with feta"
   fi
   JAR="$(mktemp)"
@@ -41,14 +44,25 @@ for sprache in de en; do
   # Anmelden im Simulator-Safari: setzt das Cookie dort.
   warte_auf_safari "$BASIS/api/auth/test-signin?email=$email"
   sleep 6
-  for ansicht in "rezepte|/$sprache" "rezept|/$sprache/recipes/$id" "einkaufsliste|/$sprache/shopping"; do
-    name="${ansicht%%|*}"; pfad="${ansicht#*|}"
+  # Name|Pfad|Mindestgröße der fertigen Datei in Bytes. Eine leere Seite oder ein Ladekreisel bleibt darunter
+  # (leer 13 KB, Ladekreisel 42 KB; fertig: Liste 270 KB, Rezept 250 KB, Einkaufsliste 70 KB).
+  for ansicht in "rezepte|/$sprache|150000" "rezept|/$sprache/recipes/$id|150000" "einkaufsliste|/$sprache/shopping|55000"; do
+    name="${ansicht%%|*}"; rest="${ansicht#*|}"; pfad="${rest%%|*}"; mindest="${rest##*|}"
     warte_auf_safari "$BASIS$pfad"
-    sleep 7
-    roh="$(mktemp -t ios).png"
-    xcrun simctl io "$GERAET" screenshot "$roh" 2>/dev/null
-    npx tsx scripts/schaufenster/webp.ts "$roh" "$ZIEL/ios-$name-$sprache.webp"
-    rm -f "$roh"
+    # Beim ersten Aufruf ist die Seite nach 7 s manchmal noch leer (kaltes Safari): eine leere
+    # oder halb geladene Aufnahme bleibt unter der Mindestgröße. Dann länger warten und neu aufnehmen.
+    for versuch in 1 2 3 4; do
+      sleep $((versuch == 1 ? 7 : 8))
+      roh="$(mktemp -t ios).png"
+      xcrun simctl io "$GERAET" screenshot "$roh" 2>/dev/null
+      npx tsx scripts/schaufenster/webp.ts "$roh" "$ZIEL/ios-$name-$sprache.webp"
+      rm -f "$roh"
+      [ "$(stat -f %z "$ZIEL/ios-$name-$sprache.webp")" -gt "$mindest" ] && break
+      echo "  Aufnahme leer oder halb geladen, Versuch $versuch" >&2
+    done
+    if [ "$(stat -f %z "$ZIEL/ios-$name-$sprache.webp")" -le "$mindest" ]; then
+      echo "ios-$name-$sprache.webp bleibt leer. Abbruch." >&2; exit 1
+    fi
     echo "$ZIEL/ios-$name-$sprache.webp"
   done
 done
