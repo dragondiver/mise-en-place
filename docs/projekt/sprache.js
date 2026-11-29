@@ -6,7 +6,7 @@
   "use strict";
   var root = document.documentElement;
   function gemerkt() {
-    try { var s = localStorage.getItem("mise-sprache"); return s === "de" || s === "en" ? s : null; } catch (e) { return null; }
+    try { var s = localStorage.getItem("mise-sprache"); return s === "de" || s === "en" ? s : null; } catch { return null; }
   }
   function anfang() {
     var q = /[?&]lang=(de|en)\b/.exec(location.search);
@@ -46,7 +46,7 @@
       b.addEventListener("click", function () {
         jetzt = jetzt === "de" ? "en" : "de";
         anwenden(jetzt);
-        try { localStorage.setItem("mise-sprache", jetzt); } catch (e) { /* ohne Speicher gilt die Wahl nur auf dieser Seite */ }
+        try { localStorage.setItem("mise-sprache", jetzt); } catch { /* ohne Speicher gilt die Wahl nur auf dieser Seite */ }
       });
     });
   });
