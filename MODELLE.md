@@ -29,3 +29,11 @@ Umgestellt am 15.11.2026, Messung alt gegen neu in der PR-Beschreibung.
 | `categorizeIngredients` | Zutaten in Warengruppen einsortieren | Anthropic | `claude-haiku-5-5` | wie Code | aus |
 | `identifyMainIngredients` | Hauptzutaten eines Rezepts für den Kochbuch-Index bestimmen | Anthropic | `claude-haiku-5-5` | wie Code | aus |
 | `assignStepIngredients` | Zutaten je Schritt für die Koch-Ansicht zuordnen | Anthropic | `claude-haiku-5-5` | wie Code | aus |
+
+## Werkzeuge (kein Laufzeitcode)
+
+| Stelle | Zweck | Anbieter | Code | Gerät | Denken |
+|---|---|---|---|---|---|
+| `scripts/schaufenster/bilder.py` `MODELL` | Rezeptfotos der Schaufenster-Familie für die Projektseite (#264), nur von Hand und mit `OPENAI_API_KEY` aus der rundfunk-`.env` | OpenAI Bild-API | `gpt-image-2.6-sunburst` | – | – |
+
+Der Name ist von kuechen-display übernommen (`werkzeuge/wetter_bilder.py` und dessen `MODELLE.md`, dort seit 15.11.2026). Am 29.11.2026 mit dem Schlüssel aus rundfunk gegen die Modell-API geprüft: `models.retrieve("gpt-image-2.6-sunburst")` antwortet mit genau dieser ID. Die zehn eingecheckten Fotos entstanden am 29.11.2026 mit diesem Namen; die Bild-Antwort enthält keinen Modellnamen, die Zuordnung stützt sich also auf den Aufruf, nicht auf die Antwort.
