@@ -92,21 +92,22 @@ function searchKey(text: string): string {
 }
 
 /** Andere Namen für eine Hauptzutat (#172), Schlüssel in der Form von `searchKey`. Nur dort pflegen. */
-const SEARCH_SYNONYMS: Record<string, string> = {
-  huhn: "Hähnchen",
-  huhner: "Hähnchen",
-  huhnchen: "Hähnchen",
-  pasta: "Nudeln",
-  pulpo: "Oktopus",
-  melanzane: "Aubergine",
+const SEARCH_SYNONYMS: Record<string, string[]> = {
+  huhn: ["Hähnchen"],
+  huhner: ["Hähnchen"],
+  huhnchen: ["Hähnchen"],
+  pasta: ["Nudeln"],
+  pulpo: ["Oktopus"],
+  melanzane: ["Aubergine"],
+  // Oberbegriff: "Fisch" sucht auch die gängigen Sorten (#281). Garnelen & Co. sind kein Fisch.
+  fisch: ["Lachs", "Kabeljau", "Thunfisch", "Forelle", "Seelachs", "Dorsch", "Zander", "Makrele", "Hering", "Scholle"],
 };
 
-/** Suchbegriff plus, falls bekannt, der Name, unter dem die Zutat im Index steht. */
+/** Suchbegriff plus, falls bekannt, die Namen, unter denen die Zutat im Index steht. */
 export function expandSearchTerms(query: string): string[] {
   const q = query.trim();
   if (!q) return [];
-  const synonym = SEARCH_SYNONYMS[searchKey(q)];
-  return synonym ? [q, synonym] : [q];
+  return [q, ...(SEARCH_SYNONYMS[searchKey(q)] ?? [])];
 }
 
 /** Ab dieser Ähnlichkeit gilt ein Wort als Tippfehler-Treffer, dieselbe Schwelle wie in der Server-Suche. */

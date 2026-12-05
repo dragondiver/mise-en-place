@@ -57,9 +57,15 @@ beforeAll(async () => {
     components: [{ name: "Ofen", ingredients: [{ name: "Hokkaido-Kürbis", amount: 1, unit: "stueck" }], instructions: ["x"] }],
   });
   ids.fremd = await recipe(other, "Fremdes Linsencurry");
+  ids.lachs = await recipe(ctx, "Brokkoli-Ofengericht");
+  ids.lachsNudeln = await recipe(ctx, "Zitronen-Nudeln mit Lachs");
+  ids.nurNudeln = await recipe(ctx, "Aglio e Olio Nudeln");
+  ids.nurFisch = await recipe(ctx, "Fischsuppe");
 
   const kuerbis = await prisma.ingredient.upsert({ where: { name: "Kürbis-KD-Test" }, update: {}, create: { name: "Kürbis-KD-Test" } });
   await prisma.recipeIngredient.create({ data: { recipeId: ids.suppe, ingredientId: kuerbis.id, amount: 1, unit: "stueck" } });
+  const lachsfilet = await prisma.ingredient.upsert({ where: { name: "Lachsfilet-KD-Test" }, update: {}, create: { name: "Lachsfilet-KD-Test" } });
+  await prisma.recipeIngredient.create({ data: { recipeId: ids.lachs, ingredientId: lachsfilet.id, amount: 1, unit: "stueck" } });
 
   // Favoriten: Partner markiert Linsencurry, der Benutzer der Familie Pasta; ein Fremder markiert Fremdes
   // und, über die Familiengrenze hinweg, auch Eigener Favorit (darf nicht zählen).
@@ -75,8 +81,8 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await prisma.userFavorite.deleteMany({ where: { userId: { in: [partner.id, stranger.id] } } });
-  await prisma.recipeIngredient.deleteMany({ where: { recipeId: ids.suppe } });
-  await prisma.ingredient.deleteMany({ where: { name: "Kürbis-KD-Test" } });
+  await prisma.recipeIngredient.deleteMany({ where: { recipeId: { in: [ids.suppe, ids.lachs] } } });
+  await prisma.ingredient.deleteMany({ where: { name: { in: ["Kürbis-KD-Test", "Lachsfilet-KD-Test"] } } });
   await cleanupTestFamily(prisma, ctx.familyId);
   await cleanupTestFamily(prisma, other.familyId);
   await prisma.$disconnect();
@@ -144,6 +150,30 @@ describe("GET /api/kd/recipes?q=", () => {
 
   it("ohne Treffer: leere Liste", async () => {
     expect((await list("xyzxyz")).recipes).toEqual([]);
+  });
+});
+
+describe("GET /api/kd/recipes?q= mit ganzen Sätzen (#281)", () => {
+  it("\"Irgendwas mit Fisch\" findet das Rezept mit Lachsfilet über das Synonym", async () => {
+    const found = (await list("Irgendwas mit Fisch")).recipes.map((r) => r.id);
+    expect(found).toContain(ids.lachs);
+    expect(found).toContain(ids.nurFisch);
+    expect(found).not.toContain(ids.pasta);
+  });
+
+  it("zwei Wörter: das Rezept mit beiden steht vor denen mit einem", async () => {
+    const found = (await list("Fisch Nudeln")).recipes.map((r) => r.id);
+    expect(found[0]).toBe(ids.lachsNudeln);
+    expect(found).toEqual(expect.arrayContaining([ids.lachs, ids.nurFisch, ids.nurNudeln]));
+  });
+
+  it("nur Füllwörter: leere Liste ohne Fehler", async () => {
+    expect((await list("irgendwas mit")).recipes).toEqual([]);
+  });
+
+  it("ein Wort mit Füllwörtern verhält sich wie das Wort allein", async () => {
+    const ohne = (await list("Gemüsesuppe")).recipes.map((r) => r.id);
+    expect((await list("Ich möchte bitte eine Gemüsesuppe")).recipes.map((r) => r.id)).toEqual(ohne);
   });
 });
 
