@@ -236,6 +236,8 @@
     "categoryOrderHint": "Drag categories into your preferred order for shopping lists.",
     "categoryOrderEmpty": "No categories yet. Create a shopping list first.",
     "categoryOrderSaved": "Order saved!",
+    "categoryMoveUp": "Move {category} up",
+    "categoryMoveDown": "Move {category} down",
     "logout": "Log out",
     "emailCodeSent": "We sent a code to {email}. Enter it here and we will switch to the new address.",
     "emailCodeLabel": "6-digit code",
@@ -411,5 +413,18 @@
     "searchFailed": "Search is not working right now",
     "resume": "Keep cooking",
     "continued": "{page}/{total} · next"
+  },
+  "categories": {
+    "Obst & Gemüse": "Fruit & Vegetables",
+    "Fleisch & Fisch": "Meat & Fish",
+    "Milchprodukte & Eier": "Dairy & Eggs",
+    "Brot & Backwaren": "Bread & Bakery",
+    "Nudeln, Reis & Getreide": "Pasta, Rice & Grains",
+    "Konserven & Fertigprodukte": "Canned & Ready-made Foods",
+    "Gewürze & Kräuter": "Spices & Herbs",
+    "Öle & Essig": "Oils & Vinegar",
+    "Tiefkühl": "Frozen",
+    "Getränke": "Drinks",
+    "Sonstiges": "Other"
   }
 }
