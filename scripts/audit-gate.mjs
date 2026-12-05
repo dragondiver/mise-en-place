@@ -21,18 +21,7 @@ import { pathToFileURL } from "node:url";
  * Geduldete Advisories. Neue Einträge nur mit Grund, Issue und Ablaufdatum.
  * Nach dem Ablauf (oder sobald es eine gepatchte Version gibt) entfernen.
  */
-export const EXCEPTIONS = [
-  {
-    ghsa: "GHSA-fc5q-39xc-vjpf",
-    package: "picomatch",
-    // Bis 4.0.7 betroffen, es gibt keine gepatchte Version (first_patched_version: null).
-    // Kommt über next-intl -> @parcel/watcher; dort nur im Dateibeobachter der Message-
-    // Extraktion benutzt, die dieses Projekt nicht einschaltet.
-    reason: "ReDoS in picomatch, keine gepatchte Version; nur über den Dateibeobachter von next-intl erreichbar",
-    issue: "https://github.com/dragondiver/mise-en-place/issues/238",
-    expires: "2026-12-15",
-  },
-];
+export const EXCEPTIONS = [];
 
 const FAILING_SEVERITIES = new Set(["high", "critical"]);
 const KNOWN_SEVERITIES = new Set(["info", "low", "moderate", "high", "critical"]);

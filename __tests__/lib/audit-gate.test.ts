@@ -1,7 +1,13 @@
 import { describe, it, expect } from "vitest";
-import { evaluateAudit, EXCEPTIONS } from "../../scripts/audit-gate.mjs";
+import { evaluateAudit as evaluateWith, EXCEPTIONS } from "../../scripts/audit-gate.mjs";
 
 const GHSA = "GHSA-fc5q-39xc-vjpf";
+// Die Produktionsliste ist leer; die Regeln werden mit einer Testausnahme geprüft.
+const TEST_EXCEPTIONS = [
+  { ghsa: GHSA, package: "picomatch", reason: "Test", issue: "https://example.test/238", expires: "2026-12-15" },
+];
+type Opts = { now?: Date; exceptions?: typeof TEST_EXCEPTIONS };
+const evaluateAudit = (json: string, o: Opts = {}) => evaluateWith(json, { exceptions: TEST_EXCEPTIONS, ...o });
 const NOW = new Date("2026-11-20T12:00:00Z");
 
 function advisory(id: string, name: string, severity = "high") {
@@ -125,11 +131,10 @@ describe("evaluateAudit", () => {
   });
 
   it("jede Ausnahme hat ID, Paket, Grund, Issue und Ablaufdatum", () => {
-    for (const e of EXCEPTIONS) {
+    for (const e of [...EXCEPTIONS, ...TEST_EXCEPTIONS]) {
       expect(e.ghsa).toMatch(/^GHSA-/);
       expect(e.package && e.reason && e.issue).toBeTruthy();
       expect(e.expires).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     }
-    expect(EXCEPTIONS.map((e: { ghsa: string }) => e.ghsa)).toEqual([GHSA]);
   });
 });
