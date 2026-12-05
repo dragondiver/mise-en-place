@@ -20,6 +20,17 @@ describe("splitSearchWords (#281)", () => {
     expect(splitSearchWords("Fisch, Nudeln. fisch!")).toEqual(["Fisch", "Nudeln"]);
     expect(splitSearchWords("a1 b2 c3 d4 e5 f6 g7")).toHaveLength(SEARCH_MAX_WORDS);
   });
+  it("NFD-Umlaute (Diktat, macOS) zählen wie NFC", () => {
+    expect(splitSearchWords("Gemu\u0308se Ho\u0308rnchen".normalize("NFD"))).toEqual(["Gemüse", "Hörnchen"]);
+    expect(splitSearchWords("mo\u0308chte Fisch".normalize("NFD"))).toEqual(["Fisch"]);
+  });
+  it("verwirft Einzelbuchstaben", () => {
+    expect(splitSearchWords("Mama's Suppe")).toEqual(["Mama", "Suppe"]);
+  });
+  it("Gericht und Lust sind Füllwörter", () => {
+    expect(splitSearchWords("Ein Gericht mit Fisch")).toEqual(["Fisch"]);
+    expect(splitSearchWords("Ich habe Lust auf ein leckeres Gericht")).toEqual([]);
+  });
   it("ohne bleibt ein Wort, Verneinung gibt es nicht", () => {
     expect(splitSearchWords("ohne Fisch")).toEqual(["ohne", "Fisch"]);
   });
