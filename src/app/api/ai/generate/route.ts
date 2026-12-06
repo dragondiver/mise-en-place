@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { readWebJsonBody } from "@/lib/json-body";
 import { requireFamily, unauthorized } from "@/lib/auth-helpers";
 import { apiError } from "@/lib/api-errors";
 import { generateRecipe } from "@/lib/ai";
@@ -12,7 +13,9 @@ export async function POST(request: NextRequest) {
     return apiError("rate_limited", 429);
   }
 
-  const body = await request.json();
+  const parsedBody = await readWebJsonBody(request);
+  if (!parsedBody.ok) return parsedBody.response;
+  const body = parsedBody.body;
 
   try {
     const recipe = await generateRecipe({

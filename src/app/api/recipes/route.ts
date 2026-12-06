@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { readWebJsonBody } from "@/lib/json-body";
 import { prisma } from "@/lib/prisma";
 import { requireFamily, unauthorized } from "@/lib/auth-helpers";
 import { invalidInput } from "@/lib/api-errors";
@@ -54,7 +55,9 @@ export async function POST(request: NextRequest) {
   const user = await requireFamily();
   if (!user) return unauthorized();
 
-  const body = await request.json();
+  const parsedBody = await readWebJsonBody(request);
+  if (!parsedBody.ok) return parsedBody.response;
+  const body = parsedBody.body;
   const parsed = createRecipeSchema.safeParse(body);
   if (!parsed.success) {
     console.error("[POST /api/recipes] Validation failed:", JSON.stringify(parsed.error.flatten().fieldErrors, null, 2));

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { readWebJsonBody } from "@/lib/json-body";
 import { requireAuth, unauthorized } from "@/lib/auth-helpers";
 import { apiError } from "@/lib/api-errors";
 import { getUploadUrl } from "@/lib/r2";
@@ -11,7 +12,9 @@ export async function POST(request: NextRequest) {
   const user = await requireAuth();
   if (!user) return unauthorized();
 
-  const body = await request.json() as { contentType?: unknown; fileSize?: unknown };
+  const parsedBody = await readWebJsonBody(request);
+  if (!parsedBody.ok) return parsedBody.response;
+  const body = parsedBody.body as { contentType?: unknown; fileSize?: unknown };
   const { contentType, fileSize } = body;
 
   if (!contentType || !ALLOWED_TYPES.includes(contentType as AllowedType)) {

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { readWebJsonBody } from "@/lib/json-body";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, unauthorized } from "@/lib/auth-helpers";
 import { apiError, invalidInput } from "@/lib/api-errors";
@@ -18,7 +19,9 @@ export async function PUT(request: NextRequest) {
   const user = await requireAuth();
   if (!user) return unauthorized();
 
-  const body = await request.json();
+  const parsedBody = await readWebJsonBody(request);
+  if (!parsedBody.ok) return parsedBody.response;
+  const body = parsedBody.body;
   const parsed = updateUserSchema.safeParse(body);
   if (!parsed.success) {
     return invalidInput(parsed.error.flatten().fieldErrors);
