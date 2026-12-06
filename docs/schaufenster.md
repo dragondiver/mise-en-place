@@ -159,7 +159,9 @@ mit `@test.example`. Wer Rezepte oder Oberfläche geändert hat, läuft Seed und
 
 ## Bekannte Unschärfen der englischen Bilder
 
-Zwei Stellen der App sind nicht übersetzt, und die Bilder zeigen sie so, wie die App sie liefert:
+Stand 06.12.2026, nach #280: Die Kategorien der Einkaufsliste erscheinen auf Englisch („Meat & Fish“). In den englischen
+Bildern von Rezepten, Wochenplan, Einkaufsliste (Web und iPhone), Kochbuch und Küchen-Display blieb kein deutscher Rest.
 
-- Die Kategorien der Einkaufsliste stehen immer auf Deutsch („Fleisch & Fisch“).
-- Auf der Import-Seite sind „Zutaten“, „Schritte“ und „Übersetzen“ fest verdrahtet.
+Offen ist die Import-Seite: „Zurück“, „Link aus Zwischenablage einfügen“, „Zutaten“, „Schritte“, „Vorbereitung“,
+„Kochen“ und „Übersetzen“ sind fest verdrahtet, und die Beispieladresse der Vorschau ist deutsch. Das Bild
+`web-import-en.webp` steht deshalb nicht auf der Projektseite.
