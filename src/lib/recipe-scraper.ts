@@ -7,8 +7,9 @@ export class ScrapeError extends Error {
   constructor(
     public code: "site_blocked" | "ai_extraction_failed" | "fetch_failed",
     message: string,
+    options?: { cause?: unknown },
   ) {
-    super(message);
+    super(message, options);
     this.name = "ScrapeError";
   }
 }
@@ -323,7 +324,7 @@ export async function scrapeRecipesFromUrl(url: string, targetLanguage: string =
   const { extractRecipesWithAI } = await import("@/lib/ai");
   const fromAI = await extractRecipesWithAI(html, targetLanguage).catch((err) => {
     console.error("[recipe-scraper] AI extraction failed", { url, source: "html", error: String(err) });
-    throw err;
+    throw new ScrapeError("ai_extraction_failed", `Die KI konnte das Rezept nicht auslesen: ${String(err)}`, { cause: err });
   });
   injectOgImage(fromAI, ogImage);
   await classifyComponentsForRecipes(fromAI);

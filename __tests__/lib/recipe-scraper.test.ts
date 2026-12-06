@@ -174,11 +174,27 @@ describe("scrapeRecipesFromUrl — KI-Fehler (#204)", () => {
       )
     );
     const { scrapeRecipesFromUrl: scrape } = await import("@/lib/recipe-scraper");
-    await expect(scrape("https://example.com/r")).rejects.toThrow(/KI konnte das Rezept nicht auslesen/);
+    await expect(scrape("https://example.com/r")).rejects.toMatchObject({ code: "ai_extraction_failed" });
     const logged = JSON.stringify(err.mock.calls);
     expect(logged).toContain("https://example.com/r");
     expect(logged).toContain("html");
     expect(logged).toContain("jina");
+    vi.unstubAllGlobals();
+    vi.doUnmock("@/lib/ai");
+    err.mockRestore();
+  });
+
+  it("meldet bei 200 und KI-Fehler den Code ai_extraction_failed, nicht fetch_failed", async () => {
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.resetModules();
+    vi.doMock("@/lib/ai", () => ({
+      extractRecipesWithAI: vi.fn().mockRejectedValue(new Error("AI response was not readable JSON")),
+    }));
+    const page = `<html><body>${"Rezepttext ".repeat(30)}</body></html>`;
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(page, { status: 200 })));
+    const { scrapeRecipesFromUrl: scrape } = await import("@/lib/recipe-scraper");
+    await expect(scrape("https://example.com/r")).rejects.toMatchObject({ code: "ai_extraction_failed" });
+    expect(JSON.stringify(err.mock.calls)).toContain("https://example.com/r");
     vi.unstubAllGlobals();
     vi.doUnmock("@/lib/ai");
     err.mockRestore();
