@@ -85,8 +85,8 @@
 </li>
 <li>
 <div class="gericht"><strong><span lang="de">Vorschläge</span><span lang="en">Suggestions</span></strong><span class="punkte"></span><span class="ort mono">/suggestions</span></div>
-<p lang="de">Fünf Rezepte, die in den 14 zuletzt eingetragenen Mahlzeiten (nach Datum) nicht vorkommen, das am längsten unveränderte zuerst. Auf Wunsch erzeugt Claude ein neues Rezept nach Küche und Vorlieben.</p>
-<p lang="en">Five recipes that do not appear in the 14 most recently entered meals (by date), the one that has gone longest without a change first. On request, Claude generates a new recipe by cuisine and preferences.</p>
+<p lang="de">Fünf Rezepte, die in keinem Wochenplan-Eintrag ab 14 Tage vor heute stehen, auch nicht bei künftig Geplantem. Das am längsten unveränderte kommt zuerst. Auf Wunsch erzeugt Claude ein neues Rezept nach Küche und Vorlieben.</p>
+<p lang="en">Five recipes that are in no meal plan entry dated from 14 days before today onwards, including meals planned for the future. The one that has gone longest without a change comes first. On request, Claude generates a new recipe by cuisine and preferences.</p>
 </li>
 </ul>
 
@@ -98,7 +98,7 @@
 </div>
 <div class="doppel web-hoch">
 <figure class="rahmen web">
-<img lang="de" src="bilder/web-rezept-de.webp" width="1440" height="1484" loading="lazy" alt="Rezeptseite im Browser: Foto, Bewertung, Nährwerte, Portionen, Zutatenliste, nummerierte Schritte und ein Notizfeld."><img lang="en" src="bilder/web-rezept-en.webp" width="1440" height="1484" loading="lazy" alt="Recipe page in a browser: photo, rating, nutrition values, servings, ingredient list, numbered steps and a notes field.">
+<img lang="de" src="bilder/web-rezept-de.webp" width="1440" height="1484" loading="lazy" alt="Rezeptseite im Browser: Foto, Bewertung, Nährwerte, Portionen, Zutatenliste, nummerierte Schritte und ein Notizfeld."><img lang="en" src="bilder/web-rezept-en.webp" width="1440" height="1462" loading="lazy" alt="Recipe page in a browser: photo, rating, nutrition values, servings, ingredient list, numbered steps and a notes field.">
 </figure>
 <figure class="rahmen hoch">
 <img lang="de" src="bilder/ios-rezept-de.webp" width="1206" height="2622" loading="lazy" alt="Die Rezeptseite auf dem iPhone."><img lang="en" src="bilder/ios-rezept-en.webp" width="1206" height="2622" loading="lazy" alt="The recipe page on an iPhone.">
@@ -133,7 +133,10 @@
 <p lang="de">Zutaten mit gleichem Namen in gleicher Einheit werden zu einer Zeile, auch bei Singular und Plural. Andere Einheiten bleiben getrennt, abgehakte Zeilen bleiben unberührt. Was von Hand dazukommt, merkt sich die Liste als eigene Menge, damit „Aktualisieren“ es weder verliert noch doppelt zählt. Die Warengruppen ordnet Claude Haiku zu.</p>
 <p lang="en">Ingredients with the same name and unit become one row, singular and plural included. Other units stay separate and ticked rows are left alone. What is added by hand is kept as a separate amount, so that “refresh” neither loses it nor counts it twice. Claude Haiku assigns the product groups.</p>
 </div>
-<div class="doppel">
+<div class="doppel web-hoch">
+<figure class="rahmen web">
+<img lang="de" src="bilder/web-einkaufsliste-de.webp" width="1440" height="900" loading="lazy" alt="Einkaufsliste im Browser mit Fortschrittsbalken 4 von 15, nach Warengruppen sortiert."><img lang="en" src="bilder/web-einkaufsliste-en.webp" width="1440" height="900" loading="lazy" alt="Shopping list in a browser with a progress bar of 4 of 15, sorted by product group.">
+</figure>
 <figure class="rahmen hoch">
 <img lang="de" src="bilder/ios-einkaufsliste-de.webp" width="1206" height="2622" loading="lazy" alt="Einkaufsliste auf dem iPhone mit Fortschrittsbalken 4 von 15 und Warengruppen."><img lang="en" src="bilder/ios-einkaufsliste-en.webp" width="1206" height="2622" loading="lazy" alt="Shopping list on an iPhone with a progress bar of 4 of 15 and product groups.">
 </figure>
@@ -387,9 +390,9 @@
 <table>
 <thead><tr><th><span lang="de">Stufe</span><span lang="en">Level</span></th><th><span lang="de">Umfang</span><span lang="en">Scope</span></th><th><span lang="de">Läuft gegen</span><span lang="en">Runs against</span></th></tr></thead>
 <tbody>
-<tr><td>Unit</td><td><span lang="de">41 Dateien, Vitest</span><span lang="en">41 files, Vitest</span></td><td><span lang="de">Funktionen und Komponenten, ohne Datenbank</span><span lang="en">functions and components, no database</span></td></tr>
-<tr><td><span lang="de">Integration</span><span lang="en">Integration</span></td><td><span lang="de">29 Dateien, Vitest</span><span lang="en">29 files, Vitest</span></td><td><span lang="de">API-Routen mit echter PostgreSQL-Datenbank (postgres:16 als Service-Container)</span><span lang="en">API routes with a real PostgreSQL database (postgres:16 as a service container)</span></td></tr>
-<tr><td>E2E</td><td><span lang="de">13 Specs, Playwright mit Chromium</span><span lang="en">13 specs, Playwright with Chromium</span></td><td><span lang="de">Produktions-Build, gestartet mit <span class="mono">npm start</span></span><span lang="en">production build, started with <span class="mono">npm start</span></span></td></tr>
+<tr><td>Unit</td><td><span lang="de">43 Dateien, Vitest</span><span lang="en">43 files, Vitest</span></td><td><span lang="de">Funktionen und Komponenten, ohne Datenbank</span><span lang="en">functions and components, no database</span></td></tr>
+<tr><td><span lang="de">Integration</span><span lang="en">Integration</span></td><td><span lang="de">30 Dateien, Vitest</span><span lang="en">30 files, Vitest</span></td><td><span lang="de">API-Routen mit echter PostgreSQL-Datenbank (postgres:16 als Service-Container)</span><span lang="en">API routes with a real PostgreSQL database (postgres:16 as a service container)</span></td></tr>
+<tr><td>E2E</td><td><span lang="de">14 Specs, Playwright mit Chromium</span><span lang="en">14 specs, Playwright with Chromium</span></td><td><span lang="de">Produktions-Build, gestartet mit <span class="mono">npm start</span></span><span lang="en">production build, started with <span class="mono">npm start</span></span></td></tr>
 </tbody>
 </table>
 </div>
@@ -407,8 +410,8 @@
 <li lang="en">Lint and typecheck on every pull request and every push to main.</li>
 <li lang="de">gitleaks sucht in der vollen Git-Historie nach Secrets.</li>
 <li lang="en">gitleaks searches the full git history for secrets.</li>
-<li lang="de">Ein Audit-Workflow läuft täglich: Der Bericht über alle Abhängigkeiten bricht nie ab. Das Tor lässt den Job bei jedem Advisory ab Stufe high im Produktionsbaum scheitern, ausgenommen wenige befristete Ausnahmen.</li>
-<li lang="en">An audit workflow runs daily: the report on all dependencies never fails, the gate fails the job on every advisory of level high or above in the production tree, apart from a few time-limited exceptions.</li>
+<li lang="de">Ein Audit-Workflow läuft täglich: Der Bericht über alle Abhängigkeiten bricht nie ab. Das Tor lässt den Job bei jedem Advisory ab Stufe high im Produktionsbaum scheitern, Ausnahmen gelten nur mit Ablaufdatum.</li>
+<li lang="en">An audit workflow runs daily: the report on all dependencies never fails, the gate fails the job on every advisory of level high or above in the production tree, exceptions only count until an expiry date.</li>
 <li lang="de">Railway baut erst, wenn die GitHub-Checks grün sind.</li>
 <li lang="en">Railway builds only after the GitHub checks are green.</li>
 </ul>
