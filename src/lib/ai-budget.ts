@@ -2,11 +2,13 @@ import { checkRateLimit } from "./rate-limit";
 
 /**
  * Budget for the AI calls that run as a side effect of an ordinary write:
- * nutrition estimate, component classification, ingredient normalisation and
- * categorisation (issue #114). The routes that call the AI directly
- * (ai/generate, ai/scan, imports, shopping/scan) have limits of their own.
+ * nutrition estimate, main-ingredient judgement (#169), step-ingredient
+ * extraction (#221) and component classification in recipes.ts, plus
+ * categorisation and ingredient-name normalisation in shopping.ts (issue #114).
+ * The routes that call the AI directly (ai/generate, ai/scan, imports,
+ * shopping/scan) have limits of their own.
  *
- * One counter per family across all four, because the risk is a runaway loop
+ * One counter per family across all of them, because the risk is a runaway loop
  * (telefon-ai, an MCP client) creating recipes, not a single expensive call.
  * Over budget, callers skip only the AI step — the recipe or list is still
  * saved, and /api/agent/* answers exactly as before.
