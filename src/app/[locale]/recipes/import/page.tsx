@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { useTranslations } from "next-intl";
-import { translateImportError } from "@/lib/import-errors";
+import { translateApiError } from "@/lib/api-errors";
 import { useRouter, useSearchParams, useParams } from "next/navigation";
 import Link from "next/link";
 import type { ScrapedRecipe } from "@/lib/recipe-scraper";
@@ -115,6 +115,7 @@ function RecipeCards({
 
 export default function ImportPage() {
   const t = useTranslations("recipe");
+  const tErr = useTranslations("apiErrors");
   const router = useRouter();
   const searchParams = useSearchParams();
   const { locale } = useParams<{ locale: string }>();
@@ -224,7 +225,7 @@ export default function ImportPage() {
 
     if (!res.ok) {
       const data = await res.json().catch(() => ({})) as { error?: string };
-      setUrlError(translateImportError(t, data.error, t("importFetchError")));
+      setUrlError(translateApiError(tErr, data.error, t("importFetchError")));
       setUrlStatus("error");
       return;
     }
@@ -247,7 +248,7 @@ export default function ImportPage() {
 
     if (!res.ok) {
       const data = await res.json().catch(() => ({})) as { error?: string };
-      setPdfError(translateImportError(t, data.error, t("importFetchError")));
+      setPdfError(translateApiError(tErr, data.error, t("importFetchError")));
       setPdfStatus("error");
       return;
     }
@@ -286,7 +287,7 @@ export default function ImportPage() {
 
     if (!res.ok) {
       const data = await res.json().catch(() => ({})) as { error?: string };
-      setTextError(translateImportError(t, data.error, t("importFetchError")));
+      setTextError(translateApiError(tErr, data.error, t("importFetchError")));
       setTextStatus("error");
       return;
     }
@@ -407,7 +408,7 @@ export default function ImportPage() {
       router.push(`/${locale}/recipes/${created.id}`);
     } else {
       const data = await res.json().catch(() => ({})) as { error?: string };
-      setImportError(data.error ?? t("importFailed"));
+      setImportError(translateApiError(tErr, data.error, t("importFailed")));
     }
   }
 
@@ -464,7 +465,7 @@ export default function ImportPage() {
       router.push(`/${locale}/recipes/${created.id}`);
     } else {
       const data = await res.json().catch(() => ({})) as { error?: string };
-      setImportError(data.error ?? t("importFailed"));
+      setImportError(translateApiError(tErr, data.error, t("importFailed")));
     }
   }
 

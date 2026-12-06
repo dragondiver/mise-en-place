@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireFamily, badRequest, unauthorized } from "@/lib/auth-helpers";
+import { apiError } from "@/lib/api-errors";
 import { updateRecipeSchema } from "@/lib/validators";
 import { deleteRecipe, updateRecipe } from "@/lib/recipes";
 
@@ -79,8 +80,6 @@ export async function DELETE(
   // sieht den Kalender ohnehin. Den Nachfrage-Guard braucht der Weg ueber
   // MCP, wo niemand hinschaut.
   const result = await deleteRecipe(id, { userId: user.id, familyId: user.familyId }, { confirm: true });
-  if (!result.ok) {
-    return NextResponse.json({ error: "Not found" }, { status: 404 });
-  }
+  if (!result.ok) return apiError("not_found", 404);
   return NextResponse.json({ ok: true });
 }

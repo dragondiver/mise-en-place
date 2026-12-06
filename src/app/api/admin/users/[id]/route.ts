@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin, unauthorized } from "@/lib/auth-helpers";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
-import { USER_DELETE_BLOCKER_SELECT, USER_DELETE_BLOCKED_MESSAGE, userDeleteBlockers } from "@/lib/admin-users";
+import { USER_DELETE_BLOCKER_SELECT, userDeleteBlockers } from "@/lib/admin-users";
+import { apiError } from "@/lib/api-errors";
 
 export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const admin = await requireAdmin();
@@ -11,7 +12,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   const { id } = await params;
 
   if (id === admin.id) {
-    return NextResponse.json({ error: "Eigenen Account nicht löschbar" }, { status: 400 });
+    return apiError("cannot_delete_self", 400);
   }
 
   const existing = await prisma.user.findUnique({
@@ -19,7 +20,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
     select: { _count: { select: USER_DELETE_BLOCKER_SELECT } },
   });
   if (existing && !userDeleteBlockers(existing._count).deletable) {
-    return NextResponse.json({ error: USER_DELETE_BLOCKED_MESSAGE }, { status: 409 });
+    return apiError("user_has_content", 409);
   }
 
   try {
@@ -29,14 +30,11 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
       // Unbekannte ID: nichts zu löschen, Ergebnis ist das gewünschte.
       if (err.code === "P2025") return new NextResponse(null, { status: 204 });
       if (err.code === "P2003") {
-        return NextResponse.json(
-          { error: USER_DELETE_BLOCKED_MESSAGE },
-          { status: 409 }
-        );
+        return apiError("user_has_content", 409);
       }
     }
     console.error("Admin: Nutzer löschen fehlgeschlagen", err);
-    return NextResponse.json({ error: "Nutzer konnte nicht gelöscht werden" }, { status: 500 });
+    return apiError("user_delete_failed", 500);
   }
   return new NextResponse(null, { status: 204 });
 }

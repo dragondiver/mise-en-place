@@ -105,6 +105,7 @@ describe("email change", () => {
     it("rejects an ADMIN_EMAILS address without sending anything", async () => {
       const res = await sendEmailChangeCode(makeRequest("POST", "/api/user/email-change", { email: ADMIN_EMAIL.toUpperCase() }));
       expect(res.status).toBe(400);
+      expect((await res.json()).error).toBe("email_not_allowed");
       expect(fetchMock).not.toHaveBeenCalled();
     });
 
@@ -113,6 +114,7 @@ describe("email change", () => {
       try {
         const res = await sendEmailChangeCode(makeRequest("POST", "/api/user/email-change", { email: other.user.email }));
         expect(res.status).toBe(400);
+        expect((await res.json()).error).toBe("email_in_use");
         expect(fetchMock).not.toHaveBeenCalled();
       } finally {
         await cleanupTestFamily(prisma, other.familyId);
@@ -122,7 +124,14 @@ describe("email change", () => {
     it("rejects the current address", async () => {
       const res = await sendEmailChangeCode(makeRequest("POST", "/api/user/email-change", { email: ctx.user.email }));
       expect(res.status).toBe(400);
+      expect((await res.json()).error).toBe("email_unchanged");
       expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it("rejects a malformed address with invalid_email", async () => {
+      const res = await sendEmailChangeCode(makeRequest("POST", "/api/user/email-change", { email: "kein-mail" }));
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toBe("invalid_email");
     });
 
     it("rate-limits after 3 requests per hour", async () => {
@@ -132,6 +141,7 @@ describe("email change", () => {
       }
       const blocked = await sendEmailChangeCode(makeRequest("POST", "/api/user/email-change", { email: newAddress("rl3") }));
       expect(blocked.status).toBe(429);
+      expect((await blocked.json()).error).toBe("rate_limited");
       expect(fetchMock).toHaveBeenCalledTimes(3);
     });
   });
@@ -143,9 +153,22 @@ describe("email change", () => {
       expect((await dbUser()).name).toBe("Neuer Name");
     });
 
+    it("liefert invalid_input mit Feldfehlern bei ungültigen Feldern und no_valid_fields bei leerem Body", async () => {
+      const bad = await PUT(makeRequest("PUT", "/api/user", { name: "" }));
+      expect(bad.status).toBe(400);
+      const body = await bad.json();
+      expect(body.error).toBe("invalid_input");
+      expect(body.fieldErrors).toHaveProperty("name");
+
+      const empty = await PUT(makeRequest("PUT", "/api/user", {}));
+      expect(empty.status).toBe(400);
+      expect((await empty.json()).error).toBe("no_valid_fields");
+    });
+
     it("refuses an email change without a code", async () => {
       const res = await PUT(makeRequest("PUT", "/api/user", { email: newAddress("nocode") }));
       expect(res.status).toBe(400);
+      expect((await res.json()).error).toBe("email_code_required");
       expect((await dbUser()).email).toBe(ctx.user.email);
     });
 
@@ -155,6 +178,7 @@ describe("email change", () => {
       const wrong = code === "000000" ? "111111" : "000000";
       const res = await PUT(makeRequest("PUT", "/api/user", { email: target, code: wrong }));
       expect(res.status).toBe(400);
+      expect((await res.json()).error).toBe("email_code_invalid");
       expect((await dbUser()).email).toBe(ctx.user.email);
     });
 
@@ -162,6 +186,7 @@ describe("email change", () => {
       const code = await issueCode(newAddress("issued-for"));
       const res = await PUT(makeRequest("PUT", "/api/user", { email: newAddress("used-for"), code }));
       expect(res.status).toBe(400);
+      expect((await res.json()).error).toBe("email_code_invalid");
       expect((await dbUser()).email).toBe(ctx.user.email);
     });
 
@@ -180,6 +205,7 @@ describe("email change", () => {
       await prisma.user.update({ where: { id: ctx.user.id }, data: { email: ctx.user.email } });
       const again = await PUT(makeRequest("PUT", "/api/user", { email: target, code }));
       expect(again.status).toBe(400);
+      expect((await again.json()).error).toBe("email_code_invalid");
       expect((await dbUser()).email).toBe(ctx.user.email);
     });
 
@@ -190,6 +216,7 @@ describe("email change", () => {
       try {
         const res = await PUT(makeRequest("PUT", "/api/user", { email: target, code }));
         expect(res.status).toBe(400);
+        expect((await res.json()).error).toBe("email_not_allowed");
         const u = await dbUser();
         expect(u.email).toBe(ctx.user.email);
         expect(u.role).toBe("user");

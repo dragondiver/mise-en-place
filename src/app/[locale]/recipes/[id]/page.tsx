@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useTranslations, useLocale } from "next-intl";
+import { translateApiError } from "@/lib/api-errors";
 import Link from "next/link";
 import Image from "next/image";
 import { ServingsAdjuster } from "@/components/ServingsAdjuster";
@@ -75,6 +76,7 @@ export default function RecipeDetailPage() {
   const locale = useLocale();
   const t = useTranslations("recipe");
   const tCommon = useTranslations("common");
+  const tErr = useTranslations("apiErrors");
   const tUnits = useTranslations("units");
   const [recipe, setRecipe] = useState<RecipeDetail | null>(null);
   const [multiplier, setMultiplier] = useState(1);
@@ -143,7 +145,7 @@ export default function RecipeDetailPage() {
       router.push(`/${locale}`);
     } else {
       const data = await res.json().catch(() => ({})) as { error?: string };
-      setDeleteError(data.error ?? `Löschen fehlgeschlagen (HTTP ${res.status})`);
+      setDeleteError(translateApiError(tErr, data.error, t("deleteFailed", { status: res.status })));
       setDeleting(false);
       setConfirmDelete(false);
     }

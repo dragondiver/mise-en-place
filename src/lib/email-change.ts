@@ -20,10 +20,13 @@ export function isAdminEmail(email: string): boolean {
   return adminEmails.includes(email.trim().toLowerCase());
 }
 
-/** Returns an error message when the address cannot be taken by this user, otherwise null. */
-export async function rejectNewEmail(userId: string, newEmail: string): Promise<string | null> {
-  if (isAdminEmail(newEmail)) return "This email address cannot be used";
+/** Returns an API error code when the address cannot be taken by this user, otherwise null. */
+export async function rejectNewEmail(
+  userId: string,
+  newEmail: string,
+): Promise<"email_not_allowed" | "email_in_use" | null> {
+  if (isAdminEmail(newEmail)) return "email_not_allowed";
   const existing = await prisma.user.findUnique({ where: { email: newEmail } });
-  if (existing && existing.id !== userId) return "Email already in use";
+  if (existing && existing.id !== userId) return "email_in_use";
   return null;
 }

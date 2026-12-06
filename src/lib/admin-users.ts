@@ -28,6 +28,3 @@ export function userDeleteBlockers(count: {
     deletable: count.recipes + count.mealPlans + count.sentInvitations === 0,
   };
 }
-
-export const USER_DELETE_BLOCKED_MESSAGE =
-  "Nutzer hat noch Rezepte, Wochenpläne oder verschickte Einladungen und kann nicht gelöscht werden";

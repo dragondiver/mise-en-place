@@ -3,6 +3,7 @@
 import { useSession, signOut } from "next-auth/react";
 import { useState, useEffect, useCallback } from "react";
 import { useTranslations } from "next-intl";
+import { translateApiError } from "@/lib/api-errors";
 import type { Session } from "next-auth";
 import Link from "next/link";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
@@ -16,6 +17,7 @@ type SiteInvite = { id: string; email: string; createdAt: string; usedAt: string
 
 function AdminSection() {
   const t = useTranslations("settings");
+  const tErr = useTranslations("apiErrors");
   const { data: session } = useSession();
   const [users, setUsers] = useState<SiteUser[]>([]);
   const [invites, setInvites] = useState<SiteInvite[]>([]);
@@ -51,7 +53,7 @@ function AdminSection() {
       loadData();
     } else {
       const data = await res.json() as { error?: string };
-      setInviteError(data.error ?? t("adminError"));
+      setInviteError(translateApiError(tErr, data.error, t("adminError")));
       setInviteStatus("error");
     }
   }
@@ -70,7 +72,7 @@ function AdminSection() {
         setUsers((prev) => prev.filter((u) => u.id !== id));
       } else {
         const data = await res.json().catch(() => ({})) as { error?: string };
-        setDeleteError(data.error ?? t("adminDeleteFailed"));
+        setDeleteError(translateApiError(tErr, data.error, t("adminDeleteFailed")));
       }
     } catch {
       setDeleteError(t("adminDeleteFailed"));
@@ -160,10 +162,12 @@ function ProfileSection({
   session,
   t,
   tCommon,
+  tErr,
 }: {
   session: Session | null;
   t: ReturnType<typeof useTranslations>;
   tCommon: ReturnType<typeof useTranslations>;
+  tErr: ReturnType<typeof useTranslations>;
 }) {
   const [editingField, setEditingField] = useState<"name" | "email" | null>(null);
   const [editValue, setEditValue] = useState("");
@@ -205,7 +209,7 @@ function ProfileSection({
         setEditingField(null);
       } else {
         const data = await res.json().catch(() => ({})) as { error?: string };
-        setError(data.error ?? t("emailCodeSendFailed"));
+        setError(translateApiError(tErr, data.error, t("emailCodeSendFailed")));
       }
       return;
     }
@@ -222,7 +226,7 @@ function ProfileSection({
       setEditingField(null);
     } else {
       const data = await res.json().catch(() => ({})) as { error?: string };
-      setError(data.error ?? tCommon("saveFailed"));
+      setError(translateApiError(tErr, data.error, tCommon("saveFailed")));
     }
   }
 
@@ -439,6 +443,7 @@ type SentInvitation = {
 export default function SettingsPage() {
   const t = useTranslations("settings");
   const tCommon = useTranslations("common");
+  const tErr = useTranslations("apiErrors");
   const tFaq = useTranslations("faq");
   const { data: session, update: updateSession } = useSession();
   const [family, setFamily] = useState<FamilyData | null>(null);
@@ -534,14 +539,14 @@ export default function SettingsPage() {
         fetchFamily(); // Refresh member list
       } else {
         const data = await res.json() as { error?: string };
-        setInviteError(data.error ?? t("inviteError"));
+        setInviteError(translateApiError(tErr, data.error, t("inviteError")));
         setInviteStatus("error");
       }
     } catch {
       setInviteError(t("inviteError"));
       setInviteStatus("error");
     }
-  }, [inviteEmail, fetchFamily, t]);
+  }, [inviteEmail, fetchFamily, t, tErr]);
 
   return (
     <div className="max-w-lg space-y-6">
@@ -551,7 +556,7 @@ export default function SettingsPage() {
       </div>
 
       {/* Profile */}
-      <ProfileSection session={session} t={t} tCommon={tCommon} />
+      <ProfileSection session={session} t={t} tCommon={tCommon} tErr={tErr} />
 
       {/* Language */}
       <div className="bg-white rounded-xl border p-6 space-y-3">

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireFamily, unauthorized, badRequest } from "@/lib/auth-helpers";
+import { requireFamily, unauthorized } from "@/lib/auth-helpers";
+import { apiError } from "@/lib/api-errors";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { z } from "zod";
 
@@ -98,12 +99,12 @@ export async function POST(request: NextRequest) {
   // address at the app's cost/reputation (the "existing invitation" branch
   // resends on every call with no throttle otherwise).
   if (!(await checkRateLimit(user.id, "family_invite", 60 * 60_000, 10))) {
-    return NextResponse.json({ error: "Rate limit exceeded" }, { status: 429 });
+    return apiError("rate_limited", 429);
   }
 
   const body = await request.json();
   const parsed = inviteSchema.safeParse(body);
-  if (!parsed.success) return badRequest("Valid email required");
+  if (!parsed.success) return apiError("invalid_email", 400);
 
   const targetEmail = parsed.data.email.toLowerCase();
 
@@ -116,8 +117,8 @@ export async function POST(request: NextRequest) {
   ]);
 
   if (invitee) {
-    if (invitee.id === user.id) return badRequest("You cannot invite yourself");
-    if (invitee.familyId === user.familyId) return badRequest("User is already in your family");
+    if (invitee.id === user.id) return apiError("cannot_invite_self", 400);
+    if (invitee.familyId === user.familyId) return apiError("already_in_family", 400);
   }
 
   // Check for existing pending invitation (registered or not)
