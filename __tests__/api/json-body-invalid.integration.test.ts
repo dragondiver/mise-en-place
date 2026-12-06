@@ -33,12 +33,16 @@ let ctx: TestContext;
 const NIL = "00000000-0000-0000-0000-000000000000";
 const idParams = { params: Promise.resolve({ id: NIL }) };
 
-function broken(method: string, path: string): NextRequest {
+function withBody(method: string, path: string, body: string): NextRequest {
   return new Request(`http://localhost${path}`, {
     method,
     headers: { "Content-Type": "application/json" },
-    body: "{nicht json",
+    body,
   }) as unknown as NextRequest;
+}
+
+function broken(method: string, path: string): NextRequest {
+  return withBody(method, path, "{nicht json");
 }
 
 type Handler = (req: NextRequest, ctx?: typeof idParams) => Promise<Response>;
@@ -80,4 +84,16 @@ describe("kaputter JSON-Body", () => {
     expect(res.status).toBe(400);
     expect(((await res.json()) as { error: string }).error).toBe("invalid_input");
   });
+
+  // Gültiges JSON, aber kein Objekt (#308): vorher griffen ai/generate, ai/scan,
+  // family und upload direkt auf Felder zu und warfen (500).
+  it.each(cases.flatMap((c) => ["null", "[]", "42", '"text"', "true"].map((v) => [c[0], c[1], v, c[2], c[3], c[4]] as const)))(
+    "%s %s mit %s: 400 invalid_input",
+    async (_m, _r, value, method, path, load) => {
+      const handler = await load();
+      const res = await handler(withBody(method, path, value), idParams);
+      expect(res.status).toBe(400);
+      expect(((await res.json()) as { error: string }).error).toBe("invalid_input");
+    },
+  );
 });
