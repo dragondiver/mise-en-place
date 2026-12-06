@@ -27,14 +27,25 @@ test.describe("Import page", () => {
     await expect(page).toHaveURL("/de");
   });
 
-  test("shows error for network failure", async ({ authedPage: page }) => {
+  test("shows translated error for a known error code", async ({ authedPage: page }) => {
+    await page.route("/api/recipes/import/preview", (route) =>
+      route.fulfill({ status: 502, contentType: "application/json", body: JSON.stringify({ error: "site_blocked" }) })
+    );
+    await page.goto("/de/recipes/import");
+    await page.locator('input[type="url"]').fill("https://example.com/rezept");
+    await page.getByRole("button", { name: /vorschau laden/i }).click();
+    await expect(page.getByText(/blockiert automatischen Zugriff/)).toBeVisible({ timeout: 5_000 });
+  });
+
+  test("shows the generic error for an unknown error code", async ({ authedPage: page }) => {
     await page.route("/api/recipes/import/preview", (route) =>
       route.fulfill({ status: 502, contentType: "application/json", body: JSON.stringify({ error: "HTTP 502" }) })
     );
     await page.goto("/de/recipes/import");
     await page.locator('input[type="url"]').fill("https://example.com/rezept");
     await page.getByRole("button", { name: /vorschau laden/i }).click();
-    await expect(page.locator("text=HTTP 502")).toBeVisible({ timeout: 5_000 });
+    await expect(page.getByText("Seite konnte nicht geladen werden.")).toBeVisible({ timeout: 5_000 });
+    await expect(page.getByText("HTTP 502")).toHaveCount(0);
   });
 
   test("shows no-recipes message when scraper returns empty list", async ({ authedPage: page }) => {
@@ -183,7 +194,7 @@ test.describe("Import page", () => {
       route.fulfill({
         status: 422,
         contentType: "application/json",
-        body: JSON.stringify({ error: "Kein Text im PDF gefunden" }),
+        body: JSON.stringify({ error: "pdf_no_text" }),
       })
     );
 

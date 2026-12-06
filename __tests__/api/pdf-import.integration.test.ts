@@ -128,4 +128,26 @@ describe("POST /api/recipes/import/pdf", () => {
       expect.stringMatching(/^recipes\/.+\.jpg$/), "image/jpeg", Buffer.from("fake-jpeg").byteLength,
     );
   });
+
+  it("meldet eine Nicht-PDF-Datei mit dem Code pdf_wrong_type", async () => {
+    const formData = new FormData();
+    formData.append("file", new Blob(["x"], { type: "text/plain" }), "a.txt");
+    const res = await POST(new NextRequest("http://localhost/api/recipes/import/pdf", { method: "POST", body: formData }));
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe("pdf_wrong_type");
+  });
+
+  it("meldet fehlende Datei mit pdf_missing und zu große mit pdf_too_large", async () => {
+    const empty = await POST(
+      new NextRequest("http://localhost/api/recipes/import/pdf", { method: "POST", body: new FormData() }),
+    );
+    expect(empty.status).toBe(400);
+    expect((await empty.json()).error).toBe("pdf_missing");
+
+    const formData = new FormData();
+    formData.append("file", new Blob([new Uint8Array(10 * 1024 * 1024 + 1)], { type: "application/pdf" }), "big.pdf");
+    const big = await POST(new NextRequest("http://localhost/api/recipes/import/pdf", { method: "POST", body: formData }));
+    expect(big.status).toBe(400);
+    expect((await big.json()).error).toBe("pdf_too_large");
+  });
 });

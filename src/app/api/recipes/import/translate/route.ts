@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireFamily, unauthorized, badRequest } from "@/lib/auth-helpers";
+import { importError } from "@/lib/import-errors";
+import { requireFamily, unauthorized } from "@/lib/auth-helpers";
 import { translateRecipe, TranslationFailedError, type ScrapedRecipeResult } from "@/lib/ai";
 import { checkRateLimit } from "@/lib/rate-limit";
 
@@ -9,12 +10,12 @@ export async function POST(req: NextRequest) {
 
   // max 5 requests per minute (opus translation is expensive)
   if (!(await checkRateLimit(user.id, "recipes_import_translate", 60_000, 5))) {
-    return NextResponse.json({ error: "Rate limit exceeded" }, { status: 429 });
+    return importError("rate_limited", 429);
   }
 
   const body = await req.json().catch(() => null);
   if (!body || typeof body !== "object" || !body.recipe || typeof body.recipe !== "object") {
-    return badRequest("recipe object required");
+    return importError("invalid_recipe", 400);
   }
 
   try {
@@ -24,8 +25,8 @@ export async function POST(req: NextRequest) {
     console.error("[translate] failed:", err);
     if (err instanceof TranslationFailedError) {
       // Nicht als Erfolg melden: die Oberfläche zeigt "Übersetzung fehlgeschlagen" bei !res.ok.
-      return NextResponse.json({ error: "Translation failed", translated: false }, { status: 502 });
+      return importError("translation_failed", 502, { translated: false });
     }
-    return NextResponse.json({ error: "Translation failed" }, { status: 500 });
+    return importError("translation_failed", 500);
   }
 }

@@ -1,5 +1,6 @@
 import { randomUUID } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { importError } from "@/lib/import-errors";
 import { requireAuth, unauthorized } from "@/lib/auth-helpers";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { getUploadUrl } from "@/lib/r2";
@@ -10,21 +11,21 @@ export async function POST(req: NextRequest) {
 
   // max 5 requests per minute (opus extraction + PDF parsing is expensive)
   if (!(await checkRateLimit(user.id, "recipes_import_pdf", 60_000, 5))) {
-    return NextResponse.json({ error: "Rate limit exceeded" }, { status: 429 });
+    return importError("rate_limited", 429);
   }
 
   const formData = await req.formData().catch(() => null);
   const file = formData?.get("file");
   if (!file || !(file instanceof Blob)) {
-    return NextResponse.json({ error: "Keine PDF-Datei gefunden" }, { status: 400 });
+    return importError("pdf_missing", 400);
   }
   if (file.type !== "application/pdf" && !("name" in file && (file as File).name.endsWith(".pdf"))) {
-    return NextResponse.json({ error: "Nur PDF-Dateien werden unterstützt" }, { status: 400 });
+    return importError("pdf_wrong_type", 400);
   }
 
   const MAX_SIZE = 10 * 1024 * 1024; // 10 MB
   if (file.size > MAX_SIZE) {
-    return NextResponse.json({ error: "PDF ist zu groß (max. 10 MB)" }, { status: 400 });
+    return importError("pdf_too_large", 400);
   }
 
   try {
@@ -37,7 +38,7 @@ export async function POST(req: NextRequest) {
     const { text } = await extractText(pdf, { mergePages: true });
 
     if (!text || text.trim().length < 50) {
-      return NextResponse.json({ error: "Kein Text im PDF gefunden" }, { status: 422 });
+      return importError("pdf_no_text", 422);
     }
 
     const { extractRecipesWithAI } = await import("@/lib/ai");
@@ -100,7 +101,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ recipes, sourceUrl: pdfSourceUrl });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "PDF konnte nicht verarbeitet werden";
-    return NextResponse.json({ error: message }, { status: 502 });
+    console.error("[import/pdf] failed:", err);
+    return importError("pdf_failed", 502);
   }
 }

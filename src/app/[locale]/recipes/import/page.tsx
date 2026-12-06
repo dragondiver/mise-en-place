@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { useTranslations } from "next-intl";
+import { translateImportError } from "@/lib/import-errors";
 import { useRouter, useSearchParams, useParams } from "next/navigation";
 import Link from "next/link";
 import type { ScrapedRecipe } from "@/lib/recipe-scraper";
@@ -223,7 +224,7 @@ export default function ImportPage() {
 
     if (!res.ok) {
       const data = await res.json().catch(() => ({})) as { error?: string };
-      setUrlError(data.error ?? t("importFetchError"));
+      setUrlError(translateImportError(t, data.error, t("importFetchError")));
       setUrlStatus("error");
       return;
     }
@@ -246,7 +247,7 @@ export default function ImportPage() {
 
     if (!res.ok) {
       const data = await res.json().catch(() => ({})) as { error?: string };
-      setPdfError(data.error ?? t("importFetchError"));
+      setPdfError(translateImportError(t, data.error, t("importFetchError")));
       setPdfStatus("error");
       return;
     }
@@ -285,7 +286,7 @@ export default function ImportPage() {
 
     if (!res.ok) {
       const data = await res.json().catch(() => ({})) as { error?: string };
-      setTextError(data.error ?? t("importFetchError"));
+      setTextError(translateImportError(t, data.error, t("importFetchError")));
       setTextStatus("error");
       return;
     }
