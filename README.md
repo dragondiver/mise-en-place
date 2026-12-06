@@ -2,6 +2,8 @@
 
 Projektseite (Deutsch und Englisch): <https://dragondiver.github.io/mise-en-place/projekt/>
 
+Beiträge zum Projekt im Blog: <https://fhuber.com/#p-mise-en-place> (Deutsch), <https://fhuber.com/en/#p-mise-en-place> (English).
+
 Familienfreundliche Rezeptverwaltung mit KI-Funktionen. Plane deine Woche, generiere Einkaufslisten und lass dir Rezepte vorschlagen.
 
 ## Features
