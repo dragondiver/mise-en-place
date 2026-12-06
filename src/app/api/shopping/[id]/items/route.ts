@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { readWebJsonBody } from "@/lib/json-body";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireFamily, unauthorized } from "@/lib/auth-helpers";
@@ -16,7 +17,9 @@ export async function PATCH(
   if (!user) return unauthorized();
 
   const { id } = await params;
-  const body = await request.json();
+  const parsedBody = await readWebJsonBody(request);
+  if (!parsedBody.ok) return parsedBody.response;
+  const body = parsedBody.body;
   const parsed = checkItemSchema.safeParse(body);
   if (!parsed.success) {
     return invalidInput(parsed.error.flatten().fieldErrors);
@@ -61,7 +64,9 @@ export async function POST(
   if (!user) return unauthorized();
   const { id } = await params;
 
-  const body = await request.json();
+  const parsedBody = await readWebJsonBody(request);
+  if (!parsedBody.ok) return parsedBody.response;
+  const body = parsedBody.body;
   const parsed = addItemSchema.safeParse(body);
   if (!parsed.success) return invalidInput(parsed.error.flatten().fieldErrors);
 

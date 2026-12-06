@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { readWebJsonBody } from "@/lib/json-body";
 import sharp from "sharp";
 import { requireFamily, unauthorized } from "@/lib/auth-helpers";
 import { apiError, invalidInput } from "@/lib/api-errors";
@@ -18,7 +19,9 @@ export async function POST(request: NextRequest) {
     return apiError("rate_limited", 429);
   }
 
-  const body = await request.json();
+  const parsedBody = await readWebJsonBody(request);
+  if (!parsedBody.ok) return parsedBody.response;
+  const body = parsedBody.body;
 
   if (!body.image || typeof body.image !== "string") {
     return invalidInput({ image: ["is required"] });
