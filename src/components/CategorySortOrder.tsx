@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useTranslations } from "next-intl";
+import { useCategoryLabel } from "@/lib/use-category-label";
 
 type Props = {
   initialOrder: string[] | null;
@@ -10,6 +11,7 @@ type Props = {
 export function CategorySortOrder({ initialOrder }: Props) {
   const t = useTranslations("settings");
   const tCommon = useTranslations("common");
+  const categoryName = useCategoryLabel();
   const [categories, setCategories] = useState<string[]>(initialOrder ?? []);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -114,14 +116,14 @@ export function CategorySortOrder({ initialOrder }: Props) {
               <circle cx="9" cy="18" r="1.5" />
               <circle cx="15" cy="18" r="1.5" />
             </svg>
-            <span className="flex-1 text-sm">{cat}</span>
+            <span className="flex-1 text-sm">{categoryName(cat)}</span>
             <div className="flex gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
               <button
                 type="button"
                 disabled={index === 0}
                 onClick={() => moveItem(index, index - 1)}
                 className="text-stone-400 hover:text-stone-600 disabled:opacity-20 p-0.5"
-                aria-label={`${cat} nach oben`}
+                aria-label={t("categoryMoveUp", { category: categoryName(cat) })}
               >
                 <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
                   <path d="M18 15l-6-6-6 6" />
@@ -132,7 +134,7 @@ export function CategorySortOrder({ initialOrder }: Props) {
                 disabled={index === categories.length - 1}
                 onClick={() => moveItem(index, index + 1)}
                 className="text-stone-400 hover:text-stone-600 disabled:opacity-20 p-0.5"
-                aria-label={`${cat} nach unten`}
+                aria-label={t("categoryMoveDown", { category: categoryName(cat) })}
               >
                 <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
                   <path d="M6 9l6 6 6-6" />

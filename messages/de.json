@@ -236,6 +236,8 @@
     "categoryOrderHint": "Ziehe die Kategorien in die gewünschte Reihenfolge für deine Einkaufsliste.",
     "categoryOrderEmpty": "Noch keine Kategorien vorhanden. Erstelle zuerst eine Einkaufsliste.",
     "categoryOrderSaved": "Reihenfolge gespeichert!",
+    "categoryMoveUp": "{category} nach oben",
+    "categoryMoveDown": "{category} nach unten",
     "logout": "Abmelden",
     "emailCodeSent": "Wir haben einen Code an {email} geschickt. Gib ihn hier ein, dann übernehmen wir die neue Adresse.",
     "emailCodeLabel": "6-stelliger Code",
@@ -411,5 +413,18 @@
     "searchFailed": "Suche geht gerade nicht",
     "resume": "Weiterkochen",
     "continued": "{page}/{total} · weiter"
+  },
+  "categories": {
+    "Obst & Gemüse": "Obst & Gemüse",
+    "Fleisch & Fisch": "Fleisch & Fisch",
+    "Milchprodukte & Eier": "Milchprodukte & Eier",
+    "Brot & Backwaren": "Brot & Backwaren",
+    "Nudeln, Reis & Getreide": "Nudeln, Reis & Getreide",
+    "Konserven & Fertigprodukte": "Konserven & Fertigprodukte",
+    "Gewürze & Kräuter": "Gewürze & Kräuter",
+    "Öle & Essig": "Öle & Essig",
+    "Tiefkühl": "Tiefkühl",
+    "Getränke": "Getränke",
+    "Sonstiges": "Sonstiges"
   }
 }

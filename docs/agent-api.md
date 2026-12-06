@@ -1,9 +1,12 @@
 # Agenten-API (`/api/agent/*`)
 
-Über diese Endpunkte reden Geräte ohne Browser mit mise-en-place: das
-KI-Telefon (ki-telefon), Elektra (rundfunk) und das Küchen-Display
-(kuechen-display). Diese Datei ist der Vertrag. Wer eine Route hier ändert,
-prüft die Aufrufer in den anderen Repos mit.
+Über diese Endpunkte reden Geräte ohne Browser mit mise-en-place. Heute ruft
+nur das KI-Telefon (ki-telefon) sie direkt auf. Elektra (rundfunk) ruft nicht
+selbst auf, sondern über den Werkzeugdienst von ki-telefon auf telefon-ki; die
+Schlüssel für mise-en-place bleiben dort. Das Küchen-Display (kuechen-display)
+ist als Aufrufer fest geplant (#159) und zeigt bisher nur die Seitenroute `/kd`
+im Browser. Diese Datei ist der Vertrag. Wer eine Route hier ändert, prüft
+ki-telefon einschließlich des Werkzeugdienstes mit.
 
 Der Claude-Connector (`/api/mcp`) ist ein eigener Weg mit OAuth und steht im
 README.

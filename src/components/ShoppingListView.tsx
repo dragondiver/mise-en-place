@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback, useRef } from "react";
 import { useTranslations, useLocale } from "next-intl";
 import { Spinner } from "./Spinner";
 import { UNITS, isUnit, type Unit } from "@/lib/units";
+import { useCategoryLabel } from "@/lib/use-category-label";
 
 function fmtIso(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -155,6 +156,7 @@ type ScanItem = { name: string; amount: number; unit: string };
 
 export function ShoppingListView() {
   const t = useTranslations("shopping");
+  const categoryName = useCategoryLabel();
   const tUnits = useTranslations("units");
   const tCommon = useTranslations("common");
   const locale = useLocale();
@@ -636,7 +638,7 @@ export function ShoppingListView() {
               .map(([category, catItems]) => (
                 <div key={category}>
                   <p className="px-4 pt-3 pb-1 text-[11px] font-semibold text-stone-400 uppercase tracking-wider">
-                    {category}
+                    {categoryName(category)}
                   </p>
                   {[...catItems].sort((a, b) => Number(a.checked) - Number(b.checked)).map((item) => (
                     <div key={item.id} className="flex items-center gap-3 px-4 py-2.5 min-h-[44px]">

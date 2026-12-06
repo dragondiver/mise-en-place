@@ -6,6 +6,8 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { fuzzyRecipeIds } from "@/lib/recipes";
+import { expandSearchTerms } from "@/lib/kochbuch-gruppen";
+import { splitSearchWords } from "@/lib/kd-query";
 import { berlinDateString, sortByMealType } from "@/lib/kd-today";
 import type { MealType } from "@/lib/meal-types";
 
@@ -89,44 +91,72 @@ function componentIngredientNames(components: unknown): string[] {
 }
 
 /**
- * Suche in allen Rezepten der Familie: Titel, Zutat (RecipeIngredient und die
- * Zutaten der Komponenten), danach die Tippfehler-Treffer von fuzzyRecipeIds.
- * Wörtliche Treffer stehen alphabetisch vorn, Tippfehler-Treffer danach.
+ * Suche in allen Rezepten der Familie (#281). Die Anfrage wird in Wörter
+ * geteilt (`splitSearchWords`, Füllwörter fallen weg), jedes Wort läuft einzeln
+ * durch die Suche: Titel, Zutat (RecipeIngredient und Komponenten), auch über
+ * Synonyme, danach die Tippfehler-Treffer von fuzzyRecipeIds. Je mehr Wörter auf
+ * ein Rezept passen, desto weiter vorn steht es; bei gleicher Zahl kommen
+ * wörtliche Treffer (alphabetisch) vor den Tippfehler-Treffern.
  */
 export async function kdSearch(familyId: string, query: string): Promise<KdRecipeCard[]> {
-  const q = query.trim();
-  if (!q) return [];
-  const needle = q.toLocaleLowerCase();
+  const words = splitSearchWords(query);
+  if (words.length === 0) return [];
 
   const withComponents = await prisma.recipe.findMany({
     where: { familyId, components: { not: Prisma.DbNull } },
     select: { id: true, components: true },
   });
-  const componentIds = withComponents
-    .filter((r) => componentIngredientNames(r.components).some((n) => n.toLocaleLowerCase().includes(needle)))
-    .map((r) => r.id);
+  const componentNames = withComponents.map((r) => ({
+    id: r.id,
+    names: componentIngredientNames(r.components).map((n) => n.toLocaleLowerCase()),
+  }));
 
-  const exact = await prisma.recipe.findMany({
-    where: {
-      familyId,
-      OR: [
-        { title: { contains: q, mode: "insensitive" } },
-        { ingredients: { some: { ingredient: { name: { contains: q, mode: "insensitive" } } } } },
-        { id: { in: componentIds } },
-      ],
-    },
-    select: CARD_SELECT,
-    orderBy: { title: "asc" },
-    take: KD_LIST_LIMIT,
+  type Hit = { count: number; exact: number; title: string; fuzzyRank: number };
+  const hits = new Map<string, Hit>();
+  const hit = (id: string, title: string | null, isExact: boolean, rank: number) => {
+    const h = hits.get(id) ?? { count: 0, exact: 0, title: "", fuzzyRank: rank };
+    h.count += 1;
+    if (isExact) h.exact += 1;
+    if (title !== null) h.title = title;
+    h.fuzzyRank = Math.min(h.fuzzyRank, rank);
+    hits.set(id, h);
+  };
+
+  await Promise.all(
+    words.map(async (word) => {
+      const terms = expandSearchTerms(word);
+      const needles = terms.map((t) => t.toLocaleLowerCase());
+      const componentIds = componentNames
+        .filter((r) => r.names.some((n) => needles.some((needle) => n.includes(needle))))
+        .map((r) => r.id);
+      const exact = await prisma.recipe.findMany({
+        where: {
+          familyId,
+          OR: [
+            ...terms.flatMap((t) => [
+              { title: { contains: t, mode: "insensitive" as const } },
+              { ingredients: { some: { ingredient: { name: { contains: t, mode: "insensitive" as const } } } } },
+            ]),
+            { id: { in: componentIds } },
+          ],
+        },
+        select: { id: true, title: true },
+        take: KD_LIST_LIMIT,
+      });
+      const known = new Set(exact.map((r) => r.id));
+      for (const r of exact) hit(r.id, r.title, true, Infinity);
+      const fuzzyIds = (await fuzzyRecipeIds(word, familyId, KD_LIST_LIMIT)).filter((id) => !known.has(id));
+      fuzzyIds.forEach((id, i) => hit(id, null, false, i));
+    })
+  );
+
+  const ranked = [...hits.entries()].sort(([, a], [, b]) => {
+    if (a.count !== b.count) return b.count - a.count;
+    if (a.exact !== b.exact) return b.exact - a.exact;
+    return a.exact > 0 ? a.title.localeCompare(b.title, "de") : a.fuzzyRank - b.fuzzyRank;
   });
-
-  const known = new Set(exact.map((r) => r.id));
-  const fuzzyIds = (await fuzzyRecipeIds(q, familyId, KD_LIST_LIMIT)).filter((id) => !known.has(id));
-  let fuzzy: CardRow[] = [];
-  if (fuzzyIds.length > 0) {
-    const found = await prisma.recipe.findMany({ where: { id: { in: fuzzyIds }, familyId }, select: CARD_SELECT });
-    const rank = new Map(fuzzyIds.map((id, i) => [id, i]));
-    fuzzy = found.sort((a, b) => rank.get(a.id)! - rank.get(b.id)!);
-  }
-  return [...exact, ...fuzzy].slice(0, KD_LIST_LIMIT).map(toCard);
+  const order = ranked.slice(0, KD_LIST_LIMIT).map(([id]) => id);
+  const cards = await prisma.recipe.findMany({ where: { id: { in: order }, familyId }, select: CARD_SELECT });
+  const byId = new Map(cards.map((r) => [r.id, r]));
+  return order.flatMap((id) => (byId.has(id) ? [toCard(byId.get(id)!)] : []));
 }

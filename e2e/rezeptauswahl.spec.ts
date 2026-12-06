@@ -97,6 +97,20 @@ test.describe("Rezeptauswahl", () => {
     await mikro.click();
     await expect(feld).toBeFocused();
 
+    // Rückweg-Leiste des Kiosks (kuechen-display#99) endet bei x 371; Suchfeld und Mikrofon beginnen rechts davon,
+    // und das Feld bleibt breit genug für eine Zeile.
+    const kanten = await page.evaluate(() => {
+      const r = (el: Element | null) => el!.getBoundingClientRect();
+      const f = r(document.querySelector("#kd-suche"));
+      const m = r(document.querySelector("[data-kd-diktat]"));
+      return { feldLinks: f.left, feldBreite: f.width, feldHoehe: f.height, mikroLinks: m.left };
+    });
+    testInfo.annotations.push({ type: "kanten", description: JSON.stringify(kanten) });
+    expect(kanten.feldLinks).toBeGreaterThanOrEqual(371 + 12);
+    expect(kanten.mikroLinks).toBeGreaterThanOrEqual(371 + 12);
+    expect(kanten.feldBreite).toBeGreaterThan(500);
+    expect(kanten.feldHoehe).toBeLessThanOrEqual(64);
+
     await noVerticalScroll(page);
     await page.screenshot({ path: testInfo.outputPath("auswahl-ohne-plan.png") });
   });
