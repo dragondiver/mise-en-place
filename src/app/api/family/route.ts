@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireFamily, unauthorized, badRequest } from "@/lib/auth-helpers";
+import { requireFamily, unauthorized } from "@/lib/auth-helpers";
+import { apiError, invalidInput } from "@/lib/api-errors";
 
 export async function GET() {
   const user = await requireFamily();
@@ -13,7 +14,7 @@ export async function GET() {
     },
   });
 
-  if (!family) return NextResponse.json({ error: "Family not found" }, { status: 404 });
+  if (!family) return apiError("not_found", 404);
 
   return NextResponse.json({
     id: family.id,
@@ -34,27 +35,27 @@ export async function PUT(request: NextRequest) {
 
   if (body.name !== undefined) {
     if (typeof body.name !== "string" || body.name.trim().length === 0 || body.name.length > 100) {
-      return badRequest("name must be a non-empty string (max 100 chars)");
+      return invalidInput({ name: ["must be a non-empty string (max 100 chars)"] });
     }
     data.name = body.name.trim();
   }
 
   if (body.categorySortOrder !== undefined) {
     if (!Array.isArray(body.categorySortOrder) || !body.categorySortOrder.every((c: unknown) => typeof c === "string")) {
-      return badRequest("categorySortOrder must be an array of strings");
+      return invalidInput({ categorySortOrder: ["must be an array of strings"] });
     }
     data.categorySortOrder = body.categorySortOrder;
   }
 
   if (body.shoppingStandards !== undefined) {
     if (!Array.isArray(body.shoppingStandards) || !body.shoppingStandards.every((s: unknown) => typeof s === "string")) {
-      return badRequest("shoppingStandards must be an array of strings");
+      return invalidInput({ shoppingStandards: ["must be an array of strings"] });
     }
     data.shoppingStandards = body.shoppingStandards;
   }
 
   if (Object.keys(data).length === 0) {
-    return badRequest("No valid fields to update");
+    return apiError("no_valid_fields", 400);
   }
 
   const family = await prisma.family.update({

@@ -161,7 +161,18 @@
     "user_exists": "This user already exists.",
     "cannot_delete_self": "You cannot delete your own account.",
     "user_has_content": "The user still has recipes, meal plans or sent invitations and cannot be deleted.",
-    "user_delete_failed": "The user could not be deleted."
+    "user_delete_failed": "The user could not be deleted.",
+    "forbidden": "You are not allowed to do that.",
+    "not_in_family": "This user is not in your family.",
+    "cannot_remove_self": "You cannot remove yourself from the family.",
+    "invitation_not_found": "The invitation no longer exists or has already been answered.",
+    "invalid_date": "The date is not valid.",
+    "ai_aggregation_failed": "The shopping list could not be created. Please try again later.",
+    "invalid_image_type": "Only JPG, PNG and WebP are allowed.",
+    "invalid_file_size": "The file is empty or larger than 5 MB.",
+    "image_too_large": "The image is too large (max. 5 MB).",
+    "scan_failed": "The image could not be processed.",
+    "generate_failed": "The recipe could not be generated."
   },
   "calendar": {
     "title": "Meal Plan",

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireFamily, unauthorized } from "@/lib/auth-helpers";
+import { apiError } from "@/lib/api-errors";
 import { findSimilarRecipes } from "@/lib/recipes";
 
 /** „Ähnlich wie dieses Rezept“ (#158): gemeinsame Hauptzutaten, der Code rechnet. */
@@ -12,6 +13,6 @@ export async function GET(
   const { id } = await params;
 
   const similar = await findSimilarRecipes(id, user.familyId);
-  if (!similar) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!similar) return apiError("not_found", 404);
   return NextResponse.json(similar);
 }

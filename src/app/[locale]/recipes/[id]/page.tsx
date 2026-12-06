@@ -134,8 +134,8 @@ export default function RecipeDetailPage() {
     await fetch(`/api/recipes/${id}/favorite`, {
       method: isFav ? "DELETE" : "POST",
     });
-    const updated = await fetch(`/api/recipes/${id}`).then((r) => r.json());
-    setRecipe(updated);
+    const updated = await fetch(`/api/recipes/${id}`).then((r) => r.json()).catch(() => null);
+    if (updated && !updated.error) setRecipe(updated);
   }
 
   async function handleDelete() {
@@ -167,6 +167,7 @@ export default function RecipeDetailPage() {
 
     setUploading(true);
     setUploadError("");
+    let apiCode: unknown;
 
     try {
       const uploadRes = await fetch("/api/upload", {
@@ -174,7 +175,11 @@ export default function RecipeDetailPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ contentType: file.type, fileSize: file.size }),
       });
-      if (!uploadRes.ok) throw new Error("upload_init_failed");
+      if (!uploadRes.ok) {
+        const data = await uploadRes.json().catch(() => ({})) as { error?: unknown };
+        apiCode = data.error;
+        throw new Error("upload_init_failed");
+      }
 
       const { signedUrl, publicUrl } = await uploadRes.json() as { signedUrl: string; publicUrl: string };
 
@@ -190,11 +195,15 @@ export default function RecipeDetailPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ imageUrl: publicUrl }),
       });
-      if (!patchRes.ok) throw new Error("save_failed");
+      if (!patchRes.ok) {
+        const data = await patchRes.json().catch(() => ({})) as { error?: unknown };
+        apiCode = data.error;
+        throw new Error("save_failed");
+      }
 
       setRecipe((prev) => prev ? { ...prev, imageUrl: publicUrl } : prev);
     } catch {
-      setUploadError(t("uploadFailed"));
+      setUploadError(translateApiError(tErr, apiCode, t("uploadFailed")));
     } finally {
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";

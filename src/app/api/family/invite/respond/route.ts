@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireAuth, unauthorized, badRequest } from "@/lib/auth-helpers";
+import { requireAuth, unauthorized } from "@/lib/auth-helpers";
+import { apiError, invalidInput } from "@/lib/api-errors";
 import { z } from "zod";
 
 const respondSchema = z.object({
@@ -14,14 +15,14 @@ export async function POST(request: NextRequest) {
 
   const body = await request.json();
   const parsed = respondSchema.safeParse(body);
-  if (!parsed.success) return badRequest("Invalid request");
+  if (!parsed.success) return invalidInput(parsed.error.flatten().fieldErrors);
 
   const invitation = await prisma.invitation.findUnique({
     where: { id: parsed.data.invitationId },
   });
 
   if (!invitation || invitation.inviteeId !== user.id || invitation.status !== "pending") {
-    return badRequest("Invitation not found or already handled");
+    return apiError("invitation_not_found", 400);
   }
 
   if (parsed.data.action === "decline") {

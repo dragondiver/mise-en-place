@@ -49,3 +49,33 @@ test.describe("Recipes", () => {
     await page.request.delete(`/api/recipes/${id}`);
   });
 });
+
+test.describe("Rezept bearbeiten: Fehler der API", () => {
+  test("ungültige Eingabe zeigt einen übersetzten Text statt JSON (de, en)", async ({ authedPage: page }) => {
+    const res = await page.request.post("/api/recipes", {
+      data: {
+        title: "Fehlertext Test",
+        servings: 2,
+        instructions: ["Testen"],
+        ingredients: [{ name: "Wasser", amount: 1, unit: "l" }],
+        tags: [],
+      },
+    });
+    expect(res.ok()).toBeTruthy();
+    const { id } = await res.json() as { id: string };
+
+    for (const [locale, label, save, text] of [
+      ["de", "Beschreibung", "Speichern", "Die Eingaben sind unvollständig oder ungültig."],
+      ["en", "Description", "Save", "The input is incomplete or invalid."],
+    ] as const) {
+      await page.goto(`/${locale}/recipes/${id}/edit`);
+      // Die Beschreibung darf höchstens 2000 Zeichen haben (RECIPE_LIMITS).
+      await page.locator("div").filter({ has: page.getByText(label, { exact: true }) }).locator("textarea").first().fill("x".repeat(2001));
+      await page.getByRole("button", { name: save, exact: true }).click();
+      await expect(page.getByText(text)).toBeVisible({ timeout: 8_000 });
+      await expect(page.getByText(/fieldErrors|description":/)).toHaveCount(0);
+    }
+
+    await page.request.delete(`/api/recipes/${id}`);
+  });
+});

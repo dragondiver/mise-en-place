@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { RecipeCard } from "@/components/RecipeCard";
 import { PageHelp } from "@/components/PageHelp";
 import type { GeneratedRecipe } from "@/lib/ai";
+import { translateApiError } from "@/lib/api-errors";
 
 type SuggestedRecipe = {
   id: string;
@@ -68,6 +69,7 @@ export default function SuggestionsPage() {
   const t = useTranslations("suggestions");
   const tRecipe = useTranslations("recipe");
   const tCommon = useTranslations("common");
+  const tErr = useTranslations("apiErrors");
   const router = useRouter();
   const [suggestions, setSuggestions] = useState<SuggestedRecipe[]>([]);
   const [generated, setGenerated] = useState<GeneratedRecipe | null>(null);
@@ -109,7 +111,8 @@ export default function SuggestionsPage() {
       } else if (res.status === 429) {
         setError(t("rateLimitError"));
       } else {
-        setError(t("generateError"));
+        const data = await res.json().catch(() => ({})) as { error?: unknown };
+        setError(translateApiError(tErr, data.error, t("generateError")));
       }
     } catch {
       setError(t("generateError"));
@@ -117,7 +120,7 @@ export default function SuggestionsPage() {
       loadingRef.current = false;
       setLoading(false);
     }
-  }, [cuisine, preferences, t]);
+  }, [cuisine, preferences, t, tErr]);
 
   const saveGenerated = useCallback(async () => {
     if (!generated) return;
@@ -133,14 +136,15 @@ export default function SuggestionsPage() {
         const recipe = await res.json();
         router.push(`/recipes/${recipe.id}`);
       } else {
-        setSaveError(tCommon("saveFailed"));
+        const data = await res.json().catch(() => ({})) as { error?: unknown };
+        setSaveError(translateApiError(tErr, data.error, tCommon("saveFailed")));
       }
     } catch {
       setSaveError(tCommon("saveFailed"));
     } finally {
       setSaving(false);
     }
-  }, [generated, router, tCommon]);
+  }, [generated, router, tCommon, tErr]);
 
   return (
     <div className="space-y-8">

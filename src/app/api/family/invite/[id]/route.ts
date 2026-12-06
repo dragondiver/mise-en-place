@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireFamily, unauthorized } from "@/lib/auth-helpers";
+import { apiError } from "@/lib/api-errors";
 
 export async function DELETE(
   _req: NextRequest,
@@ -17,7 +18,7 @@ export async function DELETE(
   });
 
   if (!invitation || invitation.inviterId !== user.id || invitation.status !== "pending") {
-    return NextResponse.json({ error: "Not found" }, { status: 404 });
+    return apiError("not_found", 404);
   }
 
   await prisma.invitation.delete({ where: { id } });

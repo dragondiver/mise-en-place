@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import sharp from "sharp";
-import { requireFamily, unauthorized, badRequest } from "@/lib/auth-helpers";
+import { requireFamily, unauthorized } from "@/lib/auth-helpers";
+import { apiError, invalidInput } from "@/lib/api-errors";
 import { scanRecipeFromImage } from "@/lib/ai";
 import { checkRateLimit } from "@/lib/rate-limit";
 
@@ -14,20 +15,20 @@ export async function POST(request: NextRequest) {
 
   // max 5 requests per minute (vision is expensive)
   if (!(await checkRateLimit(user.id, "ai_scan", 60_000, 5))) {
-    return NextResponse.json({ error: "Rate limit exceeded" }, { status: 429 });
+    return apiError("rate_limited", 429);
   }
 
   const body = await request.json();
 
   if (!body.image || typeof body.image !== "string") {
-    return badRequest("image is required");
+    return invalidInput({ image: ["is required"] });
   }
   if (!body.mediaType || !(ALLOWED_TYPES as readonly string[]).includes(body.mediaType)) {
-    return badRequest("mediaType must be image/jpeg, image/png, or image/webp");
+    return apiError("invalid_image_type", 400);
   }
   // ~7MB base64 ≈ 5MB binary
   if (body.image.length > 7_000_000) {
-    return badRequest("Image too large (max 5MB)");
+    return apiError("image_too_large", 400);
   }
 
   try {
@@ -49,6 +50,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(recipe);
   } catch (err) {
     console.error("AI scan error:", err);
-    return NextResponse.json({ error: "Failed to extract recipe from image" }, { status: 500 });
+    return apiError("scan_failed", 500);
   }
 }

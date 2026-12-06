@@ -7,8 +7,10 @@ import { NextResponse } from "next/server";
  * unbekannten Code auf ihren eigenen Text zurück.
  *
  * Eingeführt mit den Import-Routen (#290), ausgeweitet auf Einstellungen,
- * Einladungen und Rezept-Anlegen/-Löschen (#298). Andere Routen liefern noch
- * Klartext und gehören nicht hierher, solange ihre Seite nicht übersetzt.
+ * Einladungen und Rezept-Anlegen/-Löschen (#298) und auf die übrigen Routen
+ * hinter Web-Seiten (#300). Ausgenommen sind /api/agent/*, /api/oauth/* und
+ * /api/auth/* (eigenes, dokumentiertes Format) sowie die Helfer
+ * unauthorized() und badRequest() in auth-helpers.
  */
 export const IMPORT_ERROR_CODES = [
   "rate_limited",
@@ -45,6 +47,17 @@ export const GENERAL_ERROR_CODES = [
   "cannot_delete_self",
   "user_has_content",
   "user_delete_failed",
+  "forbidden",
+  "not_in_family",
+  "cannot_remove_self",
+  "invitation_not_found",
+  "invalid_date",
+  "ai_aggregation_failed",
+  "invalid_image_type",
+  "invalid_file_size",
+  "image_too_large",
+  "scan_failed",
+  "generate_failed",
 ] as const;
 
 export const API_ERROR_CODES = [...IMPORT_ERROR_CODES, ...GENERAL_ERROR_CODES] as const;

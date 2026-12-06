@@ -6,6 +6,7 @@ import { RecipeForm } from "@/components/RecipeForm";
 import { PageHelp } from "@/components/PageHelp";
 import { PhotoCropper } from "@/components/PhotoCropper";
 import type { GeneratedRecipe } from "@/lib/ai";
+import { translateApiError } from "@/lib/api-errors";
 
 async function uploadImageToR2(file: File): Promise<string | null> {
   try {
@@ -37,6 +38,7 @@ export default function ScanRecipePage() {
   const t = useTranslations("recipe");
   const tScan = useTranslations("scan");
   const tCommon = useTranslations("common");
+  const tErr = useTranslations("apiErrors");
   const [scanned, setScanned] = useState<(GeneratedRecipe & { imageUrl?: string; sourceUrl?: string }) | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -96,8 +98,9 @@ export default function ScanRecipePage() {
           setLoading(false);
           setError(tScan("rateLimitError"));
         } else {
+          const data = await res.json().catch(() => ({})) as { error?: unknown };
           setLoading(false);
-          setError(tScan("scanError"));
+          setError(translateApiError(tErr, data.error, tScan("scanError")));
         }
       } catch {
         setLoading(false);
