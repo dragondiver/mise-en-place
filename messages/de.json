@@ -258,6 +258,11 @@
     "familyName": "Familien-Name",
     "invalidCredentials": "Ungültige Anmeldedaten",
     "noAccount": "Noch kein Konto?",
+    "tooManyRequests": "Zu viele Anfragen. Bitte versuche es in einer Stunde erneut.",
+    "sendCodeFailedRetry": "Code konnte nicht gesendet werden. Bitte erneut versuchen.",
+    "sendCodeFailed": "Code konnte nicht gesendet werden.",
+    "invalidCode": "Code ungültig oder abgelaufen. Bitte erneut anfordern.",
+    "notInvited": "Dieses Konto ist nicht eingeladen. Bitte wende dich an einen Admin.",
     "hasAccount": "Schon ein Konto?"
   },
   "settings": {

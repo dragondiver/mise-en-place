@@ -258,6 +258,11 @@
     "familyName": "Family Name",
     "invalidCredentials": "Invalid credentials",
     "noAccount": "Don't have an account?",
+    "tooManyRequests": "Too many requests. Please try again in an hour.",
+    "sendCodeFailedRetry": "The code could not be sent. Please try again.",
+    "sendCodeFailed": "The code could not be sent.",
+    "invalidCode": "The code is invalid or has expired. Please request a new one.",
+    "notInvited": "This account has not been invited. Please contact an admin.",
     "hasAccount": "Already have an account?"
   },
   "settings": {
