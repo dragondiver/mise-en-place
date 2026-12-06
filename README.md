@@ -1,5 +1,7 @@
 # Mise en Place
 
+Projektseite (Deutsch und Englisch): <https://dragondiver.github.io/mise-en-place/projekt/>
+
 Familienfreundliche Rezeptverwaltung mit KI-Funktionen. Plane deine Woche, generiere Einkaufslisten und lass dir Rezepte vorschlagen.
 
 ## Features
