@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAuth, unauthorized, badRequest } from "@/lib/auth-helpers";
+import { importError } from "@/lib/import-errors";
+import { requireAuth, unauthorized } from "@/lib/auth-helpers";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { z } from "zod";
 
@@ -11,12 +12,12 @@ export async function POST(req: NextRequest) {
 
   // max 5 requests per minute (opus extraction is expensive)
   if (!(await checkRateLimit(user.id, "recipes_import_text", 60_000, 5))) {
-    return NextResponse.json({ error: "Rate limit exceeded" }, { status: 429 });
+    return importError("rate_limited", 429);
   }
 
   const body = await req.json().catch(() => ({}));
   const parsed = schema.safeParse(body);
-  if (!parsed.success) return badRequest("text must be between 20 and 20000 characters");
+  if (!parsed.success) return importError("invalid_text", 400);
 
   try {
     const { extractRecipesWithAI } = await import("@/lib/ai");
@@ -28,7 +29,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ recipes });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Text konnte nicht verarbeitet werden";
-    return NextResponse.json({ error: message }, { status: 502 });
+    console.error("[import/text] failed:", err);
+    return importError("text_failed", 502);
   }
 }

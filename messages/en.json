@@ -127,7 +127,24 @@
     "deleteNote": "Delete note",
     "sourceUrl": "Source (optional)",
     "sourceUrlPlaceholder": "https://... or e.g. \"Ottolenghi Simple\" p. 42",
-    "sourceUrlLabel": "Original source"
+    "sourceUrlLabel": "Original source",
+    "importErrors": {
+      "rate_limited": "Too many requests. Please wait a moment and try again.",
+      "invalid_url": "That is not a valid address.",
+      "url_not_public": "This address is not publicly reachable.",
+      "invalid_text": "The text must be between 20 and 20,000 characters.",
+      "invalid_recipe": "No recipe was provided.",
+      "pdf_missing": "No PDF file found.",
+      "pdf_wrong_type": "Only PDF files are supported.",
+      "pdf_too_large": "The PDF is too large (max. 10 MB).",
+      "pdf_no_text": "No text found in the PDF.",
+      "pdf_failed": "The PDF could not be processed.",
+      "text_failed": "The text could not be processed.",
+      "fetch_failed": "Could not load page.",
+      "site_blocked": "This website blocks automated access. Try a different recipe page.",
+      "ai_extraction_failed": "The AI could not read the recipe. Please try again later.",
+      "translation_failed": "Translation failed"
+    }
   },
   "calendar": {
     "title": "Meal Plan",

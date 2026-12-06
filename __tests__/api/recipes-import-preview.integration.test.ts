@@ -9,7 +9,8 @@ vi.mock("@/lib/auth-helpers", () => ({
   badRequest: (msg: string) => new Response(JSON.stringify({ error: msg }), { status: 400 }),
 }));
 
-vi.mock("@/lib/recipe-scraper", () => ({
+vi.mock("@/lib/recipe-scraper", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/recipe-scraper")>()),
   scrapeRecipesFromUrl: vi.fn().mockResolvedValue({
     recipes: [{ title: "Testrezept", ingredients: [{ name: "Eier", amount: 3 }], instructions: ["Kochen."] }],
     via: "direct",

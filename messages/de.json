@@ -127,7 +127,24 @@
     "deleteNote": "Notiz löschen",
     "sourceUrl": "Quelle (optional)",
     "sourceUrlPlaceholder": "https://... oder z.B. \"Ottolenghi Simple\" S. 42",
-    "sourceUrlLabel": "Originalquelle"
+    "sourceUrlLabel": "Originalquelle",
+    "importErrors": {
+      "rate_limited": "Zu viele Anfragen. Bitte warte kurz und versuche es noch einmal.",
+      "invalid_url": "Das ist keine gültige Adresse.",
+      "url_not_public": "Diese Adresse ist nicht öffentlich erreichbar.",
+      "invalid_text": "Der Text muss zwischen 20 und 20.000 Zeichen lang sein.",
+      "invalid_recipe": "Es wurde kein Rezept übergeben.",
+      "pdf_missing": "Keine PDF-Datei gefunden.",
+      "pdf_wrong_type": "Nur PDF-Dateien werden unterstützt.",
+      "pdf_too_large": "Die PDF ist zu groß (maximal 10 MB).",
+      "pdf_no_text": "Im PDF wurde kein Text gefunden.",
+      "pdf_failed": "Die PDF konnte nicht verarbeitet werden.",
+      "text_failed": "Der Text konnte nicht verarbeitet werden.",
+      "fetch_failed": "Seite konnte nicht geladen werden.",
+      "site_blocked": "Diese Website blockiert automatischen Zugriff. Versuche eine andere Rezeptseite.",
+      "ai_extraction_failed": "Die KI konnte das Rezept nicht auslesen. Versuche es später noch einmal.",
+      "translation_failed": "Übersetzung fehlgeschlagen"
+    }
   },
   "calendar": {
     "title": "Wochenplan",

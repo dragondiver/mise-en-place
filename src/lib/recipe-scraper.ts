@@ -2,6 +2,17 @@ import { isPublicUrl } from "@/lib/url-safety";
 import { toUnit } from "./units";
 import { assignInstructionsToComponents, classifyComponentsForRecipes } from "@/lib/component-classification";
 
+/** Fehler mit sprachneutralem Code für die Import-Seite; message bleibt für Logs. */
+export class ScrapeError extends Error {
+  constructor(
+    public code: "site_blocked" | "ai_extraction_failed" | "fetch_failed",
+    message: string,
+  ) {
+    super(message);
+    this.name = "ScrapeError";
+  }
+}
+
 export type ScrapedComponent = {
   name: string;
   ingredients: Array<{ name: string; amount?: number; unit?: string }>;
@@ -292,12 +303,13 @@ export async function scrapeRecipesFromUrl(url: string, targetLanguage: string =
     } catch (err) {
       console.error("[recipe-scraper] Jina fallback failed", { url, error: String(err) });
     }
-    const hint = aiFailed
-      ? `Die KI konnte das Rezept nicht auslesen (HTTP ${res.status}). Versuche es später noch einmal.`
-      : res.status >= 400 && res.status < 500
-      ? `Diese Website blockiert automatischen Zugriff (HTTP ${res.status}). Versuche eine andere Rezeptseite.`
-      : `HTTP ${res.status}`;
-    throw new Error(hint);
+    if (aiFailed) {
+      throw new ScrapeError("ai_extraction_failed", `Die KI konnte das Rezept nicht auslesen (HTTP ${res.status}). Versuche es später noch einmal.`);
+    }
+    if (res.status >= 400 && res.status < 500) {
+      throw new ScrapeError("site_blocked", `Diese Website blockiert automatischen Zugriff (HTTP ${res.status}). Versuche eine andere Rezeptseite.`);
+    }
+    throw new ScrapeError("fetch_failed", `HTTP ${res.status}`);
   }
 
   const fromLd = extractRecipesFromHtml(html);
