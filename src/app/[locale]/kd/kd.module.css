@@ -702,7 +702,11 @@
   padding-top: 72px;
 }
 .voll .suche {
-  padding-left: 184px; /* Suchfeld und Mikrofon liegen sonst unter der Leiste (x 8 bis 168) */
+  /* Suchfeld und Mikrofon liegen sonst unter der Rückweg-Leiste des Kiosks. Sie reicht seit dem
+     Lautstärke-Schieber (kuechen-display#99) von x 8 bis 371: Rand 1 + Innenabstand 4, drei Knöpfe
+     zu 44, drei Trenner zu 1, Regler 194 (6 + 26 + 2 + 150 + 10), sechs Lücken zu 4, dann wieder 4 + 1.
+     Rechte Kante 371, dazu 15 px Luft. */
+  padding-left: 386px;
 }
 .weiter {
   display: block;
