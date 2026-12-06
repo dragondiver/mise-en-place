@@ -27,11 +27,20 @@ export type WebJsonBody = { ok: true; body: any } | { ok: false; response: NextR
  * Wie readJsonBody, aber für die Web-Routen hinter den Seiten: Der Fehler
  * kommt als `invalid_input` im Format aus api-errors.ts (#303). Die Agenten-API
  * behält ihren eigenen Text, deshalb gibt es zwei Funktionen.
+ *
+ * Angenommen wird nur ein JSON-Objekt. `null`, Zahl, String, Boolean und Array
+ * sind gültiges JSON, würden in den Routen aber beim Feldzugriff werfen (500);
+ * sie bekommen dieselbe 400 wie kaputtes JSON (#308).
  */
 export async function readWebJsonBody(request: Request): Promise<WebJsonBody> {
+  let body: unknown;
   try {
-    return { ok: true, body: await request.json() };
+    body = await request.json();
   } catch {
     return { ok: false, response: apiError("invalid_input", 400) };
   }
+  if (typeof body !== "object" || body === null || Array.isArray(body)) {
+    return { ok: false, response: apiError("invalid_input", 400) };
+  }
+  return { ok: true, body };
 }
