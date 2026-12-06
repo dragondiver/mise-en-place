@@ -151,8 +151,10 @@
 <article class="zeile um">
 <div class="text">
 <h3><span lang="de">Kochbuch</span><span lang="en">Cookbook</span></h3>
-<p lang="de">Die Hauptzutaten für den Index bestimmt Claude Haiku. Die Filter rechnet Code mit festen Schwellen: eiweißreich ab 20 Prozent der Energie aus Eiweiß, ballaststoffreich ab 3 g je 100 kcal. Eiweißreich, ballaststoffreich und schnell kennen drei Zustände: ja, nein und unbekannt. Fehlt ein Nährwert, ist der Zustand unbekannt, nie „nein“. „Lange nicht gekocht“ kennt nur ja und nein: Zuletzt vor mehr als 6 Wochen geplant oder nie geplant heißt ja. Ist ein Filter gesetzt, zeigt das Kochbuch nur Rezepte mit „ja“, Rezepte mit „nein“ oder „unbekannt“ fehlen.</p>
-<p lang="en">Claude Haiku determines the main ingredients for the index. Code computes the filters with fixed thresholds. High in protein starts at 20 percent of the energy from protein, high in fibre at 3 g per 100 kcal. High in protein, high in fibre and quick have three states: yes, no and unknown. A missing nutrition value gives unknown, never no. “Not cooked for a long time” has only yes and no: a recipe last planned more than 6 weeks ago, or never, counts as yes. With a filter set, the cookbook shows only recipes with the state yes, and recipes with no or unknown are missing.</p>
+<p lang="de">Die Hauptzutaten für den Index bestimmt Claude Haiku. Die Filter rechnet Code mit festen Schwellen: eiweißreich ab 20 Prozent der Energie aus Eiweiß, ballaststoffreich ab 3 g je 100 kcal.</p>
+<p lang="en">Claude Haiku determines the main ingredients for the index. Code computes the filters with fixed thresholds. High in protein starts at 20 percent of the energy from protein, high in fibre at 3 g per 100 kcal.</p>
+<p lang="de">Eiweißreich, ballaststoffreich und schnell kennen drei Zustände: ja, nein und unbekannt. Fehlt ein Nährwert, ist der Zustand unbekannt, nie „nein“. „Lange nicht gekocht“ kennt nur ja und nein: Zuletzt vor mehr als 6 Wochen geplant oder nie geplant heißt ja. Ist ein Filter gesetzt, zeigt das Kochbuch nur Rezepte mit „ja“. Rezepte mit „nein“ oder „unbekannt“ fehlen dann.</p>
+<p lang="en">High in protein, high in fibre and quick have three states: yes, no and unknown. A missing nutrition value gives unknown, never no. “Not cooked for a long time” has only yes and no: a recipe last planned more than 6 weeks ago, or never, counts as yes. With a filter set, the cookbook shows only recipes with the state yes. It does not show recipes with no or unknown.</p>
 </div>
 <div class="doppel">
 <figure class="rahmen web">
@@ -217,8 +219,8 @@
 <div>
 <h3><span lang="de">Agent-API</span><span lang="en">Agent API</span></h3>
 <span class="ort mono">/api/agent/*</span>
-<p lang="de">Für Geräte ohne Browser. Jede Anfrage trägt ein geteiltes Secret im Header. Der Agent sieht und schreibt nur, was zur Familie des konfigurierten Nutzers gehört. Das KI-Telefon legt darüber ein Rezept an, das im Gespräch entstanden ist, und ändert es später. Elektra benutzt dieselben Werkzeuge über den Werkzeugdienst des KI-Telefons. Das Secret für Mise en Place liegt nur auf dem KI-Telefon.</p>
-<p lang="en">For devices without a browser. Every request carries a shared secret in its header. The agent sees and writes only what belongs to the family of the configured user. The KI-Telefon uses it to save a recipe from a conversation and to change it later. Elektra uses the same tools through the tool service of the KI-Telefon. The secret for Mise en Place is stored only on the KI-Telefon.</p>
+<p lang="de">Für Geräte ohne Browser. Jede Anfrage trägt ein geteiltes Secret im Header. Der Agent sieht und schreibt nur, was zur Familie des konfigurierten Nutzers gehört. Das KI-Telefon legt darüber ein Rezept an, das im Gespräch entstanden ist, und ändert es später. Elektra benutzt dieselben Werkzeuge über den Werkzeugdienst des KI-Telefons. Das Secret für Mise en Place bekommt Elektra dabei nicht.</p>
+<p lang="en">For devices without a browser. Every request carries a shared secret in its header. The agent sees and writes only what belongs to the family of the configured user. The KI-Telefon uses it to save a recipe from a conversation and to change it later. Elektra uses the same tools through the tool service of the KI-Telefon. Elektra does not get the secret for Mise en Place.</p>
 <p lang="de">Der Vertrag steht in <a href="https://github.com/dragondiver/mise-en-place/blob/main/docs/agent-api.md">docs/agent-api.md</a>.</p>
 <p lang="en">The contract is in <a href="https://github.com/dragondiver/mise-en-place/blob/main/docs/agent-api.md">docs/agent-api.md</a>.</p>
 </div>
@@ -233,8 +235,8 @@
 <div>
 <h3><span lang="de">Küchen-Display</span><span lang="en">Kitchen display</span></h3>
 <span class="ort mono">/kd/recipes</span>
-<p lang="de">Drei Ansichten für einen Bildschirm im Querformat, mit großer Schrift und wenig Text. Die Ansicht merkt sich im Browser, welches Rezept mit wie vielen Portionen offen ist und bei welchem Schritt es steht, und hält den Bildschirm wach. Pfeil rechts springt zum nächsten Schritt, Pfeil links zum vorigen. Elektra auf dem Gerät in der Küche löst diese Tasten aus.</p>
-<p lang="en">Three views for a landscape screen, with large type and little text. The view remembers in the browser which recipe is open with how many servings and at which step, and keeps the screen awake. The right arrow key goes to the next step and the left arrow key to the previous step. Elektra on the kitchen device triggers these keys.</p>
+<p lang="de">Drei Ansichten für einen Bildschirm im Querformat, mit großer Schrift und wenig Text. Die Ansicht merkt sich im Browser, welches Rezept mit wie vielen Portionen offen ist und bei welchem Schritt es steht, und hält den Bildschirm wach. In der Auswahl blättern Pfeil auf und ab die Liste. In der Übersicht startet Pfeil rechts das Kochen. Beim Kochen springt Pfeil rechts zum nächsten Schritt, Pfeil links zum vorigen. Elektra auf dem Gerät in der Küche löst diese Tasten aus.</p>
+<p lang="en">Three views for a landscape screen, with large type and little text. The view remembers in the browser which recipe is open with how many servings and at which step, and keeps the screen awake. In the selection, the up and down arrow keys scroll the list. In the overview, the right arrow key starts cooking. During cooking, the right arrow key goes to the next step and the left arrow key to the previous step. Elektra on the kitchen device triggers these keys.</p>
 </div>
 </div>
 
@@ -375,7 +377,7 @@
 <h3><span lang="de">Schutz und Grenzen</span><span lang="en">Protection and limits</span></h3>
 <ul class="punkte-liste" style="max-width:none;padding-left:1.1rem;margin:0">
 <li lang="de">Claude-Aufrufe, die beim Speichern eines Rezepts oder beim Erzeugen einer Einkaufsliste mitlaufen, sind auf 100 pro Familie und Stunde begrenzt. Sie schätzen Nährwerte, gliedern Komponenten, bestimmen Hauptzutaten und Zutaten je Schritt, vereinheitlichen Zutatennamen und ordnen Warengruppen zu. Über dem Limit überspringt die App nur den jeweiligen Aufruf. Das Rezept wird trotzdem gespeichert.</li>
-<li lang="en">Claude calls that run when a recipe is saved or a shopping list is generated are limited to 100 per family and hour. They estimate nutrition values, split components, determine main ingredients and ingredients per step, normalise ingredient names and assign product groups. Over the limit, the app skips only the call in question. The recipe is still saved.</li>
+<li lang="en">Claude calls that run when a recipe is saved or a shopping list is generated are limited to 100 per family and hour. They estimate nutrition values, classify components, determine main ingredients and ingredients per step, normalise ingredient names and assign product groups. Over the limit, the app skips only the call in question. The recipe is still saved.</li>
 <li lang="de">Rate Limits für die Routen mit teuren Claude-Aufrufen stehen in der Datenbank und gelten damit über Instanzen und Neustarts hinweg.</li>
 <li lang="en">Rate limits for the routes with expensive Claude calls are stored in the database, so they hold across instances and restarts.</li>
 <li lang="de">Security Headers: Einbetten in fremde Seiten ist gesperrt, Formulare senden nur an die eigene Herkunft, der Browser rät keine Content-Types. Nur die Zustimmungsseite des OAuth-Connectors darf zu den Adressen der Clients weiterleiten.</li>
