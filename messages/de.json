@@ -263,7 +263,19 @@
     "sendCodeFailed": "Code konnte nicht gesendet werden.",
     "invalidCode": "Code ungültig oder abgelaufen. Bitte erneut anfordern.",
     "notInvited": "Dieses Konto ist nicht eingeladen. Bitte wende dich an einen Admin.",
-    "hasAccount": "Schon ein Konto?"
+    "hasAccount": "Schon ein Konto?",
+    "subtitle": "Familienrezepte einfach verwalten",
+    "demoLink": "Neu hier? Sieh dir die Demo an →",
+    "emailPlaceholder": "deine@email.de",
+    "requestCode": "Code anfordern",
+    "sending": "Wird gesendet…",
+    "codeSentTo": "Code gesendet an <strong>{email}</strong>",
+    "codeLabel": "6-stelliger Code",
+    "verifying": "Prüfe…",
+    "otherEmail": "← Andere Email",
+    "resendCode": "Code erneut senden",
+    "or": "oder",
+    "signInWithGoogle": "Mit Google anmelden"
   },
   "settings": {
     "adminDelete": "löschen",

@@ -263,7 +263,19 @@
     "sendCodeFailed": "The code could not be sent.",
     "invalidCode": "The code is invalid or has expired. Please request a new one.",
     "notInvited": "This account has not been invited. Please contact an admin.",
-    "hasAccount": "Already have an account?"
+    "hasAccount": "Already have an account?",
+    "subtitle": "Manage family recipes with ease",
+    "demoLink": "New here? Take a look at the demo →",
+    "emailPlaceholder": "you@example.com",
+    "requestCode": "Request code",
+    "sending": "Sending…",
+    "codeSentTo": "Code sent to <strong>{email}</strong>",
+    "codeLabel": "6-digit code",
+    "verifying": "Checking…",
+    "otherEmail": "← Different email",
+    "resendCode": "Resend code",
+    "or": "or",
+    "signInWithGoogle": "Sign in with Google"
   },
   "settings": {
     "adminDelete": "delete",

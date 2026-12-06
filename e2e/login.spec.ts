@@ -7,7 +7,8 @@ test.describe("Login page", () => {
 
   test("shows email input and request-code button", async ({ page }) => {
     await expect(page.getByRole("textbox", { name: /email/i })).toBeVisible();
-    await expect(page.getByRole("button", { name: /code anfordern/i })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Code anfordern" })).toBeVisible();
+    await expect(page.getByText("Familienrezepte einfach verwalten")).toBeVisible();
   });
 
   test("shows Google sign-in button", async ({ page }) => {
@@ -50,5 +51,29 @@ test.describe("Login page error texts follow the locale", () => {
     await expect(
       page.getByText("This account has not been invited. Please contact an admin."),
     ).toBeVisible();
+  });
+});
+
+test.describe("Login page texts follow the locale", () => {
+  test("/en: shows the English button, subtitle and placeholder", async ({ page }) => {
+    await page.goto("/en/login");
+    await expect(page.getByRole("button", { name: "Request code" })).toBeVisible();
+    await expect(page.getByText("Manage family recipes with ease")).toBeVisible();
+    await expect(page.getByRole("textbox", { name: /email/i })).toHaveAttribute("placeholder", "you@example.com");
+    await expect(page.getByRole("button", { name: "Sign in with Google" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Code anfordern" })).toHaveCount(0);
+  });
+
+  test("/en: code step shows English texts", async ({ page }) => {
+    await page.route("**/api/auth/send-code", (route) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: "{}" }),
+    );
+    await page.goto("/en/login");
+    await page.getByRole("textbox", { name: /email/i }).fill("test@example.com");
+    await page.locator("form button[type=submit]").click();
+    await expect(page.getByText("Code sent to")).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "6-digit code" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Resend code" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "← Different email" })).toBeVisible();
   });
 });
