@@ -71,7 +71,7 @@ test.describe("Import page", () => {
     await page.getByRole("button", { name: /vorschau laden/i }).click();
 
     await expect(page.getByText("Test-Kuchen")).toBeVisible({ timeout: 5_000 });
-    await expect(page.getByText("1 Zutaten · 1 Schritte")).toBeVisible();
+    await expect(page.getByText("1 Zutat · 1 Schritt")).toBeVisible();
 
     await page.getByRole("button", { name: /importieren/i }).click();
     // Should navigate to recipe detail page
