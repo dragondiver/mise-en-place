@@ -118,9 +118,9 @@ export default function LoginPage() {
             <path d="M48 14v6m0 0v14m0-14h-3m3 0h3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
           </svg>
           <h1 className="text-2xl font-bold text-stone-900" style={{fontFamily: "var(--font-display)"}}>Mise en Place</h1>
-          <p className="text-stone-400 text-sm mt-1">Familienrezepte einfach verwalten</p>
+          <p className="text-stone-400 text-sm mt-1">{t("subtitle")}</p>
           <Link href="/demo" className="inline-block text-amber-700 text-sm mt-2 hover:text-amber-800">
-            Neu hier? Sieh dir die Demo an →
+            {t("demoLink")}
           </Link>
         </div>
 
@@ -136,11 +136,11 @@ export default function LoginPage() {
               <input
                 type="email"
                 name="email"
-                aria-label="email"
+                aria-label={t("email")}
                 autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="deine@email.de"
+                placeholder={t("emailPlaceholder")}
                 required
                 className="w-full border border-stone-200 rounded-xl px-4 py-3 text-sm text-stone-700 placeholder-stone-300 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent"
               />
@@ -149,18 +149,21 @@ export default function LoginPage() {
                 disabled={loading}
                 className="w-full bg-amber-600 text-white rounded-xl px-4 py-3 text-sm font-medium hover:bg-amber-700 transition-colors disabled:opacity-50"
               >
-                {loading ? "Wird gesendet…" : "Code anfordern"}
+                {loading ? t("sending") : t("requestCode")}
               </button>
             </form>
           ) : (
             <form onSubmit={handleCodeSubmit} className="space-y-3">
               <p className="text-stone-700 text-sm text-center">
-                Code gesendet an <span className="font-medium">{email}</span>
+                {t.rich("codeSentTo", {
+                  email,
+                  strong: (chunks) => <span className="font-medium">{chunks}</span>,
+                })}
               </p>
               <input
                 type="text"
                 name="code"
-                aria-label="6-stelliger Code"
+                aria-label={t("codeLabel")}
                 autoComplete="one-time-code"
                 inputMode="numeric"
                 pattern="[0-9]*"
@@ -178,7 +181,7 @@ export default function LoginPage() {
                 disabled={loading || code.length !== 6}
                 className="w-full bg-amber-600 text-white rounded-xl px-4 py-3 text-sm font-medium hover:bg-amber-700 transition-colors disabled:opacity-50"
               >
-                {loading ? "Prüfe…" : "Anmelden"}
+                {loading ? t("verifying") : t("login")}
               </button>
               <div className="flex justify-between text-xs text-stone-400 pt-1">
                 <button
@@ -186,7 +189,7 @@ export default function LoginPage() {
                   onClick={() => { setStep("email"); setCode(""); setError(""); }}
                   className="hover:text-stone-600"
                 >
-                  ← Andere Email
+                  {t("otherEmail")}
                 </button>
                 <button
                   type="button"
@@ -194,7 +197,7 @@ export default function LoginPage() {
                   disabled={loading}
                   className="hover:text-stone-600 disabled:opacity-50"
                 >
-                  Code erneut senden
+                  {t("resendCode")}
                 </button>
               </div>
             </form>
@@ -204,7 +207,7 @@ export default function LoginPage() {
             <div className="absolute inset-0 flex items-center">
               <div className="w-full border-t border-stone-100" />
             </div>
-            <div className="relative flex justify-center text-xs text-stone-300 bg-white px-3">oder</div>
+            <div className="relative flex justify-center text-xs text-stone-300 bg-white px-3">{t("or")}</div>
           </div>
 
           <button
@@ -212,7 +215,7 @@ export default function LoginPage() {
             className="w-full flex items-center justify-center gap-3 border border-stone-200 rounded-xl px-4 py-3 text-sm font-medium text-stone-700 hover:bg-stone-50 transition-colors"
           >
             <GoogleIcon />
-            Mit Google anmelden
+            {t("signInWithGoogle")}
           </button>
         </div>
       </div>
