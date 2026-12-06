@@ -52,7 +52,7 @@ function RecipeCards({
       {recipes.length > 1 && (
         <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 flex items-center justify-between gap-4">
           <div>
-            <p className="text-sm font-medium text-amber-900">Als Mahlzeit importieren</p>
+            <p className="text-sm font-medium text-amber-900">{t("importAsMealTitle")}</p>
             <p className="text-xs text-amber-700 mt-0.5">
               {recipes.map((r) => `${guessComponentEmoji(r.title)} ${r.title}`).join(" · ")}
             </p>
@@ -62,7 +62,7 @@ function RecipeCards({
             disabled={importingMeal}
             className="bg-amber-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-amber-700 disabled:opacity-50 transition-colors flex-shrink-0"
           >
-            {importingMeal ? "Importieren…" : "Zusammen importieren"}
+            {importingMeal ? t("importMealImporting") : t("importAsMealButton")}
           </button>
         </div>
       )}
@@ -80,13 +80,13 @@ function RecipeCards({
               <p className="text-sm text-stone-500 mt-1 line-clamp-2">{recipe.description}</p>
             )}
             <p className="text-xs text-stone-400 mt-2">
-              {recipe.ingredients.length} Zutaten · {recipe.instructions.length} Schritte
-              {recipe.prepTime ? ` · ${recipe.prepTime} min Vorbereitung` : ""}
-              {recipe.cookTime ? ` · ${recipe.cookTime} min Kochen` : ""}
+              {t("importIngredientCount", { count: recipe.ingredients.length })} · {t("importStepCount", { count: recipe.instructions.length })}
+              {recipe.prepTime ? ` · ${t("importPrepTime", { minutes: recipe.prepTime })}` : ""}
+              {recipe.cookTime ? ` · ${t("importCookTime", { minutes: recipe.cookTime })}` : ""}
             </p>
             {recipe.components && recipe.components.length > 1 && (
               <p className="text-xs text-amber-700 bg-amber-50 inline-block px-2 py-0.5 rounded mt-1.5">
-                ✨ {recipe.components.length} Komponenten erkannt: {recipe.components.map((c) => c.name).join(" · ")}
+                {t("importComponentsDetected", { count: recipe.components.length, names: recipe.components.map((c) => c.name).join(" · ") })}
               </p>
             )}
           </div>
@@ -103,7 +103,7 @@ function RecipeCards({
               disabled={translatingIndex !== null || importingIndex !== null || importingMeal}
               className="border border-stone-200 text-stone-600 px-4 py-1.5 rounded-lg text-xs font-medium hover:bg-stone-50 disabled:opacity-50 transition-colors"
             >
-              {translatingIndex === i ? "Übersetze…" : "🌐 Übersetzen"}
+              {translatingIndex === i ? t("importTranslating") : t("importTranslate")}
             </button>
           </div>
         </div>
@@ -165,7 +165,7 @@ export default function ImportPage() {
         body: JSON.stringify({ recipe }),
       });
       if (!res.ok) {
-        setImportError("Übersetzung fehlgeschlagen");
+        setImportError(t("importTranslateFailed"));
         return;
       }
       const data = (await res.json()) as { recipe: ScrapedRecipe };
@@ -191,14 +191,14 @@ export default function ImportPage() {
       const text = (await navigator.clipboard.readText()).trim();
       const match = text.match(/https?:\/\/\S+/);
       if (!match) {
-        setPasteHint("Kein Link in der Zwischenablage gefunden.");
+        setPasteHint(t("importPasteNoLink"));
         return;
       }
       const found = match[0];
       setUrl(found);
       doUrlPreview(found);
     } catch {
-      setPasteHint("Zwischenablage konnte nicht gelesen werden. Bitte Link manuell einfügen.");
+      setPasteHint(t("importPasteFailed"));
     }
   }
 
@@ -356,10 +356,10 @@ export default function ImportPage() {
       setImportingIndex(null);
       setImportError(
         cleanInstructions.length === 0 && realIngredients.length === 0
-          ? "Das Rezept hat weder Zutaten noch Zubereitungsschritte und wurde nicht importiert."
+          ? t("importErrorNothingToImport")
           : realIngredients.length === 0
-            ? "Das Rezept hat keine Zutaten und wurde nicht importiert."
-            : "Das Rezept hat keine Zubereitungsschritte und wurde nicht importiert."
+            ? t("importErrorNoIngredients")
+            : t("importErrorNoSteps")
       );
       return;
     }
@@ -406,7 +406,7 @@ export default function ImportPage() {
       router.push(`/${locale}/recipes/${created.id}`);
     } else {
       const data = await res.json().catch(() => ({})) as { error?: string };
-      setImportError(data.error ?? "Importieren fehlgeschlagen.");
+      setImportError(data.error ?? t("importFailed"));
     }
   }
 
@@ -429,8 +429,8 @@ export default function ImportPage() {
       setImportingMeal(false);
       setImportError(
         merged.length === 0
-          ? "Die Rezepte haben keine Zutaten und wurden nicht importiert."
-          : "Das erste Rezept hat keine Zubereitungsschritte und wurde nicht importiert."
+          ? t("importErrorMealNoIngredients")
+          : t("importErrorMealNoSteps")
       );
       return;
     }
@@ -463,7 +463,7 @@ export default function ImportPage() {
       router.push(`/${locale}/recipes/${created.id}`);
     } else {
       const data = await res.json().catch(() => ({})) as { error?: string };
-      setImportError(data.error ?? "Importieren fehlgeschlagen.");
+      setImportError(data.error ?? t("importFailed"));
     }
   }
 
@@ -471,22 +471,22 @@ export default function ImportPage() {
     <div className="max-w-2xl space-y-6">
       <div className="flex items-center gap-3">
         <Link href={`/${locale}`} className="text-stone-400 hover:text-stone-700 text-sm">
-          ← Zurück
+          {t("importBack")}
         </Link>
         <h1 className="text-xl font-bold text-stone-900">{t("importFromUrl")}</h1>
       </div>
 
       {needsAuth && (
         <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 space-y-2">
-          <p className="text-sm font-medium text-amber-900">Zum Importieren bitte anmelden</p>
+          <p className="text-sm font-medium text-amber-900">{t("importLoginTitle")}</p>
           <p className="text-xs text-amber-700">
-            In diesem Browser bist du noch nicht angemeldet. Nach dem Login geht es hier automatisch weiter.
+            {t("importLoginHint")}
           </p>
           <button
             onClick={goToLogin}
             className="mt-1 bg-amber-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-amber-700 transition-colors"
           >
-            Anmelden
+            {t("importLoginButton")}
           </button>
         </div>
       )}
@@ -515,7 +515,7 @@ export default function ImportPage() {
             tab === "text" ? "bg-white text-stone-900 shadow-sm" : "text-stone-500 hover:text-stone-700"
           }`}
         >
-          Text
+          {t("importTabText")}
         </button>
       </div>
 
@@ -551,7 +551,7 @@ export default function ImportPage() {
             <svg viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4">
               <path d="M9 2a1 1 0 0 0-1 1v1H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2V3a1 1 0 0 0-1-1H9zm0 2h2v1H9V4z" />
             </svg>
-            Link aus Zwischenablage einfügen
+            {t("importPasteButton")}
           </button>
           {pasteHint && <p className="text-stone-400 text-xs">{pasteHint}</p>}
 
@@ -600,7 +600,7 @@ export default function ImportPage() {
             ) : (
               <>
                 <p className="text-sm font-medium text-stone-600">{t("importPdfHint")}</p>
-                <p className="text-xs text-stone-400 mt-1">ziehen · einfügen (⌘V) · max. 10 MB</p>
+                <p className="text-xs text-stone-400 mt-1">{t("importPdfDropHint")}</p>
               </>
             )}
           </div>
@@ -642,7 +642,7 @@ export default function ImportPage() {
             <textarea
               value={textInput}
               onChange={(e) => { setTextInput(e.target.value); setNeedsPdfHint(false); }}
-              placeholder="Rezept-Text hier einfügen – z. B. aus der Claude-App geteilt oder kopiert. Die KI erkennt Zutaten und Schritte automatisch."
+              placeholder={t("importTextPlaceholder")}
               rows={10}
               className="w-full border border-stone-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent resize-y"
             />
@@ -651,21 +651,21 @@ export default function ImportPage() {
               disabled={textStatus === "loading" || textInput.trim().length < 20}
               className="bg-amber-600 text-white px-5 py-3 rounded-xl text-sm font-medium hover:bg-amber-700 disabled:opacity-50 transition-colors"
             >
-              {textStatus === "loading" ? t("importLoading") : "Rezept erkennen"}
+              {textStatus === "loading" ? t("importLoading") : t("importTextButton")}
             </button>
           </form>
 
           {needsPdfHint && (
             <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 space-y-2">
-              <p className="text-sm font-medium text-amber-900">Das sieht nach einer Datei aus</p>
+              <p className="text-sm font-medium text-amber-900">{t("importLooksLikeFileTitle")}</p>
               <p className="text-xs text-amber-700">
-                PDFs oder Bilder lassen sich nicht als Text importieren. Nutze dafür den PDF-Tab.
+                {t("importLooksLikeFileHint")}
               </p>
               <button
                 onClick={() => setTab("pdf")}
                 className="mt-1 bg-amber-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-amber-700 transition-colors"
               >
-                Zum PDF-Tab
+                {t("importToPdfTab")}
               </button>
             </div>
           )}

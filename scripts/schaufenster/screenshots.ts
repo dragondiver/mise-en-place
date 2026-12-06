@@ -70,7 +70,11 @@ async function importVorschau(page: Page, l: Sprache): Promise<void> {
       }),
     }),
   );
-  await page.locator('input[type="url"]').fill("https://www.beispiel-rezepte.example/kichererbsen-curry");
+  await page.locator('input[type="url"]').fill(
+    l === "de"
+      ? "https://www.beispiel-rezepte.example/kichererbsen-curry"
+      : "https://www.example-recipes.example/chickpea-curry",
+  );
   await page.locator('input[type="url"]').press("Enter");
   await page.getByText(r[l].titel).first().waitFor({ timeout: 15_000 });
 }
