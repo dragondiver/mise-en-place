@@ -3,6 +3,7 @@
 import { useState, useCallback } from "react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
+import { translateApiError } from "@/lib/api-errors";
 
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const MAX_SIZE = 5 * 1024 * 1024;
@@ -15,6 +16,7 @@ export function ImageUpload({
   onChange: (url: string) => void;
 }) {
   const t = useTranslations("recipe");
+  const tErr = useTranslations("apiErrors");
   const [uploading, setUploading] = useState(false);
   const [preview, setPreview] = useState(value);
   const [error, setError] = useState("");
@@ -46,6 +48,7 @@ export function ImageUpload({
       }
 
       setUploading(true);
+      let apiCode: unknown;
 
       try {
         // Get signed URL
@@ -56,6 +59,8 @@ export function ImageUpload({
         });
 
         if (!res.ok) {
+          const data = await res.json().catch(() => ({})) as { error?: unknown };
+          apiCode = data.error;
           throw new Error("Failed to get upload URL");
         }
 
@@ -78,12 +83,12 @@ export function ImageUpload({
         setPreview(publicUrl);
         onChange(publicUrl);
       } catch {
-        setError(t("uploadFailed"));
+        setError(translateApiError(tErr, apiCode, t("uploadFailed")));
       } finally {
         setUploading(false);
       }
     },
-    [t, onChange]
+    [t, tErr, onChange]
   );
 
   return (

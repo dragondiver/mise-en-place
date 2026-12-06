@@ -5,6 +5,7 @@ import { useTranslations, useLocale } from "next-intl";
 import { Spinner } from "./Spinner";
 import { UNITS, isUnit, type Unit } from "@/lib/units";
 import { useCategoryLabel } from "@/lib/use-category-label";
+import { translateApiError } from "@/lib/api-errors";
 
 function fmtIso(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -45,6 +46,7 @@ type AddItemFormProps = {
 
 function AddItemForm({ listId, standards, onAdded }: AddItemFormProps) {
   const tCommon = useTranslations("common");
+  const tErr = useTranslations("apiErrors");
   const tUnits = useTranslations("units");
   const [name, setName] = useState("");
   const [amount, setAmount] = useState("");
@@ -77,7 +79,8 @@ function AddItemForm({ listId, standards, onAdded }: AddItemFormProps) {
       setAmount("");
       onAdded();
     } else {
-      setError(tCommon("saveFailed"));
+      const data = await res.json().catch(() => ({})) as { error?: unknown };
+      setError(translateApiError(tErr, data.error, tCommon("saveFailed")));
     }
   }
 
@@ -159,6 +162,7 @@ export function ShoppingListView() {
   const categoryName = useCategoryLabel();
   const tUnits = useTranslations("units");
   const tCommon = useTranslations("common");
+  const tErr = useTranslations("apiErrors");
   const locale = useLocale();
   const [lists, setLists] = useState<ShoppingList[]>([]);
   const [initialLoading, setInitialLoading] = useState(true);
@@ -263,7 +267,8 @@ export function ShoppingListView() {
     if (res.ok) {
       fetchLists();
     } else {
-      setGenerateError(tCommon("saveFailed"));
+      const data = await res.json().catch(() => ({})) as { error?: unknown };
+      setGenerateError(translateApiError(tErr, data.error, tCommon("saveFailed")));
     }
   }
 
@@ -285,10 +290,11 @@ export function ShoppingListView() {
       if (res?.ok) {
         await fetchLists();
       } else {
-        setError(t("refreshFailed"));
+        const data = await res?.json().catch(() => ({})) as { error?: unknown } | undefined;
+        setError(translateApiError(tErr, data?.error, t("refreshFailed")));
       }
     },
-    [fetchLists, locale, t]
+    [fetchLists, locale, t, tErr]
   );
 
   const toggleCheck = useCallback(
@@ -402,7 +408,8 @@ export function ShoppingListView() {
       });
 
       if (!res.ok) {
-        setScanError(t("scan.errorTitle"));
+        const data = await res.json().catch(() => ({})) as { error?: unknown };
+        setScanError(translateApiError(tErr, data.error, t("scan.errorTitle")));
         return;
       }
 

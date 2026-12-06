@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useTranslations } from "next-intl";
 import { useCategoryLabel } from "@/lib/use-category-label";
+import { translateApiError } from "@/lib/api-errors";
 
 type Props = {
   initialOrder: string[] | null;
@@ -11,6 +12,7 @@ type Props = {
 export function CategorySortOrder({ initialOrder }: Props) {
   const t = useTranslations("settings");
   const tCommon = useTranslations("common");
+  const tErr = useTranslations("apiErrors");
   const categoryName = useCategoryLabel();
   const [categories, setCategories] = useState<string[]>(initialOrder ?? []);
   const [saving, setSaving] = useState(false);
@@ -50,9 +52,10 @@ export function CategorySortOrder({ initialOrder }: Props) {
       setSaved(true);
       setTimeout(() => setSaved(false), 2000);
     } else {
-      setError(tCommon("saveFailed"));
+      const data = await res.json().catch(() => ({})) as { error?: unknown };
+      setError(translateApiError(tErr, data.error, tCommon("saveFailed")));
     }
-  }, [tCommon]);
+  }, [tCommon, tErr]);
 
   const handleDragStart = useCallback((index: number) => {
     dragItem.current = index;

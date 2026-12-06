@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations, useLocale } from "next-intl";
-import { isApiErrorCode, translateApiError } from "@/lib/api-errors";
+import { translateApiError } from "@/lib/api-errors";
 import { IngredientInput, type IngredientRow } from "./IngredientInput";
 import { InstructionEditor } from "./InstructionEditor";
 import { ImageUpload } from "./ImageUpload";
@@ -106,8 +106,8 @@ export function RecipeForm({
       router.push(`/${locale}/recipes/${recipe.id}`);
       router.refresh();
     } else {
-      const body = await res.json();
-      setError(isApiErrorCode(body.error) ? translateApiError(tErr, body.error, t("saveFailed")) : typeof body.error === "string" ? body.error : t("saveFailed"));
+      const body = await res.json().catch(() => ({})) as { error?: unknown };
+      setError(translateApiError(tErr, body.error, t("saveFailed")));
     }
   }
 

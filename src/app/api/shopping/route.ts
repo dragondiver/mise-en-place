@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireFamily, badRequest, unauthorized } from "@/lib/auth-helpers";
+import { requireFamily, unauthorized } from "@/lib/auth-helpers";
+import { apiError, invalidInput } from "@/lib/api-errors";
 import { generateShoppingListSchema } from "@/lib/validators";
 import { buildListItems, recategorizeListItems, regenerateListItems } from "@/lib/shopping";
 import { mergeListItems } from "@/lib/shopping-merge";
@@ -49,7 +50,7 @@ export async function POST(request: NextRequest) {
   const body = await request.json();
   const parsed = generateShoppingListSchema.safeParse(body);
   if (!parsed.success) {
-    return badRequest(JSON.stringify(parsed.error.flatten().fieldErrors));
+    return invalidInput(parsed.error.flatten().fieldErrors);
   }
 
   const startDate = new Date(parsed.data.startDate);
@@ -64,7 +65,7 @@ export async function POST(request: NextRequest) {
     );
   } catch (e) {
     console.error("[shopping] create AI failed:", e);
-    return NextResponse.json({ error: "AI aggregation failed" }, { status: 502 });
+    return apiError("ai_aggregation_failed", 502);
   }
 
   // Enforce one list per family: swap old for new in one transaction
@@ -121,12 +122,12 @@ export async function PATCH(request: NextRequest) {
 
   const { searchParams } = new URL(request.url);
   const id = searchParams.get("id");
-  if (!id) return badRequest("Missing id");
+  if (!id) return apiError("invalid_input", 400);
 
   const list = await prisma.shoppingList.findFirst({
     where: { id, familyId: user.familyId },
   });
-  if (!list) return badRequest("List not found");
+  if (!list) return apiError("not_found", 400);
 
   const body = await request.json().catch(() => ({})) as { language?: string };
 
@@ -138,7 +139,7 @@ export async function PATCH(request: NextRequest) {
     );
   } catch (e) {
     console.error("[shopping] refresh AI failed:", e);
-    return NextResponse.json({ error: "AI aggregation failed" }, { status: 502 });
+    return apiError("ai_aggregation_failed", 502);
   }
 
   // Re-sort the whole list by category — manual and scanned items land in
@@ -160,12 +161,12 @@ export async function DELETE(request: NextRequest) {
 
   const { searchParams } = new URL(request.url);
   const id = searchParams.get("id");
-  if (!id) return badRequest("Missing id");
+  if (!id) return apiError("invalid_input", 400);
 
   const list = await prisma.shoppingList.findFirst({
     where: { id, familyId: user.familyId },
   });
-  if (!list) return badRequest("List not found");
+  if (!list) return apiError("not_found", 400);
 
   await prisma.shoppingItem.deleteMany({ where: { shoppingListId: id } });
   await prisma.shoppingList.delete({ where: { id } });

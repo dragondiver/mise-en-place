@@ -161,7 +161,18 @@
     "user_exists": "Dieser Nutzer existiert bereits.",
     "cannot_delete_self": "Der eigene Account kann nicht gelöscht werden.",
     "user_has_content": "Der Nutzer hat noch Rezepte, Wochenpläne oder verschickte Einladungen und kann nicht gelöscht werden.",
-    "user_delete_failed": "Der Nutzer konnte nicht gelöscht werden."
+    "user_delete_failed": "Der Nutzer konnte nicht gelöscht werden.",
+    "forbidden": "Das darfst du nicht.",
+    "not_in_family": "Dieser Nutzer gehört nicht zu deiner Familie.",
+    "cannot_remove_self": "Du kannst dich nicht selbst aus der Familie entfernen.",
+    "invitation_not_found": "Die Einladung gibt es nicht mehr oder sie wurde schon beantwortet.",
+    "invalid_date": "Das Datum ist ungültig.",
+    "ai_aggregation_failed": "Die Einkaufsliste konnte nicht erstellt werden. Versuche es später noch einmal.",
+    "invalid_image_type": "Nur JPG, PNG und WebP sind erlaubt.",
+    "invalid_file_size": "Die Datei ist leer oder größer als 5 MB.",
+    "image_too_large": "Das Bild ist zu groß (maximal 5 MB).",
+    "scan_failed": "Das Bild konnte nicht ausgewertet werden.",
+    "generate_failed": "Das Rezept konnte nicht erstellt werden."
   },
   "calendar": {
     "title": "Wochenplan",

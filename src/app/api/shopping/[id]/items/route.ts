@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { requireFamily, badRequest, unauthorized } from "@/lib/auth-helpers";
+import { requireFamily, unauthorized } from "@/lib/auth-helpers";
+import { apiError, invalidInput } from "@/lib/api-errors";
 import { checkItemSchema } from "@/lib/validators";
 import { addOrMergeItem } from "@/lib/shopping-merge";
 import { UNITS } from "@/lib/units";
@@ -18,7 +19,7 @@ export async function PATCH(
   const body = await request.json();
   const parsed = checkItemSchema.safeParse(body);
   if (!parsed.success) {
-    return badRequest(JSON.stringify(parsed.error.flatten().fieldErrors));
+    return invalidInput(parsed.error.flatten().fieldErrors);
   }
 
   // Verify list belongs to family
@@ -26,7 +27,7 @@ export async function PATCH(
     where: { id, familyId: user.familyId },
   });
   if (!list) {
-    return NextResponse.json({ error: "Not found" }, { status: 404 });
+    return apiError("not_found", 404);
   }
 
   // Verify item belongs to this list
@@ -34,7 +35,7 @@ export async function PATCH(
     where: { id: parsed.data.itemId, shoppingListId: id },
   });
   if (!existingItem) {
-    return NextResponse.json({ error: "Item not found" }, { status: 404 });
+    return apiError("not_found", 404);
   }
 
   const item = await prisma.shoppingItem.update({
@@ -62,13 +63,13 @@ export async function POST(
 
   const body = await request.json();
   const parsed = addItemSchema.safeParse(body);
-  if (!parsed.success) return badRequest(JSON.stringify(parsed.error.flatten().fieldErrors));
+  if (!parsed.success) return invalidInput(parsed.error.flatten().fieldErrors);
 
   // Verify list belongs to family
   const list = await prisma.shoppingList.findFirst({
     where: { id, familyId: user.familyId },
   });
-  if (!list) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!list) return apiError("not_found", 404);
 
   const item = await addOrMergeItem(id, {
     name: parsed.data.ingredientName,
@@ -90,19 +91,19 @@ export async function DELETE(
 
   const { searchParams } = new URL(request.url);
   const itemId = searchParams.get("itemId");
-  if (!itemId) return badRequest("itemId required");
+  if (!itemId) return apiError("invalid_input", 400);
 
   // Verify list belongs to family
   const list = await prisma.shoppingList.findFirst({
     where: { id, familyId: user.familyId },
   });
-  if (!list) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!list) return apiError("not_found", 404);
 
   const { count } = await prisma.shoppingItem.deleteMany({
     where: { id: itemId, shoppingListId: id },
   });
 
-  if (count === 0) return NextResponse.json({ error: "Item not found" }, { status: 404 });
+  if (count === 0) return apiError("not_found", 404);
 
   return NextResponse.json({ ok: true });
 }

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireFamily, unauthorized } from "@/lib/auth-helpers";
+import { apiError } from "@/lib/api-errors";
 import { generateRecipe } from "@/lib/ai";
 import { checkRateLimit } from "@/lib/rate-limit";
 
@@ -8,7 +9,7 @@ export async function POST(request: NextRequest) {
   if (!user) return unauthorized();
 
   if (!(await checkRateLimit(user.id, "ai_generate", 60_000, 10))) {
-    return NextResponse.json({ error: "Rate limit exceeded" }, { status: 429 });
+    return apiError("rate_limited", 429);
   }
 
   const body = await request.json();
@@ -23,6 +24,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(recipe);
   } catch (err) {
     console.error("AI generate error:", err);
-    return NextResponse.json({ error: "Failed to generate recipe" }, { status: 500 });
+    return apiError("generate_failed", 500);
   }
 }

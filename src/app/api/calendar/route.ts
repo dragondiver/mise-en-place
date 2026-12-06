@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse, after } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireFamily, badRequest, unauthorized } from "@/lib/auth-helpers";
+import { requireFamily, unauthorized } from "@/lib/auth-helpers";
+import { apiError, invalidInput } from "@/lib/api-errors";
 import { createMealPlanSchema, updateMealPlanSchema, MEAL_SERVINGS_MAX } from "@/lib/validators";
 import { regenerateListItems } from "@/lib/shopping";
 
@@ -44,9 +45,9 @@ export async function GET(request: NextRequest) {
   const startDate = searchParams.get("start");
   const endDate = searchParams.get("end");
 
-  if (!startDate || !endDate) return badRequest("start and end dates required");
-  if (!DATE_REGEX.test(startDate) || !DATE_REGEX.test(endDate)) return badRequest("Invalid date format");
-  if (isNaN(Date.parse(startDate)) || isNaN(Date.parse(endDate))) return badRequest("Invalid date");
+  if (!startDate || !endDate) return apiError("invalid_date", 400);
+  if (!DATE_REGEX.test(startDate) || !DATE_REGEX.test(endDate)) return apiError("invalid_date", 400);
+  if (isNaN(Date.parse(startDate)) || isNaN(Date.parse(endDate))) return apiError("invalid_date", 400);
 
   const meals = await prisma.mealPlan.findMany({
     where: {
@@ -74,14 +75,14 @@ export async function POST(request: NextRequest) {
   const body = await request.json();
   const parsed = createMealPlanSchema.safeParse(body);
   if (!parsed.success) {
-    return badRequest(JSON.stringify(parsed.error.flatten().fieldErrors));
+    return invalidInput(parsed.error.flatten().fieldErrors);
   }
 
   // Verify the recipe belongs to the family
   const recipe = await prisma.recipe.findFirst({
     where: { id: parsed.data.recipeId, familyId: user.familyId },
   });
-  if (!recipe) return badRequest("Recipe not found");
+  if (!recipe) return apiError("not_found", 400);
 
   const mealDate = new Date(parsed.data.date);
   // Rezepte erlauben bis 100 Portionen, der Kalender nur bis MEAL_SERVINGS_MAX.
@@ -125,14 +126,14 @@ export async function PATCH(request: NextRequest) {
   const body = await request.json().catch(() => null);
   const parsed = updateMealPlanSchema.safeParse(body);
   if (!parsed.success) {
-    return badRequest(JSON.stringify(parsed.error.flatten().fieldErrors));
+    return invalidInput(parsed.error.flatten().fieldErrors);
   }
 
   const meal = await prisma.mealPlan.findFirst({
     where: { id: parsed.data.id, familyId: user.familyId },
     select: { date: true },
   });
-  if (!meal) return badRequest("Meal not found");
+  if (!meal) return apiError("not_found", 400);
 
   await prisma.mealPlan.update({
     where: { id: parsed.data.id },
@@ -150,7 +151,7 @@ export async function DELETE(request: NextRequest) {
 
   const { searchParams } = new URL(request.url);
   const id = searchParams.get("id");
-  if (!id) return badRequest("id required");
+  if (!id) return apiError("invalid_input", 400);
 
   // Fetch the meal date before deleting so we can check list range
   const meal = await prisma.mealPlan.findFirst({

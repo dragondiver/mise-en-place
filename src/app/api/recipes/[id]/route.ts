@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireFamily, badRequest, unauthorized } from "@/lib/auth-helpers";
-import { apiError } from "@/lib/api-errors";
+import { requireFamily, unauthorized } from "@/lib/auth-helpers";
+import { apiError, invalidInput } from "@/lib/api-errors";
 import { updateRecipeSchema } from "@/lib/validators";
 import { deleteRecipe, updateRecipe } from "@/lib/recipes";
 
@@ -31,7 +31,7 @@ export async function GET(
   });
 
   if (!recipe) {
-    return NextResponse.json({ error: "Not found" }, { status: 404 });
+    return apiError("not_found", 404);
   }
 
   return NextResponse.json(recipe);
@@ -48,7 +48,7 @@ export async function PUT(
   const body = await request.json();
   const parsed = updateRecipeSchema.safeParse(body);
   if (!parsed.success) {
-    return badRequest(JSON.stringify(parsed.error.flatten().fieldErrors));
+    return invalidInput(parsed.error.flatten().fieldErrors);
   }
 
   // Teil-Update-Semantik und Familien-Scope stecken in updateRecipe. Die
@@ -62,7 +62,7 @@ export async function PUT(
     { awaitNutrition: true }
   );
   if (!recipe) {
-    return NextResponse.json({ error: "Not found" }, { status: 404 });
+    return apiError("not_found", 404);
   }
 
   return NextResponse.json(recipe);

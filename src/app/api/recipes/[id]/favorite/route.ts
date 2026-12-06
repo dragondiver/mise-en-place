@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireFamily, unauthorized } from "@/lib/auth-helpers";
+import { apiError } from "@/lib/api-errors";
 
 export async function POST(
   _request: NextRequest,
@@ -14,7 +15,7 @@ export async function POST(
     where: { id, familyId: user.familyId },
   });
   if (!recipe) {
-    return NextResponse.json({ error: "Not found" }, { status: 404 });
+    return apiError("not_found", 404);
   }
 
   await prisma.userFavorite.upsert({
@@ -38,7 +39,7 @@ export async function DELETE(
     where: { id, familyId: user.familyId },
   });
   if (!recipe) {
-    return NextResponse.json({ error: "Not found" }, { status: 404 });
+    return apiError("not_found", 404);
   }
 
   await prisma.userFavorite.deleteMany({

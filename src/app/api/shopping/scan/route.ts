@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { requireFamily, unauthorized, badRequest } from "@/lib/auth-helpers";
+import { requireFamily, unauthorized } from "@/lib/auth-helpers";
+import { apiError, invalidInput } from "@/lib/api-errors";
 import { extractShoppingItemsWithAI } from "@/lib/ai";
 import { checkRateLimit } from "@/lib/rate-limit";
 
@@ -16,12 +17,12 @@ export async function POST(req: NextRequest) {
 
   // max 5 requests per minute (vision is expensive)
   if (!(await checkRateLimit(user.id, "shopping_scan", 60_000, 5))) {
-    return NextResponse.json({ error: "Rate limit exceeded" }, { status: 429 });
+    return apiError("rate_limited", 429);
   }
 
   const body = await req.json().catch(() => null);
   const parsed = scanSchema.safeParse(body);
-  if (!parsed.success) return badRequest(parsed.error.issues[0]?.message ?? "Invalid input");
+  if (!parsed.success) return invalidInput(parsed.error.flatten().fieldErrors);
 
   try {
     const items = await extractShoppingItemsWithAI(
@@ -31,7 +32,7 @@ export async function POST(req: NextRequest) {
     );
     return NextResponse.json({ items });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "AI error";
-    return NextResponse.json({ error: message }, { status: 502 });
+    console.error("Shopping scan error:", err);
+    return apiError("scan_failed", 502);
   }
 }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireFamily, unauthorized, badRequest } from "@/lib/auth-helpers";
+import { requireFamily, unauthorized } from "@/lib/auth-helpers";
+import { apiError } from "@/lib/api-errors";
 
 export async function DELETE(
   _req: NextRequest,
@@ -13,7 +14,7 @@ export async function DELETE(
 
   // Check if trying to remove self
   if (id === user.id) {
-    return badRequest("Cannot remove yourself");
+    return apiError("cannot_remove_self", 400);
   }
 
   // Look up target user
@@ -24,10 +25,7 @@ export async function DELETE(
 
   // Check if target exists and is in the same family
   if (!target || target.familyId !== user.familyId) {
-    return NextResponse.json(
-      { error: "Not in your family" },
-      { status: 403 }
-    );
+    return apiError("not_in_family", 403);
   }
 
   await prisma.$transaction(async (tx) => {

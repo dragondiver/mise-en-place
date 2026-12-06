@@ -356,10 +356,12 @@ function EditableFamilyName({
   name,
   onSaved,
   tCommon,
+  tErr,
 }: {
   name: string;
   onSaved: (name: string) => void;
   tCommon: ReturnType<typeof useTranslations>;
+  tErr: ReturnType<typeof useTranslations>;
 }) {
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(name);
@@ -381,7 +383,8 @@ function EditableFamilyName({
       onSaved(trimmed);
       setEditing(false);
     } else {
-      setError(tCommon("saveFailed"));
+      const data = await res.json().catch(() => ({})) as { error?: unknown };
+      setError(translateApiError(tErr, data.error, tCommon("saveFailed")));
     }
   }
 
@@ -568,7 +571,7 @@ export default function SettingsPage() {
       <div className="bg-white rounded-xl border p-6 space-y-4">
         <h2 className="font-semibold">{t("family")}</h2>
         {family && (
-          <EditableFamilyName name={family.name} onSaved={(name) => setFamily((f) => f ? { ...f, name } : f)} tCommon={tCommon} />
+          <EditableFamilyName name={family.name} onSaved={(name) => setFamily((f) => f ? { ...f, name } : f)} tCommon={tCommon} tErr={tErr} />
         )}
 
         {/* Pending invitations — inline within family card */}
