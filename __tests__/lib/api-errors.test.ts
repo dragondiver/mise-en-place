@@ -3,7 +3,7 @@ import { describe, it, expect, vi } from "vitest";
 import { NextRequest } from "next/server";
 import de from "../../messages/de.json";
 import en from "../../messages/en.json";
-import { IMPORT_ERROR_CODES, translateImportError } from "@/lib/import-errors";
+import { API_ERROR_CODES, IMPORT_ERROR_CODES, translateApiError, apiError, invalidInput } from "@/lib/api-errors";
 
 vi.mock("@/lib/auth-helpers", () => ({
   requireAuth: vi.fn().mockResolvedValue({ id: "u1", familyId: "f1", locale: "de" }),
@@ -34,29 +34,48 @@ function translator(messages: Record<string, unknown>) {
   return t;
 }
 
-describe("translateImportError", () => {
-  const tDe = translator(de.recipe);
-  const tEn = translator(en.recipe);
+describe("translateApiError", () => {
+  const tDe = translator(de.apiErrors);
+  const tEn = translator(en.apiErrors);
 
   it("übersetzt einen bekannten Code in de und en", () => {
-    expect(translateImportError(tDe, "pdf_too_large", "Fallback")).toBe("Die PDF ist zu groß (maximal 10 MB).");
-    expect(translateImportError(tEn, "pdf_too_large", "Fallback")).toBe("The PDF is too large (max. 10 MB).");
+    expect(translateApiError(tDe, "pdf_too_large", "Fallback")).toBe("Die PDF ist zu groß (maximal 10 MB).");
+    expect(translateApiError(tEn, "pdf_too_large", "Fallback")).toBe("The PDF is too large (max. 10 MB).");
+    expect(translateApiError(tDe, "invalid_input", "Fallback")).toBe("Die Eingaben sind unvollständig oder ungültig.");
+    expect(translateApiError(tEn, "email_in_use", "Fallback")).toBe("This email address is already in use.");
   });
 
   it("bildet unbekannte, fehlende und fremde Werte auf den Fallback ab", () => {
-    expect(translateImportError(tDe, "gibt_es_nicht", "Fallback")).toBe("Fallback");
-    expect(translateImportError(tDe, undefined, "Fallback")).toBe("Fallback");
-    expect(translateImportError(tDe, "Rate limit exceeded", "Fallback")).toBe("Fallback");
-    expect(translateImportError(tDe, "toString", "Fallback")).toBe("Fallback");
+    expect(translateApiError(tDe, "gibt_es_nicht", "Fallback")).toBe("Fallback");
+    expect(translateApiError(tDe, undefined, "Fallback")).toBe("Fallback");
+    expect(translateApiError(tDe, "Rate limit exceeded", "Fallback")).toBe("Fallback");
+    expect(translateApiError(tDe, "Unauthorized", "Fallback")).toBe("Fallback");
+    expect(translateApiError(tDe, '{"email":["Invalid email"]}', "Fallback")).toBe("Fallback");
+    expect(translateApiError(tDe, "toString", "Fallback")).toBe("Fallback");
+  });
+
+  it("ein bekannter Code ohne Text im Katalog ergibt den Fallback (Gegenprobe)", () => {
+    const ohneText = translator({});
+    expect(translateApiError(ohneText, "invalid_input", "Fallback")).toBe("Fallback");
   });
 
   it("hat jeder Code einen Text in beiden Sprachen, und beide Dateien dieselben Schlüssel", () => {
-    expect(Object.keys(de.recipe.importErrors).sort()).toEqual([...IMPORT_ERROR_CODES].sort());
-    expect(Object.keys(en.recipe.importErrors).sort()).toEqual([...IMPORT_ERROR_CODES].sort());
-    for (const code of IMPORT_ERROR_CODES) {
-      expect(translateImportError(tDe, code, "FALLBACK")).not.toBe("FALLBACK");
-      expect(translateImportError(tEn, code, "FALLBACK")).not.toBe("FALLBACK");
+    expect(Object.keys(de.apiErrors).sort()).toEqual([...API_ERROR_CODES].sort());
+    expect(Object.keys(en.apiErrors).sort()).toEqual([...API_ERROR_CODES].sort());
+    for (const code of API_ERROR_CODES) {
+      expect(translateApiError(tDe, code, "FALLBACK")).not.toBe("FALLBACK");
+      expect(translateApiError(tEn, code, "FALLBACK")).not.toBe("FALLBACK");
     }
+    expect(API_ERROR_CODES).toEqual(expect.arrayContaining([...IMPORT_ERROR_CODES]));
+  });
+
+  it("apiError und invalidInput liefern Code und Status; Feldfehler bleiben erhalten", async () => {
+    const res = apiError("not_found", 404);
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: "not_found" });
+    const inv = invalidInput({ title: ["Required"] });
+    expect(inv.status).toBe(400);
+    expect(await inv.json()).toEqual({ error: "invalid_input", fieldErrors: { title: ["Required"] } });
   });
 });
 

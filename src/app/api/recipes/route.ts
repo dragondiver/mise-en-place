@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireFamily, badRequest, unauthorized } from "@/lib/auth-helpers";
+import { requireFamily, unauthorized } from "@/lib/auth-helpers";
+import { invalidInput } from "@/lib/api-errors";
 import { createRecipeSchema } from "@/lib/validators";
 import { createRecipe, fuzzyRecipeIds } from "@/lib/recipes";
 
@@ -58,7 +59,7 @@ export async function POST(request: NextRequest) {
   if (!parsed.success) {
     console.error("[POST /api/recipes] Validation failed:", JSON.stringify(parsed.error.flatten().fieldErrors, null, 2));
     console.error("[POST /api/recipes] Raw body:", JSON.stringify(body, null, 2));
-    return badRequest(JSON.stringify(parsed.error.flatten().fieldErrors));
+    return invalidInput(parsed.error.flatten().fieldErrors);
   }
 
   // autoClassifyComponents nur hier: mehrteilige Gerichte in Komponenten zu

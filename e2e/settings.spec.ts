@@ -19,6 +19,18 @@ test.describe("Settings", () => {
     await expect(page.getByRole("button", { name: /einladen/i })).toBeVisible();
   });
 
+  test("invite with own email shows the translated error code (de, en)", async ({ authedPage: page, testEmail }) => {
+    for (const [locale, placeholder, button, text] of [
+      ["de", "E-Mail-Adresse", /einladen/i, "Du kannst dich nicht selbst einladen."],
+      ["en", "Email address", /invite/i, "You cannot invite yourself."],
+    ] as const) {
+      await page.goto(`/${locale}/settings`);
+      await page.locator(`input[placeholder="${placeholder}"]`).fill(testEmail);
+      await page.getByRole("button", { name: button }).click();
+      await expect(page.getByText(text)).toBeVisible({ timeout: 8_000 });
+    }
+  });
+
   test("invite with unknown email shows success", async ({ authedPage: page }) => {
     await page.goto("/de/settings");
     const unique = `notexist-${Date.now()}@test.example`;

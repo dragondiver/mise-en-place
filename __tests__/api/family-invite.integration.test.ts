@@ -55,6 +55,35 @@ afterAll(async () => {
   await prisma.$disconnect();
 });
 
+describe("POST /api/family/invite, Fehlercodes", () => {
+  const codeOf = async (res: Response) => ({ status: res.status, error: (await res.json()).error });
+
+  it("ungültige Adresse -> 400 invalid_email", async () => {
+    expect(await codeOf(await invite("keine-mail"))).toEqual({ status: 400, error: "invalid_email" });
+  });
+
+  it("sich selbst einladen -> 400 cannot_invite_self", async () => {
+    expect(await codeOf(await invite(ctx.user.email))).toEqual({ status: 400, error: "cannot_invite_self" });
+  });
+
+  it("Mitglied der eigenen Familie -> 400 already_in_family", async () => {
+    const member = await prisma.user.create({
+      data: { email: `member-${ctx.user.id}@test.example`, name: "M", familyId: ctx.familyId, passwordHash: "x" },
+    });
+    try {
+      expect(await codeOf(await invite(member.email))).toEqual({ status: 400, error: "already_in_family" });
+    } finally {
+      await prisma.user.delete({ where: { id: member.id } });
+    }
+  });
+
+  it("mehr als 10 Einladungen pro Stunde -> 429 rate_limited", async () => {
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ id: "mock" }), { status: 200 }));
+    for (let i = 0; i < 10; i++) expect((await invite(`rl${i}-${ctx.user.id}@test.example`)).status).toBe(200);
+    expect(await codeOf(await invite(`rl10-${ctx.user.id}@test.example`))).toEqual({ status: 429, error: "rate_limited" });
+  });
+});
+
 describe("POST /api/family/invite, Mailversand schlaegt fehl", () => {
   it("antwortet 200 und legt die Einladung an, wenn Resend ohne JSON antwortet", async () => {
     const email = `nojson-${ctx.user.id}@test.example`;

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireAuth, unauthorized, badRequest } from "@/lib/auth-helpers";
+import { requireAuth, unauthorized } from "@/lib/auth-helpers";
+import { apiError, invalidInput } from "@/lib/api-errors";
 import { consumeCode } from "@/lib/otp";
 import { emailChangeIdentifier, rejectNewEmail } from "@/lib/email-change";
 import { z } from "zod";
@@ -20,7 +21,7 @@ export async function PUT(request: NextRequest) {
   const body = await request.json();
   const parsed = updateUserSchema.safeParse(body);
   if (!parsed.success) {
-    return badRequest(JSON.stringify(parsed.error.flatten().fieldErrors));
+    return invalidInput(parsed.error.flatten().fieldErrors);
   }
 
   const data: Record<string, string | Date | null> = {};
@@ -29,19 +30,19 @@ export async function PUT(request: NextRequest) {
     const newEmail = parsed.data.email.trim().toLowerCase();
 
     if (!parsed.data.code) {
-      return badRequest("Verification code required");
+      return apiError("email_code_required", 400);
     }
     // The code was mailed to newEmail by POST /api/user/email-change; a
     // matching code proves the user controls that mailbox.
     const ok = await consumeCode(emailChangeIdentifier(user.id, newEmail), parsed.data.code);
     if (!ok) {
-      return badRequest("Invalid or expired code");
+      return apiError("email_code_invalid", 400);
     }
 
     // Re-check at confirmation time: ADMIN_EMAILS may have changed and the
     // address may have been taken while the code was in flight.
     const rejection = await rejectNewEmail(user.id, newEmail);
-    if (rejection) return badRequest(rejection);
+    if (rejection) return apiError(rejection, 400);
 
     data.email = newEmail;
     // Ownership of the new address was just proven with the code.
@@ -49,7 +50,7 @@ export async function PUT(request: NextRequest) {
   }
 
   if (Object.keys(data).length === 0) {
-    return badRequest("No valid fields to update");
+    return apiError("no_valid_fields", 400);
   }
 
   const updated = await prisma.user.update({

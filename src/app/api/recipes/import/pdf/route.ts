@@ -1,6 +1,6 @@
 import { randomUUID } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { importError } from "@/lib/import-errors";
+import { apiError } from "@/lib/api-errors";
 import { requireAuth, unauthorized } from "@/lib/auth-helpers";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { getUploadUrl } from "@/lib/r2";
@@ -11,21 +11,21 @@ export async function POST(req: NextRequest) {
 
   // max 5 requests per minute (opus extraction + PDF parsing is expensive)
   if (!(await checkRateLimit(user.id, "recipes_import_pdf", 60_000, 5))) {
-    return importError("rate_limited", 429);
+    return apiError("rate_limited", 429);
   }
 
   const formData = await req.formData().catch(() => null);
   const file = formData?.get("file");
   if (!file || !(file instanceof Blob)) {
-    return importError("pdf_missing", 400);
+    return apiError("pdf_missing", 400);
   }
   if (file.type !== "application/pdf" && !("name" in file && (file as File).name.endsWith(".pdf"))) {
-    return importError("pdf_wrong_type", 400);
+    return apiError("pdf_wrong_type", 400);
   }
 
   const MAX_SIZE = 10 * 1024 * 1024; // 10 MB
   if (file.size > MAX_SIZE) {
-    return importError("pdf_too_large", 400);
+    return apiError("pdf_too_large", 400);
   }
 
   try {
@@ -38,7 +38,7 @@ export async function POST(req: NextRequest) {
     const { text } = await extractText(pdf, { mergePages: true });
 
     if (!text || text.trim().length < 50) {
-      return importError("pdf_no_text", 422);
+      return apiError("pdf_no_text", 422);
     }
 
     const { extractRecipesWithAI } = await import("@/lib/ai");
@@ -102,6 +102,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ recipes, sourceUrl: pdfSourceUrl });
   } catch (err) {
     console.error("[import/pdf] failed:", err);
-    return importError("pdf_failed", 502);
+    return apiError("pdf_failed", 502);
   }
 }

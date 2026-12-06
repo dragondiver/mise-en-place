@@ -143,6 +143,7 @@ describe("POST /api/recipes", () => {
     const res = await POST(req);
 
     expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe("invalid_input");
   });
 
   it("returns 400 when ingredients array is empty", async () => {
@@ -181,8 +182,9 @@ describe("POST /api/recipes", () => {
     const res = await POST(req);
 
     expect(res.status).toBe(400);
-    const body = (await res.json()) as { error: string };
-    expect(JSON.parse(body.error)).toHaveProperty("description");
+    const body = (await res.json()) as { error: string; fieldErrors: Record<string, unknown> };
+    expect(body.error).toBe("invalid_input");
+    expect(body.fieldErrors).toHaveProperty("description");
     expect(await prisma.recipe.count({ where: { familyId: ctx.familyId } })).toBe(vorher);
   });
 
@@ -387,5 +389,15 @@ describe("GET /api/recipes", () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.every((r: RecipeResponse) => r.source === "ai_generated")).toBe(true);
+  });
+});
+
+describe("DELETE /api/recipes/[id]: Fehlercode", () => {
+  it("unbekanntes Rezept -> 404 not_found", async () => {
+    const { DELETE } = await import("@/app/api/recipes/[id]/route");
+    const id = "00000000-0000-0000-0000-000000000000";
+    const res = await DELETE(makeRequest("DELETE", `/api/recipes/${id}`), { params: Promise.resolve({ id }) });
+    expect(res.status).toBe(404);
+    expect((await res.json()).error).toBe("not_found");
   });
 });

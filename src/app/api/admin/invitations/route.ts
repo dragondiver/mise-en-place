@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAdmin, unauthorized, badRequest } from "@/lib/auth-helpers";
+import { requireAdmin, unauthorized } from "@/lib/auth-helpers";
+import { apiError } from "@/lib/api-errors";
 import { prisma } from "@/lib/prisma";
 import { z } from "zod";
 
@@ -21,12 +22,12 @@ export async function POST(req: NextRequest) {
 
   const body = await req.json().catch(() => ({}));
   const parsed = schema.safeParse(body);
-  if (!parsed.success) return badRequest("Ungültige E-Mail");
+  if (!parsed.success) return apiError("invalid_email", 400);
 
   const email = parsed.data.email.toLowerCase();
 
   const existing = await prisma.user.findUnique({ where: { email }, select: { id: true } });
-  if (existing) return badRequest("Nutzer existiert bereits");
+  if (existing) return apiError("user_exists", 400);
 
   const invite = await prisma.siteInvite.upsert({
     where: { email },

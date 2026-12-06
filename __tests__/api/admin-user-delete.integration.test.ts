@@ -73,7 +73,7 @@ describe("DELETE /api/admin/users/[id]", () => {
     });
     const res = await call(u.id);
     expect(res.status).toBe(409);
-    expect((await res.json()).error).toMatch(/Rezepte, Wochenpläne oder verschickte Einladungen/);
+    expect((await res.json()).error).toBe("user_has_content");
     expect(await prisma.user.findUnique({ where: { id: u.id } })).not.toBeNull();
   });
 
@@ -85,11 +85,18 @@ describe("DELETE /api/admin/users/[id]", () => {
     try {
       const res = await call(u.id);
       expect(res.status).toBe(409);
-      expect((await res.json()).error).toMatch(/verschickte Einladungen/);
+      expect((await res.json()).error).toBe("user_has_content");
       expect(await prisma.user.findUnique({ where: { id: u.id } })).not.toBeNull();
     } finally {
       await prisma.invitation.delete({ where: { id: inv.id } });
     }
+  });
+
+  it("lehnt den eigenen Account ab (400, cannot_delete_self)", async () => {
+    const res = await call(ctx.user.id);
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe("cannot_delete_self");
+    expect(await prisma.user.findUnique({ where: { id: ctx.user.id } })).not.toBeNull();
   });
 
   it("gibt 204 bei unbekannter ID", async () => {
