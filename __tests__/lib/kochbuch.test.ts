@@ -359,6 +359,42 @@ describe("searchKochbuch (Seite und Agenten-Suche, #159)", () => {
   });
 });
 
+describe("Mehrwort-Suche, erst ganz, dann wortweise (#314)", () => {
+  const flags = { proteinRich: null, fiberRich: null, quick: null, notCookedRecently: true };
+  const data = {
+    recipes: [
+      { id: "caesar", ...flags },
+      { id: "linsen", ...flags },
+    ],
+    index: [{ name: "Römersalat", recipes: [{ id: "caesar", title: "Caesar Salad" }] }],
+    unassigned: [{ id: "linsen", title: "Rote Linsensuppe" }],
+  };
+
+  it("Caesar-Salat findet Caesar Salad (Tippfehler im zweiten Wort)", () => {
+    expect(searchKochbuch(data, "Caesar-Salat", []).recipeIds).toEqual(["caesar"]);
+    expect(searchKochbuch(data, "Caesar Salat", []).recipeIds).toEqual(["caesar"]);
+  });
+
+  it("ein Wort, das nirgends passt, lässt die Suche leer", () => {
+    expect(searchKochbuch(data, "Caesar-Pizza", []).recipeIds).toEqual([]);
+    expect(filterIndexEntries(data.index, "Caesar-Pizza")).toEqual([]);
+  });
+
+  it("filterIndexEntries findet Caesar-Salat ebenfalls", () => {
+    expect(filterIndexEntries(data.index, "Caesar-Salat").map((e) => e.name)).toEqual(["Römersalat"]);
+  });
+
+  it("wortweise greift auch für nicht eingeordnete Rezepte", () => {
+    expect(searchKochbuch(data, "Rote-Linsensuppen", []).recipeIds).toEqual(["linsen"]);
+  });
+
+  it("findet die Gesamtsuche etwas (Hauptzutat), bleibt es dabei", () => {
+    const r = searchKochbuch(data, "Römersalat", []);
+    expect(r.index.map((e) => e.name)).toEqual(["Römersalat"]);
+    expect(r.unassigned).toEqual([]);
+  });
+});
+
 describe("totalMinutes", () => {
   it("addiert Vorbereiten und Kochen, fehlt eins, ist die Summe unbekannt", () => {
     expect(totalMinutes(10, 20)).toBe(30);
