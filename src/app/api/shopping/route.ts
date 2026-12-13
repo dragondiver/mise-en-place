@@ -123,6 +123,10 @@ export async function PATCH(request: NextRequest) {
   const user = await requireFamily();
   if (!user) return unauthorized();
 
+  const parsedBody = await readWebJsonBody(request);
+  if (!parsedBody.ok) return parsedBody.response;
+  const body = parsedBody.body as { language?: string };
+
   const { searchParams } = new URL(request.url);
   const id = searchParams.get("id");
   if (!id) return apiError("invalid_input", 400);
@@ -131,8 +135,6 @@ export async function PATCH(request: NextRequest) {
     where: { id, familyId: user.familyId },
   });
   if (!list) return apiError("not_found", 400);
-
-  const body = await request.json().catch(() => ({})) as { language?: string };
 
   // Replace the generated rows, keep what was added by hand (#152: the
   // calendar's auto-refresh runs the same steps).
