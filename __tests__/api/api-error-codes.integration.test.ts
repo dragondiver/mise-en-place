@@ -167,11 +167,11 @@ describe("shopping", () => {
 
   it("PATCH und DELETE: fehlende id 400 invalid_input, unbekannte Liste 400 not_found, KI-Fehler 502", async () => {
     const { PATCH, DELETE } = await import("@/app/api/shopping/route");
-    await expectError(await PATCH(makeRequest("PATCH", "/api/shopping")), 400, "invalid_input");
+    await expectError(await PATCH(makeRequest("PATCH", "/api/shopping", {})), 400, "invalid_input");
     await expectError(await DELETE(makeRequest("DELETE", "/api/shopping")), 400, "invalid_input");
-    await expectError(await PATCH(makeRequest("PATCH", "/api/shopping", undefined, { id: NIL })), 400, "not_found");
+    await expectError(await PATCH(makeRequest("PATCH", "/api/shopping", {}, { id: NIL })), 400, "not_found");
     await expectError(await DELETE(makeRequest("DELETE", "/api/shopping", undefined, { id: NIL })), 400, "not_found");
-    await expectError(await PATCH(makeRequest("PATCH", "/api/shopping", undefined, { id: listId })), 502, "ai_aggregation_failed");
+    await expectError(await PATCH(makeRequest("PATCH", "/api/shopping", {}, { id: listId })), 502, "ai_aggregation_failed");
   });
 
   it("items: ungültige Eingabe, unbekannte Liste, unbekannter Artikel", async () => {

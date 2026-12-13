@@ -59,6 +59,7 @@ const cases: Array<[string, string, string, string, () => Promise<Handler>]> = [
   ["POST", "shopping/[id]/items", "POST", `/api/shopping/${NIL}/items`, async () => (await import("@/app/api/shopping/[id]/items/route")).POST as Handler],
   ["PATCH", "shopping/[id]/items", "PATCH", `/api/shopping/${NIL}/items`, async () => (await import("@/app/api/shopping/[id]/items/route")).PATCH as Handler],
   ["POST", "shopping", "POST", "/api/shopping", async () => (await import("@/app/api/shopping/route")).POST],
+  ["PATCH", "shopping", "PATCH", `/api/shopping?id=${NIL}`, async () => (await import("@/app/api/shopping/route")).PATCH],
   ["PUT", "user", "PUT", "/api/user", async () => (await import("@/app/api/user/route")).PUT],
   ["POST", "upload", "POST", "/api/upload", async () => (await import("@/app/api/upload/route")).POST],
 ];
