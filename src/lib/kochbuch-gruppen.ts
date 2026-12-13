@@ -152,6 +152,25 @@ export function matchesIndexSearch(text: string, query: string): boolean {
   return terms.some((t) => matchesExact(text, t) || matchesTypo(text, t));
 }
 
+/**
+ * Wortweise Suche für Suchtexte aus mehreren Wörtern ("Caesar-Salat" findet "Caesar Salad", #314).
+ * Der Suchtext wird an Leerzeichen und Bindestrichen getrennt, jedes Wort muss ein Wort des
+ * Titels treffen, wörtlich oder mit Tippfehler. Ein einzelnes Wort bleibt Sache der Gesamtsuche.
+ */
+export function matchesIndexSearchWordwise(text: string, query: string): boolean {
+  const words = searchKey(query).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  if (words.length < 2) return false;
+  const titleWords = searchKey(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  return words.every((w) =>
+    titleWords.some(
+      (tw) =>
+        tw.includes(w) ||
+        tw.includes(w.replace(/n$/, "")) ||
+        (Array.from(w).length >= TYPO_MIN_LENGTH && wordSimilarity(w, tw) >= TYPO_MIN_SIMILARITY)
+    )
+  );
+}
+
 type IndexEntryLike = { name: string; recipes: { id: string; title: string }[] };
 
 /**
@@ -161,15 +180,26 @@ type IndexEntryLike = { name: string; recipes: { id: string; title: string }[] }
  * Wer "Huhn" sucht, will nicht auch die Einträge Champignon und Nudeln sehen (#172).
  */
 export function filterIndexEntries<T extends IndexEntryLike>(entries: T[], query: string): T[] {
+  const whole = filterIndexWhole(entries, query);
+  if (whole.length > 0) return whole;
+  return filterIndexTitles(entries, (title) => matchesIndexSearchWordwise(title, query));
+}
+
+function filterIndexTitles<T extends IndexEntryLike>(entries: T[], match: (title: string) => boolean): T[] {
+  return entries
+    .map((e) => ({ ...e, recipes: e.recipes.filter((r) => match(r.title)) }))
+    .filter((e) => e.recipes.length > 0);
+}
+
+/** Die Suche mit dem ganzen Suchtext: Hauptzutat wörtlich, Hauptzutat Tippfehler, Titel. */
+function filterIndexWhole<T extends IndexEntryLike>(entries: T[], query: string): T[] {
   const terms = expandSearchTerms(query);
   if (terms.length === 0) return entries;
   const exact = entries.filter((e) => terms.some((t) => matchesExact(e.name, t)));
   if (exact.length > 0) return exact;
   const typo = entries.filter((e) => terms.some((t) => matchesTypo(e.name, t)));
   if (typo.length > 0) return typo;
-  return entries
-    .map((e) => ({ ...e, recipes: e.recipes.filter((r) => matchesIndexSearch(r.title, query)) }))
-    .filter((e) => e.recipes.length > 0);
+  return filterIndexTitles(entries, (title) => matchesIndexSearch(title, query));
 }
 
 /** Filter des Kochbuchs (#156). Die Werte rechnet `getKochbuch`, hier steht nur der Name. */
@@ -197,8 +227,14 @@ export function searchKochbuch<E extends IndexEntryLike, U extends { id: string;
   const filtered = data.index
     .map((e) => ({ ...e, recipes: e.recipes.filter((r) => matching.has(r.id)) }))
     .filter((e) => e.recipes.length > 0);
-  const index = filterIndexEntries(filtered, query);
-  const unassigned = data.unassigned.filter((r) => matching.has(r.id) && matchesIndexSearch(r.title, query));
+  const candidates = data.unassigned.filter((r) => matching.has(r.id));
+  let index = filterIndexWhole(filtered, query);
+  let unassigned = candidates.filter((r) => matchesIndexSearch(r.title, query));
+  if (index.length === 0 && unassigned.length === 0) {
+    // Erst wenn die Gesamtsuche nirgends etwas findet, wortweise über die Titel (#314).
+    index = filterIndexTitles(filtered, (title) => matchesIndexSearchWordwise(title, query));
+    unassigned = candidates.filter((r) => matchesIndexSearchWordwise(r.title, query));
+  }
   const recipeIds = [...new Set([...index.flatMap((e) => e.recipes.map((r) => r.id)), ...unassigned.map((r) => r.id)])];
   return { index, unassigned, recipeIds };
 }
