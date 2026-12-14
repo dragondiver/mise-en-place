@@ -7,6 +7,7 @@ import { useLocale, useTranslations } from "next-intl";
 import type { CookRecipeInput } from "@/lib/cook-view";
 import { layoutOverview, buildOverviewParts, stepSummary } from "@/lib/kd-overview";
 import { buildCookView } from "@/lib/cook-view";
+import { kdNutritionItems, type KdNutritionInput } from "@/lib/kd-nutrition";
 import { parseSprung, standUebersicht, zielIndex } from "@/lib/kd-sprung";
 import { initialServings, KD_SERVINGS_MIN, maxServings } from "@/lib/kd-servings";
 import { alignAmounts, UEBERSICHT_AMOUNT_MIN } from "../../../align-amounts";
@@ -15,7 +16,7 @@ import { useFit } from "../../../use-fit";
 import { useScrollList } from "../../../use-scroll-list";
 import styles from "../../../kd.module.css";
 
-type ApiRecipe = CookRecipeInput & {
+type ApiRecipe = CookRecipeInput & KdNutritionInput & {
   title: string;
   servings: number;
   prepTime: number | null;
@@ -27,6 +28,7 @@ export function Overview({ id, plan, servings: servingsParam }: { id: string; pl
   const locale = useLocale();
   const t = useTranslations("kd");
   const tCook = useTranslations("cook");
+  const tRecipe = useTranslations("recipe");
   const tCommon = useTranslations("common");
   const tUnits = useTranslations("units");
   const { stageRef, transform } = useFit();
@@ -102,10 +104,11 @@ export function Overview({ id, plan, servings: servingsParam }: { id: string; pl
     body = <p className={styles.status}>{tCommon("loading")}</p>;
   } else {
     const minutes = (recipe.prepTime ?? 0) + (recipe.cookTime ?? 0);
+    const nutrition = kdNutritionItems(recipe);
     const unitLabel = (unit: string) => (unit && tUnits.has(unit as never) ? tUnits(unit as never) : unit);
     body = (
       <>
-        <div className={`${styles.links} ${styles.ueber}`}>
+        <div className={`${styles.links} ${styles.ueber}${nutrition.length > 0 ? ` ${styles.mitNaehrwerten}` : ""}`}>
           <Link href={`/${locale}/kd/recipes`} className={`${styles.knopf} ${styles.zurueck}`}>
             {t("back")}
           </Link>
@@ -136,6 +139,24 @@ export function Overview({ id, plan, servings: servingsParam }: { id: string; pl
               +
             </button>
           </div>
+          {nutrition.length > 0 && (
+            <p className={styles.naehrwerte} data-testid="kd-naehrwerte">
+              <span className={styles.naehrKopf}>{t("nutritionPerServing")}</span>
+              {nutrition.map((n) => (
+                <span key={n.key} className={styles.naehrWert}>
+                  {n.kcal ? (
+                    <>
+                      <b>{n.value}</b> {tRecipe(n.key)}
+                    </>
+                  ) : (
+                    <>
+                      {tRecipe(n.key)} <b>{n.value}</b>
+                    </>
+                  )}
+                </span>
+              ))}
+            </p>
+          )}
           <div className={styles.herkunft}>
             {plan != null
               ? t("originPlan", { plan, recipe: recipe.servings })

@@ -500,6 +500,7 @@
     "more": "One serving more",
     "originPlan": "Meal plan {plan} · Recipe {recipe}",
     "originRecipe": "Recipe {recipe}",
+    "nutritionPerServing": "per serving",
     "steps": "{count, plural, one {# step} other {# steps}}",
     "stepsInParts": "{count, plural, one {# step} other {# steps}} in {parts} parts",
     "go": "Go",
