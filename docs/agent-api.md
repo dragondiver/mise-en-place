@@ -50,13 +50,23 @@ Findet dieselben Rezepte wie das Suchfeld und die Filter auf der
 Kochbuch-Seite. Beide rufen `searchKochbuch` in `src/lib/kochbuch-gruppen.ts`
 auf. Das heißt:
 
-- Suche zuerst über die Hauptzutaten, ohne Rücksicht auf Groß- und
-  Kleinschreibung, Umlaute und ein Plural-n ("hahnchen" findet "Hähnchen").
+- Die Suche läuft mit MiniSearch im Speicher. Suche zuerst über die
+  Hauptzutaten, ohne Rücksicht auf Groß- und Kleinschreibung, Umlaute und ein
+  Plural-n ("hahnchen" findet "Hähnchen"). Wortanfänge und Wortenden treffen
+  ("auberg", "suppe" in "Hühnersuppe").
+- Mehrere Wörter: Alle müssen passen. Füllwörter ("mit", "und", "auf" und
+  ein paar mehr, Liste `FILLER_WORDS`) und Wörter unter 3 Buchstaben fallen
+  weg ("Lachs mit Reis" findet "Lachs auf Reis"). Besteht der Suchtext nur aus
+  solchen Wörtern ("ei"), trifft er nur ganze Wörter.
 - Synonyme: "Huhn" findet "Hähnchen", "Pasta" findet "Nudeln" (Liste
   `SEARCH_SYNONYMS`).
-- Tippfehler in einem Wort werden verziehen ("Auberine" findet "Aubergine").
+- Tippfehler werden erst verziehen, wenn sonst nichts passt: ab 4 Buchstaben
+  ein Fehler je Wort, ab 8 zwei ("Auberine" findet "Aubergine").
 - Passt keine Hauptzutat, wird im Rezepttitel gesucht. Rezepte ohne
   Hauptzutaten werden immer über den Titel gesucht.
+- Die Treffer kommen nach Relevanz sortiert, die besten zuerst; bei gleicher
+  Güte nach Titel. `limit` kürzt erst danach, `total` zählt alle Treffer.
+  Ohne `q` bleibt es die Titelreihenfolge.
 
 | Parameter | Pflicht | Bedeutung |
 |---|---|---|
@@ -74,7 +84,7 @@ Seite:
 Ein Rezept, dessen Wert unbekannt ist (keine Nährwerte, keine Zeiten), fällt
 bei gesetztem Filter heraus.
 
-Antwort `200`, sortiert nach Titel:
+Antwort `200`, mit Suchtext nach Relevanz, sonst nach Titel:
 
 ```json
 {

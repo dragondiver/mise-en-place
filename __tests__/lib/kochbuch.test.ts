@@ -403,3 +403,59 @@ describe("totalMinutes", () => {
     expect(totalMinutes(null, null)).toBeNull();
   });
 });
+
+describe("Suche mit MiniSearch: alle Wörter, Füllwörter, kurze Wörter, Relevanz (#316)", () => {
+  const flags = { proteinRich: null, fiberRich: null, quick: null, notCookedRecently: true };
+  const titles = {
+    lachs: "Lachs auf Reis",
+    linsen: "Rote Linsensuppe",
+    reis: "Reispfanne mit Gemüse",
+    ei: "Ei im Glas",
+    reisbrei: "Milchreis",
+    salat: "Rote Bete Salat",
+  };
+  const ids = Object.keys(titles) as (keyof typeof titles)[];
+  const data = {
+    recipes: ids.map((id) => ({ id, ...flags })),
+    index: [] as { name: string; recipes: { id: string; title: string }[] }[],
+    unassigned: ids.map((id) => ({ id, title: titles[id] })),
+  };
+
+  it("Rote Salad trifft Rote Linsensuppe nicht mehr, nur Rote Bete Salat", () => {
+    expect(searchKochbuch(data, "Rote Salad", []).recipeIds).toEqual(["salat"]);
+    expect(searchKochbuch(data, "Rote Pizza", []).recipeIds).toEqual([]);
+  });
+
+  it("alle Wörter müssen passen", () => {
+    expect(searchKochbuch(data, "Rote Linsen", []).recipeIds).toEqual(["linsen"]);
+    expect(searchKochbuch(data, "Lachs Linsen", []).recipeIds).toEqual([]);
+  });
+
+  it("Füllwörter fallen weg: Lachs mit Reis findet Lachs auf Reis", () => {
+    expect(searchKochbuch(data, "Lachs mit Reis", []).recipeIds).toEqual(["lachs"]);
+    expect(searchKochbuch(data, "Lachs und Reis", []).recipeIds).toEqual(["lachs"]);
+  });
+
+  it("einzelnes n oder ei liefert nicht alles", () => {
+    expect(searchKochbuch(data, "n", []).recipeIds).toEqual([]);
+    expect(searchKochbuch(data, "ei", []).recipeIds).toEqual(["ei"]);
+    expect(matchesIndexSearch("Reispfanne", "ei")).toBe(false);
+  });
+
+  it("ein kurzes Wort neben einem langen engt nicht ein", () => {
+    expect(searchKochbuch(data, "Reis in", []).recipeIds).toEqual(searchKochbuch(data, "Reis", []).recipeIds);
+  });
+
+  it("findet mitten im Wort und mit Tippfehler", () => {
+    expect(searchKochbuch(data, "suppe", []).recipeIds).toEqual(["linsen"]);
+    expect(searchKochbuch(data, "Linsensupe", []).recipeIds).toEqual(["linsen"]);
+  });
+
+  it("liefert die Relevanz je Rezept, ohne Suchtext leer", () => {
+    expect(searchKochbuch(data, "", []).relevance.size).toBe(0);
+    const r = searchKochbuch(data, "Reis", []);
+    expect(r.relevance.size).toBe(r.recipeIds.length);
+    // Das ganze Wort "Reis" schlägt Wörter, die nur mit "Reis" beginnen oder es enthalten.
+    expect(r.relevance.get("lachs")!).toBeGreaterThan(r.relevance.get("reisbrei")!);
+  });
+});
