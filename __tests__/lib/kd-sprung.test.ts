@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseSchrittParam, parseSprung, standSchritt, standUebersicht, zielIndex } from "@/lib/kd-sprung";
+import { parseReiterParam, parseSchrittParam, parseSprung, standSchritt, standUebersicht, zielIndex, zielReiter } from "@/lib/kd-sprung";
 
 const q = "kd-rueckweg";
 
@@ -64,5 +64,48 @@ describe("Stand-Attribute", () => {
   it("Übersicht: nur ansicht und schritte", () => {
     expect(standUebersicht(6)).toEqual({ "data-kd-stand": "", "data-kd-ansicht": "uebersicht", "data-kd-schritte": 6 });
     expect(standUebersicht(null)).toEqual({ "data-kd-stand": "", "data-kd-ansicht": "uebersicht" });
+  });
+});
+
+describe("Befehl reiter", () => {
+  it("parst mit und ohne nummer", () => {
+    expect(parseSprung({ quelle: q, befehl: "reiter", reiter: 2 })).toEqual({ befehl: "reiter", reiter: 2 });
+    expect(parseSprung({ quelle: q, befehl: "reiter", reiter: 2, nummer: 3 })).toEqual({ befehl: "reiter", reiter: 2, nummer: 3 });
+  });
+  it("lehnt ungültige Werte ab", () => {
+    expect(parseSprung({ quelle: q, befehl: "reiter" })).toBeNull();
+    expect(parseSprung({ quelle: q, befehl: "reiter", reiter: 0 })).toBeNull();
+    expect(parseSprung({ quelle: q, befehl: "reiter", reiter: 1.5 })).toBeNull();
+    expect(parseSprung({ quelle: q, befehl: "reiter", reiter: "2" })).toBeNull();
+    expect(parseSprung({ quelle: q, befehl: "reiter", reiter: 1, nummer: 0 })).toBeNull();
+    expect(parseSprung({ quelle: q, befehl: "reiter", reiter: 1, nummer: "2" })).toBeNull();
+    expect(parseSprung({ quelle: q, befehl: "reiter", reiter: 1, nummer: null })).toBeNull();
+  });
+  it("zielReiter: 0-basiert, außerhalb null, zielIndex ignoriert reiter", () => {
+    const z = [3, 4];
+    expect(zielReiter({ befehl: "reiter", reiter: 2 }, z)).toEqual({ reiter: 1, schritt: null });
+    expect(zielReiter({ befehl: "reiter", reiter: 2, nummer: 4 }, z)).toEqual({ reiter: 1, schritt: 3 });
+    expect(zielReiter({ befehl: "reiter", reiter: 1, nummer: 4 }, z)).toBeNull();
+    expect(zielReiter({ befehl: "reiter", reiter: 3 }, z)).toBeNull();
+    expect(zielReiter({ befehl: "schritt", nummer: 1 }, z)).toBeNull();
+    expect(zielIndex({ befehl: "reiter", reiter: 1, nummer: 1 }, 0, 6)).toBeNull();
+  });
+  it("parseReiterParam", () => {
+    expect(parseReiterParam("2", 2)).toBe(1);
+    expect(parseReiterParam("3", 2)).toBeNull();
+    expect(parseReiterParam("0", 2)).toBeNull();
+    expect(parseReiterParam("x", 2)).toBeNull();
+    expect(parseReiterParam(undefined, 2)).toBeNull();
+  });
+  it("Stand-Attribute: reiterliste nur mit Reitern", () => {
+    const liste = [{ name: "Ganzes Hähnchen", schritte: 3 }, { name: "Pommes Spezial", schritte: 4 }];
+    const json = '[{"name":"Ganzes Hähnchen","schritte":3},{"name":"Pommes Spezial","schritte":4}]';
+    expect(standUebersicht(3, liste)).toMatchObject({ "data-kd-reiter": "Ganzes Hähnchen", "data-kd-reiterliste": json });
+    expect(standUebersicht(3, [])).not.toHaveProperty("data-kd-reiterliste");
+    expect(standUebersicht(3)).not.toHaveProperty("data-kd-reiter");
+    const s = { schritt: 1, schritte: 3, seite: 1, seiten: 1, reiter: "Ganzes Hähnchen" };
+    expect(standSchritt({ ...s, reiterliste: liste })).toMatchObject({ "data-kd-reiterliste": json });
+    expect(standSchritt({ ...s, reiterliste: null })).not.toHaveProperty("data-kd-reiterliste");
+    expect(standSchritt(s)).not.toHaveProperty("data-kd-reiterliste");
   });
 });
