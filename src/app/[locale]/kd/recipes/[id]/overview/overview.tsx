@@ -8,7 +8,7 @@ import type { CookRecipeInput } from "@/lib/cook-view";
 import { layoutOverview, buildOverviewParts, stepSummary } from "@/lib/kd-overview";
 import { buildCookView } from "@/lib/cook-view";
 import { kdNutritionItems, type KdNutritionInput } from "@/lib/kd-nutrition";
-import { parseSprung, standUebersicht, zielIndex } from "@/lib/kd-sprung";
+import { parseSprung, standUebersicht, zielIndex, zielReiter } from "@/lib/kd-sprung";
 import { initialServings, KD_SERVINGS_MIN, maxServings } from "@/lib/kd-servings";
 import { alignAmounts, UEBERSICHT_AMOUNT_MIN } from "../../../align-amounts";
 import { FitTitle } from "../../../fit-title";
@@ -63,15 +63,21 @@ export function Overview({ id, plan, servings: servingsParam }: { id: string; pl
     [recipe, servings, locale]
   );
   // Schritte des ersten Reiters: dorthin führen "Schritt n" und "n weiter" von der Übersicht aus.
-  const firstSteps = useMemo(() => (recipe ? (buildCookView(recipe, locale).tabs[0]?.steps.length ?? 0) : null), [recipe, locale]);
+  const cookView = useMemo(() => (recipe ? buildCookView(recipe, locale) : null), [recipe, locale]);
+  const firstSteps = cookView ? (cookView.tabs[0]?.steps.length ?? 0) : null;
+  // Reiter (Name, Schritte) für Stand und Sprung; leer, wenn die Koch-Ansicht keine Reiter zeigt.
+  const reiter = useMemo(
+    () => (cookView?.showTabs ? cookView.tabs.map((x) => ({ name: x.name, schritte: x.steps.length })) : []),
+    [cookView]
+  );
   const summary = useMemo(() => (recipe ? stepSummary(recipe, locale) : null), [recipe, locale]);
 
   // "Los" (und ArrowRight, damit Elektras "weiter" hier ebenfalls greift) öffnet die Koch-Ansicht;
   // der Plan reist mit, damit "zurück" aus Schritt 1 wieder die Zeile "Wochenplan N · Rezept M" zeigt.
   const losHref = `/${locale}/kd/recipes/${id}?servings=${servings}${plan != null ? `&plan=${plan}` : ""}`;
-  const losRef = useRef({ href: losHref, ready: false, steps: 0 });
+  const losRef = useRef({ href: losHref, ready: false, steps: 0, reiter: [] as number[] });
   useEffect(() => {
-    losRef.current = { href: losHref, ready: recipe !== null, steps: firstSteps ?? 0 };
+    losRef.current = { href: losHref, ready: recipe !== null, steps: firstSteps ?? 0, reiter: reiter.map((r) => r.schritte) };
   });
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -86,6 +92,11 @@ export function Overview({ id, plan, servings: servingsParam }: { id: string; pl
       if (e.source !== window || !losRef.current.ready) return;
       const sprung = parseSprung(e.data);
       if (!sprung) return;
+      if (sprung.befehl === "reiter") {
+        const z = zielReiter(sprung, losRef.current.reiter);
+        if (z) router.push(`${losRef.current.href}&reiter=${z.reiter + 1}${z.schritt != null ? `&schritt=${z.schritt + 1}` : ""}`);
+        return;
+      }
       const ziel = zielIndex(sprung, -1, losRef.current.steps);
       if (ziel != null) router.push(`${losRef.current.href}&schritt=${ziel + 1}`);
     }
@@ -209,7 +220,7 @@ export function Overview({ id, plan, servings: servingsParam }: { id: string; pl
   }
 
   return (
-    <div className={styles.stage} ref={stageRef} data-kd-root data-theme="hell" {...standUebersicht(firstSteps)}>
+    <div className={styles.stage} ref={stageRef} data-kd-root data-theme="hell" {...standUebersicht(firstSteps, reiter)}>
       <div className={styles.kd} style={{ transform }}>
         {body}
       </div>

@@ -146,4 +146,87 @@ test.describe("Schrittsprung (kuechen-display#142)", () => {
     await sende(page, { befehl: "um", anzahl: 2 });
     await expect(nummer(page)).toHaveText("2", { timeout: 15_000 });
   });
+
+  test("Reiter-Sprung (kuechen-display#142 / ki-telefon#71): Reiterliste, Befehl reiter, Übersicht mit ?reiter=", async ({ authedPage: page }) => {
+    const id = await createRecipe(page, {
+      ...base,
+      title: "Sprung Reiterliste E2E",
+      instructions: [],
+      components: [
+        { name: "Ganzes Hähnchen", ingredients: [{ name: "Hähnchen", amount: 1, unit: "stk" }], instructions: ["A.", "B.", "C."] },
+        { name: "Pommes Spezial", ingredients: [{ name: "Kartoffeln", amount: 500, unit: "g" }], instructions: ["D.", "E.", "F.", "G."] },
+      ],
+    });
+    const liste = '[{"name":"Ganzes Hähnchen","schritte":3},{"name":"Pommes Spezial","schritte":4}]';
+    await page.goto(`/de/kd/recipes/${id}`);
+    await expect(nummer(page)).toHaveText("1", { timeout: 15_000 });
+    await expect(stand(page)).toHaveAttribute("data-kd-reiterliste", liste);
+    await expect(stand(page)).toHaveAttribute("data-kd-reiter", "Ganzes Hähnchen");
+
+    // Ohne nummer: wie ein Klick auf den Reiter (gemerkter Schritt, hier der erste).
+    await sende(page, { befehl: "reiter", reiter: 2 });
+    await expect(stand(page)).toHaveAttribute("data-kd-reiter", "Pommes Spezial");
+    await expect(stand(page)).toHaveAttribute("data-kd-schritt", "1");
+    // Mit nummer: Schritt 3 im zweiten Reiter.
+    await sende(page, { befehl: "reiter", reiter: 2, nummer: 3 });
+    await expect(nummer(page)).toHaveText("3");
+    // Zurück in den ersten Reiter ohne nummer: gemerkter Schritt (1); dann zweiter Reiter ohne nummer: gemerkter Schritt 3.
+    await sende(page, { befehl: "reiter", reiter: 1 });
+    await expect(stand(page)).toHaveAttribute("data-kd-reiter", "Ganzes Hähnchen");
+    await expect(nummer(page)).toHaveText("1");
+    await sende(page, { befehl: "reiter", reiter: 2 });
+    await expect(nummer(page)).toHaveText("3");
+    // Der offene Reiter mit nummer: nur der Schritt wechselt.
+    await sende(page, { befehl: "reiter", reiter: 2, nummer: 4 });
+    await expect(nummer(page)).toHaveText("4");
+    await expect(stand(page)).toHaveAttribute("data-kd-reiter", "Pommes Spezial");
+
+    // Außerhalb: nichts ändert sich.
+    await sende(page, { befehl: "reiter", reiter: 3 });
+    await sende(page, { befehl: "reiter", reiter: 1, nummer: 4 });
+    await page.waitForTimeout(300);
+    await expect(stand(page)).toHaveAttribute("data-kd-reiter", "Pommes Spezial");
+    await expect(nummer(page)).toHaveText("4");
+
+    // Übersicht: Reiterliste, erster Reiter; ungültiger Reiter bleibt auf der Übersicht.
+    await page.goto(`/de/kd/recipes/${id}/overview`);
+    await expect(stand(page)).toHaveAttribute("data-kd-ansicht", "uebersicht", { timeout: 15_000 });
+    await expect(stand(page)).toHaveAttribute("data-kd-reiterliste", liste);
+    await expect(stand(page)).toHaveAttribute("data-kd-reiter", "Ganzes Hähnchen");
+    await sende(page, { befehl: "reiter", reiter: 3 });
+    await sende(page, { befehl: "reiter", reiter: 1, nummer: 4 });
+    await page.waitForTimeout(300);
+    await expect(page).toHaveURL(/\/overview/);
+
+    await sende(page, { befehl: "reiter", reiter: 2, nummer: 2 });
+    await expect(nummer(page)).toHaveText("2", { timeout: 15_000 });
+    await expect(stand(page)).toHaveAttribute("data-kd-reiter", "Pommes Spezial");
+    await expect(page).not.toHaveURL(/reiter=/);
+
+    // Nur ?reiter= in der Adresse: Reiter öffnen, Schritt bleibt der gemerkte dieses Reiters (2).
+    await page.goto(`/de/kd/recipes/${id}/overview`);
+    await expect(stand(page)).toHaveAttribute("data-kd-ansicht", "uebersicht", { timeout: 15_000 });
+    await sende(page, { befehl: "reiter", reiter: 1 });
+    await expect(stand(page)).toHaveAttribute("data-kd-reiter", "Ganzes Hähnchen", { timeout: 15_000 });
+    // Ungültige Parameter werden ignoriert, ?schritt= allein gilt im ersten Reiter.
+    await page.goto(`/de/kd/recipes/${id}?reiter=9&schritt=2`);
+    await expect(stand(page)).toHaveAttribute("data-kd-reiter", "Ganzes Hähnchen", { timeout: 15_000 });
+    await expect(nummer(page)).toHaveText("2");
+    await page.goto(`/de/kd/recipes/${id}?reiter=2&schritt=9`);
+    await expect(stand(page)).toHaveAttribute("data-kd-reiter", "Pommes Spezial", { timeout: 15_000 });
+  });
+
+  test("ohne Reiter fehlen reiterliste und (Übersicht) reiter", async ({ authedPage: page }) => {
+    const id = await createRecipe(page, { ...base, title: "Sprung ohne Reiter E2E", instructions: sechs });
+    await page.goto(`/de/kd/recipes/${id}/overview`);
+    await expect(stand(page)).toHaveAttribute("data-kd-schritte", "6", { timeout: 15_000 });
+    await expect(stand(page)).not.toHaveAttribute("data-kd-reiterliste", /.*/);
+    await expect(stand(page)).not.toHaveAttribute("data-kd-reiter", /.*/);
+    await page.goto(`/de/kd/recipes/${id}`);
+    await expect(nummer(page)).toHaveText("1", { timeout: 15_000 });
+    await expect(stand(page)).not.toHaveAttribute("data-kd-reiterliste", /.*/);
+    await sende(page, { befehl: "reiter", reiter: 1, nummer: 3 });
+    await page.waitForTimeout(300);
+    await expect(nummer(page)).toHaveText("1");
+  });
 });
