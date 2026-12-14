@@ -15,6 +15,7 @@ import { storedStepsForTab } from "@/lib/step-ingredients";
 import { buildResume, clearResume, loadResume, saveResume, startServings, startState } from "@/lib/kd-resume";
 import { paginate, sizeCandidates } from "@/lib/kd-step-text";
 import { parseServingsParam } from "@/lib/kd-servings";
+import { parseSchrittParam, parseSprung, standSchritt, zielIndex } from "@/lib/kd-sprung";
 import { alignAmounts, KOCH_AMOUNT_MIN } from "../../align-amounts";
 import { FitTitle } from "../../fit-title";
 import { useFit } from "../../use-fit";
@@ -84,6 +85,19 @@ function KochAnsicht({ id }: { id: string }) {
         const state = startState(resume, id, counts);
         setServings(startServings(param, resume, id, data.servings));
         setPlan(parseServingsParam(new URLSearchParams(window.location.search).get("plan")));
+        // ?schritt=n (von der Übersicht, kuechen-display#142): Schritt n des ersten Reiters, Seite 1;
+        // das überstimmt den gemerkten Stand. Danach fliegt der Parameter aus der Adresse, damit ein
+        // Neuladen nicht erneut dorthin springt.
+        const sprung = parseSchrittParam(new URLSearchParams(window.location.search).get("schritt"), counts[0] ?? 0);
+        if (sprung != null) {
+          state.tab = 0;
+          state.steps = counts.map((_, i) => (i === 0 ? sprung : (state.steps[i] ?? 0)));
+        }
+        if (new URLSearchParams(window.location.search).has("schritt")) {
+          const url = new URL(window.location.href);
+          url.searchParams.delete("schritt");
+          window.history.replaceState(window.history.state, "", url);
+        }
         setTab(state.tab);
         setStand(state.steps);
         setRecipe(data);
@@ -158,20 +172,45 @@ function KochAnsicht({ id }: { id: string }) {
     });
   }
 
+  // Sprung auf Schritt `target` (0-basiert) im offenen Reiter, immer auf Seite 1.
+  function jumpTo(target: number) {
+    setSubState({ key: `${tab}:${target}`, n: 0 });
+    setStand((prev) => {
+      const next = [...prev];
+      next[tab] = target;
+      return next;
+    });
+  }
+
   // Der Listener hängt ab dem ersten Einhängen der Seite einmal an window und ruft immer die
   // neueste go() auf (#243). Vorher wurde er in einem Effekt nach jedem Render neu gesetzt; ein
   // Tastendruck direkt nach dem Erscheinen der Schrittnummer traf noch den alten Listener.
   const goRef = useRef(go);
+  const sprungRef = useRef<(data: unknown) => void>(() => {});
   useLayoutEffect(() => {
     goRef.current = go;
+    // Sprung per postMessage (kuechen-display#142): Ziel außerhalb des offenen Reiters wird ignoriert.
+    sprungRef.current = (data) => {
+      const sprung = parseSprung(data);
+      if (!sprung || !current) return;
+      const target = zielIndex(sprung, stepIndex, stepCount);
+      if (target != null) jumpTo(target);
+    };
   });
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (e.key === "ArrowRight") goRef.current(1);
       if (e.key === "ArrowLeft") goRef.current(-1);
     }
+    function onMessage(e: MessageEvent) {
+      if (e.source === window) sprungRef.current(e.data);
+    }
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("message", onMessage);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("message", onMessage);
+    };
   }, []);
 
   // Schrifthöhe: Der Text startet in seiner Stufe und wird nach dem Layout gemessen, bis er in den
@@ -360,7 +399,19 @@ function KochAnsicht({ id }: { id: string }) {
   }
 
   return (
-    <div className={styles.stage} ref={stageRef} data-kd-root data-theme="hell">
+    <div
+      className={styles.stage}
+      ref={stageRef}
+      data-kd-root
+      data-theme="hell"
+      {...standSchritt({
+        schritt: stepIndex + 1,
+        schritte: stepCount,
+        seite: Math.min(sub, pageCount - 1) + 1,
+        seiten: pageCount,
+        reiter: showTabs ? (current?.name ?? "") : "",
+      })}
+    >
       <div
         className={styles.kd}
         style={{ transform }}
