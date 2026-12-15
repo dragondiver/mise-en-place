@@ -19,14 +19,15 @@ vi.mock("unpdf", () => ({
 }));
 
 vi.mock("@/lib/ai", () => ({
-  extractRecipesWithAI: vi.fn().mockResolvedValue([
+  // Frisch je Aufruf: die Route setzt imageUrl auf dem Objekt.
+  extractRecipesWithAI: vi.fn().mockImplementation(async () => [
     { title: "Test Rezept", ingredients: [{ name: "Mehl", amount: 200, unit: "g" }], instructions: ["Alles mischen."] },
   ]),
   classifyComponentsWithAI: vi.fn().mockResolvedValue(null),
 }));
 
 vi.mock("@/lib/pdf-images", () => ({
-  extractFirstImageFromPdf: vi.fn().mockResolvedValue(null),
+  extractImagesFromPdf: vi.fn().mockResolvedValue([]),
 }));
 
 vi.mock("@/lib/r2", () => ({
@@ -78,11 +79,12 @@ describe("POST /api/recipes/import/pdf", () => {
     const data = await res.json() as { recipes: Array<{ title: string; imageUrl?: string }> };
     expect(data.recipes[0].title).toBe("Test Rezept");
     expect(data.recipes[0].imageUrl).toBeUndefined();
+    expect((data as unknown as { imageCandidates: string[] }).imageCandidates).toEqual([]);
   });
 
   it("still returns recipes when image extraction throws", async () => {
-    const { extractFirstImageFromPdf } = await import("@/lib/pdf-images");
-    vi.mocked(extractFirstImageFromPdf).mockRejectedValueOnce(new Error("pdfjs error"));
+    const { extractImagesFromPdf } = await import("@/lib/pdf-images");
+    vi.mocked(extractImagesFromPdf).mockRejectedValueOnce(new Error("pdfjs error"));
 
     const res = await POST(makePdfRequest());
     expect(res.status).toBe(200);
@@ -114,19 +116,39 @@ describe("POST /api/recipes/import/pdf", () => {
     expect((put![1]!.body as ArrayBuffer).byteLength).toBe(PDF_CONTENT.length);
   });
 
-  it("uploads an extracted image to R2 and sets it as the recipe's imageUrl", async () => {
-    const { extractFirstImageFromPdf } = await import("@/lib/pdf-images");
-    vi.mocked(extractFirstImageFromPdf).mockResolvedValueOnce(Buffer.from("fake-jpeg"));
+  it("uploads every extracted image to R2, returns all urls and pre-selects the first", async () => {
+    const { extractImagesFromPdf } = await import("@/lib/pdf-images");
+    const images = [Buffer.from("fake-jpeg-1"), Buffer.from("fake-jpeg-22"), Buffer.from("fake-jpeg-333")];
+    vi.mocked(extractImagesFromPdf).mockResolvedValueOnce(images);
 
     const res = await POST(makePdfRequest());
     expect(res.status).toBe(200);
-    const data = await res.json() as { recipes: Array<{ imageUrl?: string }> };
-    expect(data.recipes[0].imageUrl).toMatch(/^https:\/\/pub\.example\/recipes\/.+\.jpg$/);
+    const data = await res.json() as { recipes: Array<{ imageUrl?: string }>; imageCandidates: string[] };
+    expect(data.imageCandidates).toHaveLength(3);
+    for (const url of data.imageCandidates) expect(url).toMatch(/^https:\/\/pub\.example\/recipes\/.+\.jpg$/);
+    expect(new Set(data.imageCandidates).size).toBe(3);
+    expect(data.recipes[0].imageUrl).toBe(data.imageCandidates[0]);
 
     const { getUploadUrl } = await import("@/lib/r2");
-    expect(vi.mocked(getUploadUrl)).toHaveBeenCalledWith(
-      expect.stringMatching(/^recipes\/.+\.jpg$/), "image/jpeg", Buffer.from("fake-jpeg").byteLength,
-    );
+    for (const img of images) {
+      expect(vi.mocked(getUploadUrl)).toHaveBeenCalledWith(
+        expect.stringMatching(/^recipes\/.+\.jpg$/), "image/jpeg", img.byteLength,
+      );
+    }
+  });
+
+  it("keeps the images that uploaded when one upload fails", async () => {
+    const { extractImagesFromPdf } = await import("@/lib/pdf-images");
+    vi.mocked(extractImagesFromPdf).mockResolvedValueOnce([Buffer.from("a"), Buffer.from("bb"), Buffer.from("ccc")]);
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(new Response(null, { status: 500 }))
+      .mockResolvedValue(new Response(null, { status: 200 }));
+
+    const res = await POST(makePdfRequest());
+    expect(res.status).toBe(200);
+    const data = await res.json() as { recipes: Array<{ imageUrl?: string }>; imageCandidates: string[] };
+    expect(data.imageCandidates).toHaveLength(2);
+    expect(data.recipes[0].imageUrl).toBe(data.imageCandidates[0]);
   });
 
   it("meldet eine Nicht-PDF-Datei mit dem Code pdf_wrong_type", async () => {

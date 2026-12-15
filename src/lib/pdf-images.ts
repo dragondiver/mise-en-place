@@ -1,9 +1,16 @@
+import { createHash } from "crypto";
 import sharp from "sharp";
 
 // Wie lange auf ein einzelnes Bildobjekt gewartet wird. pdfjs schickt große
 // Bilder erst nach getOperatorList() aus dem Worker herüber; bei echten
 // Fotos ist das Objekt direkt danach oft noch nicht aufgelöst (#104).
 const OBJECT_TIMEOUT_MS = 5_000;
+
+// Höchstzahl Kandidaten pro PDF; mehr passt nicht sinnvoll auf die Vorschaukarte.
+export const MAX_PDF_IMAGES = 6;
+// Kleinere Bilder (Icons, Trennlinien, Logos) sind keine Rezeptfotos.
+// Beide Seiten müssen mindestens so lang sein.
+export const MIN_PDF_IMAGE_SIZE = 100;
 
 // Werte von pdfjs' ImageKind.
 const GRAYSCALE_1BPP = 1;
@@ -86,9 +93,16 @@ async function encodeAsJpeg(img: PdfImageData): Promise<Buffer | null> {
     .toBuffer();
 }
 
-export async function extractFirstImageFromPdf(buffer: ArrayBuffer): Promise<Buffer | null> {
-  if (buffer.byteLength === 0) return null;
+/**
+ * Liefert bis zu MAX_PDF_IMAGES Bilder aus dem PDF als JPEG, in der Reihenfolge
+ * ihres Auftretens. Ein Bildobjekt, das mehrfach gezeichnet wird (Logo auf
+ * jeder Seite), zählt nur einmal. Bilder unter MIN_PDF_IMAGE_SIZE auf einer
+ * der beiden Seiten fallen heraus.
+ */
+export async function extractImagesFromPdf(buffer: ArrayBuffer): Promise<Buffer[]> {
+  if (buffer.byteLength === 0) return [];
 
+  const found: Buffer[] = [];
   try {
     // Dieselbe pdfjs-Instanz wie der Textauszug in der Route. unpdf setzt
     // beim Laden globalThis.pdfjsWorker auf seinen eigenen Worker; ein
@@ -101,6 +115,12 @@ export async function extractFirstImageFromPdf(buffer: ArrayBuffer): Promise<Buf
     // seinen aber noch (er lädt das PDF danach hoch).
     const pdf = await getDocumentProxy(new Uint8Array(buffer.slice(0)));
     try {
+      const seen = new Set<string>();
+      // pdfjs benennt ein Bild, das auf mehreren Seiten steht, erst ab der
+      // zweiten Seite als g_-Objekt; auf der ersten heißt es noch img_p0_…
+      // Der Name allein erkennt das Logo dort nicht als Doppeltes, darum
+      // zusätzlich ein Hash über das kodierte Ergebnis.
+      const seenContent = new Set<string>();
       for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
         const page = await pdf.getPage(pageNum);
         const opList = await page.getOperatorList();
@@ -109,21 +129,30 @@ export async function extractFirstImageFromPdf(buffer: ArrayBuffer): Promise<Buf
           if (opList.fnArray[i] !== OPS.paintImageXObject) continue;
 
           const imageName = opList.argsArray[i][0] as string;
+          if (seen.has(imageName)) continue;
+          seen.add(imageName);
+
           // Seitenübergreifend geteilte Bilder liegen in commonObjs (Präfix g_).
           const objs = (imageName.startsWith("g_") ? page.commonObjs : page.objs) as unknown as PdfObjects;
           const img = (await waitForObject(objs, imageName, OBJECT_TIMEOUT_MS)) as PdfImageData | null;
-          if (!img || img.width <= 50 || img.height <= 50) continue;
+          if (!img || img.width < MIN_PDF_IMAGE_SIZE || img.height < MIN_PDF_IMAGE_SIZE) continue;
 
           const jpeg = await encodeAsJpeg(img).catch(() => null);
-          if (jpeg) return jpeg;
+          if (jpeg) {
+            const hash = createHash("sha1").update(jpeg).digest("hex");
+            if (seenContent.has(hash)) continue;
+            seenContent.add(hash);
+            found.push(jpeg);
+            if (found.length >= MAX_PDF_IMAGES) return found;
+          }
         }
       }
-      return null;
+      return found;
     } finally {
       // Worker-Ressourcen freigeben; ein Fehler dabei ändert am Ergebnis nichts.
       await pdf.loadingTask.destroy().catch(() => {});
     }
   } catch {
-    return null;
+    return found;
   }
 }
