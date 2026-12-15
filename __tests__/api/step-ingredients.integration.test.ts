@@ -149,6 +149,54 @@ describe("Rezept anlegen", () => {
   });
 });
 
+describe("Reiter ohne Zuordnung (#258)", () => {
+  const ZWEITEILIG = {
+    ...REZEPT,
+    title: "Leerer Reiter Zuordnung",
+    components: [
+      { name: "Teig", ingredients: [{ name: "Mehl Zuordnung" }], instructions: ["Mehl sieben."] },
+      { name: "Soße", ingredients: [{ name: "Tomate Zuordnung" }], instructions: ["Tomate kochen."] },
+    ],
+  };
+
+  it("ruft das Modell beim nächsten Speichern nicht noch einmal auf und rechnet bei geänderten Schritten neu", async () => {
+    // Das Modell ordnet nur dem ersten Reiter etwas zu, dem zweiten nichts.
+    vi.mocked(assignStepIngredients).mockResolvedValueOnce([[[0]], null]);
+    const rezept = await createRecipe(ZWEITEILIG, actor());
+    await hintergrundAbwarten();
+    const { raw, view } = await ansicht(rezept.id);
+    expect(hasCurrentAssignment(raw, view)).toBe(true);
+    expect(storedStepsForTab(raw, 1, view.tabs[1])).toEqual([null]);
+
+    vi.mocked(assignStepIngredients).mockClear();
+    await updateRecipe(rezept.id, { rating: 4 }, ["rating"], actor());
+    await updateRecipe(
+      rezept.id,
+      { components: ZWEITEILIG.components.map((c) => ({ ...c })) },
+      ["components"],
+      actor()
+    );
+    await hintergrundAbwarten();
+    expect(assignStepIngredients).not.toHaveBeenCalled();
+
+    // Andere Schritte im leeren Reiter: neu berechnen.
+    vi.mocked(assignStepIngredients).mockResolvedValueOnce([[[0]], null]);
+    await updateRecipe(
+      rezept.id,
+      {
+        components: [
+          ZWEITEILIG.components[0],
+          { ...ZWEITEILIG.components[1], instructions: ["Tomate pürieren."] },
+        ],
+      },
+      ["components"],
+      actor()
+    );
+    await hintergrundAbwarten();
+    expect(assignStepIngredients).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("Rezept ändern", () => {
   async function angelegt() {
     vi.mocked(assignStepIngredients).mockResolvedValueOnce([[[0], [1]]]);

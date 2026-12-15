@@ -5,6 +5,7 @@ import { checkRateLimit } from "./rate-limit";
  * nutrition estimate, main-ingredient judgement (#169), step-ingredient
  * extraction (#221) and component classification in recipes.ts, plus
  * categorisation and ingredient-name normalisation in shopping.ts (issue #114).
+ * That is five call types; a new recipe can use up to five of the budget.
  * The routes that call the AI directly (ai/generate, ai/scan, imports,
  * shopping/scan) have limits of their own.
  *

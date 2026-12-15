@@ -107,9 +107,18 @@ describe("gespeicherte Zuordnung und veralteter Stand", () => {
     expect(storedStepsForTab(stored, 1, tab)).toBeNull();
   });
 
-  it("gibt kein Ergebnis, wenn nichts zugeordnet wurde", () => {
-    expect(buildStoredStepIngredients([assignTab], [null])).toBeNull();
-    expect(buildStoredStepIngredients([assignTab], [[null, null, null]])).toBeNull();
+  it("speichert einen Reiter ohne Zuordnung als berechnet, nichts gefunden (#258)", () => {
+    for (const assigned of [[null], [[null, null, null]]]) {
+      const raw = buildStoredStepIngredients([assignTab], assigned);
+      expect(raw).toEqual({ version: 1, tabs: [{ hash: tabFingerprint(assignTab), steps: [null, null, null] }] });
+      // Auch nach dem Speichern als Json gilt er als aktuell, mit lauter null (Namensvergleich).
+      expect(storedStepsForTab(JSON.parse(JSON.stringify(raw)), 0, tab)).toEqual([null, null, null]);
+    }
+  });
+
+  it("speichert nichts für einen Reiter ohne Schritte oder ohne Zutaten", () => {
+    expect(buildStoredStepIngredients([{ ...assignTab, ingredients: [] }], [null])).toBeNull();
+    expect(buildStoredStepIngredients([{ ...assignTab, steps: [] }], [null])).toBeNull();
   });
 
   it("hat für einen anderen Reiter einen anderen Fingerabdruck", () => {
@@ -133,8 +142,26 @@ describe("hasCurrentAssignment (Nachlauf)", () => {
     const both = buildStoredStepIngredients(tabs, [[[0]], [[0]]]);
     expect(hasCurrentAssignment(both, view)).toBe(true);
     expect(hasCurrentAssignment(null, view)).toBe(false);
-    const onlyFirst = buildStoredStepIngredients(tabs, [[[0]], null]);
+    // Ein Reiter ganz ohne Eintrag (alter Wert null) gilt als nicht berechnet.
+    const onlyFirst = { version: 1, tabs: [both!.tabs[0], null] };
     expect(hasCurrentAssignment(onlyFirst, view)).toBe(false);
+  });
+
+  it("gilt ein Reiter ohne Zuordnung als aktuell, bis sich Schritte oder Zutaten ändern (#258)", () => {
+    const empty = buildStoredStepIngredients(tabs, [[[0]], null]);
+    expect(hasCurrentAssignment(empty, view)).toBe(true);
+    const changed = buildCookView({
+      ...recipe,
+      components: [recipe.components![0], { ...recipe.components![1], instructions: ["Tomate pürieren."] }],
+    });
+    expect(hasCurrentAssignment(empty, changed)).toBe(false);
+    const otherIngredient = buildCookView({
+      ...recipe,
+      components: [recipe.components![0], { ...recipe.components![1], ingredients: [{ name: "Paprika" }] }],
+    });
+    expect(hasCurrentAssignment(empty, otherIngredient)).toBe(false);
+    // Alte Werte (null im Reiter) gelten weiter als nicht berechnet.
+    expect(hasCurrentAssignment({ version: 1, tabs: [{ hash: "x", steps: [[0]] }, null] }, view)).toBe(false);
   });
 
   it("erkennt eine veraltete Zuordnung nach einer Änderung an einer Komponente", () => {
