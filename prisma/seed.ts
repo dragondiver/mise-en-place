@@ -97,26 +97,31 @@ async function main() {
       ingredients: {
         create: [
           {
+            position: 0,
             amount: 400,
             unit: Unit.g,
             ingredient: { connect: { id: ingredients["Spaghetti"] } },
           },
           {
+            position: 1,
             amount: 200,
             unit: Unit.g,
             ingredient: { connect: { id: ingredients["Speck"] } },
           },
           {
+            position: 2,
             amount: 4,
             unit: Unit.stueck,
             ingredient: { connect: { id: ingredients["Eier"] } },
           },
           {
+            position: 3,
             amount: 100,
             unit: Unit.g,
             ingredient: { connect: { id: ingredients["Parmesan"] } },
           },
           {
+            position: 4,
             amount: 1,
             unit: Unit.prise,
             ingredient: { connect: { id: ingredients["Pfeffer"] } },
@@ -156,26 +161,31 @@ async function main() {
       ingredients: {
         create: [
           {
+            position: 0,
             amount: 1,
             unit: Unit.kg,
             ingredient: { connect: { id: ingredients["Kartoffeln"] } },
           },
           {
+            position: 1,
             amount: 50,
             unit: Unit.g,
             ingredient: { connect: { id: ingredients["Butter"] } },
           },
           {
+            position: 2,
             amount: 200,
             unit: Unit.ml,
             ingredient: { connect: { id: ingredients["Milch"] } },
           },
           {
+            position: 3,
             amount: 1,
             unit: Unit.tl,
             ingredient: { connect: { id: ingredients["Salz"] } },
           },
           {
+            position: 4,
             amount: 1,
             unit: Unit.prise,
             ingredient: { connect: { id: ingredients["Pfeffer"] } },

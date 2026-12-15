@@ -14,6 +14,7 @@ import { PrismaClient, Prisma } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { buildCookView, type CookRecipeInput } from "../src/lib/cook-view";
 import { computeStepIngredients } from "../src/lib/step-ingredients-ai";
+import { INGREDIENT_ORDER } from "../src/lib/ingredient-order";
 import { hasCurrentAssignment, nothingToAssign, storedStepsForTab } from "../src/lib/step-ingredients";
 
 const dryRun = process.argv.includes("--dry-run");
@@ -24,7 +25,7 @@ const prisma = new PrismaClient({ adapter });
 
 async function main() {
   const recipes = await prisma.recipe.findMany({
-    include: { ingredients: { include: { ingredient: true } } },
+    include: { ingredients: { include: { ingredient: true }, orderBy: INGREDIENT_ORDER } },
     orderBy: { createdAt: "asc" },
   });
 

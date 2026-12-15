@@ -154,7 +154,7 @@ async function seedFamilie(prisma: PrismaClient, fam: Schaufenster) {
       },
     });
     await prisma.recipeIngredient.createMany({
-      data: r.zutaten.map((z) => ({ recipeId: recipe.id, ingredientId: zutatIds.get(z[s])!, amount: z.menge, unit: z.einheit })),
+      data: r.zutaten.map((z, position) => ({ position, recipeId: recipe.id, ingredientId: zutatIds.get(z[s])!, amount: z.menge, unit: z.einheit })),
     });
     rezeptIds.push(recipe.id);
   }

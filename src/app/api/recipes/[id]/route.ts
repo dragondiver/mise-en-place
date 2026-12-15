@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { requireFamily, unauthorized } from "@/lib/auth-helpers";
 import { apiError, invalidInput } from "@/lib/api-errors";
 import { updateRecipeSchema } from "@/lib/validators";
+import { INGREDIENT_ORDER } from "@/lib/ingredient-order";
 import { deleteRecipe, updateRecipe } from "@/lib/recipes";
 
 export async function GET(
@@ -21,7 +22,7 @@ export async function GET(
     where: { id, familyId: user.familyId },
     include: {
       tags: { include: { tag: true } },
-      ingredients: { include: { ingredient: true } },
+      ingredients: { include: { ingredient: true }, orderBy: INGREDIENT_ORDER },
       favorites: { where: { userId: user.id } },
       createdBy: { select: { name: true } },
       notes: {

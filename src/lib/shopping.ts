@@ -5,6 +5,7 @@ import { convertAndAggregate, type RawItem } from "./ingredient-aggregate";
 export { convertAndAggregate, type RawItem } from "./ingredient-aggregate";
 import { type Unit } from "./units";
 import { DEFAULT_CATEGORY } from "./categories";
+import { INGREDIENT_ORDER } from "./ingredient-order";
 
 
 // Re-runs AI category assignment over every ingredient on a list — including manual
@@ -69,7 +70,7 @@ export async function buildListItems(
   const meals = await prisma.mealPlan.findMany({
     where: { familyId, date: { gte: startDate, lte: endOfDay } },
     include: {
-      recipe: { include: { ingredients: { include: { ingredient: true } } } },
+      recipe: { include: { ingredients: { include: { ingredient: true }, orderBy: INGREDIENT_ORDER } } },
     },
   });
 
