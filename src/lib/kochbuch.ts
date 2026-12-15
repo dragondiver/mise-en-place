@@ -229,8 +229,9 @@ export async function recipeSummaries(familyId: string, ids: string[]): Promise<
 
 /**
  * Rezeptsuche für Sprachgeräte (#159): dieselben Treffer wie Suchfeld und
- * Filter auf der Kochbuch-Seite (`searchKochbuch`), sortiert nach Titel.
- * `total` zählt alle Treffer, `recipes` hat höchstens `limit` davon.
+ * Filter auf der Kochbuch-Seite (`searchKochbuch`), nach Relevanz sortiert,
+ * bei gleicher Güte nach Titel. `total` zählt alle Treffer, `recipes` hat
+ * höchstens `limit` davon, die besten zuerst.
  */
 export async function searchKochbuchRecipes(
   familyId: string,
@@ -240,8 +241,12 @@ export async function searchKochbuchRecipes(
   now: Date = new Date()
 ): Promise<{ total: number; recipes: RecipeSummary[] }> {
   const kochbuch = await getKochbuch(familyId, now);
-  const found = new Set(searchKochbuch(kochbuch, query, filters).recipeIds);
-  // kochbuch.recipes ist schon nach Titel sortiert.
-  const ids = kochbuch.recipes.filter((r) => found.has(r.id)).map((r) => r.id);
+  const { recipeIds, relevance } = searchKochbuch(kochbuch, query, filters);
+  const found = new Set(recipeIds);
+  // kochbuch.recipes ist schon nach Titel sortiert, und sort ist stabil: gleiche Güte bleibt in Titelreihenfolge.
+  const ids = kochbuch.recipes
+    .filter((r) => found.has(r.id))
+    .sort((a, b) => (relevance.get(b.id) ?? 0) - (relevance.get(a.id) ?? 0))
+    .map((r) => r.id);
   return { total: ids.length, recipes: await recipeSummaries(familyId, ids.slice(0, limit)) };
 }

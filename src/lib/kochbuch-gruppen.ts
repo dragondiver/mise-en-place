@@ -2,6 +2,8 @@
  * Gruppierung des Kochbuch-Zutaten-Index (#167) und Prüfung der Hauptzutaten (#169). Eigene Datei ohne Prisma-Import,
  * damit die Client-Seite sie laden kann.
  */
+import MiniSearch, { type Query } from "minisearch";
+
 export const INDEX_COLLATOR = new Intl.Collator("de", { sensitivity: "base" });
 /** Gruppe für alles, was nicht mit einem Buchstaben beginnt (Ziffer, Strich, Bruch). */
 export const INDEX_OTHER_KEY = "#";
@@ -110,96 +112,142 @@ export function expandSearchTerms(query: string): string[] {
   return [q, ...(SEARCH_SYNONYMS[searchKey(q)] ?? [])];
 }
 
-/** Ab dieser Ähnlichkeit gilt ein Wort als Tippfehler-Treffer, dieselbe Schwelle wie in der Server-Suche. */
-const TYPO_MIN_SIMILARITY = 0.45;
-const TYPO_MIN_LENGTH = 4;
+/** Füllwörter fallen aus dem Suchtext ("Lachs mit Reis" findet "Lachs auf Reis"). */
+const FILLER_WORDS = new Set([
+  "mit", "und", "oder", "auf", "aus", "bei", "nach", "von", "vom", "zum", "zur", "der", "die", "das", "dem", "den",
+  "ein", "eine", "fur",
+]);
+/** Kürzere Wörter fallen aus dem Suchtext. */
+const MIN_WORD_LENGTH = 3;
+/** Kürzeste Teilstücke eines Wortes, in denen die Suche mitten im Wort trifft ("suppe" in "Hühnersuppe"). */
+const MIN_PART_LENGTH = 3;
 
-/** Trigramme wie bei pg_trgm: vorn zwei, hinten ein Leerzeichen. */
-function trigrams(word: string): Set<string> {
-  const chars = Array.from(`  ${word} `);
-  const result = new Set<string>();
-  for (let i = 0; i + 2 < chars.length; i++) result.add(chars.slice(i, i + 3).join(""));
-  return result;
+function splitWords(text: string): string[] {
+  return searchKey(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 }
 
-function wordSimilarity(a: string, b: string): number {
-  const ta = trigrams(a);
-  const tb = trigrams(b);
-  const shared = [...ta].filter((t) => tb.has(t)).length;
-  return shared / (ta.size + tb.size - shared);
+/** Die Wörter, nach denen gesucht wird: ohne Füllwörter und ohne Wörter unter 3 Buchstaben. */
+function queryWords(query: string): string[] {
+  return [...new Set(splitWords(query).filter((w) => Array.from(w).length >= MIN_WORD_LENGTH && !FILLER_WORDS.has(w)))];
 }
 
-/** Wörtlicher Treffer: Teilwort, ohne Diakritika, ein Plural-n am Suchtext zählt nicht ("Auberginen" findet "Aubergine"). */
-function matchesExact(text: string, term: string): boolean {
-  const q = searchKey(term);
-  const hay = searchKey(text);
-  return hay.includes(q) || hay.includes(q.replace(/n$/, ""));
+/** Tippfehler-Toleranz je Wort: unter 4 Buchstaben keine, bis 7 ein Fehler, darüber zwei. */
+function maxTypos(term: string): number {
+  const n = Array.from(term).length;
+  return n < 4 ? 0 : n <= 7 ? 1 : 2;
 }
 
-/** Tippfehler-Treffer: Der Suchbegriff ähnelt einem ganzen Wort des Textes ("Auberine" findet "Aubergine"). */
-function matchesTypo(text: string, term: string): boolean {
-  const q = searchKey(term);
-  if (Array.from(q).length < TYPO_MIN_LENGTH) return false;
-  return searchKey(text)
-    .split(/[^\p{L}\p{N}]+/u)
-    .some((word) => word && wordSimilarity(q, word) >= TYPO_MIN_SIMILARITY);
+type SearchDoc = { id: string; text: string; parts: string };
+
+/** Index über Wörter (`text`) und deren Endstücke (`parts`), damit auch ein Wortende trifft. */
+function buildSearchIndex(items: { id: string; text: string }[]): MiniSearch<SearchDoc> {
+  const ms = new MiniSearch<SearchDoc>({
+    fields: ["text", "parts"],
+    idField: "id",
+    processTerm: (t) => t,
+    tokenize: (text, field) => {
+      const words = splitWords(text);
+      if (field !== "parts") return words;
+      return words.flatMap((w) => {
+        const chars = Array.from(w);
+        const parts: string[] = [];
+        for (let i = 1; i + MIN_PART_LENGTH <= chars.length; i++) parts.push(chars.slice(i).join(""));
+        return parts;
+      });
+    },
+    searchOptions: { prefix: true, boost: { text: 1, parts: 0.3 } },
+  });
+  ms.addAll(items.map((i) => ({ ...i, parts: i.text })));
+  return ms;
 }
 
-/** Passt der Suchtext auf den Text, wörtlich, über ein Synonym oder mit Tippfehler? Leerer Suchtext passt immer. */
-export function matchesIndexSearch(text: string, query: string): boolean {
-  const terms = expandSearchTerms(query);
-  if (terms.length === 0) return true;
-  return terms.some((t) => matchesExact(text, t) || matchesTypo(text, t));
+/** Ein Plural-n am Wortende zählt nicht ("Auberginen" findet "Aubergine"). */
+function withoutPluralN(word: string): string | null {
+  return word.endsWith("n") && Array.from(word).length > MIN_WORD_LENGTH ? word.slice(0, -1) : null;
+}
+
+/** Suchbaum für ein Wort: Wortanfang (und Tippfehler) im Wort, sonst Wortmitte oder -ende. */
+function wordQuery(word: string, typos: boolean): Query {
+  const forms = [word, withoutPluralN(word)].filter((w): w is string => w !== null);
+  return {
+    combineWith: "OR",
+    queries: [
+      { combineWith: "OR", queries: forms, fields: ["text"], prefix: true, fuzzy: typos ? maxTypos : false },
+      { combineWith: "OR", queries: forms, fields: ["parts"], prefix: true, fuzzy: false },
+    ],
+  };
+}
+
+/** Eine Suchform (alle Wörter müssen passen) über den Index, bester Wert je Dokument. */
+function runForm(ms: MiniSearch<SearchDoc>, words: string[], typos: boolean, into: Map<string, number>): void {
+  const queries: Query[] = words.map((w) => wordQuery(w, typos));
+  for (const hit of ms.search({ combineWith: "AND", queries })) {
+    if (hit.score > (into.get(hit.id) ?? 0)) into.set(hit.id, hit.score);
+  }
 }
 
 /**
- * Wortweise Suche für Suchtexte aus mehreren Wörtern ("Caesar-Salat" findet "Caesar Salad", #314).
- * Der Suchtext wird an Leerzeichen und Bindestrichen getrennt, jedes Wort muss ein Wort des
- * Titels treffen, wörtlich oder mit Tippfehler. Ein einzelnes Wort bleibt Sache der Gesamtsuche.
+ * Sucht den Suchtext in den Texten und gibt die Treffer mit ihrer Güte zurück, `null` bei leerem Suchtext (kein Filter).
+ * Alle Wörter müssen passen. Erst ohne, nur wenn dann nichts passt, mit Tippfehlern. Hauptzutaten-Synonyme
+ * (`expandSearchTerms`) gelten für den ganzen Suchtext. Besteht der Suchtext nur aus Füllwörtern oder kurzen Wörtern
+ * ("ei", "n"), trifft er nur ganze Wörter, damit er nicht alles findet.
  */
-export function matchesIndexSearchWordwise(text: string, query: string): boolean {
-  const words = searchKey(query).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-  if (words.length < 2) return false;
-  const titleWords = searchKey(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-  return words.every((w) =>
-    titleWords.some(
-      (tw) =>
-        tw.includes(w) ||
-        tw.includes(w.replace(/n$/, "")) ||
-        (Array.from(w).length >= TYPO_MIN_LENGTH && wordSimilarity(w, tw) >= TYPO_MIN_SIMILARITY)
-    )
-  );
+function searchTexts(items: { id: string; text: string }[], query: string): Map<string, number> | null {
+  const terms = expandSearchTerms(query);
+  if (terms.length === 0) return null;
+  const scores = new Map<string, number>();
+  if (items.length === 0) return scores;
+  const ms = buildSearchIndex(items);
+  const forms = terms.map(queryWords).filter((w) => w.length > 0);
+  if (forms.length === 0) {
+    const exact: Query[] = splitWords(query).map((w) => ({ queries: [w], fields: ["text"], prefix: false, fuzzy: false }));
+    for (const hit of ms.search({ combineWith: "AND", queries: exact })) scores.set(hit.id, hit.score);
+    return scores;
+  }
+  for (const typos of [false, true]) {
+    for (const f of forms) runForm(ms, f, typos, scores);
+    if (scores.size > 0) break;
+  }
+  return scores;
+}
+
+/** Passt der Suchtext auf den Text? Leerer Suchtext passt immer. */
+export function matchesIndexSearch(text: string, query: string): boolean {
+  const scores = searchTexts([{ id: "0", text }], query);
+  return scores === null || scores.size > 0;
 }
 
 type IndexEntryLike = { name: string; recipes: { id: string; title: string }[] };
 
+/** Einträge, deren Name zum Suchtext passt, mit Güte je Eintrag (Position in `entries`). `null`: leerer Suchtext. */
+function scoreEntryNames<T extends IndexEntryLike>(entries: T[], query: string): Map<string, number> | null {
+  return searchTexts(entries.map((e, i) => ({ id: String(i), text: e.name })), query);
+}
+
+/** Güte der Rezepttitel (je Rezept-ID einmal) zum Suchtext. `null`: leerer Suchtext. */
+function scoreTitles(recipes: { id: string; title: string }[], query: string): Map<string, number> | null {
+  const unique = new Map(recipes.map((r) => [r.id, { id: r.id, text: r.title }]));
+  return searchTexts([...unique.values()], query);
+}
+
 /**
  * Suchfeld im Kochbuch. Der genaueste Treffer gewinnt, in dieser Reihenfolge:
- * Hauptzutat wörtlich oder über ein Synonym, Hauptzutat mit Tippfehler, Rezepttitel.
+ * Hauptzutat (auch über ein Synonym, erst ohne, dann mit Tippfehler), Rezepttitel.
  * Passt eine Hauptzutat, zeigt der Index nur ihren Eintrag mit allen Rezepten:
  * Wer "Huhn" sucht, will nicht auch die Einträge Champignon und Nudeln sehen (#172).
  */
 export function filterIndexEntries<T extends IndexEntryLike>(entries: T[], query: string): T[] {
-  const whole = filterIndexWhole(entries, query);
-  if (whole.length > 0) return whole;
-  return filterIndexTitles(entries, (title) => matchesIndexSearchWordwise(title, query));
+  const names = scoreEntryNames(entries, query);
+  if (names === null) return entries;
+  if (names.size > 0) return entries.filter((_, i) => names.has(String(i)));
+  const titles = scoreTitles(entries.flatMap((e) => e.recipes), query);
+  return filterIndexTitles(entries, (id) => titles?.has(id) ?? true);
 }
 
-function filterIndexTitles<T extends IndexEntryLike>(entries: T[], match: (title: string) => boolean): T[] {
+function filterIndexTitles<T extends IndexEntryLike>(entries: T[], match: (id: string) => boolean): T[] {
   return entries
-    .map((e) => ({ ...e, recipes: e.recipes.filter((r) => match(r.title)) }))
+    .map((e) => ({ ...e, recipes: e.recipes.filter((r) => match(r.id)) }))
     .filter((e) => e.recipes.length > 0);
-}
-
-/** Die Suche mit dem ganzen Suchtext: Hauptzutat wörtlich, Hauptzutat Tippfehler, Titel. */
-function filterIndexWhole<T extends IndexEntryLike>(entries: T[], query: string): T[] {
-  const terms = expandSearchTerms(query);
-  if (terms.length === 0) return entries;
-  const exact = entries.filter((e) => terms.some((t) => matchesExact(e.name, t)));
-  if (exact.length > 0) return exact;
-  const typo = entries.filter((e) => terms.some((t) => matchesTypo(e.name, t)));
-  if (typo.length > 0) return typo;
-  return filterIndexTitles(entries, (title) => matchesIndexSearch(title, query));
 }
 
 /** Filter des Kochbuchs (#156). Die Werte rechnet `getKochbuch`, hier steht nur der Name. */
@@ -213,28 +261,42 @@ type FilterableRecipe = { id: string } & Record<KochbuchFilter, boolean | null>;
  * Küchen-Display dieselben Rezepte finden wie das Suchfeld.
  *
  * Filter wirken zusammen (UND). Nur "ja" zählt, "unbekannt" fällt heraus.
- * Danach sucht `filterIndexEntries` im Index, Rezepte ohne Hauptzutaten werden
- * über den Titel gesucht. `recipeIds` sind alle sichtbaren Rezepte, jedes einmal,
- * in der Reihenfolge des Index, die nicht eingeordneten am Ende.
+ * Danach sucht es im Index (Hauptzutat vor Titel, wie `filterIndexEntries`), Rezepte ohne Hauptzutaten
+ * werden über den Titel gesucht. `recipeIds` sind alle sichtbaren Rezepte, jedes
+ * einmal, in der Reihenfolge des Index, die nicht eingeordneten am Ende.
+ * `relevance` gibt je Rezept die Güte des Treffers (größer ist besser); ohne
+ * Suchtext ist sie leer.
  */
 export function searchKochbuch<E extends IndexEntryLike, U extends { id: string; title: string }>(
   data: { recipes: FilterableRecipe[]; index: E[]; unassigned: U[] },
   query: string,
   filters: Iterable<KochbuchFilter>
-): { index: E[]; unassigned: U[]; recipeIds: string[] } {
+): { index: E[]; unassigned: U[]; recipeIds: string[]; relevance: Map<string, number> } {
   const active = [...filters];
   const matching = new Set(data.recipes.filter((r) => active.every((k) => r[k] === true)).map((r) => r.id));
   const filtered = data.index
     .map((e) => ({ ...e, recipes: e.recipes.filter((r) => matching.has(r.id)) }))
     .filter((e) => e.recipes.length > 0);
   const candidates = data.unassigned.filter((r) => matching.has(r.id));
-  let index = filterIndexWhole(filtered, query);
-  let unassigned = candidates.filter((r) => matchesIndexSearch(r.title, query));
-  if (index.length === 0 && unassigned.length === 0) {
-    // Erst wenn die Gesamtsuche nirgends etwas findet, wortweise über die Titel (#314).
-    index = filterIndexTitles(filtered, (title) => matchesIndexSearchWordwise(title, query));
-    unassigned = candidates.filter((r) => matchesIndexSearchWordwise(r.title, query));
+  const relevance = new Map<string, number>();
+
+  const names = scoreEntryNames(filtered, query);
+  if (names === null) {
+    const recipeIds = [...new Set([...filtered.flatMap((e) => e.recipes.map((r) => r.id)), ...candidates.map((r) => r.id)])];
+    return { index: filtered, unassigned: candidates, recipeIds, relevance };
   }
+  const titles = scoreTitles([...filtered.flatMap((e) => e.recipes), ...candidates], query) ?? new Map<string, number>();
+
+  const index = names.size > 0 ? filtered.filter((_, i) => names.has(String(i))) : filterIndexTitles(filtered, (id) => titles.has(id));
+  const unassigned = candidates.filter((r) => titles.has(r.id));
+
+  filtered.forEach((e, i) => {
+    const nameScore = names.get(String(i));
+    if (nameScore === undefined) return;
+    for (const r of e.recipes) relevance.set(r.id, Math.max(relevance.get(r.id) ?? 0, nameScore));
+  });
   const recipeIds = [...new Set([...index.flatMap((e) => e.recipes.map((r) => r.id)), ...unassigned.map((r) => r.id)])];
-  return { index, unassigned, recipeIds };
+  // Güte: Zutatentreffer plus Titeltreffer, damit unter den Rezepten einer Hauptzutat das mit dem passenden Titel vorn steht.
+  for (const id of recipeIds) relevance.set(id, (relevance.get(id) ?? 0) + (titles.get(id) ?? 0));
+  return { index, unassigned, recipeIds, relevance };
 }

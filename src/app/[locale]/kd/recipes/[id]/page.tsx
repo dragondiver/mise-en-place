@@ -15,6 +15,7 @@ import { storedStepsForTab } from "@/lib/step-ingredients";
 import { buildResume, clearResume, loadResume, saveResume, startServings, startState } from "@/lib/kd-resume";
 import { paginate, sizeCandidates } from "@/lib/kd-step-text";
 import { parseServingsParam } from "@/lib/kd-servings";
+import { parseReiterParam, parseSchrittParam, parseSprung, standSchritt, zielIndex, zielReiter } from "@/lib/kd-sprung";
 import { alignAmounts, KOCH_AMOUNT_MIN } from "../../align-amounts";
 import { FitTitle } from "../../fit-title";
 import { useFit } from "../../use-fit";
@@ -84,6 +85,25 @@ function KochAnsicht({ id }: { id: string }) {
         const state = startState(resume, id, counts);
         setServings(startServings(param, resume, id, data.servings));
         setPlan(parseServingsParam(new URLSearchParams(window.location.search).get("plan")));
+        // ?reiter=n und ?schritt=m (von der Übersicht, kuechen-display#142): Reiter n (ohne Angabe der
+        // erste), Schritt m darin, Seite 1; das überstimmt den gemerkten Stand. Ungültige Werte werden
+        // ignoriert. Danach fliegen die Parameter aus der Adresse, damit ein Neuladen nicht erneut
+        // dorthin springt.
+        const query = new URLSearchParams(window.location.search);
+        const reiterWahl = parseReiterParam(query.get("reiter"), counts.length);
+        const sprungTab = reiterWahl ?? 0;
+        const sprung = parseSchrittParam(query.get("schritt"), counts[sprungTab] ?? 0);
+        if (reiterWahl != null) state.tab = reiterWahl;
+        if (sprung != null) {
+          state.tab = sprungTab;
+          state.steps = counts.map((_, i) => (i === sprungTab ? sprung : (state.steps[i] ?? 0)));
+        }
+        if (query.has("schritt") || query.has("reiter")) {
+          const url = new URL(window.location.href);
+          url.searchParams.delete("schritt");
+          url.searchParams.delete("reiter");
+          window.history.replaceState(window.history.state, "", url);
+        }
         setTab(state.tab);
         setStand(state.steps);
         setRecipe(data);
@@ -158,20 +178,58 @@ function KochAnsicht({ id }: { id: string }) {
     });
   }
 
+  // Sprung auf Schritt `target` (0-basiert) im Reiter `inTab` (Standard: offener), immer auf Seite 1.
+  function jumpTo(target: number, inTab: number = tab) {
+    setTab(inTab);
+    setSubState({ key: `${inTab}:${target}`, n: 0 });
+    setStand((prev) => {
+      const next = [...prev];
+      next[inTab] = target;
+      return next;
+    });
+  }
+
   // Der Listener hängt ab dem ersten Einhängen der Seite einmal an window und ruft immer die
   // neueste go() auf (#243). Vorher wurde er in einem Effekt nach jedem Render neu gesetzt; ein
   // Tastendruck direkt nach dem Erscheinen der Schrittnummer traf noch den alten Listener.
   const goRef = useRef(go);
+  const sprungRef = useRef<(data: unknown) => void>(() => {});
   useLayoutEffect(() => {
     goRef.current = go;
+    // Sprung per postMessage (kuechen-display#142): Ziel außerhalb des offenen Reiters wird ignoriert.
+    sprungRef.current = (data) => {
+      const sprung = parseSprung(data);
+      if (!sprung || !current) return;
+      if (sprung.befehl === "reiter") {
+        if (!view?.showTabs) return;
+        const ziel = zielReiter(sprung, view.tabs.map((x) => x.steps.length));
+        if (!ziel) return;
+        if (ziel.schritt != null) jumpTo(ziel.schritt, ziel.reiter);
+        else {
+          // Wie ein Klick auf den Reiter: gemerkter Schritt, Seite 1.
+          setTab(ziel.reiter);
+          setSubState({ key: "", n: 0 });
+        }
+        return;
+      }
+      const target = zielIndex(sprung, stepIndex, stepCount);
+      if (target != null) jumpTo(target);
+    };
   });
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (e.key === "ArrowRight") goRef.current(1);
       if (e.key === "ArrowLeft") goRef.current(-1);
     }
+    function onMessage(e: MessageEvent) {
+      if (e.source === window) sprungRef.current(e.data);
+    }
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("message", onMessage);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("message", onMessage);
+    };
   }, []);
 
   // Schrifthöhe: Der Text startet in seiner Stufe und wird nach dem Layout gemessen, bis er in den
@@ -360,7 +418,20 @@ function KochAnsicht({ id }: { id: string }) {
   }
 
   return (
-    <div className={styles.stage} ref={stageRef} data-kd-root data-theme="hell">
+    <div
+      className={styles.stage}
+      ref={stageRef}
+      data-kd-root
+      data-theme="hell"
+      {...standSchritt({
+        schritt: stepIndex + 1,
+        schritte: stepCount,
+        seite: Math.min(sub, pageCount - 1) + 1,
+        seiten: pageCount,
+        reiter: showTabs ? (current?.name ?? "") : "",
+        reiterliste: showTabs ? view?.tabs.map((x) => ({ name: x.name, schritte: x.steps.length })) : null,
+      })}
+    >
       <div
         className={styles.kd}
         style={{ transform }}

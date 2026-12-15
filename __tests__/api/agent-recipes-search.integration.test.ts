@@ -90,7 +90,8 @@ describe("GET /api/agent/recipes", () => {
   it("findet wie das Suchfeld: Huhn über das Synonym, nur in der eigenen Familie", async () => {
     const body = await (await search("q=Huhn")).json();
     // Hähnchen-Eintrag mit beiden Rezepten, die Suppe ohne Hauptzutaten über den Titel.
-    expect(titles(body)).toEqual(["Coq au Riesling", "Hähnchen-Curry", "Hühnersuppe"]);
+    // Nach Relevanz (#316): Hähnchen steht auch im Titel des Currys, die Suppe trifft nur über den Titel.
+    expect(titles(body)).toEqual(["Hähnchen-Curry", "Coq au Riesling", "Hühnersuppe"]);
     expect(body.recipes.map((r: { id: string }) => r.id)).not.toContain(ids.fremd);
   });
 
@@ -115,6 +116,25 @@ describe("GET /api/agent/recipes", () => {
     expect(two.total).toBe(7);
     expect(two.recipes).toHaveLength(2);
     expect((await (await search("limit=20")).json()).recipes).toHaveLength(7);
+  });
+
+  it("sortiert nach Relevanz, bevor auf limit gekürzt wird (#316)", async () => {
+    const early = await recipe(ctx, "Aprikosenkuchen", []);
+    const late = await recipe(ctx, "Zwetschgen Kuchen", []);
+    try {
+      // Das ganze Wort "Kuchen" im Titel schlägt "Kuchen" mitten im Wort, auch wenn der Titel alphabetisch hinten liegt.
+      const body = await (await search("q=Kuchen&limit=1")).json();
+      expect(body.total).toBe(2);
+      expect(titles(body)).toEqual(["Zwetschgen Kuchen"]);
+      expect(titles(await (await search("q=Kuchen")).json())).toEqual(["Zwetschgen Kuchen", "Aprikosenkuchen"]);
+    } finally {
+      await prisma.recipe.deleteMany({ where: { id: { in: [early, late] } } });
+    }
+  });
+
+  it("Füllwörter und kurze Wörter fallen weg, ein einzelnes kurzes Wort findet nicht alles (#316)", async () => {
+    expect(titles(await (await search("q=Coq und Riesling")).json())).toEqual(["Coq au Riesling"]);
+    expect((await (await search("q=n")).json()).total).toBe(0);
   });
 
   it("leere Trefferliste ist kein Fehler", async () => {
@@ -166,7 +186,8 @@ describe("Vertrag der Antwortform (docs/agent-api.md)", () => {
     expect(Object.keys(body).sort()).toEqual(["recipes", "total"]);
     expect(typeof body.total).toBe("number");
     for (const r of body.recipes) expect(Object.keys(r).sort()).toEqual(SUMMARY_KEYS);
-    expect(body.recipes[0]).toEqual({
+    // Reihenfolge ist Relevanz (#316), nicht Titel: das Rezept über die ID suchen.
+    expect(body.recipes.find((r: { id: string }) => r.id === ids.coq)).toEqual({
       id: ids.coq,
       title: "Coq au Riesling",
       mainIngredients: ["Hähnchen", "Kartoffel"],

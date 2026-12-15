@@ -546,6 +546,10 @@
 .ueber .daten {
   margin-bottom: 26px;
 }
+/* Mit Nährwertzeile wird das Bild niedriger, damit die linke Spalte (genau 800 px) nicht überläuft. */
+.mitNaehrwerten .bild {
+  height: 160px;
+}
 .portionen {
   display: flex;
   align-items: center;
@@ -576,6 +580,30 @@
 .portionen span {
   font-size: 24px;
   color: var(--mu);
+}
+/* Nährwerte pro Portion: klein und gedämpft unter der Portionswahl, Werte flüssig umbrechend. */
+.naehrwerte {
+  margin: 14px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  font-size: 19px;
+  line-height: 1.35;
+  color: var(--mu);
+}
+.naehrKopf {
+  flex-basis: 100%;
+  font-size: 17px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.naehrWert {
+  white-space: nowrap;
+}
+.naehrWert b {
+  font-weight: 500;
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
 }
 .herkunft {
   font-size: 24px;

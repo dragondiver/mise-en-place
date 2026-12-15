@@ -500,6 +500,7 @@
     "more": "Eine Portion mehr",
     "originPlan": "Wochenplan {plan} · Rezept {recipe}",
     "originRecipe": "Rezept {recipe}",
+    "nutritionPerServing": "pro Portion",
     "steps": "{count, plural, one {# Schritt} other {# Schritte}}",
     "stepsInParts": "{count, plural, one {# Schritt} other {# Schritte}} in {parts} Teilen",
     "go": "Los",

@@ -4,6 +4,13 @@ import type { NextConfig } from "next";
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
 const nextConfig: NextConfig = {
+  // `next dev` schreibt sonst den Block „nextjs-agent-upgrade“ in AGENTS.md
+  // (#324). Anweisungen in AGENTS.md kommen von uns, nicht von der Next-CLI.
+  // Mit `false` entfernt Next einen vorhandenen Block beim Start sogar wieder.
+  experimental: {
+    agentUpgrade: false,
+  },
+
   images: {
     // Nur die eigenen R2-Buckets. Kein Catch-all: `hostname: "**"` stand
     // hier neben diesen Mustern und hob sie auf — jeder konnte beliebige

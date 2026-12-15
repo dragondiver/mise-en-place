@@ -6,6 +6,9 @@ import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import type { CookRecipeInput } from "@/lib/cook-view";
 import { layoutOverview, buildOverviewParts, stepSummary } from "@/lib/kd-overview";
+import { buildCookView } from "@/lib/cook-view";
+import { kdNutritionItems, type KdNutritionInput } from "@/lib/kd-nutrition";
+import { parseSprung, standUebersicht, zielIndex, zielReiter } from "@/lib/kd-sprung";
 import { initialServings, KD_SERVINGS_MIN, maxServings } from "@/lib/kd-servings";
 import { alignAmounts, UEBERSICHT_AMOUNT_MIN } from "../../../align-amounts";
 import { FitTitle } from "../../../fit-title";
@@ -13,7 +16,7 @@ import { useFit } from "../../../use-fit";
 import { useScrollList } from "../../../use-scroll-list";
 import styles from "../../../kd.module.css";
 
-type ApiRecipe = CookRecipeInput & {
+type ApiRecipe = CookRecipeInput & KdNutritionInput & {
   title: string;
   servings: number;
   prepTime: number | null;
@@ -25,6 +28,7 @@ export function Overview({ id, plan, servings: servingsParam }: { id: string; pl
   const locale = useLocale();
   const t = useTranslations("kd");
   const tCook = useTranslations("cook");
+  const tRecipe = useTranslations("recipe");
   const tCommon = useTranslations("common");
   const tUnits = useTranslations("units");
   const { stageRef, transform } = useFit();
@@ -58,14 +62,22 @@ export function Overview({ id, plan, servings: servingsParam }: { id: string; pl
     () => (recipe ? layoutOverview(buildOverviewParts(recipe, servings, locale)) : null),
     [recipe, servings, locale]
   );
+  // Schritte des ersten Reiters: dorthin führen "Schritt n" und "n weiter" von der Übersicht aus.
+  const cookView = useMemo(() => (recipe ? buildCookView(recipe, locale) : null), [recipe, locale]);
+  const firstSteps = cookView ? (cookView.tabs[0]?.steps.length ?? 0) : null;
+  // Reiter (Name, Schritte) für Stand und Sprung; leer, wenn die Koch-Ansicht keine Reiter zeigt.
+  const reiter = useMemo(
+    () => (cookView?.showTabs ? cookView.tabs.map((x) => ({ name: x.name, schritte: x.steps.length })) : []),
+    [cookView]
+  );
   const summary = useMemo(() => (recipe ? stepSummary(recipe, locale) : null), [recipe, locale]);
 
   // "Los" (und ArrowRight, damit Elektras "weiter" hier ebenfalls greift) öffnet die Koch-Ansicht;
   // der Plan reist mit, damit "zurück" aus Schritt 1 wieder die Zeile "Wochenplan N · Rezept M" zeigt.
   const losHref = `/${locale}/kd/recipes/${id}?servings=${servings}${plan != null ? `&plan=${plan}` : ""}`;
-  const losRef = useRef({ href: losHref, ready: false });
+  const losRef = useRef({ href: losHref, ready: false, steps: 0, reiter: [] as number[] });
   useEffect(() => {
-    losRef.current = { href: losHref, ready: recipe !== null };
+    losRef.current = { href: losHref, ready: recipe !== null, steps: firstSteps ?? 0, reiter: reiter.map((r) => r.schritte) };
   });
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -74,8 +86,26 @@ export function Overview({ id, plan, servings: servingsParam }: { id: string; pl
         router.push(losRef.current.href);
       }
     }
+    // Sprung von Elektra (kuechen-display#142): öffnet die Koch-Ansicht bei Schritt n bzw. k des
+    // ersten Reiters. ?schritt= überstimmt dort den gemerkten Stand, ohne ihn vorher zu überschreiben.
+    function onMessage(e: MessageEvent) {
+      if (e.source !== window || !losRef.current.ready) return;
+      const sprung = parseSprung(e.data);
+      if (!sprung) return;
+      if (sprung.befehl === "reiter") {
+        const z = zielReiter(sprung, losRef.current.reiter);
+        if (z) router.push(`${losRef.current.href}&reiter=${z.reiter + 1}${z.schritt != null ? `&schritt=${z.schritt + 1}` : ""}`);
+        return;
+      }
+      const ziel = zielIndex(sprung, -1, losRef.current.steps);
+      if (ziel != null) router.push(`${losRef.current.href}&schritt=${ziel + 1}`);
+    }
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("message", onMessage);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("message", onMessage);
+    };
   }, [router]);
 
   let body: React.ReactNode;
@@ -85,10 +115,11 @@ export function Overview({ id, plan, servings: servingsParam }: { id: string; pl
     body = <p className={styles.status}>{tCommon("loading")}</p>;
   } else {
     const minutes = (recipe.prepTime ?? 0) + (recipe.cookTime ?? 0);
+    const nutrition = kdNutritionItems(recipe);
     const unitLabel = (unit: string) => (unit && tUnits.has(unit as never) ? tUnits(unit as never) : unit);
     body = (
       <>
-        <div className={`${styles.links} ${styles.ueber}`}>
+        <div className={`${styles.links} ${styles.ueber}${nutrition.length > 0 ? ` ${styles.mitNaehrwerten}` : ""}`}>
           <Link href={`/${locale}/kd/recipes`} className={`${styles.knopf} ${styles.zurueck}`}>
             {t("back")}
           </Link>
@@ -119,6 +150,24 @@ export function Overview({ id, plan, servings: servingsParam }: { id: string; pl
               +
             </button>
           </div>
+          {nutrition.length > 0 && (
+            <p className={styles.naehrwerte} data-testid="kd-naehrwerte">
+              <span className={styles.naehrKopf}>{t("nutritionPerServing")}</span>
+              {nutrition.map((n) => (
+                <span key={n.key} className={styles.naehrWert}>
+                  {n.kcal ? (
+                    <>
+                      <b>{n.value}</b> {tRecipe(n.key)}
+                    </>
+                  ) : (
+                    <>
+                      {tRecipe(n.key)} <b>{n.value}</b>
+                    </>
+                  )}
+                </span>
+              ))}
+            </p>
+          )}
           <div className={styles.herkunft}>
             {plan != null
               ? t("originPlan", { plan, recipe: recipe.servings })
@@ -171,7 +220,7 @@ export function Overview({ id, plan, servings: servingsParam }: { id: string; pl
   }
 
   return (
-    <div className={styles.stage} ref={stageRef} data-kd-root data-theme="hell">
+    <div className={styles.stage} ref={stageRef} data-kd-root data-theme="hell" {...standUebersicht(firstSteps, reiter)}>
       <div className={styles.kd} style={{ transform }}>
         {body}
       </div>
