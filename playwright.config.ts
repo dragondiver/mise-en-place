@@ -7,6 +7,11 @@ import { config as loadDotenv } from "dotenv";
 const testEnv = loadDotenv({ path: ".env.test.local", processEnv: {} });
 const testDbUrl = (process.env.TEST_DATABASE_URL ?? testEnv.parsed?.TEST_DATABASE_URL) as string | undefined;
 
+// Parallel local runs (several worktrees) need their own port: set E2E_PORT.
+// CI keeps the default.
+const port = process.env.E2E_PORT ?? "3000";
+const baseURL = `http://localhost:${port}`;
+
 export default defineConfig({
   testDir: "./e2e",
   globalSetup: "./e2e/global-setup.ts",
@@ -16,7 +21,7 @@ export default defineConfig({
   workers: 1,
   reporter: "list",
   use: {
-    baseURL: "http://localhost:3000",
+    baseURL,
     trace: "on-first-retry",
     locale: "de-DE",
   },
@@ -28,12 +33,14 @@ export default defineConfig({
     // which turns cold-start latency into flaky timeouts. `npm start` also applies
     // pending migrations before serving.
     command: process.env.CI ? "npm run start" : "npm run dev",
-    url: "http://localhost:3000",
+    url: baseURL,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
     env: {
       ALLOW_TEST_AUTH: "true",
-      NEXTAUTH_URL: "http://localhost:3000",
+      NEXTAUTH_URL: baseURL,
+      // Both `next dev` and `next start` read PORT.
+      PORT: port,
       // Not a secret: a placeholder Resend rejects with 401, so an E2E run never
       // sends real mail, even with a real key in .env.local. A value set here
       // wins over .env* files. The invite and OTP mail paths are best effort.
