@@ -35,6 +35,8 @@ function RecipeCards({
   onImport,
   onImportAsMeal,
   onTranslate,
+  imageCandidates,
+  onSelectImage,
   t,
 }: {
   recipes: ScrapedRecipe[];
@@ -44,6 +46,9 @@ function RecipeCards({
   onImport: (recipe: ScrapedRecipe, index: number) => void;
   onImportAsMeal: (recipes: ScrapedRecipe[]) => void;
   onTranslate: (index: number) => void;
+  // Bilder aus dem PDF; ab zwei Bildern bekommt jede Karte eine Auswahl.
+  imageCandidates?: string[];
+  onSelectImage?: (index: number, url: string) => void;
   t: ReturnType<typeof useTranslations>;
 }) {
   return (
@@ -69,7 +74,8 @@ function RecipeCards({
       )}
 
       {recipes.map((recipe, i) => (
-        <div key={i} className="bg-white rounded-xl border border-stone-200 p-5 flex items-start justify-between gap-4">
+        <div key={i} className="bg-white rounded-xl border border-stone-200 p-5 space-y-4">
+        <div className="flex items-start justify-between gap-4">
           <div className="flex-1 min-w-0">
             <h2 className="font-semibold text-stone-900 truncate">{recipe.title}</h2>
             {!recipe.imageUrl && (
@@ -108,6 +114,40 @@ function RecipeCards({
             </button>
           </div>
         </div>
+        {imageCandidates && imageCandidates.length > 1 && onSelectImage && (
+          <div role="radiogroup" aria-label={t("importImagePick", { title: recipe.title })}>
+            <p className="text-xs text-stone-400 mb-2">{t("importImagePickHint")}</p>
+            <div className="flex gap-2 overflow-x-auto pb-1">
+              {imageCandidates.map((url, n) => {
+                const selected = recipe.imageUrl === url;
+                return (
+                  <button
+                    key={url}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    aria-label={t("importImageOption", { number: n + 1 })}
+                    onClick={() => onSelectImage(i, url)}
+                    className={`relative flex-shrink-0 w-16 h-16 rounded-lg overflow-hidden border-2 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2 ${
+                      selected ? "border-amber-500" : "border-stone-200 hover:border-stone-300"
+                    }`}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={url} alt="" className="w-full h-full object-cover" />
+                    {selected && (
+                      <span className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-amber-500 text-white flex items-center justify-center">
+                        <svg viewBox="0 0 20 20" fill="currentColor" className="w-3 h-3" aria-hidden="true">
+                          <path fillRule="evenodd" d="M16.7 5.3a1 1 0 010 1.4l-7 7a1 1 0 01-1.4 0l-3-3a1 1 0 011.4-1.4L9 11.6l6.3-6.3a1 1 0 011.4 0z" clipRule="evenodd" />
+                        </svg>
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+        </div>
       ))}
     </div>
   );
@@ -138,6 +178,7 @@ export default function ImportPage() {
   const [pdfStatus, setPdfStatus] = useState<"idle" | "loading" | "done" | "error">("idle");
   const [pdfError, setPdfError] = useState("");
   const [pdfRecipes, setPdfRecipes] = useState<ScrapedRecipe[]>([]);
+  const [pdfImageCandidates, setPdfImageCandidates] = useState<string[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Text tab state
@@ -240,6 +281,7 @@ export default function ImportPage() {
     setPdfStatus("loading");
     setPdfError("");
     setPdfRecipes([]);
+    setPdfImageCandidates([]);
 
     const form = new FormData();
     form.append("file", file);
@@ -253,8 +295,9 @@ export default function ImportPage() {
       return;
     }
 
-    const data = await res.json() as { recipes: ScrapedRecipe[]; sourceUrl?: string };
+    const data = await res.json() as { recipes: ScrapedRecipe[]; sourceUrl?: string; imageCandidates?: string[] };
     setPdfRecipes(data.recipes);
+    setPdfImageCandidates(data.imageCandidates ?? []);
     setPdfSourceUrl(data.sourceUrl);
     setPdfStatus("done");
   }
@@ -342,6 +385,12 @@ export default function ImportPage() {
     return () => window.removeEventListener("paste", handlePaste);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Die Wahl steht direkt im Rezept (imageUrl); Import und „Als Mahlzeit“
+  // lesen sie von dort.
+  function selectPdfImage(index: number, url: string) {
+    setPdfRecipes((prev) => prev.map((r, i) => (i === index ? { ...r, imageUrl: url } : r)));
+  }
 
   async function handleImport(recipe: ScrapedRecipe, index: number) {
     setImportingIndex(index);
@@ -629,7 +678,7 @@ export default function ImportPage() {
             <p className="text-stone-400 text-sm">{t("importNoRecipes")}</p>
           )}
           {pdfRecipes.length > 0 && (
-            <RecipeCards recipes={pdfRecipes} importingIndex={importingIndex} importingMeal={importingMeal} translatingIndex={translatingIndex} onImport={handleImport} onImportAsMeal={handleImportAsMeal} onTranslate={doTranslate} t={t} />
+            <RecipeCards recipes={pdfRecipes} importingIndex={importingIndex} importingMeal={importingMeal} translatingIndex={translatingIndex} onImport={handleImport} onImportAsMeal={handleImportAsMeal} onTranslate={doTranslate} imageCandidates={pdfImageCandidates} onSelectImage={selectPdfImage} t={t} />
           )}
         </div>
       )}
