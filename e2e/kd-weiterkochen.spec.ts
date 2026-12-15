@@ -77,6 +77,43 @@ test.describe("Koch-Ansicht: Portionen, Zurück, Weiterkochen", () => {
     await expect(zutaten(page)).toContainText("125 g");
   });
 
+  test("Los beginnt bei Schritt 1, Weiterkochen springt zum gemerkten Schritt, Neuladen behält den Stand (#223)", async ({ authedPage: page }) => {
+    const id = await createRecipe(page, curry);
+    await page.goto(`/de/kd/recipes/${id}?servings=4`);
+    await expect(nummer(page)).toHaveText("1", { timeout: 15_000 });
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowRight");
+    await expect(nummer(page)).toHaveText("3");
+
+    // Los mit dem Knopf: Schritt 1, Portionen aus der Übersicht.
+    await page.goto(`/de/kd/recipes/${id}/overview?servings=2`);
+    await expect(page.getByTestId("kd-portionen")).toHaveText("2", { timeout: 15_000 });
+    await page.getByRole("link", { name: "Los" }).click();
+    await expect(nummer(page)).toHaveText("1", { timeout: 15_000 });
+    await expect(page.getByText("2 Portionen · 40 min")).toBeVisible();
+
+    // Neuladen verliert den Stand nicht.
+    await page.keyboard.press("ArrowRight");
+    await expect(nummer(page)).toHaveText("2");
+    await page.reload();
+    await expect(nummer(page)).toHaveText("2", { timeout: 15_000 });
+
+    // Weiterkochen springt zum gemerkten Schritt.
+    await page.goto("/de/kd/recipes");
+    await weiter(page).click();
+    await expect(nummer(page)).toHaveText("2", { timeout: 15_000 });
+
+    // Los mit ArrowRight: ebenfalls Schritt 1.
+    await page.goto(`/de/kd/recipes/${id}/overview?servings=2`);
+    await expect(page.getByTestId("kd-portionen")).toHaveText("2", { timeout: 15_000 });
+    await page.keyboard.press("ArrowRight");
+    await expect(nummer(page)).toHaveText("1", { timeout: 15_000 });
+
+    // Sprung mit &schritt= von der Übersicht gilt weiter.
+    await page.goto(`/de/kd/recipes/${id}?servings=2&schritt=3`);
+    await expect(nummer(page)).toHaveText("3", { timeout: 15_000 });
+  });
+
   test("ein anderes Rezept mit Los ersetzt den Eintrag", async ({ authedPage: page }) => {
     const a = await createRecipe(page, curry);
     const b = await createRecipe(page, pasta);

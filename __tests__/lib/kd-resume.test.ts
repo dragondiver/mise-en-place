@@ -130,3 +130,26 @@ describe("Speicher", () => {
     expect(buildResume({ recipeId: "r", title: "T", servings: 2, tab: 0, steps: [], part: "", total: 3, now: new Date("2026-11-16T23:30:00Z") }).date).toBe("2026-11-17");
   });
 });
+
+describe("Los beginnt bei Schritt 1 (#223)", () => {
+  const counts = [3, 2];
+  it("Los: der gemerkte Stand desselben Rezepts ist verworfen, Start bei Reiter 1, Schritt 1", () => {
+    const store = memory(JSON.stringify(base));
+    clearResume("r1", store); // das tut "Los" in der Übersicht
+    expect(startState(loadResume(store, NOW), "r1", counts)).toEqual({ tab: 0, steps: [] });
+  });
+  it("Los behält die Portionen aus der Adresse", () => {
+    const store = memory(JSON.stringify(base));
+    clearResume("r1", store);
+    expect(startServings("5", loadResume(store, NOW), "r1", 4)).toBe(5);
+  });
+  it("Los lässt den Stand eines anderen Rezepts stehen", () => {
+    const store = memory(JSON.stringify(base));
+    clearResume("r2", store);
+    expect(loadResume(store, NOW)).toEqual(base);
+  });
+  it("Weiterkochen (ohne Los): der gemerkte Stand gilt", () => {
+    const store = memory(JSON.stringify(base));
+    expect(startState(loadResume(store, NOW), "r1", counts)).toEqual({ tab: 1, steps: [2, 1] });
+  });
+});
