@@ -16,6 +16,29 @@ const eslintConfig = defineConfig([
     },
   },
   {
+    // Visible text belongs in messages/de.json and messages/en.json. Pure
+    // punctuation and symbols between tags need no translation.
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["**/__tests__/**"],
+    rules: {
+      "react/jsx-no-literals": [
+        "error",
+        {
+          noStrings: false,
+          ignoreProps: true,
+          allowedStrings: [
+            // punctuation and symbols
+            "·", "×", "−", "–", "—", "…", "...", "~", "*", "?", "+", "/", ":", ".", "•", "←", "→", "✕", "↺", "▲", "▼", "⭐",
+            // units that read the same in German and English
+            "g", "kcal",
+            // brand name and its logo letter
+            "Mise en Place", "M",
+          ],
+        },
+      ],
+    },
+  },
+  {
     // Playwright test files, not React code: their `use()` fixture callback
     // collides by name with the React hook the react-hooks rules look for.
     files: ["e2e/**"],
