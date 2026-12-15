@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 import ReactCrop, { type Crop, type PercentCrop } from "react-image-crop";
 import "react-image-crop/dist/ReactCrop.css";
 
@@ -83,6 +84,7 @@ type Props = {
 };
 
 export function PhotoCropper({ file, initialRegion, rotation = 0, onConfirm, onSkip }: Props) {
+  const t = useTranslations("cropper");
   const [uprightUrl, setUprightUrl] = useState<string | null>(null);
   const [uprightFile, setUprightFile] = useState<File | null>(null);
   const [crop, setCrop] = useState<Crop>();
@@ -122,9 +124,9 @@ export function PhotoCropper({ file, initialRegion, rotation = 0, onConfirm, onS
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="text-lg font-semibold text-stone-900">Foto zuschneiden</h2>
+        <h2 className="text-lg font-semibold text-stone-900">{t("title")}</h2>
         <p className="text-sm text-stone-500 mt-1">
-          Zieh die Ecken so dass nur das Gericht im Rahmen ist.
+          {t("hint")}
         </p>
       </div>
 
@@ -141,7 +143,7 @@ export function PhotoCropper({ file, initialRegion, rotation = 0, onConfirm, onS
           </ReactCrop>
         </div>
       ) : (
-        <div className="h-48 flex items-center justify-center text-stone-400 text-sm">Lade Foto…</div>
+        <div className="h-48 flex items-center justify-center text-stone-400 text-sm">{t("loading")}</div>
       )}
 
       <div className="flex gap-3">
@@ -151,7 +153,7 @@ export function PhotoCropper({ file, initialRegion, rotation = 0, onConfirm, onS
           disabled={busy}
           className="flex-1 border border-stone-200 rounded-xl px-4 py-3 text-sm font-medium text-stone-600 hover:bg-stone-50 disabled:opacity-50"
         >
-          Ohne Foto speichern
+          {t("skip")}
         </button>
         <button
           type="button"

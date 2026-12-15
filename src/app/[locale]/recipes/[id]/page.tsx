@@ -458,7 +458,7 @@ export default function RecipeDetailPage() {
                   : "bg-stone-100 text-stone-500 hover:text-stone-700 border border-transparent"
               }`}
             >
-              Alle
+              {t("componentAll")}
             </button>
           </div>
 

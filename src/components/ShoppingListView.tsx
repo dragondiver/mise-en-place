@@ -575,18 +575,18 @@ export function ShoppingListView() {
                   {isConfirmingDelete ? (
                     // Inline confirm — replaces both action buttons
                     <div className="flex items-center gap-1">
-                      <span className="text-xs text-stone-500 mr-0.5">Löschen?</span>
+                      <span className="text-xs text-stone-500 mr-0.5">{t("deleteListConfirm")}</span>
                       <button
                         onClick={() => { doDeleteList(list.id); setConfirmDeleteListId(null); }}
                         className="px-2.5 py-1.5 text-xs font-medium bg-red-500 text-white rounded-lg hover:bg-red-600 transition-colors"
                       >
-                        Ja
+                        {tCommon("yes")}
                       </button>
                       <button
                         onClick={() => setConfirmDeleteListId(null)}
                         className="px-2.5 py-1.5 text-xs font-medium text-stone-500 hover:text-stone-800 transition-colors"
                       >
-                        Nein
+                        {tCommon("no")}
                       </button>
                     </div>
                   ) : (
@@ -702,7 +702,7 @@ export function ShoppingListView() {
                       onClick={() => undoItemDelete(pending.itemId)}
                       className="text-xs text-stone-300 hover:text-amber-600 transition-colors flex-shrink-0"
                     >
-                      ↩ Rückgängig
+                      {t("undo")}
                     </button>
                   </div>
                 ))}
@@ -726,7 +726,7 @@ export function ShoppingListView() {
                 <svg className="w-4 h-4 text-amber-600 flex-shrink-0" viewBox="0 0 20 20" fill="currentColor">
                   <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
                 </svg>
-                <span className="text-sm font-medium text-amber-800">Alles erledigt</span>
+                <span className="text-sm font-medium text-amber-800">{t("allDone")}</span>
               </div>
             )}
 
@@ -748,7 +748,7 @@ export function ShoppingListView() {
                   <svg className="w-4 h-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
                     <path d="M10 4v12M4 10h12" />
                   </svg>
-                  Zutat hinzufügen
+                  {t("addIngredient")}
                 </button>
               )}
             </div>

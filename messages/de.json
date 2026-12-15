@@ -131,7 +131,8 @@
     "sourceUrl": "Quelle (optional)",
     "sourceUrlPlaceholder": "https://... oder z.B. \"Ottolenghi Simple\" S. 42",
     "sourceUrlLabel": "Originalquelle",
-    "deleteFailed": "Löschen fehlgeschlagen (HTTP {status})"
+    "deleteFailed": "Löschen fehlgeschlagen (HTTP {status})",
+    "componentAll": "Alle"
   },
   "apiErrors": {
     "rate_limited": "Zu viele Anfragen. Bitte warte kurz und versuche es noch einmal.",
@@ -223,7 +224,11 @@
       "itemUnit": "Einheit",
       "addingError": "Einige Items konnten nicht hinzugefügt werden.",
       "removeItem": "Entfernen"
-    }
+    },
+    "deleteListConfirm": "Löschen?",
+    "undo": "↩ Rückgängig",
+    "allDone": "Alles erledigt",
+    "addIngredient": "Zutat hinzufügen"
   },
   "suggestions": {
     "title": "Rezeptvorschläge",
@@ -523,5 +528,11 @@
     "Tiefkühl": "Tiefkühl",
     "Getränke": "Getränke",
     "Sonstiges": "Sonstiges"
+  },
+  "cropper": {
+    "title": "Foto zuschneiden",
+    "hint": "Zieh die Ecken so dass nur das Gericht im Rahmen ist.",
+    "loading": "Lade Foto…",
+    "skip": "Ohne Foto speichern"
   }
 }

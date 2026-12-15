@@ -131,7 +131,8 @@
     "sourceUrl": "Source (optional)",
     "sourceUrlPlaceholder": "https://... or e.g. \"Ottolenghi Simple\" p. 42",
     "sourceUrlLabel": "Original source",
-    "deleteFailed": "Delete failed (HTTP {status})"
+    "deleteFailed": "Delete failed (HTTP {status})",
+    "componentAll": "All"
   },
   "apiErrors": {
     "rate_limited": "Too many requests. Please wait a moment and try again.",
@@ -223,7 +224,11 @@
       "itemUnit": "Unit",
       "addingError": "Some items could not be added.",
       "removeItem": "Remove"
-    }
+    },
+    "deleteListConfirm": "Delete?",
+    "undo": "↩ Undo",
+    "allDone": "All done",
+    "addIngredient": "Add ingredient"
   },
   "suggestions": {
     "title": "Recipe Suggestions",
@@ -523,5 +528,11 @@
     "Tiefkühl": "Frozen",
     "Getränke": "Drinks",
     "Sonstiges": "Other"
+  },
+  "cropper": {
+    "title": "Crop photo",
+    "hint": "Drag the corners so only the dish is inside the frame.",
+    "loading": "Loading photo…",
+    "skip": "Save without photo"
   }
 }
