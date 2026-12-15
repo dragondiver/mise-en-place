@@ -49,7 +49,7 @@ test.describe("Settings", () => {
     const headers = { "Content-Type": "application/json" };
 
     // Own request context: signing in via page.request would replace the page's session cookie
-    const secondCtx = await playwrightRequest.newContext({ baseURL: "http://localhost:3000" });
+    const secondCtx = await playwrightRequest.newContext({ baseURL: test.info().project.use.baseURL });
     try {
       await secondCtx.get(`/api/auth/test-signin?email=${encodeURIComponent(secondEmail)}`);
       await page.request.post("/api/family/invite", { data: { email: secondEmail }, headers });
@@ -90,7 +90,7 @@ test.describe("Settings", () => {
 
     // Second user joins the family so a "remove member" button exists
     // (own request context: signing in via page.request would replace the page's session cookie)
-    const secondCtx = await playwrightRequest.newContext({ baseURL: "http://localhost:3000" });
+    const secondCtx = await playwrightRequest.newContext({ baseURL: test.info().project.use.baseURL });
     await secondCtx.get(`/api/auth/test-signin?email=${encodeURIComponent(memberEmail)}`);
     await page.request.post("/api/family/invite", { data: { email: memberEmail }, headers });
     // Pending invitation to an unknown address so a "cancel invitation" button exists
