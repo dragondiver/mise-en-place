@@ -97,14 +97,23 @@ export function parseStepAssignment(text: string, tabs: AssignTab[]): Array<Arra
   return usable ? result : null;
 }
 
-/** Zuordnung samt Fingerabdrücken, bereit zum Speichern. null, wenn nichts zugeordnet wurde. */
+/**
+ * Zuordnung samt Fingerabdrücken, bereit zum Speichern. Ein Reiter, bei dem es
+ * etwas zuzuordnen gibt, das Modell aber keinem Schritt etwas zugeordnet hat,
+ * wird mit Fingerabdruck und lauter null gespeichert ("berechnet, nichts
+ * gefunden"): `hasCurrentAssignment` erkennt ihn dann als aktuell und das nächste
+ * Speichern ruft das Modell nicht noch einmal auf (mise-en-place#258). Die
+ * Ansicht fällt für solche Schritte weiter auf den Namensvergleich zurück.
+ * Reiter ohne Schritte oder ohne Zutaten bleiben null. null, wenn es nirgends
+ * etwas zu speichern gibt.
+ */
 export function buildStoredStepIngredients(
   tabs: AssignTab[],
   assigned: Array<Array<number[] | null> | null>
 ): StoredStepIngredients | null {
   const out = tabs.map((tab, i): StoredTab | null => {
-    const steps = assigned[i];
-    if (!steps || steps.every((s) => s === null)) return null;
+    if (tab.steps.length === 0 || tab.ingredients.length === 0) return null;
+    const steps = assigned[i] ?? tab.steps.map(() => null as number[] | null);
     return { hash: tabFingerprint(tab), steps };
   });
   if (out.every((t) => t === null)) return null;
