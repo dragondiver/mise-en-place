@@ -17,7 +17,7 @@ const SEARCH_DELAY_MS = 250;
 const REFRESH_CHECK_MS = 60_000;
 
 type TodayResponse = { date: string; entries: KdTodayEntry[] };
-type ListResponse = { mode: "favorites" | "search"; query: string; recipes: KdRecipeCard[] };
+type ListResponse = { mode: "favorites" | "newest" | "search"; query: string; recipes: KdRecipeCard[] };
 
 function imageStyle(url: string | null): React.CSSProperties | undefined {
   return url ? { backgroundImage: `url(${JSON.stringify(url)})` } : undefined;
@@ -33,6 +33,8 @@ export default function RezeptAuswahlPage() {
 
   const [today, setToday] = useState<KdTodayEntry[] | null>(null);
   const [favorites, setFavorites] = useState<KdRecipeCard[] | null>(null);
+  const [newest, setNewest] = useState<KdRecipeCard[] | null>(null);
+  const [liste, setListe] = useState<"favorites" | "newest">("favorites");
   const [error, setError] = useState(false);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<KdRecipeCard[] | null>(null);
@@ -42,7 +44,7 @@ export default function RezeptAuswahlPage() {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const { ref: listRef, bar, resetScroll, scrollPage } = useScrollList<HTMLDivElement>();
 
-  // Heute und Favoriten laden: beim Öffnen, wenn die Seite wieder sichtbar wird
+  // Heute, Favoriten und Neueste laden: beim Öffnen, wenn die Seite wieder sichtbar wird
   // und wenn sich der Berliner Kalendertag geändert hat (Minutentakt, nichts
   // bewegt sich auf dem Bildschirm). Ein Fehlschlag beim Auffrischen lässt die
   // alte Anzeige stehen; nur das erste Laden zeigt den Fehler.
@@ -54,13 +56,15 @@ export default function RezeptAuswahlPage() {
       Promise.all([
         fetch("/api/kd/today").then((r) => (r.ok ? r.json() : Promise.reject(new Error("today")))),
         fetch("/api/kd/recipes").then((r) => (r.ok ? r.json() : Promise.reject(new Error("recipes")))),
+        fetch("/api/kd/recipes?liste=neueste").then((r) => (r.ok ? r.json() : Promise.reject(new Error("newest")))),
       ])
-        .then(([td, fav]: [TodayResponse, ListResponse]) => {
+        .then(([td, fav, neu]: [TodayResponse, ListResponse, ListResponse]) => {
           if (cancelled) return;
           loadedDate.current = td.date;
           setResume(loadResume());
           setToday(td.entries);
           setFavorites(fav.recipes);
+          setNewest(neu.recipes);
         })
         .catch(() => {
           if (!cancelled && first) setError(true);
@@ -129,11 +133,11 @@ export default function RezeptAuswahlPage() {
   const searching = trimmed.length > 0;
   // "Neues Rezept mit Claude": unter jeder fertigen Suche, auch ohne Treffer.
   const claudeLink = searching && results !== null && !searchFailed ? claudeHref(locale, trimmed) : null;
-  const shown = searching ? results : favorites;
+  const shown = searching ? results : liste === "newest" ? newest : favorites;
   const hasToday = (today?.length ?? 0) > 0;
   const hasLeft = hasToday || resume !== null;
 
-  // Neue Liste (Suche, Favoriten, Laden): wieder nach oben.
+  // Neue Liste (Suche, Favoriten, Neueste, Laden): wieder nach oben.
   useLayoutEffect(() => {
     resetScroll();
   }, [shown, hasLeft, resetScroll]);
@@ -165,7 +169,7 @@ export default function RezeptAuswahlPage() {
       .join(" · ");
   }
 
-  const loading = !error && (today === null || favorites === null);
+  const loading = !error && (today === null || favorites === null || newest === null);
   const crowd = (today?.length ?? 0) > 2 ? styles.viele : (today?.length ?? 0) === 2 ? styles.zwei : "";
 
   return (
@@ -253,7 +257,24 @@ export default function RezeptAuswahlPage() {
                 </button>
               </div>
               <div className={styles.listenkopf}>
-                <span className={styles.marke}>{searching ? t("results") : t("favorites")}</span>
+                {searching ? (
+                  <span className={styles.marke}>{t("results")}</span>
+                ) : (
+                  <div className={styles.listenwahl} role="group" aria-label={t("listChoice")}>
+                    {(["favorites", "newest"] as const).map((key) => (
+                      <button
+                        key={key}
+                        type="button"
+                        className={`${styles.knopf} ${styles.wahl} ${liste === key ? styles.aktiv : ""}`}
+                        aria-pressed={liste === key}
+                        data-testid={`kd-liste-${key === "favorites" ? "favoriten" : "neueste"}`}
+                        onClick={() => setListe(key)}
+                      >
+                        {t(key)}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
               <div className={styles.liste} ref={listRef} data-testid="kd-liste">
                 {searching && searchFailed ? (
@@ -262,7 +283,7 @@ export default function RezeptAuswahlPage() {
                   </div>
                 ) : shown === null ? null : shown.length === 0 ? (
                   <div className={styles.nichts} data-testid="kd-nichts">
-                    {searching ? t("nothingFound", { query: trimmed }) : t("noFavorites")}
+                    {searching ? t("nothingFound", { query: trimmed }) : liste === "newest" ? t("noNewest") : t("noFavorites")}
                   </div>
                 ) : (
                   shown.map((r) => (

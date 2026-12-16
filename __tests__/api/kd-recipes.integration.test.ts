@@ -21,7 +21,7 @@ vi.mock("@/lib/auth-helpers", () => ({
 import { GET as TODAY } from "@/app/api/kd/today/route";
 import { GET as LIST } from "@/app/api/kd/recipes/route";
 import { requireFamily } from "@/lib/auth-helpers";
-import { kdToday } from "@/lib/kd-data";
+import { kdNewest, kdToday } from "@/lib/kd-data";
 import { berlinDateString } from "@/lib/kd-today";
 import { createTestPrisma, seedTestFamily, cleanupTestFamily, makeRequest, type TestContext } from "../helpers/integration";
 
@@ -97,8 +97,11 @@ beforeEach(() => {
   vi.mocked(requireFamily).mockResolvedValue(ctx.user as never);
 });
 
-async function list(q?: string) {
-  const res = await LIST(makeRequest("GET", "/api/kd/recipes", undefined, q ? { q } : undefined));
+async function list(q?: string, liste?: string) {
+  const params: Record<string, string> = {};
+  if (q) params.q = q;
+  if (liste) params.liste = liste;
+  const res = await LIST(makeRequest("GET", "/api/kd/recipes", undefined, Object.keys(params).length ? params : undefined));
   expect(res.status).toBe(200);
   return (await res.json()) as { mode: string; recipes: Array<{ id: string; title: string; minutes: number | null; imageUrl: string | null }> };
 }
@@ -252,5 +255,43 @@ describe("heute geplant", () => {
     });
     const body = (await (await TODAY()).json()) as { entries: Array<{ mealType: string }> };
     expect(body.entries.map((e) => e.mealType)).not.toContain("breakfast");
+  });
+});
+
+describe("Neueste (#341)", () => {
+  const made: string[] = [];
+  beforeAll(async () => {
+    // Zeitstempel weit in der Zukunft, damit die Reihenfolge von den übrigen Testrezepten unabhängig ist.
+    for (const [i, title] of ["Neu A", "Neu B", "Neu C"].entries()) {
+      made.push(await recipe(ctx, title, { createdAt: new Date(Date.UTC(2100, 0, 1 + i)) }));
+    }
+    made.push(await recipe(other, "Fremd neu", { createdAt: new Date(Date.UTC(2100, 5, 1)) }));
+  });
+
+  it("liefert die Rezepte der Familie, das zuletzt angelegte zuerst, ohne fremde Familie", async () => {
+    const body = await list(undefined, "neueste");
+    expect(body.mode).toBe("newest");
+    expect(body.recipes.slice(0, 3).map((r) => r.title)).toEqual(["Neu C", "Neu B", "Neu A"]);
+    expect(body.recipes.map((r) => r.title)).not.toContain("Fremd neu");
+  });
+
+  it("begrenzt auf 20, kdNewest nimmt ein eigenes Limit", async () => {
+    expect((await list(undefined, "neueste")).recipes.length).toBeLessThanOrEqual(20);
+    expect((await kdNewest(ctx.familyId, 2)).map((r) => r.title)).toEqual(["Neu C", "Neu B"]);
+  });
+
+  it("q hat Vorrang vor liste", async () => {
+    const body = await list("Pasta", "neueste");
+    expect(body.mode).toBe("search");
+    expect(body.recipes.map((r) => r.title)).toContain("Pasta Pomodoro");
+  });
+
+  it("unbekannter Wert für liste: Favoriten wie bisher", async () => {
+    expect((await list(undefined, "xyz")).mode).toBe("favorites");
+  });
+
+  it("verlangt Anmeldung", async () => {
+    vi.mocked(requireFamily).mockResolvedValue(null);
+    expect((await LIST(makeRequest("GET", "/api/kd/recipes", undefined, { liste: "neueste" }))).status).toBe(401);
   });
 });

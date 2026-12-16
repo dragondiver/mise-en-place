@@ -495,6 +495,9 @@
     "dictate": "Diktieren",
     "nothingFound": "Nichts gefunden für „{query}“",
     "noFavorites": "Noch keine Favoriten.",
+    "newest": "Neueste",
+    "noNewest": "Noch keine Rezepte.",
+    "listChoice": "Favoriten / Neueste",
     "today": {
       "breakfast": "Heute früh",
       "lunch": "Heute Mittag",
