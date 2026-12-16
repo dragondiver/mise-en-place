@@ -61,6 +61,22 @@ beforeAll(async () => {
   ids.lachsNudeln = await recipe(ctx, "Zitronen-Nudeln mit Lachs");
   ids.nurNudeln = await recipe(ctx, "Aglio e Olio Nudeln");
   ids.nurFisch = await recipe(ctx, "Fischsuppe");
+  ids.kuerbisSahne = await recipe(ctx, "Kürbissuppe mit Sahne-X");
+  ids.kuerbisPur = await recipe(ctx, "Kürbispfanne-X");
+  ids.kuerbisReis = await recipe(ctx, "Kürbis-Reispfanne-X", {
+    components: [{ name: "Reis", ingredients: [{ name: "Reis", amount: 1, unit: "stueck" }, { name: "Fleischbrühe", amount: 1, unit: "stueck" }], instructions: ["x"] }],
+  });
+  ids.kuerbisEier = await recipe(ctx, "Kürbis-Omelett-X", {
+    components: [{ name: "Teig", ingredients: [{ name: "Eier", amount: 3, unit: "stueck" }], instructions: ["x"] }],
+  });
+  ids.kartoffelbrei = await recipe(ctx, "Kürbis-Kartoffelbrei-X");
+  ids.eiersalat = await recipe(ctx, "Kürbis-Tomaten-Eiersalat-X");
+  ids.schlagsahne = await recipe(ctx, "Beerencreme-X", {
+    components: [{ name: "Creme", ingredients: [{ name: "Schlagsahne", amount: 1, unit: "stueck" }], instructions: ["x"] }],
+  });
+  ids.sahneKomp = await recipe(ctx, "Auflauf-X", {
+    components: [{ name: "Guss", ingredients: [{ name: "Sahne", amount: 1, unit: "stueck" }], instructions: ["x"] }],
+  });
 
   const kuerbis = await prisma.ingredient.upsert({ where: { name: "Kürbis-KD-Test" }, update: {}, create: { name: "Kürbis-KD-Test" } });
   await prisma.recipeIngredient.create({ data: { recipeId: ids.suppe, ingredientId: kuerbis.id, amount: 1, unit: "stueck" } });
@@ -177,6 +193,61 @@ describe("GET /api/kd/recipes?q= mit ganzen Sätzen (#281)", () => {
   it("ein Wort mit Füllwörtern verhält sich wie das Wort allein", async () => {
     const ohne = (await list("Gemüsesuppe")).recipes.map((r) => r.id);
     expect((await list("Ich möchte bitte eine Gemüsesuppe")).recipes.map((r) => r.id)).toEqual(ohne);
+  });
+});
+
+describe("GET /api/kd/recipes?q= mit ohne (#343)", () => {
+  it("\"Kürbis ohne Sahne\" findet das Rezept ohne Sahne, nicht das mit Sahne", async () => {
+    const found = (await list("Kürbis ohne Sahne")).recipes.map((r) => r.id);
+    expect(found).toContain(ids.kuerbisPur);
+    expect(found).not.toContain(ids.kuerbisSahne);
+  });
+
+  it("\"ohne Sahne\" allein liefert alle Rezepte ohne Sahne, alphabetisch", async () => {
+    const recipes = (await list("ohne Sahne")).recipes;
+    const found = recipes.map((r) => r.id);
+    expect(found).toEqual(expect.arrayContaining([ids.kuerbisPur, ids.pasta, ids.linsen]));
+    expect(found).not.toContain(ids.kuerbisSahne);
+    expect(found).not.toContain(ids.sahneKomp);
+    expect(found).not.toContain(ids.fremd);
+    const titles = recipes.map((r) => r.title);
+    expect(titles).toEqual([...titles].sort((a, b) => a.localeCompare(b, "de")));
+  });
+
+  it("schließt über Komponenten-Zutaten und mehrere Wörter aus", async () => {
+    const found = (await list("ohne Sahne und Kürbis")).recipes.map((r) => r.id);
+    expect(found).not.toContain(ids.sahneKomp);
+    expect(found).not.toContain(ids.suppe);
+    expect(found).toContain(ids.pasta);
+  });
+
+  it("schließt über Synonyme aus: ohne Fisch ohne Lachs-Rezept", async () => {
+    const found = (await list("Nudeln ohne Fisch")).recipes.map((r) => r.id);
+    expect(found).toContain(ids.nurNudeln);
+    expect(found).not.toContain(ids.lachsNudeln);
+  });
+
+  it("\"Kürbis ohne Ei\" behält Reis und Fleisch, entfernt Eier", async () => {
+    const found = (await list("Kürbis ohne Ei")).recipes.map((r) => r.id);
+    expect(found).toContain(ids.kuerbisReis);
+    expect(found).not.toContain(ids.kuerbisEier);
+  });
+
+  it("\"ohne Ei\" lässt Kartoffelbrei stehen, \"ohne Eier\" entfernt Tomaten-Eiersalat", async () => {
+    expect((await list("Kürbis ohne Ei")).recipes.map((r) => r.id)).toContain(ids.kartoffelbrei);
+    const found = (await list("Kürbis ohne Eier")).recipes.map((r) => r.id);
+    expect(found).not.toContain(ids.eiersalat);
+    expect(found).toContain(ids.kartoffelbrei);
+  });
+
+  it("\"ohne Sahne\" entfernt auch Schlagsahne", async () => {
+    const found = (await list("ohne Sahne")).recipes.map((r) => r.id);
+    expect(found).not.toContain(ids.schlagsahne);
+    expect(found).toContain(ids.kuerbisReis);
+  });
+
+  it("\"ohne\" allein: leere Liste", async () => {
+    expect((await list("ohne")).recipes).toEqual([]);
   });
 });
 
