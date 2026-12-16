@@ -12,7 +12,7 @@ import {
   type CookRecipeInput,
 } from "@/lib/cook-view";
 import { storedStepsForTab } from "@/lib/step-ingredients";
-import { buildResume, clearResume, loadResume, saveResume, startServings, startState } from "@/lib/kd-resume";
+import { buildResume, clearResume, discardResume, loadResume, saveResume, startServings, startState } from "@/lib/kd-resume";
 import { paginate, sizeCandidates } from "@/lib/kd-step-text";
 import { parseServingsParam } from "@/lib/kd-servings";
 import { parseReiterParam, parseSchrittParam, parseSprung, standSchritt, zielIndex, zielReiter } from "@/lib/kd-sprung";
@@ -68,6 +68,8 @@ function KochAnsicht({ id }: { id: string }) {
   }, (el) => alignAmounts([el], KOCH_AMOUNT_MIN));
   const { stageRef, transform, scale } = useFit();
   const pointer = useRef<{ x: number; y: number } | null>(null);
+  // Nach "Fertig gekocht" darf der Merk-Effekt den Stand nicht noch einmal schreiben.
+  const fertigGekocht = useRef(false);
 
   useWakeLock(true);
 
@@ -131,7 +133,7 @@ function KochAnsicht({ id }: { id: string }) {
   const currentName = current?.name ?? "";
   useEffect(() => {
     // Nur schreiben, wenn das geladene Rezept zur Adresse gehört.
-    if (!recipe || recipe.id !== id || servings == null || !view) return;
+    if (!recipe || recipe.id !== id || servings == null || !view || fertigGekocht.current) return;
     saveResume(
       buildResume({ recipeId: id, title: recipe.title, servings, tab, steps: stand, part: currentName, total: stepCount })
     );
@@ -176,6 +178,13 @@ function KochAnsicht({ id }: { id: string }) {
       next[tab] = target;
       return next;
     });
+  }
+
+  // "Fertig gekocht" (#350): der Stand fällt weg, weiter geht es auf der Rezeptauswahl.
+  function finish() {
+    fertigGekocht.current = true;
+    discardResume();
+    router.push(`/${locale}/kd/recipes`);
   }
 
   // Sprung auf Schritt `target` (0-basiert) im Reiter `inTab` (Standard: offener), immer auf Seite 1.
@@ -393,6 +402,20 @@ function KochAnsicht({ id }: { id: string }) {
                     <div className={styles.fortsetzung} data-testid="kd-seite">
                       {tKd("continued", { page: Math.min(sub, pageCount - 1) + 1, total: pageCount })}
                     </div>
+                  )}
+                  {/* Nach dem letzten Schritt des letzten Reiters (auf der letzten Seite): Rezept beenden.
+                      Zeiger-Ereignisse bleiben am Knopf, sonst zählt der Tipp als Weiterblättern. */}
+                  {tab === view.tabs.length - 1 && stepIndex === stepCount - 1 && sub >= pageCount - 1 && (
+                    <button
+                      type="button"
+                      className={`${styles.knopf} ${styles.fertig}`}
+                      data-testid="kd-fertig"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onPointerUp={(e) => e.stopPropagation()}
+                      onClick={finish}
+                    >
+                      {tKd("done")}
+                    </button>
                   )}
                 </div>
                 <div className={styles.text} ref={textRef} data-testid="kd-text" />

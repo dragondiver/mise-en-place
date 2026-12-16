@@ -320,4 +320,54 @@ test.describe("Platz für die Rückweg-Leiste (oben links bis y 66 frei)", () =>
     await expect(page.getByTestId("kd-heute-eintrag")).toHaveCount(0);
     expect((await weiter(page).boundingBox())!.x).toBeLessThan(432);
   });
+
+  test("✕ auf der Weiterkochen-Kachel beendet das Weiterkochen ohne Rückfrage (#350)", async ({ authedPage: page }, testInfo) => {
+    const id = await createRecipe(page, curry);
+    await page.goto(`/de/kd/recipes/${id}?servings=4`);
+    await expect(nummer(page)).toHaveText("1", { timeout: 15_000 });
+    await page.keyboard.press("ArrowRight");
+    await expect(nummer(page)).toHaveText("2");
+
+    await page.goto("/de/kd/recipes");
+    await expect(weiter(page)).toBeVisible({ timeout: 15_000 });
+    const beenden = page.getByTestId("kd-weiterkochen-beenden");
+    await expect(beenden).toHaveAccessibleName("Beenden");
+    const box = (await beenden.boundingBox())!;
+    expect(box.width).toBeGreaterThanOrEqual(48);
+    expect(box.height).toBeGreaterThanOrEqual(48);
+    await page.screenshot({ path: testInfo.outputPath("weiterkochen-mit-x.png") });
+
+    await beenden.click();
+    await expect(weiter(page)).toHaveCount(0);
+    expect(await page.evaluate((k) => localStorage.getItem(k), KEY)).toBeNull();
+    // Der Link wurde nicht mitgeklickt: wir sind noch auf der Auswahl.
+    await expect(page).toHaveURL(/\/de\/kd\/recipes$/);
+    await page.reload();
+    await expect(page.getByTestId("kd-liste")).toBeVisible({ timeout: 15_000 });
+    await expect(weiter(page)).toHaveCount(0);
+  });
+
+  test("Fertig gekocht erscheint erst im letzten Schritt, beendet das Weiterkochen und führt zur Auswahl (#350)", async ({ authedPage: page }, testInfo) => {
+    const id = await createRecipe(page, curry);
+    await page.goto(`/de/kd/recipes/${id}?servings=4`);
+    await expect(nummer(page)).toHaveText("1", { timeout: 15_000 });
+    const fertig = page.getByTestId("kd-fertig");
+    await expect(fertig).toHaveCount(0);
+    await page.keyboard.press("ArrowRight");
+    await expect(nummer(page)).toHaveText("2");
+    await expect(fertig).toHaveCount(0);
+    await page.keyboard.press("ArrowRight");
+    await expect(nummer(page)).toHaveText("3");
+    await expect(fertig).toHaveText("Fertig gekocht");
+    expect((await fertig.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+    await page.screenshot({ path: testInfo.outputPath("fertig-gekocht.png") });
+    // Der Stand ist gemerkt, solange nicht beendet.
+    expect(await page.evaluate((k) => localStorage.getItem(k), KEY)).not.toBeNull();
+
+    await fertig.click();
+    await expect(page).toHaveURL(/\/de\/kd\/recipes$/);
+    await expect(page.getByTestId("kd-liste")).toBeVisible({ timeout: 15_000 });
+    await expect(weiter(page)).toHaveCount(0);
+    expect(await page.evaluate((k) => localStorage.getItem(k), KEY)).toBeNull();
+  });
 });

@@ -5,7 +5,9 @@ import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import type { KdRecipeCard, KdTodayEntry } from "@/lib/kd-data";
 import { dayChangedSince } from "@/lib/kd-today";
-import { loadResume, type KdResume } from "@/lib/kd-resume";
+import { discardResume, loadResume, type KdResume } from "@/lib/kd-resume";
+import { KD_KOCHBUCH_FILTERS, type KdKochbuchFilter } from "@/lib/kd-kochbuch";
+import type { Cuisine } from "@/lib/cuisines";
 import { claudeHref } from "@/lib/kd-claude";
 import { FitTitle } from "../fit-title";
 import { useFit } from "../use-fit";
@@ -17,7 +19,10 @@ const SEARCH_DELAY_MS = 250;
 const REFRESH_CHECK_MS = 60_000;
 
 type TodayResponse = { date: string; entries: KdTodayEntry[] };
-type ListResponse = { mode: "favorites" | "newest" | "search"; query: string; recipes: KdRecipeCard[] };
+type ListResponse = { mode: "favorites" | "newest" | "search" | "kochbuch"; query: string; recipes: KdRecipeCard[]; cuisines?: Cuisine[] };
+type Liste = "favorites" | "newest" | "kochbuch";
+const LISTEN: Liste[] = ["favorites", "newest", "kochbuch"];
+const LISTEN_TESTID: Record<Liste, string> = { favorites: "favoriten", newest: "neueste", kochbuch: "kochbuch" };
 
 function imageStyle(url: string | null): React.CSSProperties | undefined {
   return url ? { backgroundImage: `url(${JSON.stringify(url)})` } : undefined;
@@ -26,6 +31,7 @@ function imageStyle(url: string | null): React.CSSProperties | undefined {
 export default function RezeptAuswahlPage() {
   const locale = useLocale();
   const t = useTranslations("kd");
+  const tCookbook = useTranslations("cookbook");
   const tCook = useTranslations("cook");
   const tCommon = useTranslations("common");
   // Mit der Bildschirmtastatur (Fenster nur noch 1280 × 484) bleibt die Fläche in voller Breite, oben ausgerichtet.
@@ -34,7 +40,14 @@ export default function RezeptAuswahlPage() {
   const [today, setToday] = useState<KdTodayEntry[] | null>(null);
   const [favorites, setFavorites] = useState<KdRecipeCard[] | null>(null);
   const [newest, setNewest] = useState<KdRecipeCard[] | null>(null);
-  const [liste, setListe] = useState<"favorites" | "newest">("favorites");
+  const [liste, setListe] = useState<Liste>("favorites");
+  // Kochbuch (#349): Filter und Küche stehen in der Anfrage, die Liste kommt vom Server.
+  const [diet, setDiet] = useState<KdKochbuchFilter[]>([]);
+  const [cuisine, setCuisine] = useState<Cuisine | null>(null);
+  const [kochbuch, setKochbuch] = useState<KdRecipeCard[] | null>(null);
+  const [cuisines, setCuisines] = useState<Cuisine[]>([]);
+  const [kochbuchFailed, setKochbuchFailed] = useState(false);
+  const [reload, setReload] = useState(0);
   const [error, setError] = useState(false);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<KdRecipeCard[] | null>(null);
@@ -65,6 +78,7 @@ export default function RezeptAuswahlPage() {
           setToday(td.entries);
           setFavorites(fav.recipes);
           setNewest(neu.recipes);
+          setReload((n) => n + 1);
         })
         .catch(() => {
           if (!cancelled && first) setError(true);
@@ -106,6 +120,42 @@ export default function RezeptAuswahlPage() {
     return () => el.removeEventListener("input", onInput);
   }, []);
 
+  // Kochbuch laden, solange es gewählt ist: beim Wählen, bei jedem Filter und beim Auffrischen der Seite.
+  // Die alte Liste bleibt stehen, bis die neue da ist.
+  const dietKey = diet.join(",");
+  useEffect(() => {
+    if (liste !== "kochbuch") return;
+    let cancelled = false;
+    const params = new URLSearchParams({ liste: "kochbuch" });
+    if (dietKey) params.set("filter", dietKey);
+    if (cuisine) params.set("kueche", cuisine);
+    fetch(`/api/kd/recipes?${params}`)
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("kochbuch"))))
+      .then((data: ListResponse) => {
+        if (cancelled) return;
+        setKochbuch(data.recipes);
+        setCuisines(data.cuisines ?? []);
+        setKochbuchFailed(false);
+      })
+      .catch(() => {
+        if (!cancelled) setKochbuchFailed(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [liste, dietKey, cuisine, reload]);
+
+  function toggleDiet(key: KdKochbuchFilter) {
+    setDiet((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
+  }
+
+  // Weiterkochen beenden (#350): der gemerkte Stand fällt weg, die Kachel verschwindet. Keine Rückfrage,
+  // das Rezept lässt sich jederzeit neu öffnen.
+  function endResume() {
+    discardResume();
+    setResume(null);
+  }
+
   const trimmed = query.trim();
   useEffect(() => {
     if (!trimmed) return;
@@ -133,7 +183,7 @@ export default function RezeptAuswahlPage() {
   const searching = trimmed.length > 0;
   // "Neues Rezept mit Claude": unter jeder fertigen Suche, auch ohne Treffer.
   const claudeLink = searching && results !== null && !searchFailed ? claudeHref(locale, trimmed) : null;
-  const shown = searching ? results : liste === "newest" ? newest : favorites;
+  const shown = searching ? results : liste === "newest" ? newest : liste === "kochbuch" ? kochbuch : favorites;
   const hasToday = (today?.length ?? 0) > 0;
   const hasLeft = hasToday || resume !== null;
 
@@ -191,17 +241,29 @@ export default function RezeptAuswahlPage() {
                 data-testid="kd-heute"
               >
                 {resume && (
-                  <Link href={`/${locale}/kd/recipes/${encodeURIComponent(resume.recipeId)}`} className={`${styles.knopf} ${styles.weiter}`} data-testid="kd-weiterkochen">
-                    <div className={styles.marke}>{t("resume")}</div>
-                    <div className={styles.weiterZeile}>
-                      <FitTitle text={resume.title} className={styles.titel} />
-                    </div>
-                    <div className={styles.daten}>
-                      {[resume.part, tCook("progress", { step: Math.min(resume.steps[resume.tab] ?? 0, Math.max(0, resume.total - 1)) + 1, total: Math.max(1, resume.total) })]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </div>
-                  </Link>
+                  <div className={styles.weiterWrap}>
+                    <Link href={`/${locale}/kd/recipes/${encodeURIComponent(resume.recipeId)}`} className={`${styles.knopf} ${styles.weiter}`} data-testid="kd-weiterkochen">
+                      <div className={styles.marke}>{t("resume")}</div>
+                      <div className={styles.weiterZeile}>
+                        <FitTitle text={resume.title} className={styles.titel} />
+                      </div>
+                      <div className={styles.daten}>
+                        {[resume.part, tCook("progress", { step: Math.min(resume.steps[resume.tab] ?? 0, Math.max(0, resume.total - 1)) + 1, total: Math.max(1, resume.total) })]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </div>
+                    </Link>
+                    <button
+                      type="button"
+                      className={`${styles.knopf} ${styles.beenden}`}
+                      aria-label={t("end")}
+                      title={t("end")}
+                      data-testid="kd-weiterkochen-beenden"
+                      onClick={endResume}
+                    >
+                      ×
+                    </button>
+                  </div>
                 )}
                 {(today ?? []).map((e) => (
                   <Link
@@ -261,29 +323,63 @@ export default function RezeptAuswahlPage() {
                   <span className={styles.marke}>{t("results")}</span>
                 ) : (
                   <div className={styles.listenwahl} role="group" aria-label={t("listChoice")}>
-                    {(["favorites", "newest"] as const).map((key) => (
+                    {LISTEN.map((key) => (
                       <button
                         key={key}
                         type="button"
                         className={`${styles.knopf} ${styles.wahl} ${liste === key ? styles.aktiv : ""}`}
                         aria-pressed={liste === key}
-                        data-testid={`kd-liste-${key === "favorites" ? "favoriten" : "neueste"}`}
+                        data-testid={`kd-liste-${LISTEN_TESTID[key]}`}
                         onClick={() => setListe(key)}
                       >
-                        {t(key)}
+                        {t(key === "kochbuch" ? "cookbook" : key)}
                       </button>
                     ))}
                   </div>
                 )}
               </div>
+              {!searching && liste === "kochbuch" && (
+                <div className={styles.filter} role="group" aria-label={t("filterGroup")} data-testid="kd-kochbuch-filter">
+                  {KD_KOCHBUCH_FILTERS.map((key) => (
+                    <button
+                      key={key}
+                      type="button"
+                      className={`${styles.knopf} ${styles.chip} ${diet.includes(key) ? styles.aktiv : ""}`}
+                      aria-pressed={diet.includes(key)}
+                      data-testid={`kd-filter-${key}`}
+                      onClick={() => toggleDiet(key)}
+                    >
+                      {tCookbook(`filter.${key}`)}
+                    </button>
+                  ))}
+                  {cuisines.length > 0 && <span className={styles.trenner} aria-hidden="true" />}
+                  {cuisines.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      className={`${styles.knopf} ${styles.chip} ${cuisine === c ? styles.aktiv : ""}`}
+                      aria-pressed={cuisine === c}
+                      data-testid={`kd-kueche-${c}`}
+                      onClick={() => setCuisine(cuisine === c ? null : c)}
+                    >
+                      {tCookbook(`cuisines.${c}`)}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div className={`${styles.listeWrap} ${!searching && liste === "kochbuch" ? styles.mitFilter : ""}`}>
               <div className={styles.liste} ref={listRef} data-testid="kd-liste">
                 {searching && searchFailed ? (
                   <div className={styles.nichts} data-testid="kd-suchfehler">
                     {t("searchFailed")}
                   </div>
+                ) : !searching && liste === "kochbuch" && kochbuchFailed ? (
+                  <div className={styles.nichts} data-testid="kd-kochbuchfehler">
+                    {t("cookbookFailed")}
+                  </div>
                 ) : shown === null ? null : shown.length === 0 ? (
                   <div className={styles.nichts} data-testid="kd-nichts">
-                    {searching ? t("nothingFound", { query: trimmed }) : liste === "newest" ? t("noNewest") : t("noFavorites")}
+                    {searching ? t("nothingFound", { query: trimmed }) : liste === "newest" ? t("noNewest") : liste === "kochbuch" ? t("noCookbook") : t("noFavorites")}
                   </div>
                 ) : (
                   shown.map((r) => (
@@ -317,6 +413,7 @@ export default function RezeptAuswahlPage() {
                   <i style={{ top: bar.top, height: bar.height }} />
                 </div>
               )}
+              </div>
             </div>
           </>
         )}

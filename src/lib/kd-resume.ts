@@ -174,3 +174,12 @@ export function clearResume(recipeId: string, store: KdStore | null = browserSto
     // Folgenlos.
   }
 }
+
+/** Beendet das Weiterkochen: der gemerkte Stand fällt weg, egal zu welchem Rezept er gehört. */
+export function discardResume(store: KdStore | null = browserStore()): void {
+  try {
+    store?.removeItem(KD_RESUME_KEY);
+  } catch {
+    // Folgenlos.
+  }
+}

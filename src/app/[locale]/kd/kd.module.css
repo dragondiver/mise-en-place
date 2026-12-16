@@ -256,6 +256,24 @@
   color: var(--mu);
   padding-bottom: 10px;
 }
+/* "Fertig gekocht" (#350) im Kopf des letzten Schritts, rechts; die Fortsetzungsanzeige steht links davon. */
+.kopf .fertig {
+  align-self: center;
+  margin-left: auto;
+  height: 64px;
+  padding: 0 32px;
+  display: flex;
+  align-items: center;
+  border-radius: 32px;
+  background: var(--ac);
+  color: var(--bg);
+  font-size: 28px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.kopf .fortsetzung + .fertig {
+  margin-left: 24px;
+}
 .fortsetzung {
   margin-left: auto;
   font-size: 26px;
@@ -504,6 +522,61 @@
 }
 .liste::-webkit-scrollbar {
   display: none;
+}
+/* Liste samt Laufbalken in einer Fläche: Der Balken folgt der Höhe der Liste, auch wenn darüber Filter stehen. */
+.listeWrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 620px;
+  flex: none;
+}
+.listeWrap .liste {
+  height: auto;
+  flex: 1;
+  min-height: 0;
+}
+.listeWrap .lauf {
+  top: 0;
+  bottom: 0;
+}
+.listeWrap.mitFilter {
+  height: auto;
+  flex: 1;
+  min-height: 0;
+}
+
+/* Kochbuch am Display (#349): Filter und Küchen als Knöpfe über der Liste. */
+.filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 52px 14px 40px;
+  flex: none;
+}
+.chip {
+  height: 48px;
+  padding: 0 20px;
+  display: flex;
+  align-items: center;
+  border: 2px solid var(--ln);
+  border-radius: 24px;
+  font-size: 22px;
+  color: var(--mu);
+  white-space: nowrap;
+}
+.chip.aktiv {
+  color: var(--fg);
+  background: var(--ln);
+  border-color: transparent;
+  box-shadow: inset 0 -3px 0 var(--ac);
+}
+.trenner {
+  width: 2px;
+  height: 32px;
+  margin: 0 6px;
+  background: var(--ln);
 }
 .voll .liste {
   grid-template-columns: 1fr 1fr 1fr;
@@ -761,6 +834,27 @@
      Rechte Kante 371, dazu 15 px Luft. */
   padding-left: 386px;
 }
+/* Weiterkochen-Kachel mit ✕ (#350): Der Knopf liegt neben dem Link, nicht darin (Knopf in Link ist kein gültiges HTML). */
+.weiterWrap {
+  position: relative;
+}
+.beenden {
+  position: absolute;
+  top: -10px;
+  right: -12px;
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-size: 40px;
+  line-height: 1;
+  color: var(--mu);
+  text-align: center !important;
+}
+.weiterWrap .marke {
+  padding-right: 52px;
+}
 .weiter {
   display: block;
   width: 100%;
@@ -805,13 +899,10 @@
 
 /* Fenster deutlich niedriger als 800/1280 der Breite (Bildschirmtastatur offen): Die Fläche behält die
    volle Breite und sitzt oben; die Trefferliste nimmt die Höhe, die sichtbar ist. */
-.kompakt .liste {
+.kompakt .listeWrap {
   height: auto;
   flex: 1;
   min-height: 0;
-}
-.kompakt .lauf {
-  bottom: 0;
 }
 
 /* ===== Neues Rezept mit Claude (#239) ===== */
