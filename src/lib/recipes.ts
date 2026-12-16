@@ -21,6 +21,7 @@ import { buildCookView, type CookRecipeInput } from "@/lib/cook-view";
 import { computeStepIngredients } from "@/lib/step-ingredients-ai";
 import { assignTabOf, hasCurrentAssignment, tabFingerprint } from "@/lib/step-ingredients";
 import { classifyRecipeComponents, shouldClassifyComponents } from "@/lib/component-classification";
+import { INGREDIENT_ORDER } from "@/lib/ingredient-order";
 import { PROTEINREICH_TAG, syncProteinreichTag } from "@/lib/nutrition-helpers";
 import type { createRecipeSchema, updateRecipeSchema } from "@/lib/validators";
 import type { z } from "zod";
@@ -33,7 +34,7 @@ export type UpdateRecipeInput = z.infer<typeof updateRecipeSchema>;
 /** Include-Shape, den alle Leser teilen — sonst driften die Antworten auseinander. */
 const RECIPE_INCLUDE = {
   tags: { include: { tag: true } },
-  ingredients: { include: { ingredient: true } },
+  ingredients: { include: { ingredient: true }, orderBy: INGREDIENT_ORDER },
 } satisfies Prisma.RecipeInclude;
 
 export type RecipeWithRelations = Prisma.RecipeGetPayload<{ include: typeof RECIPE_INCLUDE }>;
@@ -167,7 +168,10 @@ function scheduleStepIngredients(recipeId: string, familyId: string): void {
               instructions: true,
               components: true,
               stepIngredients: true,
-              ingredients: { select: { amount: true, unit: true, ingredient: { select: { name: true } } } },
+              ingredients: {
+                select: { amount: true, unit: true, ingredient: { select: { name: true } } },
+                orderBy: INGREDIENT_ORDER,
+              },
             },
           });
         const recipe = await load();
@@ -234,7 +238,8 @@ async function upsertIngredients(ingredients: IngredientInput) {
     select: { id: true, name: true },
   });
   const idByName = new Map(rows.map((r) => [r.name, r.id]));
-  return ingredients.map((i) => ({
+  return ingredients.map((i, index) => ({
+    position: index,
     amount: i.amount,
     unit: i.unit,
     ingredientId: idByName.get(i.name)!,

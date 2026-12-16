@@ -195,6 +195,8 @@ model RecipeIngredient {
   id     String  @id @default(uuid())
   amount Decimal
   unit   Unit
+  // Stelle in der Zutatenliste des Rezepts, 0-basiert (#231).
+  position Int @default(0)
 
   recipeId     String
   recipe       Recipe     @relation(fields: [recipeId], references: [id], onDelete: Cascade)
