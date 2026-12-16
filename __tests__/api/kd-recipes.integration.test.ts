@@ -69,6 +69,8 @@ beforeAll(async () => {
   ids.kuerbisEier = await recipe(ctx, "Kürbis-Omelett-X", {
     components: [{ name: "Teig", ingredients: [{ name: "Eier", amount: 3, unit: "stueck" }], instructions: ["x"] }],
   });
+  ids.kartoffelbrei = await recipe(ctx, "Kürbis-Kartoffelbrei-X");
+  ids.eiersalat = await recipe(ctx, "Kürbis-Tomaten-Eiersalat-X");
   ids.schlagsahne = await recipe(ctx, "Beerencreme-X", {
     components: [{ name: "Creme", ingredients: [{ name: "Schlagsahne", amount: 1, unit: "stueck" }], instructions: ["x"] }],
   });
@@ -229,6 +231,13 @@ describe("GET /api/kd/recipes?q= mit ohne (#343)", () => {
     const found = (await list("Kürbis ohne Ei")).recipes.map((r) => r.id);
     expect(found).toContain(ids.kuerbisReis);
     expect(found).not.toContain(ids.kuerbisEier);
+  });
+
+  it("\"ohne Ei\" lässt Kartoffelbrei stehen, \"ohne Eier\" entfernt Tomaten-Eiersalat", async () => {
+    expect((await list("Kürbis ohne Ei")).recipes.map((r) => r.id)).toContain(ids.kartoffelbrei);
+    const found = (await list("Kürbis ohne Eier")).recipes.map((r) => r.id);
+    expect(found).not.toContain(ids.eiersalat);
+    expect(found).toContain(ids.kartoffelbrei);
   });
 
   it("\"ohne Sahne\" entfernt auch Schlagsahne", async () => {

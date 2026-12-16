@@ -101,12 +101,16 @@ function componentIngredientNames(components: unknown): string[] {
   });
 }
 
-/** Trifft, wenn ein Wort des Textes mit dem Begriff beginnt oder endet ("Ei" trifft Eier, nicht Reis). */
+/**
+ * Trifft, wenn ein Wort des Textes mit dem Begriff beginnt oder endet ("Ei" trifft Eier, nicht Reis).
+ * Das Wortende zählt erst ab 4 Buchstaben ("Ei" trifft Kartoffelbrei nicht, "Sahne" trifft Schlagsahne).
+ * Bindestriche trennen Wörter ("Eier" trifft Tomaten-Eiersalat).
+ */
 function wordMatches(text: string, needles: string[]): boolean {
   return text
     .toLocaleLowerCase("de")
-    .split(/[^\p{L}\p{N}-]+/u)
-    .some((w) => needles.some((n) => w.startsWith(n) || w.endsWith(n)));
+    .split(/[^\p{L}\p{N}]+/u)
+    .some((w) => needles.some((n) => w.startsWith(n) || (Array.from(n).length >= 4 && w.endsWith(n))));
 }
 
 /**
