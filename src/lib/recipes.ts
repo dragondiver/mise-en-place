@@ -397,7 +397,7 @@ export async function updateRecipe(
 ): Promise<RecipeWithRelations | null> {
   const existing = await prisma.recipe.findFirst({
     where: { id, familyId: actor.familyId },
-    select: { id: true },
+    select: { id: true, title: true },
   });
   if (!existing) return null;
 
@@ -442,7 +442,8 @@ export async function updateRecipe(
   });
 
   // Neu beurteilen, wenn sich Zutaten oder Titel geändert haben (#169, #157).
-  if (ingredients !== undefined || recipeData.title !== undefined) {
+  const titleChanged = recipeData.title !== undefined && recipeData.title !== existing.title;
+  if (ingredients !== undefined || titleChanged) {
     scheduleMainIngredients(
       id,
       actor.familyId,

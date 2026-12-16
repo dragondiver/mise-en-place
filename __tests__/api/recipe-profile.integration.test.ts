@@ -147,6 +147,15 @@ describe("Profil beim Ändern", () => {
     expect(profileRecipe).toHaveBeenCalledWith("Griechischer Spargel", ["Profilspargel", "Profilbutter"], ["Spargel"]);
   });
 
+  it("ein gesendeter, aber gleicher Titel kostet keinen Modellaufruf", async () => {
+    const neu = await createRecipe(REZEPT, actor());
+    await hintergrundAbwarten();
+    vi.mocked(profileRecipe).mockClear();
+    await updateRecipe(neu.id, { title: REZEPT.title }, ["title"], actor());
+    await hintergrundAbwarten();
+    expect(profileRecipe).not.toHaveBeenCalled();
+  });
+
   it("Änderungen ohne Zutaten und Titel kosten keinen Modellaufruf", async () => {
     const neu = await createRecipe(REZEPT, actor());
     await hintergrundAbwarten();

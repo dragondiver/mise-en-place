@@ -20,7 +20,7 @@ Das Skript prüft kein Familien-Budget.
 
 ## Lauf
 
-Das Skript ist ohne Flag ein **Probelauf**: Es ruft das Modell auf und schreibt
+Das Skript ist ohne Flag ein Probelauf: Es ruft das Modell auf und schreibt
 nichts. Geschrieben wird nur mit `--apply`. Es druckt zuerst Host und Datenbankname
 (ohne Zugangsdaten), damit man sieht, wohin es schreiben würde.
 
