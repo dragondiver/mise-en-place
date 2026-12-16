@@ -379,3 +379,19 @@ export const REZEPTE: Rezept[] = [
     ],
   },
 ];
+
+/**
+ * Erfundenes Profil je Rezept für die Kochbuch-Bilder (#157): Küche, Ernährungsform, Saison.
+ * Das Gemüse-Blech fehlt absichtlich, damit die Anzeige "unbekannt" zeigt.
+ */
+export const PROFILE: Record<string, { cuisine: string; diet: "vegan" | "vegetarisch" | "fleisch"; season: number[] }> = {
+  "shakshuka": { cuisine: "orientalisch", diet: "vegetarisch", season: [6, 7, 8, 9] },
+  "spaghetti-pomodoro": { cuisine: "italienisch", diet: "vegetarisch", season: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] },
+  "kuerbissuppe": { cuisine: "international", diet: "vegan", season: [9, 10, 11] },
+  "pfannkuchen": { cuisine: "deutsch", diet: "vegetarisch", season: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] },
+  "lachs-ofen": { cuisine: "international", diet: "fleisch", season: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] },
+  "griechischer-salat": { cuisine: "griechisch", diet: "vegetarisch", season: [5, 6, 7, 8, 9] },
+  "pilzrisotto": { cuisine: "italienisch", diet: "vegetarisch", season: [9, 10, 11] },
+  "apfelkuchen": { cuisine: "deutsch", diet: "vegetarisch", season: [9, 10, 11, 12] },
+  "kichererbsen-curry": { cuisine: "indisch", diet: "vegan", season: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] },
+};

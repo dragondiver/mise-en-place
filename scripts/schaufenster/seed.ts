@@ -21,7 +21,7 @@ import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool } from "pg";
 import { datenbankFehler } from "./pruefung";
-import { NAEHRWERTE, REZEPTE, TAGS, type Sprache } from "./rezepte";
+import { NAEHRWERTE, PROFILE, REZEPTE, TAGS, type Sprache } from "./rezepte";
 
 export type Mitglied = { email: string; name: string };
 export type Schaufenster = { sprache: Sprache; familie: string; mitglieder: [Mitglied, Mitglied]; liste: string };
@@ -145,6 +145,9 @@ async function seedFamilie(prisma: PrismaClient, fam: Schaufenster) {
         instructions: text.schritte,
         mainIngredients: r.zutaten.slice(0, 3).map((z) => z[s]),
         imageUrl: `${BILDER_URL}/${r.bild}.jpg`,
+        cuisine: PROFILE[r.bild]?.cuisine ?? null,
+        diet: PROFILE[r.bild]?.diet ?? null,
+        seasonMonths: PROFILE[r.bild]?.season ?? [],
         source: "manual",
         language: s,
         rating: [5, 4, 4, 5, 3, 4, 5, 4, 5, 4][i] ?? null,
