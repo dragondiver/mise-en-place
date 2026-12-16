@@ -21,8 +21,20 @@ Kosten: ein Haiku-Aufruf je Rezept. Das Skript prüft kein Familien-Budget und
 schreibt in die Datenbank, auf die `DATABASE_URL` zeigt. Der Probelauf ruft das
 Modell auch auf, schreibt aber nichts und zeigt je Schritt die zugeordneten Zutaten.
 
+Die Werte stehen nicht auf der Kommandozeile (Shell-Verlauf, #339). `--env-file`
+liest `ANTHROPIC_API_KEY` und `DATABASE_URL` aus der von 1Password eingehängten
+`.env`; ein Wert, der schon in der Umgebung steht, gewinnt gegen die Datei.
+
 ```bash
-DATABASE_URL="postgresql://…" ANTHROPIC_API_KEY="…" npx tsx scripts/backfill-step-ingredients.ts --dry-run
+npx tsx --env-file=.env scripts/backfill-step-ingredients.ts --dry-run
+```
+
+Zeigt `DATABASE_URL` in der `.env` nicht auf die Produktion, kommt die
+Datenbank-URL von Railway (der Schlüssel bleibt in der `.env`):
+
+```bash
+railway run --service Postgres sh -c \
+  'DATABASE_URL="$DATABASE_PUBLIC_URL" npx tsx --env-file=.env scripts/backfill-step-ingredients.ts --dry-run'
 ```
 
 Danach derselbe Befehl ohne `--dry-run`. Ein erneuter Lauf fasst nur Rezepte ohne

@@ -4,6 +4,7 @@
  * load, i.e. a server restart or deploy.
  */
 import { describe, it, expect, afterAll, beforeEach, vi } from "vitest";
+import { generateRecipe } from "@/lib/ai";
 import { createTestPrisma, makeRequest } from "../helpers/integration";
 
 // Unique per run so parallel files and leftovers never share a counter.
@@ -57,5 +58,26 @@ describe("POST /api/ai/generate rate limit", () => {
     vi.resetModules();
     POST = await loadPost();
     expect((await POST(request())).status).toBe(429);
+  });
+});
+
+describe("POST /api/ai/generate preferences (issue #338)", () => {
+  const post = async (preferences: unknown) => {
+    const POST = await loadPost();
+    vi.mocked(generateRecipe).mockClear();
+    const res = await POST(makeRequest("POST", "/api/ai/generate", { preferences }));
+    return { res, params: vi.mocked(generateRecipe).mock.calls[0]?.[0] };
+  };
+
+  it("schneidet einen langen Text auf 500 Zeichen ab, bevor er in den Prompt geht", async () => {
+    const { res, params } = await post("x".repeat(5000));
+    expect(res.status).toBe(200);
+    expect(params?.preferences).toHaveLength(500);
+  });
+
+  it("laesst einen kurzen Text unveraendert", async () => {
+    const { res, params } = await post("ohne Pilze");
+    expect(res.status).toBe(200);
+    expect(params?.preferences).toBe("ohne Pilze");
   });
 });
