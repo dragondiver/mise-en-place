@@ -6,6 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 import type { KdRecipeCard, KdTodayEntry } from "@/lib/kd-data";
 import { dayChangedSince } from "@/lib/kd-today";
 import { loadResume, type KdResume } from "@/lib/kd-resume";
+import { claudeHref } from "@/lib/kd-claude";
 import { FitTitle } from "../fit-title";
 import { useFit } from "../use-fit";
 import { useScrollList } from "../use-scroll-list";
@@ -126,6 +127,8 @@ export default function RezeptAuswahlPage() {
   }, [trimmed, tick]);
 
   const searching = trimmed.length > 0;
+  // "Neues Rezept mit Claude": unter jeder fertigen Suche, auch ohne Treffer.
+  const claudeLink = searching && results !== null && !searchFailed ? claudeHref(locale, trimmed) : null;
   const shown = searching ? results : favorites;
   const hasToday = (today?.length ?? 0) > 0;
   const hasLeft = hasToday || resume !== null;
@@ -231,6 +234,9 @@ export default function RezeptAuswahlPage() {
                   className={`${styles.knopf} ${styles.mikro}`}
                   aria-label={t("dictate")}
                   data-kd-diktat={SEARCH_ID}
+                  // Vertrag für die Kiosk-Erweiterung (mise-en-place#239): "ganz" heißt, der Satz soll für dieses Feld
+                  // unverkürzt ankommen, nicht auf einen Suchbegriff gekürzt. Ohne Auswertung bleibt es beim Kürzen.
+                  data-kd-diktat-satz="ganz"
                   // Am Display übernimmt die Kiosk-Erweiterung (Element #kuechen-rueckweg direkt unter <html>)
                   // das Diktat und schreibt den Text per Wert plus input-Ereignis ins Feld. Das Feld bekommt dann
                   // keinen Fokus, weil am Pi schon der Fokus die Bildschirmtastatur aufklappt (inputmode="none"
@@ -274,6 +280,15 @@ export default function RezeptAuswahlPage() {
                       </div>
                     </Link>
                   ))
+                )}
+                {claudeLink && (
+                  <Link href={claudeLink} className={`${styles.knopf} ${styles.claude}`} draggable={false} data-testid="kd-claude-zeile">
+                    <i />
+                    <div>
+                      <b>{t("claudeRow")}</b>
+                      <small>{`„${trimmed}“`}</small>
+                    </div>
+                  </Link>
                 )}
               </div>
               {bar && (

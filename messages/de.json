@@ -514,7 +514,20 @@
     "go": "Los",
     "searchFailed": "Suche geht gerade nicht",
     "resume": "Weiterkochen",
-    "continued": "{page}/{total} · weiter"
+    "continued": "{page}/{total} · weiter",
+    "claudeRow": "Neues Rezept mit Claude",
+    "claudeNew": "Neues Rezept",
+    "claudeWaiting": "Claude schreibt das Rezept. Das dauert ein paar Sekunden.",
+    "claudeProposal": "Vorschlag von Claude",
+    "claudeInBook": "Im Kochbuch",
+    "claudeNotSaved": "Noch nicht im Kochbuch",
+    "claudeSaved": "Im Kochbuch gespeichert",
+    "claudeFailed": "Das Rezept ist nicht angekommen. Probier es noch einmal.",
+    "claudeRateLimited": "Gerade waren es zu viele Anfragen. Warte eine Minute und probier es dann noch einmal.",
+    "claudeRetry": "Noch einmal",
+    "claudeSaveFailed": "Speichern hat nicht geklappt",
+    "claudeNoSentence": "Es fehlt ein Satz, was Claude kochen soll. Geh zurück und such oder diktier etwas.",
+    "keep": "Behalten"
   },
   "categories": {
     "Obst & Gemüse": "Obst & Gemüse",

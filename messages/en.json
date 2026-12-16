@@ -514,7 +514,20 @@
     "go": "Go",
     "searchFailed": "Search is not working right now",
     "resume": "Keep cooking",
-    "continued": "{page}/{total} · next"
+    "continued": "{page}/{total} · next",
+    "claudeRow": "New recipe from Claude",
+    "claudeNew": "New recipe",
+    "claudeWaiting": "Claude is writing the recipe. This takes a few seconds.",
+    "claudeProposal": "Suggestion from Claude",
+    "claudeInBook": "In the cookbook",
+    "claudeNotSaved": "Not in the cookbook yet",
+    "claudeSaved": "Saved to the cookbook",
+    "claudeFailed": "The recipe did not arrive. Please try again.",
+    "claudeRateLimited": "Too many requests just now. Wait a minute and try again.",
+    "claudeRetry": "Try again",
+    "claudeSaveFailed": "Saving did not work",
+    "claudeNoSentence": "There is no sentence telling Claude what to cook. Go back and search or dictate something.",
+    "keep": "Keep"
   },
   "categories": {
     "Obst & Gemüse": "Fruit & Vegetables",
