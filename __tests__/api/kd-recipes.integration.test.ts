@@ -61,6 +61,11 @@ beforeAll(async () => {
   ids.lachsNudeln = await recipe(ctx, "Zitronen-Nudeln mit Lachs");
   ids.nurNudeln = await recipe(ctx, "Aglio e Olio Nudeln");
   ids.nurFisch = await recipe(ctx, "Fischsuppe");
+  ids.kuerbisSahne = await recipe(ctx, "Kürbissuppe mit Sahne-X");
+  ids.kuerbisPur = await recipe(ctx, "Kürbispfanne-X");
+  ids.sahneKomp = await recipe(ctx, "Auflauf-X", {
+    components: [{ name: "Guss", ingredients: [{ name: "Sahne", amount: 1, unit: "stueck" }], instructions: ["x"] }],
+  });
 
   const kuerbis = await prisma.ingredient.upsert({ where: { name: "Kürbis-KD-Test" }, update: {}, create: { name: "Kürbis-KD-Test" } });
   await prisma.recipeIngredient.create({ data: { recipeId: ids.suppe, ingredientId: kuerbis.id, amount: 1, unit: "stueck" } });
@@ -174,6 +179,42 @@ describe("GET /api/kd/recipes?q= mit ganzen Sätzen (#281)", () => {
   it("ein Wort mit Füllwörtern verhält sich wie das Wort allein", async () => {
     const ohne = (await list("Gemüsesuppe")).recipes.map((r) => r.id);
     expect((await list("Ich möchte bitte eine Gemüsesuppe")).recipes.map((r) => r.id)).toEqual(ohne);
+  });
+});
+
+describe("GET /api/kd/recipes?q= mit ohne (#343)", () => {
+  it("\"Kürbis ohne Sahne\" findet das Rezept ohne Sahne, nicht das mit Sahne", async () => {
+    const found = (await list("Kürbis ohne Sahne")).recipes.map((r) => r.id);
+    expect(found).toContain(ids.kuerbisPur);
+    expect(found).not.toContain(ids.kuerbisSahne);
+  });
+
+  it("\"ohne Sahne\" allein liefert alle Rezepte ohne Sahne, alphabetisch", async () => {
+    const recipes = (await list("ohne Sahne")).recipes;
+    const found = recipes.map((r) => r.id);
+    expect(found).toEqual(expect.arrayContaining([ids.kuerbisPur, ids.pasta, ids.linsen]));
+    expect(found).not.toContain(ids.kuerbisSahne);
+    expect(found).not.toContain(ids.sahneKomp);
+    expect(found).not.toContain(ids.fremd);
+    const titles = recipes.map((r) => r.title);
+    expect(titles).toEqual([...titles].sort((a, b) => a.localeCompare(b, "de")));
+  });
+
+  it("schließt über Komponenten-Zutaten und mehrere Wörter aus", async () => {
+    const found = (await list("ohne Sahne und Kürbis")).recipes.map((r) => r.id);
+    expect(found).not.toContain(ids.sahneKomp);
+    expect(found).not.toContain(ids.suppe);
+    expect(found).toContain(ids.pasta);
+  });
+
+  it("schließt über Synonyme aus: ohne Fisch ohne Lachs-Rezept", async () => {
+    const found = (await list("Nudeln ohne Fisch")).recipes.map((r) => r.id);
+    expect(found).toContain(ids.nurNudeln);
+    expect(found).not.toContain(ids.lachsNudeln);
+  });
+
+  it("\"ohne\" allein: leere Liste", async () => {
+    expect((await list("ohne")).recipes).toEqual([]);
   });
 });
 

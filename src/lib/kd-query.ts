@@ -1,9 +1,13 @@
 /**
- * Worttrennung für die Suche am Küchen-Display (#281). Diktiert kommen ganze
- * Sätze ("Irgendwas mit Fisch"); nur die Wörter mit Inhalt sollen suchen.
+ * Worttrennung für die Suche am Küchen-Display (#281, #343). Diktiert kommen
+ * ganze Sätze ("Irgendwas mit Fisch"); nur die Wörter mit Inhalt sollen suchen.
+ * "ohne", "kein", "keine", "keinen" verneinen das folgende Inhaltswort
+ * ("Kürbis ohne Sahne"): Es steht dann in `exclude` statt in `include`. Der
+ * Ausschluss läuft über "und", "oder" und Kommas weiter ("ohne Sahne und Ei"),
+ * "mit" beendet ihn ("keine Sahne mit Kürbis").
  */
 
-/** Füllwörter, die nie ein Rezept beschreiben. Kleingeschrieben. "ohne" fehlt mit Absicht: Verneinung kennt die Suche nicht. */
+/** Füllwörter, die nie ein Rezept beschreiben. Kleingeschrieben. Die Verneinungswörter stehen in NEGATION_WORDS und sind keine Suchwörter. */
 export const SEARCH_FILLER_WORDS: ReadonlySet<string> = new Set([
   "irgendwas", "irgendwie", "irgendein", "irgendeine", "etwas", "was", "mit", "von", "aus", "im", "in", "am", "auf",
   "ein", "eine", "einen", "einem", "einer", "mal", "bitte", "für", "fuer", "und", "oder", "zum", "zur", "zu",
@@ -16,16 +20,52 @@ export const SEARCH_FILLER_WORDS: ReadonlySet<string> = new Set([
 /** Mehr Wörter kosten mehr Abfragen und bringen nichts; der Rest wird ignoriert. */
 export const SEARCH_MAX_WORDS = 5;
 
-/** Wörter der Anfrage ohne Füllwörter und Doppelte, in der gesprochenen Reihenfolge, höchstens SEARCH_MAX_WORDS. */
-export function splitSearchWords(query: string): string[] {
-  const seen = new Set<string>();
-  const words: string[] = [];
-  for (const raw of query.normalize("NFC").split(/[^\p{L}\p{N}-]+/u)) {
-    const word = raw.replace(/^-+|-+$/g, "");
+/** Höchstens so viele Ausschlusswörter; der Rest wird ignoriert. */
+export const SEARCH_MAX_EXCLUDES = 5;
+
+/** Wörter, nach denen der Ausschluss beginnt. Kleingeschrieben. */
+export const NEGATION_WORDS: ReadonlySet<string> = new Set(["ohne", "kein", "keine", "keinen", "keinem", "keiner"]);
+
+export type ParsedSearchQuery = {
+  /** Wörter, die suchen, ohne Füllwörter und Doppelte, höchstens SEARCH_MAX_WORDS. */
+  include: string[];
+  /** Wörter, die Rezepte ausschließen, höchstens SEARCH_MAX_EXCLUDES. */
+  exclude: string[];
+};
+
+/** Teilt die Anfrage in Suchwörter und Ausschlusswörter, in der gesprochenen Reihenfolge. */
+export function parseSearchQuery(query: string): ParsedSearchQuery {
+  const include: string[] = [];
+  const exclude: string[] = [];
+  const seenInclude = new Set<string>();
+  const seenExclude = new Set<string>();
+  let negating = false;
+  for (const token of query.normalize("NFC").match(/[\p{L}\p{N}-]+|,/gu) ?? []) {
+    if (token === ",") continue; // Komma beendet den Ausschluss nicht
+    const word = token.replace(/^-+|-+$/g, "");
     const key = word.toLocaleLowerCase("de");
-    if (Array.from(word).length < 2 || SEARCH_FILLER_WORDS.has(key) || seen.has(key)) continue;
+    if (NEGATION_WORDS.has(key)) {
+      negating = true;
+      continue;
+    }
+    if (key === "mit") {
+      negating = false;
+      continue;
+    }
+    if (Array.from(word).length < 2 || SEARCH_FILLER_WORDS.has(key)) continue;
+    const [seen, list] = negating ? [seenExclude, exclude] : [seenInclude, include];
+    if (seen.has(key)) continue;
     seen.add(key);
-    words.push(word);
+    list.push(word);
   }
-  return words.slice(0, SEARCH_MAX_WORDS);
+  const excluded = new Set(exclude.map((w) => w.toLocaleLowerCase("de")));
+  return {
+    include: include.filter((w) => !excluded.has(w.toLocaleLowerCase("de"))).slice(0, SEARCH_MAX_WORDS),
+    exclude: exclude.slice(0, SEARCH_MAX_EXCLUDES),
+  };
+}
+
+/** Die Suchwörter der Anfrage ohne Füllwörter und ohne Ausschlüsse (`parseSearchQuery(query).include`). */
+export function splitSearchWords(query: string): string[] {
+  return parseSearchQuery(query).include;
 }

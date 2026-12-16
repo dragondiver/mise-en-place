@@ -7,7 +7,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { fuzzyRecipeIds } from "@/lib/recipes";
 import { expandSearchTerms } from "@/lib/kochbuch-gruppen";
-import { splitSearchWords } from "@/lib/kd-query";
+import { parseSearchQuery } from "@/lib/kd-query";
 import { berlinDateString, sortByMealType } from "@/lib/kd-today";
 import type { MealType } from "@/lib/meal-types";
 
@@ -90,17 +90,48 @@ function componentIngredientNames(components: unknown): string[] {
   });
 }
 
+/** IDs der Rezepte, in denen ein Ausschlusswort (oder Synonym) wörtlich vorkommt. */
+async function excludedRecipeIds(
+  familyId: string,
+  excludeWords: string[],
+  componentNames: Array<{ id: string; names: string[] }>
+): Promise<Set<string>> {
+  const out = new Set<string>();
+  if (excludeWords.length === 0) return out;
+  const terms = excludeWords.flatMap((w) => expandSearchTerms(w));
+  const needles = terms.map((t) => t.toLocaleLowerCase());
+  for (const r of componentNames) if (r.names.some((n) => needles.some((needle) => n.includes(needle)))) out.add(r.id);
+  const rows = await prisma.recipe.findMany({
+    where: {
+      familyId,
+      OR: terms.flatMap((t) => [
+        { title: { contains: t, mode: "insensitive" as const } },
+        { ingredients: { some: { ingredient: { name: { contains: t, mode: "insensitive" as const } } } } },
+      ]),
+    },
+    select: { id: true },
+  });
+  for (const r of rows) out.add(r.id);
+  return out;
+}
+
 /**
  * Suche in allen Rezepten der Familie (#281). Die Anfrage wird in Wörter
- * geteilt (`splitSearchWords`, Füllwörter fallen weg), jedes Wort läuft einzeln
+ * geteilt (`parseSearchQuery`, Füllwörter fallen weg), jedes Wort läuft einzeln
  * durch die Suche: Titel, Zutat (RecipeIngredient und Komponenten), auch über
  * Synonyme, danach die Tippfehler-Treffer von fuzzyRecipeIds. Je mehr Wörter auf
  * ein Rezept passen, desto weiter vorn steht es; bei gleicher Zahl kommen
  * wörtliche Treffer (alphabetisch) vor den Tippfehler-Treffern.
+ *
+ * Wörter nach "ohne"/"kein…" (#343) schließen aus: Ein Rezept fällt heraus,
+ * wenn so ein Wort (mit Synonymen) wörtlich im Titel, in einer Zutat oder in
+ * einer Komponenten-Zutat steht; Tippfehler-Treffer schließen nicht aus. Bleiben
+ * nur Ausschlüsse ("ohne Sahne"), kommen alle übrigen Rezepte der Familie,
+ * alphabetisch.
  */
 export async function kdSearch(familyId: string, query: string): Promise<KdRecipeCard[]> {
-  const words = splitSearchWords(query);
-  if (words.length === 0) return [];
+  const { include: words, exclude } = parseSearchQuery(query);
+  if (words.length === 0 && exclude.length === 0) return [];
 
   const withComponents = await prisma.recipe.findMany({
     where: { familyId, components: { not: Prisma.DbNull } },
@@ -110,6 +141,8 @@ export async function kdSearch(familyId: string, query: string): Promise<KdRecip
     id: r.id,
     names: componentIngredientNames(r.components).map((n) => n.toLocaleLowerCase()),
   }));
+
+  const excludedIds = await excludedRecipeIds(familyId, exclude, componentNames);
 
   type Hit = { count: number; exact: number; title: string; fuzzyRank: number };
   const hits = new Map<string, Hit>();
@@ -150,7 +183,17 @@ export async function kdSearch(familyId: string, query: string): Promise<KdRecip
     })
   );
 
-  const ranked = [...hits.entries()].sort(([, a], [, b]) => {
+  if (words.length === 0) {
+    const rest = await prisma.recipe.findMany({
+      where: { familyId, id: { notIn: [...excludedIds] } },
+      select: CARD_SELECT,
+      orderBy: { title: "asc" },
+      take: KD_LIST_LIMIT,
+    });
+    return rest.sort((a, b) => a.title.localeCompare(b.title, "de")).map(toCard);
+  }
+
+  const ranked = [...hits.entries()].filter(([id]) => !excludedIds.has(id)).sort(([, a], [, b]) => {
     if (a.count !== b.count) return b.count - a.count;
     if (a.exact !== b.exact) return b.exact - a.exact;
     return a.exact > 0 ? a.title.localeCompare(b.title, "de") : a.fuzzyRank - b.fuzzyRank;
