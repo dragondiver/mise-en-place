@@ -9,6 +9,7 @@ import Image from "next/image";
 import { ServingsAdjuster } from "@/components/ServingsAdjuster";
 import { useWakeLock } from "@/hooks/useWakeLock";
 import type { SimilarRecipe } from "@/lib/kochbuch";
+import { monthRanges } from "@/lib/cuisines";
 
 type RecipeComponent = {
   name: string;
@@ -44,6 +45,9 @@ type RecipeDetail = {
   fiberPerServing: string | null;
   rating: number | null;
   sourceUrl: string | null;
+  cuisine: string | null;
+  diet: "vegan" | "vegetarisch" | "fleisch" | null;
+  seasonMonths: number[];
   notes: {
     id: string;
     text: string;
@@ -51,6 +55,10 @@ type RecipeDetail = {
     user: { name: string };
   }[];
 };
+
+function monthName(m: number, locale: string): string {
+  return new Intl.DateTimeFormat(locale, { month: "short", timeZone: "UTC" }).format(new Date(Date.UTC(2026, m - 1, 15)));
+}
 
 // localStorage as an external store: a same-tab custom event drives re-reads
 // since the native `storage` event only fires in *other* tabs.
@@ -75,6 +83,7 @@ export default function RecipeDetailPage() {
   const router = useRouter();
   const locale = useLocale();
   const t = useTranslations("recipe");
+  const tCuisines = useTranslations("cookbook.cuisines");
   const tCommon = useTranslations("common");
   const tErr = useTranslations("apiErrors");
   const tUnits = useTranslations("units");
@@ -426,6 +435,25 @@ export default function RecipeDetailPage() {
           </span>
         ))}
       </div>
+
+      {(recipe.cuisine || recipe.diet || recipe.seasonMonths.length > 0) && (
+        <p className="text-stone-500 text-sm" data-testid="recipe-profile">
+          {[
+            recipe.cuisine && `${t("profileCuisine")}: ${tCuisines(recipe.cuisine)}`,
+            recipe.diet && `${t("profileDiet")}: ${t(`diets.${recipe.diet}`)}`,
+            recipe.seasonMonths.length > 0 &&
+              `${t("profileSeason")}: ${
+                recipe.seasonMonths.length === 12
+                  ? t("seasonAllYear")
+                  : monthRanges(recipe.seasonMonths)
+                      .map(([a, b]) => (a === b ? monthName(a, locale) : `${monthName(a, locale)}–${monthName(b, locale)}`))
+                      .join(", ")
+              }`,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+      )}
 
       <ServingsAdjuster
         baseServings={recipe.servings}

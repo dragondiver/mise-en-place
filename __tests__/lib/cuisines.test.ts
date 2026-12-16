@@ -11,6 +11,7 @@ import {
   inSeason,
   isVegan,
   isVegetarian,
+  monthRanges,
   parseRecipeProfile,
 } from "@/lib/cuisines";
 
@@ -210,5 +211,27 @@ describe("buildProfilePrompt (Diät-Regeln)", () => {
   });
   it("lässt die Tag-Zeile ohne Tags weg", () => {
     expect(buildProfilePrompt("X", ["Salz"])).not.toContain("Tags des Rezepts (Hinweis");
+  });
+});
+
+describe("monthRanges (Anzeige der Saison)", () => {
+  it("fasst zusammenhängende Monate zusammen", () => {
+    expect(monthRanges([4, 5, 6])).toEqual([[4, 6]]);
+    expect(monthRanges([9, 4, 5, 6])).toEqual([[4, 6], [9, 9]]);
+  });
+  it("verbindet Dezember und Januar", () => {
+    expect(monthRanges([11, 12, 1, 2])).toEqual([[11, 2]]);
+  });
+  it("zwölf Monate sind ein Bereich, leer ist leer", () => {
+    expect(monthRanges([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])).toEqual([[1, 12]]);
+    expect(monthRanges([])).toEqual([]);
+  });
+});
+
+describe("Küche deutsch/österreichisch (#157)", () => {
+  it("der Prompt zählt Österreich zu deutsch, der Schlüssel bleibt deutsch", () => {
+    const prompt = buildProfilePrompt("Kaiserschmarrn", ["Mehl", "Eier"]);
+    expect(prompt).toMatch(/deutsch: Deutschland und Österreich/);
+    expect(CUISINES).toContain("deutsch");
   });
 });

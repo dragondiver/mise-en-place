@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { loginSchema, registerSchema, createRecipeSchema } from "@/lib/validators";
+import { loginSchema, registerSchema, createRecipeSchema, updateRecipeSchema, webUpdateRecipeSchema } from "@/lib/validators";
 
 describe("loginSchema", () => {
   it("rejects passwords shorter than 12 characters", () => {
@@ -168,5 +168,22 @@ describe("createRecipeSchema", () => {
       ],
     });
     expect(result.success).toBe(true);
+  });
+});
+
+describe("webUpdateRecipeSchema (Küche von Hand, #157)", () => {
+  it("nimmt eine Küche der Liste und null für keine", () => {
+    expect(webUpdateRecipeSchema.safeParse({ cuisine: "indisch" }).data?.cuisine).toBe("indisch");
+    expect(webUpdateRecipeSchema.safeParse({ cuisine: null }).data?.cuisine).toBeNull();
+    expect(webUpdateRecipeSchema.safeParse({}).data).not.toHaveProperty("cuisine");
+  });
+  it("lehnt eine Küche außerhalb der Liste ab", () => {
+    expect(webUpdateRecipeSchema.safeParse({ cuisine: "thailändisch" }).success).toBe(false);
+  });
+  it("der gemeinsame updateRecipeSchema (Agent, MCP) kennt die Küche nicht und verwirft sie", () => {
+    const parsed = updateRecipeSchema.safeParse({ title: "X", cuisine: "indisch" });
+    expect(parsed.success).toBe(true);
+    expect(parsed.data).not.toHaveProperty("cuisine");
+    expect(createRecipeSchema.shape).not.toHaveProperty("cuisine");
   });
 });

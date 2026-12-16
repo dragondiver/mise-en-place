@@ -15,6 +15,8 @@ type RecipeFormData = {
   tags: string[];
   ingredients: { clientId: string; name: string; amount: number; unit: string; category: string }[];
   imageUrl?: string;
+  cuisine: string | null;
+  cuisineManual: boolean;
 };
 
 export default function EditRecipePage() {
@@ -47,6 +49,8 @@ export default function EditRecipePage() {
             })
           ),
           imageUrl: data.imageUrl || undefined,
+          cuisine: data.cuisine ?? null,
+          cuisineManual: Boolean(data.cuisineManual),
         });
       })
       .catch(() => setError(tCommon("loadFailed")));

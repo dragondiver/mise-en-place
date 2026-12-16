@@ -126,6 +126,29 @@ export function inSeason(seasonMonths: readonly number[], now: Date = new Date()
   return seasonMonths.includes(berlinMonth(now));
 }
 
+/**
+ * Monate als zusammenhängende Bereiche für die Anzeige: [4, 5, 6, 9] wird
+ * [[4, 6], [9, 9]]. Der Jahreswechsel zählt als Naht (11, 12, 1 ist ein
+ * Bereich [11, 1]), alle zwölf Monate sind ein Bereich [1, 12] (ganzjährig).
+ */
+export function monthRanges(seasonMonths: readonly number[]): [number, number][] {
+  const months = cleanSeasonMonths([...seasonMonths]);
+  if (months.length === 0) return [];
+  if (months.length === 12) return [[1, 12]];
+  const ranges: [number, number][] = [];
+  for (const m of months) {
+    const last = ranges[ranges.length - 1];
+    if (last && last[1] === m - 1) last[1] = m;
+    else ranges.push([m, m]);
+  }
+  // Dezember und Januar hängen zusammen.
+  if (ranges.length > 1 && ranges[0][0] === 1 && ranges[ranges.length - 1][1] === 12) {
+    const first = ranges.shift()!;
+    ranges[ranges.length - 1][1] = first[1];
+  }
+  return ranges;
+}
+
 /** "Vegetarisch" zeigt auch die veganen Rezepte. Ohne Urteil: unbekannt. */
 export function isVegetarian(diet: Diet | null): Tri {
   if (diet === null) return null;
@@ -191,6 +214,7 @@ export function buildProfilePrompt(
   return `Du ordnest ein Rezept für ein Kochbuch ein: Küche, Ernährungsform und Saison.
 
 cuisine: genau eine dieser Küchen: ${CUISINES.join(", ")}.
+- deutsch: Deutschland und Österreich (Wiener Schnitzel, Kaiserschmarrn, Tafelspitz zählen als deutsch), auch deutsche Hausmannskost
 - orientalisch: Türkei, Libanon, Israel, Nordafrika, Iran
 - asiatisch: China, Japan, Korea, Thailand, Vietnam
 - Indisch ist eine eigene Küche, nicht asiatisch

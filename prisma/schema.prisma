@@ -143,6 +143,8 @@ model Recipe {
   mainIngredients String[] @default([])
   /// Küche für das Kochbuch (#157), ein Wert aus `src/lib/cuisines.ts`. Null = noch nicht beurteilt.
   cuisine String?
+  /// Küche von Hand gesetzt (#157): Die KI beurteilt sie dann nicht mehr neu, auch der Nachlauf mit --all nicht. Bei Küche null heißt das "keine Küche".
+  cuisineManual Boolean @default(false)
   /// Vegan, vegetarisch oder Fleisch/Fisch (#157). Null = noch nicht beurteilt.
   diet Diet?
   /// Monate (1 bis 12), in denen die frischen Hauptzutaten Saison haben (#157). Leer = noch nicht beurteilt, zwölf Monate = ganzjährig.

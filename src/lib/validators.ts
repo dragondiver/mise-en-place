@@ -2,6 +2,7 @@ import { z } from "zod";
 import { UNITS, toUnit } from "./units";
 import { DEFAULT_CATEGORY } from "./categories";
 import { MEAL_TYPES } from "./meal-types";
+import { CUISINES } from "./cuisines";
 
 export const loginSchema = z.object({
   email: z.string().email(),
@@ -85,6 +86,17 @@ export const createRecipeSchema = z.object({
 
 export const updateRecipeSchema = createRecipeSchema.omit({ sourceUrl: true }).partial().extend({
   rating: z.number().int().min(1).max(5).nullable().optional(),
+});
+
+/**
+ * Nur der Weg der Weboberfläche (`PUT /api/recipes/[id]`): Zusätzlich zum
+ * gemeinsamen Schema darf die Küche gesetzt werden, `null` heißt "keine Küche"
+ * (#157). `updateRecipeSchema` selbst bleibt unverändert, denn es gilt auch
+ * für `/api/agent/*` und MCP; dort verwirft Zod das Feld und die KI-Urteile
+ * bleiben allein beim Modell.
+ */
+export const webUpdateRecipeSchema = updateRecipeSchema.extend({
+  cuisine: z.enum(CUISINES).nullable().optional(),
 });
 
 /** Obergrenze der Portionen im Kalender (Rezepte selbst erlauben bis 100). */
