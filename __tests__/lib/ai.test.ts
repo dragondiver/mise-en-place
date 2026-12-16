@@ -11,7 +11,7 @@ vi.mock("@anthropic-ai/sdk", () => {
   return { default: Anthropic };
 });
 
-import { validateGeneratedRecipe, stripMarkdownCodeBlock, extractShoppingItemsWithAI, scanRecipeFromImage, extractRecipesWithAI, translateRecipe, TranslationFailedError, categorizeIngredients, normalizeIngredientNames, estimateNutrition, assignStepIngredients } from "@/lib/ai";
+import { validateGeneratedRecipe, stripMarkdownCodeBlock, extractShoppingItemsWithAI, scanRecipeFromImage, extractRecipesWithAI, translateRecipe, TranslationFailedError, categorizeIngredients, normalizeIngredientNames, estimateNutrition, assignStepIngredients, profileRecipe } from "@/lib/ai";
 
 const validRecipe = {
   title: "Pasta Carbonara",
@@ -771,5 +771,66 @@ describe("assignStepIngredients (#221)", () => {
   it("ruft das Modell nicht auf, wenn es nichts zuzuordnen gibt", async () => {
     expect(await assignStepIngredients("x", [{ name: "", steps: [], ingredients: ["Mehl"] }])).toBeNull();
     expect(mockCreate).not.toHaveBeenCalled();
+  });
+});
+
+describe("profileRecipe mit Modellantwort (#157)", () => {
+  const antwort = (text: string, stop_reason = "end_turn") => ({ stop_reason, content: [{ type: "text", text }] });
+  const urteil = '{"cuisine": "indisch", "diet": "vegetarisch", "seasonMonths": [1,2,3,4,5,6,7,8,9,10,11,12]}';
+
+  beforeEach(() => {
+    mockCreate.mockReset();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+  });
+
+  const FAELLE: Array<[string, string[], string[]]> = [
+    ["Rote-Linsen-Dal mit Kartoffel und Fenchel", ["Rote Linsen", "Kartoffeln", "Fenchel", "Ghee (oder Olivenöl)"], ["vegetarisch"]],
+    ["Pilzragù für jede Gelegenheit", ["Champignons", "400 ml Hühnerbrühe (oder Gemüsebrühe)"], ["vegetarisch"]],
+    ["Kosheri", ["Reis", "Linsen", "Hühnerfond oder Wasser"], []],
+  ];
+
+  it.each(FAELLE)("%s: Prompt trägt Alternativ-Regel, Zutaten und Tags; das Urteil des Modells gilt", async (titel, zutaten, tags) => {
+    mockCreate.mockResolvedValueOnce(antwort(urteil));
+    const result = await profileRecipe(titel, zutaten, [], tags);
+    expect(result).toEqual({ cuisine: "indisch", diet: "vegetarisch", seasonMonths: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] });
+    const prompt = mockCreate.mock.calls[0][0].messages[0].content as string;
+    expect(prompt).toContain(`Rezept: ${titel}`);
+    expect(prompt).toContain("zählt die Alternative");
+    for (const z of zutaten) expect(prompt).toContain(`- ${z}`);
+    if (tags.length > 0) expect(prompt).toContain("Tags des Rezepts (Hinweis, kein Urteil): vegetarisch");
+  });
+
+  it("gibt genug Antwortraum (max_tokens)", async () => {
+    mockCreate.mockResolvedValueOnce(antwort(urteil));
+    await profileRecipe("X", ["Salz"]);
+    expect(mockCreate.mock.calls[0][0].max_tokens).toBeGreaterThanOrEqual(400);
+  });
+
+  it("liest eine Antwort in Markdown-Zäunen", async () => {
+    mockCreate.mockResolvedValueOnce(antwort("```json\n" + urteil + "\n```"));
+    expect((await profileRecipe("X", ["Salz"]))?.diet).toBe("vegetarisch");
+  });
+
+  it("versucht es einmal neu, wenn die erste Antwort kein JSON hat", async () => {
+    mockCreate.mockResolvedValueOnce(antwort("Das ist vegetarisch.")).mockResolvedValueOnce(antwort(urteil));
+    expect((await profileRecipe("X", ["Salz"]))?.diet).toBe("vegetarisch");
+    expect(mockCreate).toHaveBeenCalledTimes(2);
+  });
+
+  it("gibt nach zwei unlesbaren Antworten null zurück und loggt nur den Titel", async () => {
+    mockCreate.mockResolvedValue(antwort("Keine Ahnung.", "max_tokens"));
+    expect(await profileRecipe("Linsen mit Spätzle", ["Geheimzutat"])).toBeNull();
+    expect(mockCreate).toHaveBeenCalledTimes(2);
+    const logged = JSON.stringify(vi.mocked(console.warn).mock.calls);
+    expect(logged).toContain("Linsen mit Spätzle");
+    expect(logged).toContain("max_tokens");
+    expect(logged).not.toContain("Geheimzutat");
+  });
+
+  it("wiederholt eine Verweigerung nicht", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mockCreate.mockResolvedValue(antwort("", "refusal"));
+    expect(await profileRecipe("X", ["Salz"])).toBeNull();
+    expect(mockCreate).toHaveBeenCalledTimes(1);
   });
 });

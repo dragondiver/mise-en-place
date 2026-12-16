@@ -50,7 +50,7 @@ async function main() {
   console.log(apply ? "Modus: schreibt (--apply)" : "Modus: Probelauf, schreibt nichts (zum Schreiben --apply)");
 
   const recipes = await prisma.recipe.findMany({
-    include: { ingredients: { include: { ingredient: true } } },
+    include: { ingredients: { include: { ingredient: true } }, tags: { include: { tag: true } } },
     orderBy: { createdAt: "asc" },
   });
   const todo = all ? recipes : recipes.filter((r) => r.diet === null);
@@ -65,9 +65,9 @@ async function main() {
 
   for (const [i, r] of todo.entries()) {
     const names = r.ingredients.map((ri) => ri.ingredient.name);
-    const profile: RecipeProfile | null = await profileRecipe(r.title, names, r.mainIngredients);
+    const profile: RecipeProfile | null = await profileRecipe(r.title, names, r.mainIngredients, r.tags.map((t) => t.tag.name));
     if (!profile) {
-      console.log(`[${i + 1}/${todo.length}] ⚠ ${r.title}: kein Urteil, übersprungen`);
+      console.log(`[${i + 1}/${todo.length}] ⚠ ${r.title}: kein Urteil, übersprungen (Grund in der Warnung davor)`);
       failed++;
       continue;
     }

@@ -5,7 +5,9 @@ import {
   cleanCuisine,
   cleanDiet,
   cleanSeasonMonths,
+  buildProfilePrompt,
   dietHints,
+  firstJsonObject,
   inSeason,
   isVegan,
   isVegetarian,
@@ -136,5 +138,77 @@ describe("dietHints (Probelauf des Nachlaufs)", () => {
   it("bei Fleisch oder ohne Urteil gibt es keine Hinweise", () => {
     expect(dietHints("fleisch", ["Hackfleisch"])).toEqual([]);
     expect(dietHints(null, ["Hackfleisch"])).toEqual([]);
+  });
+});
+
+describe("dietHints: gehackt ist kein Hack (Probelauf 16.12.)", () => {
+  const gehackt = [
+    "Knoblauchzehen, gehackt",
+    "Petersilie, grob gehackt",
+    "Zwiebel, feingehackt",
+    "Koriander, grobgehackt",
+    "Gehackte Tomaten",
+    "Walnüsse, gehackt",
+    "Kräuter zum Hacken",
+  ];
+  it("meldet gehackte Zutaten nicht", () => {
+    expect(dietHints("vegetarisch", gehackt)).toEqual([]);
+    expect(dietHints("vegan", gehackt)).toEqual([]);
+  });
+  it("meldet Hackfleisch und Verwandte weiter", () => {
+    const tier = ["Hackfleisch", "Rinderhack", "Hack gemischt", "Hackbällchen", "Hackepeter"];
+    expect(dietHints("vegetarisch", tier)).toEqual(tier);
+  });
+  it("gemischt: nur das Fleisch bleibt", () => {
+    expect(dietHints("vegetarisch", ["Zwiebel, gehackt", "Rinderhack", "Gehackte Tomaten"])).toEqual(["Rinderhack"]);
+  });
+});
+
+describe("parseRecipeProfile: Antwortformen", () => {
+  const json = '{"cuisine": "indisch", "diet": "vegetarisch", "seasonMonths": [1, 2]}';
+  const erwartet = { cuisine: "indisch", diet: "vegetarisch", seasonMonths: [1, 2] };
+  it("liest ein JSON in Markdown-Zäunen", () => {
+    expect(parseRecipeProfile("```json\n" + json + "\n```")).toEqual(erwartet);
+  });
+  it("liest das Objekt, wenn danach Text mit Klammern folgt", () => {
+    expect(parseRecipeProfile(json + "\nHinweis: {siehe oben}")).toEqual(erwartet);
+  });
+  it("liest das Objekt, wenn davor Text steht", () => {
+    expect(parseRecipeProfile("Hier das Urteil: " + json)).toEqual(erwartet);
+  });
+  it("Klammern in Strings zählen nicht", () => {
+    expect(firstJsonObject('{"a": "}{", "b": 1} {"c": 2}')).toBe('{"a": "}{", "b": 1}');
+  });
+  it("abgeschnittene Antwort ergibt null", () => {
+    expect(parseRecipeProfile('{"cuisine": "indisch", "diet": "vegetar')).toBeNull();
+  });
+  it("Text ohne JSON ergibt null", () => {
+    expect(parseRecipeProfile("Das Gericht ist vegetarisch.")).toBeNull();
+  });
+});
+
+describe("buildProfilePrompt (Diät-Regeln)", () => {
+  const prompt = buildProfilePrompt(
+    "Rote-Linsen-Dal mit Kartoffel und Fenchel",
+    ["Rote Linsen", "Ghee (oder Olivenöl)", "Fenchel"],
+    ["Fenchel"],
+    ["vegetarisch", "indisch"]
+  );
+  it("enthält Titel, Zutaten, Hauptzutaten und Tags", () => {
+    expect(prompt).toContain("Rezept: Rote-Linsen-Dal mit Kartoffel und Fenchel");
+    expect(prompt).toContain("- Ghee (oder Olivenöl)");
+    expect(prompt).toContain("Hauptzutaten: Fenchel");
+    expect(prompt).toContain("Tags des Rezepts (Hinweis, kein Urteil): vegetarisch, indisch");
+  });
+  it("sagt, dass eine pflanzliche Alternative zählt und Ghee, Butter, Ei vegetarisch sind", () => {
+    expect(prompt).toContain("Hühnerbrühe oder Gemüsebrühe");
+    expect(prompt).toContain("zählt die Alternative");
+    expect(prompt).toContain("Butter, Ghee, Käse, Parmesan, Ei und Honig sind vegetarisch");
+  });
+  it("lässt Fisch bei fleisch", () => {
+    expect(prompt).toMatch(/Fisch und Meeresfrüchte.*"fleisch"/);
+  });
+  it("lässt die Tag-Zeile ohne Tags weg", () => {
+    expect(buildProfilePrompt("X", ["Salz"])).not.toContain("Tags des Rezepts (Hinweis");
   });
 });

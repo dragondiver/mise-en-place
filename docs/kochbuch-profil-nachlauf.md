@@ -49,7 +49,9 @@ Die Zeile `Ziel:` am Anfang der Ausgabe zeigt, ob es die Produktion ist.
 
 Ohne `--all` fasst das Skript nur Rezepte ohne Diät-Urteil an, ein zweiter Lauf
 beurteilt also nur, was beim ersten kein Urteil bekam. `--all` beurteilt alle neu,
-etwa nach einer Änderung am Prompt in `profileRecipe`. Ein Feld, das das Modell
+etwa nach einer Änderung am Prompt in `profileRecipe`. Solange der Nachlauf noch
+nie mit `--apply` lief (Stand 16.12.2026), reicht nach Änderungen am Prompt ein
+einfaches `--apply`: Es ist noch kein Urteil geschrieben, das ersetzt werden müsste. Ein Feld, das das Modell
 nicht brauchbar beantwortet (Küche außerhalb der Liste, Monate außerhalb 1 bis 12),
 bleibt leer und überschreibt kein altes Urteil.
 
@@ -63,6 +65,18 @@ bleibt leer und überschreibt kein altes Urteil.
   vegan auch Milch, Sahne, Butter, Käse, Ei, Honig). Das sind Anregungen zum
   Nachsehen. Der Code ändert das Urteil nie; bei „Kokosmilch“ oder „Hafermilch“
   schlägt die Prüfung gar nicht erst an.
+
+Die Diät-Regeln im Prompt (`buildProfilePrompt` in `src/lib/cuisines.ts`): Nennt
+eine Zutat eine pflanzliche Alternative („Hühnerbrühe oder Gemüsebrühe“, „Ghee
+(oder Olivenöl)“), zählt die Alternative. Butter, Ghee, Käse, Ei und Honig sind
+vegetarisch. Fisch und Meeresfrüchte bleiben `fleisch`, weil es keinen Wert für
+Fisch gibt. Die Tags des Rezepts gehen als Hinweis mit; bei einem Widerspruch
+gelten die Zutaten. „gehackt“ löst keinen Hinweis aus, „Hackfleisch“ und
+„Rinderhack“ schon.
+
+Kann das Modell ein Rezept nicht beurteilen (Antwort ohne lesbares JSON), fragt
+`profileRecipe` einmal neu. Bleibt es dabei, steht in der Warnung davor der Titel,
+der Stop-Grund und die Länge der Antwort, nichts vom Rezepttext.
 
 Zur Stichprobe: Liegt mehr als etwa eines von zehn Rezepten daneben, den Prompt in
 `profileRecipe` nachziehen und mit `--all` wiederholen.
