@@ -4,8 +4,9 @@
 nur das KI-Telefon (ki-telefon) sie direkt auf. Elektra (rundfunk) ruft nicht
 selbst auf, sondern über den Werkzeugdienst von ki-telefon auf telefon-ki; die
 Schlüssel für mise-en-place bleiben dort. Das Küchen-Display (kuechen-display)
-ist als Aufrufer fest geplant (#159) und zeigt bisher nur die Seitenroute `/kd`
-im Browser. Diese Datei ist der Vertrag. Wer eine Route hier ändert, prüft
+ruft sie nicht auf. Es zeigt die Koch-Ansicht im Browser (`/<locale>/kd/recipes`);
+deren Seiten holen ihre Daten über `/api/kd/today` und `/api/kd/recipes` mit
+der Anmeldung der Familie, nicht mit dem `AGENT_SECRET`. Diese Datei ist der Vertrag. Wer eine Route hier ändert, prüft
 ki-telefon einschließlich des Werkzeugdienstes mit.
 
 Der Claude-Connector (`/api/mcp`) ist ein eigener Weg mit OAuth und steht im
