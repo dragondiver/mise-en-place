@@ -12,6 +12,8 @@ type Props = {
   text: string;
   /** Nummer des Schritts, wie angezeigt (ab 1). */
   schritt: number;
+  /** Rezeptname; gehört in den Timernamen, weil Timer nach Namen laufen und Rezepte sonst kollidieren. */
+  rezept?: string;
   /** Reitername, nur wenn die Ansicht Reiter zeigt. */
   reiter?: string;
   /** Erst nach der Meldung "bereit" der Rückweg-Erweiterung; ohne sie kein Knopf. */
@@ -22,7 +24,7 @@ type Props = {
   onStart: (name: string, sekunden: number) => void;
 };
 
-export function StepTimers({ text, schritt, reiter, bereit, laufend, fehlerName, onStart }: Props) {
+export function StepTimers({ text, schritt, rezept, reiter, bereit, laufend, fehlerName, onStart }: Props) {
   const t = useTranslations("kd");
   if (!bereit) return null;
   const zeiten = findeZeiten(text).slice(0, MAX_KNOEPFE);
@@ -30,7 +32,7 @@ export function StepTimers({ text, schritt, reiter, bereit, laufend, fehlerName,
   return (
     <div className={styles.timer} data-testid="kd-timer">
       {zeiten.map((z, i) => {
-        const name = timerName(schritt, { reiter, laufend: i + 1 });
+        const name = timerName(schritt, { rezept, reiter, laufend: i + 1 });
         const lauf = laufend.find((x) => x.name === name);
         const fehler = fehlerName === name && !lauf;
         return (

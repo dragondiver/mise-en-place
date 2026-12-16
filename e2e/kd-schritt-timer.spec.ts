@@ -54,11 +54,11 @@ test.describe("Timer aus dem Schritttext (#347)", () => {
     await expect.poll(async () => (await gestellteTimer(page)).length).toBe(1);
     const auftraege = (await gestellteTimer(page)) as { id: string; name: string; sekunden: number }[];
     expect(auftraege).toHaveLength(1);
-    expect(auftraege[0]).toMatchObject({ quelle: "kd-seite", art: "timer_stellen", name: "Schritt 2", sekunden: 1200 });
+    expect(auftraege[0]).toMatchObject({ quelle: "kd-seite", art: "timer_stellen", name: "Timer E2E · Schritt 2", sekunden: 1200 });
 
     await vonErweiterung(page, {
       art: "timer",
-      timer: [{ id: "t1", name: "Schritt 2", rest_s: 1200, dauer_s: 1200, klingelt: false, text: "noch 20 min" }],
+      timer: [{ id: "t1", name: "Timer E2E · Schritt 2", rest_s: 1200, dauer_s: 1200, klingelt: false, text: "noch 20 min" }],
     });
     await expect(knoepfe(page).first()).toHaveText("noch 20 min");
     await expect(knoepfe(page).nth(1)).toHaveText("1 h starten");
@@ -74,7 +74,7 @@ test.describe("Timer aus dem Schritttext (#347)", () => {
     await knoepfe(page).nth(1).click();
     await expect.poll(async () => (await gestellteTimer(page)).length).toBe(2);
     const zweiter = ((await gestellteTimer(page)) as { id: string; name: string }[])[1];
-    expect(zweiter.name).toBe("Schritt 2 (2)");
+    expect(zweiter.name).toBe("Timer E2E · Schritt 2 (2)");
     await vonErweiterung(page, { art: "timer_antwort", id: zweiter.id, ok: false, fehler: "Zu viele Timer." });
     await expect(knoepfe(page).nth(1)).toHaveText("Timer ging nicht");
   });
