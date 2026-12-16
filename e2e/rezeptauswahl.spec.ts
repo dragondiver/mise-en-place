@@ -115,6 +115,36 @@ test.describe("Rezeptauswahl", () => {
     await page.screenshot({ path: testInfo.outputPath("auswahl-ohne-plan.png") });
   });
 
+  test("Neueste antippen zeigt die zuletzt angelegten Rezepte, Favoriten wieder die Favoriten (#341)", async ({ authedPage: page }) => {
+    const a = await createRecipe(page, curry);
+    await createRecipe(page, pasta);
+    await createRecipe(page, kuerbis); // zuletzt angelegt, kein Favorit
+    await favorite(page, a);
+
+    await page.goto("/de/kd/recipes");
+    const favoriten = page.getByTestId("kd-liste-favoriten");
+    const neueste = page.getByTestId("kd-liste-neueste");
+    await expect(titles(page)).toHaveText(["Linsencurry E2E"], { timeout: 15_000 });
+    await expect(favoriten).toHaveAttribute("aria-pressed", "true");
+    await expect(neueste).toHaveAttribute("aria-pressed", "false");
+    expect((await neueste.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+
+    await neueste.click();
+    await expect(neueste).toHaveAttribute("aria-pressed", "true");
+    await expect(titles(page)).toHaveText(["Kürbissuppe E2E", "Pasta E2E", "Linsencurry E2E"]);
+
+    // Suche zeigt Treffer; leert man das Feld, kommt die zuletzt gewählte Liste zurück.
+    await page.locator("#kd-suche").fill("Pasta");
+    await expect(titles(page)).toHaveText(["Pasta E2E"]);
+    await expect(neueste).toHaveCount(0);
+    await page.locator("#kd-suche").fill("");
+    await expect(titles(page)).toHaveText(["Kürbissuppe E2E", "Pasta E2E", "Linsencurry E2E"]);
+
+    await page.getByTestId("kd-liste-favoriten").click();
+    await expect(titles(page)).toHaveText(["Linsencurry E2E"]);
+    await noVerticalScroll(page);
+  });
+
   test("heute geplant: links Mittag und Abend übereinander, Tipp öffnet die Übersicht mit den Portionen des Plans", async ({ authedPage: page }, testInfo) => {
     const a = await createRecipe(page, curry);
     const b = await createRecipe(page, pasta);

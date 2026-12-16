@@ -80,6 +80,17 @@ export async function kdFavorites(familyId: string): Promise<KdRecipeCard[]> {
   return rows.map(toCard);
 }
 
+/** Die zuletzt angelegten Rezepte der Familie, neueste zuerst. */
+export async function kdNewest(familyId: string, limit = 20): Promise<KdRecipeCard[]> {
+  const rows = await prisma.recipe.findMany({
+    where: { familyId },
+    select: CARD_SELECT,
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: limit,
+  });
+  return rows.map(toCard);
+}
+
 /** Zutatennamen der Komponenten eines Rezepts (Recipe.components ist Json). */
 function componentIngredientNames(components: unknown): string[] {
   if (!Array.isArray(components)) return [];
