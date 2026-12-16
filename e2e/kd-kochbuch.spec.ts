@@ -74,7 +74,7 @@ test.describe("Küchen-Display: Kochbuch in der Rezeptauswahl (#349)", () => {
     await page.goto("/de/kd/recipes");
     await page.getByTestId("kd-liste-kochbuch").click();
     await expect(titles(page)).toHaveText(["Dal E2E", "Spargelsuppe E2E", "Gulasch E2E"]);
-    await expect(page.getByTestId("kd-kueche-deutsch")).toHaveText("Deutsch");
+    await expect(page.getByTestId("kd-kueche-deutsch")).toHaveText("Deutsch/österreichisch");
     await expect(page.getByTestId("kd-kueche-indisch")).toHaveText("Indisch");
     await page.screenshot({ path: testInfo.outputPath("kochbuch.png") });
 
