@@ -11,6 +11,7 @@ import { isProteinRich, toHundredths, type Tri, type NumLike } from "@/lib/prote
 
 export { isProteinRich, PROTEIN_RICH_MIN_ENERGY_SHARE } from "@/lib/protein-rich";
 export type { Tri } from "@/lib/protein-rich";
+import { inSeason, isVegan, isVegetarian, type Diet } from "@/lib/cuisines";
 import { INDEX_COLLATOR, compareIndexEntries, mainIngredientKey, searchKochbuch, type KochbuchFilter } from "@/lib/kochbuch-gruppen";
 
 export { INDEX_OTHER_KEY, ingredientGroupKey, groupIngredientIndex, cleanMainIngredients, parseMainIngredients, filterIndexEntries, matchesIndexSearch, expandSearchTerms, searchKochbuch } from "@/lib/kochbuch-gruppen";
@@ -63,6 +64,11 @@ export type KochbuchRecipe = {
   quick: Tri;
   notCookedRecently: boolean;
   lastPlanned: string | null;
+  /** Küche, Diät und Saison (#157): `null` heißt noch nicht beurteilt. */
+  cuisine: string | null;
+  vegetarian: Tri;
+  vegan: Tri;
+  inSeason: Tri;
 };
 
 export type IngredientIndexEntry = {
@@ -163,6 +169,9 @@ export async function getKochbuch(familyId: string, now: Date = new Date()) {
       proteinPerServing: true,
       fiberPerServing: true,
       mainIngredients: true,
+      cuisine: true,
+      diet: true,
+      seasonMonths: true,
       mealPlans: { select: { date: true }, orderBy: { date: "desc" }, take: 1 },
     },
   });
@@ -178,6 +187,10 @@ export async function getKochbuch(familyId: string, now: Date = new Date()) {
         quick: isQuick(r.prepTime, r.cookTime),
         notCookedRecently: isNotCookedRecently(lastPlanned, now),
         lastPlanned: lastPlanned ? lastPlanned.toISOString().slice(0, 10) : null,
+        cuisine: r.cuisine,
+        vegetarian: isVegetarian(r.diet as Diet | null),
+        vegan: isVegan(r.diet as Diet | null),
+        inSeason: inSeason(r.seasonMonths, now),
       };
     })
     .sort((a, b) => a.title.localeCompare(b.title, "de"));

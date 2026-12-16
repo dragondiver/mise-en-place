@@ -13,7 +13,7 @@
 import { after } from "next/server";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { estimateNutrition, identifyMainIngredients } from "@/lib/ai";
+import { estimateNutrition, identifyMainIngredients, profileRecipe } from "@/lib/ai";
 import { rankSimilarRecipes, type SimilarRecipe } from "@/lib/kochbuch";
 import { expandSearchTerms } from "@/lib/kochbuch-gruppen";
 import { allowAiEnrichment } from "@/lib/ai-budget";
@@ -111,33 +111,66 @@ function scheduleNutrition(
 }
 
 /**
- * Hauptzutaten fürs Kochbuch im Hintergrund beurteilen (#169). Wie die
- * Nährwerte: Das Rezept steht auch ohne sie. Bei einem Fehlschlag bleibt das
- * alte Urteil stehen, ein neues Rezept erscheint als "noch nicht eingeordnet".
+ * Hauptzutaten, Küche, Diät und Saison fürs Kochbuch im Hintergrund beurteilen
+ * (#169, #157). Wie die Nährwerte: Das Rezept steht auch ohne sie. Bei einem
+ * Fehlschlag bleibt das alte Urteil stehen, ein neues Rezept erscheint als
+ * "noch nicht eingeordnet" bzw. "unbekannt". Das Profil (Küche, Diät, Saison)
+ * bekommt die frischen Hauptzutaten mit, denn die Saison richtet sich nach
+ * ihnen; jeder der beiden Modellaufrufe zählt gegen das Budget.
+ * `judgeMain: false` (nur der Titel hat sich geändert) lässt die Hauptzutaten
+ * stehen und beurteilt nur das Profil neu.
  */
 function scheduleMainIngredients(
   recipeId: string,
   familyId: string,
   title: string,
-  ingredientNames: string[]
+  ingredientNames: string[],
+  judgeMain: boolean = true
 ): void {
   try {
     after(async () => {
+      let mainIngredients: string[] | null = null;
       try {
-        if (!(await allowAiEnrichment(familyId, `Hauptzutaten fuer ${recipeId}`))) return;
-        const others = await prisma.recipe.findMany({
-          where: { familyId, id: { not: recipeId } },
-          select: { mainIngredients: true },
-        });
-        const known = [...new Set(others.flatMap((r) => r.mainIngredients))];
-        const names = await identifyMainIngredients(title, ingredientNames, known);
-        if (!names) {
-          console.warn(`[recipes] Keine Hauptzutaten fuer ${recipeId} — altes Urteil bleibt stehen`);
-          return;
+        if (judgeMain && (await allowAiEnrichment(familyId, `Hauptzutaten fuer ${recipeId}`))) {
+          const others = await prisma.recipe.findMany({
+            where: { familyId, id: { not: recipeId } },
+            select: { mainIngredients: true },
+          });
+          const known = [...new Set(others.flatMap((r) => r.mainIngredients))];
+          const names = await identifyMainIngredients(title, ingredientNames, known);
+          if (!names) {
+            console.warn(`[recipes] Keine Hauptzutaten fuer ${recipeId} — altes Urteil bleibt stehen`);
+          } else {
+            await prisma.recipe.update({ where: { id: recipeId }, data: { mainIngredients: names } });
+            mainIngredients = names;
+          }
         }
-        await prisma.recipe.update({ where: { id: recipeId }, data: { mainIngredients: names } });
       } catch (err) {
         console.error(`[recipes] Hauptzutaten fuer ${recipeId} fehlgeschlagen:`, err);
+      }
+      try {
+        if (!(await allowAiEnrichment(familyId, `Profil fuer ${recipeId}`))) return;
+        if (mainIngredients === null) {
+          const current = await prisma.recipe.findUnique({ where: { id: recipeId }, select: { mainIngredients: true } });
+          mainIngredients = current?.mainIngredients ?? [];
+        }
+        const profile = await profileRecipe(title, ingredientNames, mainIngredients);
+        if (!profile) {
+          console.warn(`[recipes] Kein Profil fuer ${recipeId} — altes Urteil bleibt stehen`);
+          return;
+        }
+        // Nur, was das Modell brauchbar beantwortet hat: ein verworfenes Feld
+        // überschreibt kein altes Urteil.
+        await prisma.recipe.update({
+          where: { id: recipeId },
+          data: {
+            ...(profile.cuisine !== null && { cuisine: profile.cuisine }),
+            ...(profile.diet !== null && { diet: profile.diet }),
+            ...(profile.seasonMonths.length > 0 && { seasonMonths: profile.seasonMonths }),
+          },
+        });
+      } catch (err) {
+        console.error(`[recipes] Profil fuer ${recipeId} fehlgeschlagen:`, err);
       }
     });
   } catch (err) {
@@ -364,7 +397,7 @@ export async function updateRecipe(
 ): Promise<RecipeWithRelations | null> {
   const existing = await prisma.recipe.findFirst({
     where: { id, familyId: actor.familyId },
-    select: { id: true },
+    select: { id: true, title: true },
   });
   if (!existing) return null;
 
@@ -408,12 +441,15 @@ export async function updateRecipe(
     return updated;
   });
 
-  if (ingredients !== undefined) {
+  // Neu beurteilen, wenn sich Zutaten oder Titel geändert haben (#169, #157).
+  const titleChanged = recipeData.title !== undefined && recipeData.title !== existing.title;
+  if (ingredients !== undefined || titleChanged) {
     scheduleMainIngredients(
       id,
       actor.familyId,
       recipe.title,
-      recipe.ingredients.map((ri) => ri.ingredient.name)
+      recipe.ingredients.map((ri) => ri.ingredient.name),
+      ingredients !== undefined
     );
   }
 

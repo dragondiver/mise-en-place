@@ -23,12 +23,13 @@ vi.mock("@/lib/ai", () => ({
   estimateNutrition: vi.fn(),
   classifyComponentsWithAI: vi.fn(),
   identifyMainIngredients: vi.fn(),
+  profileRecipe: vi.fn(),
   assignStepIngredients: vi.fn(),
 }));
 
 vi.mock("@/lib/agent-auth", () => ({ requireAgentAuth: vi.fn() }));
 
-import { estimateNutrition, classifyComponentsWithAI, identifyMainIngredients, assignStepIngredients } from "@/lib/ai";
+import { estimateNutrition, classifyComponentsWithAI, identifyMainIngredients, profileRecipe, assignStepIngredients } from "@/lib/ai";
 import { requireAgentAuth } from "@/lib/agent-auth";
 import { allowAiEnrichment, AI_ENRICHMENT_MAX } from "@/lib/ai-budget";
 import { createRecipe } from "@/lib/recipes";
@@ -91,6 +92,7 @@ beforeEach(async () => {
   vi.mocked(estimateNutrition).mockReset().mockResolvedValue(null);
   vi.mocked(classifyComponentsWithAI).mockReset().mockResolvedValue(null);
   vi.mocked(identifyMainIngredients).mockReset().mockResolvedValue(null);
+  vi.mocked(profileRecipe).mockReset().mockResolvedValue(null);
   vi.mocked(assignStepIngredients).mockReset().mockResolvedValue(null);
   vi.mocked(requireAgentAuth).mockResolvedValue({ userId: ctx.user.id, familyId: ctx.familyId });
   await prisma.rateLimitLog.deleteMany({ where: budgetKey() });
@@ -116,14 +118,15 @@ describe("allowAiEnrichment", () => {
 describe("Rezept anlegen", () => {
   const actor = () => ({ userId: ctx.user.id, familyId: ctx.familyId });
 
-  it("zaehlt Naehrwert-Schaetzung, Hauptzutaten und Schritt-Zutaten gegen das Budget der Familie", async () => {
+  it("zaehlt Naehrwert-Schaetzung, Hauptzutaten, Profil und Schritt-Zutaten gegen das Budget der Familie", async () => {
     await createRecipe(REZEPT, actor());
     await hintergrundAbwarten();
 
     expect(estimateNutrition).toHaveBeenCalledTimes(1);
     expect(identifyMainIngredients).toHaveBeenCalledTimes(1);
+    expect(profileRecipe).toHaveBeenCalledTimes(1);
     expect(assignStepIngredients).toHaveBeenCalledTimes(1);
-    expect(await prisma.rateLimitLog.count({ where: budgetKey() })).toBe(3);
+    expect(await prisma.rateLimitLog.count({ where: budgetKey() })).toBe(4);
   });
 
   it("schreibt das Hauptzutaten-Urteil ans Rezept und gibt der KI die schon vergebenen Namen mit", async () => {
@@ -146,6 +149,7 @@ describe("Rezept anlegen", () => {
 
     expect(estimateNutrition).not.toHaveBeenCalled();
     expect(identifyMainIngredients).not.toHaveBeenCalled();
+    expect(profileRecipe).not.toHaveBeenCalled();
     expect(assignStepIngredients).not.toHaveBeenCalled();
     expect(await prisma.recipe.findUnique({ where: { id: rezept.id } })).not.toBeNull();
   });

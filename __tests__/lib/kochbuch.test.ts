@@ -320,7 +320,7 @@ describe("groupIngredientIndex", () => {
 });
 
 describe("searchKochbuch (Seite und Agenten-Suche, #159)", () => {
-  const flags = { proteinRich: null, fiberRich: null, quick: null, notCookedRecently: true };
+  const flags = { proteinRich: null, fiberRich: null, quick: null, notCookedRecently: true, vegetarian: null, vegan: null, inSeason: null };
   const data = {
     recipes: [
       { id: "coq", ...flags, proteinRich: true, quick: false },
@@ -357,10 +357,29 @@ describe("searchKochbuch (Seite und Agenten-Suche, #159)", () => {
     expect(searchKochbuch(data, "Huhn", ["proteinRich"]).recipeIds).toEqual(["coq", "curry"]);
     expect(searchKochbuch(data, "suppe", ["quick"]).recipeIds).toEqual(["neu"]);
   });
+
+  it("Küche, vegetarisch und Saison (#157): nur ja zählt, ohne Urteil fällt heraus", () => {
+    const profiled = {
+      ...data,
+      recipes: [
+        { id: "coq", ...flags, cuisine: "französisch", vegetarian: false, vegan: false, inSeason: true },
+        { id: "curry", ...flags, cuisine: "indisch", vegetarian: true, vegan: true, inSeason: null },
+        { id: "pasta", ...flags, cuisine: "italienisch", vegetarian: true, vegan: false, inSeason: false },
+        { id: "neu", ...flags },
+      ],
+    };
+    expect(searchKochbuch(profiled, "", ["vegetarian"]).recipeIds).toEqual(["pasta", "curry"]);
+    expect(searchKochbuch(profiled, "", ["vegan"]).recipeIds).toEqual(["curry"]);
+    expect(searchKochbuch(profiled, "", ["inSeason"]).recipeIds).toEqual(["coq"]);
+    expect(searchKochbuch(profiled, "", [], "indisch").recipeIds).toEqual(["curry"]);
+    expect(searchKochbuch(profiled, "", ["vegetarian"], "italienisch").recipeIds).toEqual(["pasta"]);
+    expect(searchKochbuch(profiled, "", ["vegan"], "italienisch").recipeIds).toEqual([]);
+    expect(searchKochbuch(profiled, "", [], "deutsch").recipeIds).toEqual([]);
+  });
 });
 
 describe("Mehrwort-Suche, erst ganz, dann wortweise (#314)", () => {
-  const flags = { proteinRich: null, fiberRich: null, quick: null, notCookedRecently: true };
+  const flags = { proteinRich: null, fiberRich: null, quick: null, notCookedRecently: true, vegetarian: null, vegan: null, inSeason: null };
   const data = {
     recipes: [
       { id: "caesar", ...flags },
@@ -405,7 +424,7 @@ describe("totalMinutes", () => {
 });
 
 describe("Suche mit MiniSearch: alle Wörter, Füllwörter, kurze Wörter, Relevanz (#316)", () => {
-  const flags = { proteinRich: null, fiberRich: null, quick: null, notCookedRecently: true };
+  const flags = { proteinRich: null, fiberRich: null, quick: null, notCookedRecently: true, vegetarian: null, vegan: null, inSeason: null };
   const titles = {
     lachs: "Lachs auf Reis",
     linsen: "Rote Linsensuppe",

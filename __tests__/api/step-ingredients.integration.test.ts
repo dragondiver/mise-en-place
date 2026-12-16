@@ -21,6 +21,7 @@ vi.mock("@/lib/ai", () => ({
   estimateNutrition: vi.fn(),
   classifyComponentsWithAI: vi.fn(),
   identifyMainIngredients: vi.fn(),
+  profileRecipe: vi.fn(),
   assignStepIngredients: vi.fn(),
 }));
 
@@ -279,8 +280,8 @@ describe("Rezept ändern", () => {
     );
     await hintergrundAbwarten();
     expect(assignStepIngredients).not.toHaveBeenCalled();
-    // Nährwerte und Hauptzutaten laufen bei geänderten Zutaten weiter (je 1), die Zuordnung nicht.
-    expect(await prisma.rateLimitLog.count({ where: { userId: `family:${ctx.familyId}` } })).toBe(vorher + 2);
+    // Nährwerte, Hauptzutaten und Profil laufen bei geänderten Zutaten weiter (je 1), die Zuordnung nicht.
+    expect(await prisma.rateLimitLog.count({ where: { userId: `family:${ctx.familyId}` } })).toBe(vorher + 3);
     const { raw, view } = await ansicht(rezept.id);
     expect(hasCurrentAssignment(raw, view)).toBe(true);
   });
