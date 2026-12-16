@@ -3,6 +3,7 @@ import {
   KD_RESUME_KEY,
   buildResume,
   clearResume,
+  discardResume,
   clampToRecipe,
   freshResume,
   isStale,
@@ -151,5 +152,16 @@ describe("Los beginnt bei Schritt 1 (#223)", () => {
   it("Weiterkochen (ohne Los): der gemerkte Stand gilt", () => {
     const store = memory(JSON.stringify(base));
     expect(startState(loadResume(store, NOW), "r1", counts)).toEqual({ tab: 1, steps: [2, 1] });
+  });
+});
+
+describe("discardResume (#350)", () => {
+  it("löscht den Stand, auch den eines anderen Rezepts, und verträgt einen leeren Speicher", () => {
+    const data = new Map<string, string>([[KD_RESUME_KEY, JSON.stringify(buildResume({ recipeId: "a", title: "A", servings: 2, tab: 0, steps: [1], part: "", total: 3 }))]]);
+    const store = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v), removeItem: (k: string) => void data.delete(k) };
+    discardResume(store);
+    expect(data.has(KD_RESUME_KEY)).toBe(false);
+    expect(() => discardResume(store)).not.toThrow();
+    expect(() => discardResume(null)).not.toThrow();
   });
 });

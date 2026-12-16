@@ -6,7 +6,10 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { fuzzyRecipeIds } from "@/lib/recipes";
-import { expandSearchTerms } from "@/lib/kochbuch-gruppen";
+import { expandSearchTerms, searchKochbuch } from "@/lib/kochbuch-gruppen";
+import { getKochbuch } from "@/lib/kochbuch";
+import { CUISINES, type Cuisine } from "@/lib/cuisines";
+import type { KdKochbuchFilter } from "@/lib/kd-kochbuch";
 import { parseSearchQuery } from "@/lib/kd-query";
 import { berlinDateString, sortByMealType } from "@/lib/kd-today";
 import type { MealType } from "@/lib/meal-types";
@@ -89,6 +92,30 @@ export async function kdNewest(familyId: string, limit = 20): Promise<KdRecipeCa
     take: limit,
   });
   return rows.map(toCard);
+}
+
+/**
+ * Das Kochbuch fürs Display (#349): dieselben Filter und derselbe Treffer wie die Kochbuch-Seite
+ * (`searchKochbuch`), aber als flache Liste nach Titel statt nach Hauptzutat gruppiert.
+ * `cuisines` sind alle Küchen, zu denen die Familie Rezepte hat (unabhängig von den gesetzten
+ * Filtern, damit die Zeile stehen bleibt), in der festen Reihenfolge von `CUISINES`.
+ */
+export async function kdKochbuch(
+  familyId: string,
+  filters: readonly KdKochbuchFilter[],
+  cuisine: Cuisine | null,
+  now: Date = new Date()
+): Promise<{ recipes: KdRecipeCard[]; cuisines: Cuisine[] }> {
+  const kochbuch = await getKochbuch(familyId, now);
+  const cuisines = CUISINES.filter((c) => kochbuch.recipes.some((r) => r.cuisine === c));
+  const { recipeIds } = searchKochbuch(kochbuch, "", filters, cuisine);
+  const found = new Set(recipeIds);
+  // kochbuch.recipes ist schon nach Titel sortiert.
+  const ids = kochbuch.recipes.filter((r) => found.has(r.id)).map((r) => r.id);
+  if (ids.length === 0) return { recipes: [], cuisines };
+  const rows = await prisma.recipe.findMany({ where: { familyId, id: { in: ids } }, select: CARD_SELECT });
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  return { recipes: ids.flatMap((id) => (byId.has(id) ? [toCard(byId.get(id)!)] : [])), cuisines };
 }
 
 /** Zutatennamen der Komponenten eines Rezepts (Recipe.components ist Json). */
