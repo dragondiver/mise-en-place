@@ -4,10 +4,11 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { groupIngredientIndex, searchKochbuch, type KochbuchFilter } from "@/lib/kochbuch-gruppen";
+import { CUISINES } from "@/lib/cuisines";
 import type { IngredientIndexEntry, KochbuchRecipe, Tri } from "@/lib/kochbuch";
 
 type FilterKey = KochbuchFilter;
-const FILTERS: FilterKey[] = ["proteinRich", "fiberRich", "quick", "notCookedRecently"];
+const FILTERS: FilterKey[] = ["proteinRich", "fiberRich", "quick", "notCookedRecently", "vegetarian", "vegan", "inSeason"];
 
 type Data = {
   recipes: KochbuchRecipe[];
@@ -21,6 +22,7 @@ export default function KochbuchPage() {
   const [error, setError] = useState(false);
   const [active, setActive] = useState<Set<FilterKey>>(new Set());
   const [query, setQuery] = useState("");
+  const [cuisine, setCuisine] = useState<string | null>(null);
 
   useEffect(() => {
     fetch("/api/kochbuch")
@@ -31,12 +33,22 @@ export default function KochbuchPage() {
 
   // Filter und Suchfeld zusammen, dieselbe Logik wie GET /api/agent/recipes (#159).
   const { index, unassigned, recipeIds } = useMemo(
-    () => (data ? searchKochbuch(data, query, active) : { index: [], unassigned: [], recipeIds: [] }),
-    [data, query, active]
+    () => (data ? searchKochbuch(data, query, active, cuisine) : { index: [], unassigned: [], recipeIds: [] }),
+    [data, query, active, cuisine]
   );
 
   const unknownCount = (key: FilterKey) =>
     data ? data.recipes.filter((r) => (r[key] as Tri) === null).length : 0;
+
+  // Nur Küchen, zu denen es Rezepte gibt, in der festen Reihenfolge der Liste.
+  const cuisines = useMemo(
+    () =>
+      CUISINES.map((c) => ({ key: c, count: data ? data.recipes.filter((r) => r.cuisine === c).length : 0 })).filter(
+        (c) => c.count > 0
+      ),
+    [data]
+  );
+  const unknownCuisines = data ? data.recipes.filter((r) => r.cuisine === null).length : 0;
 
   const groups = useMemo(() => groupIngredientIndex(index), [index]);
 
@@ -95,6 +107,26 @@ export default function KochbuchPage() {
           );
         })}
       </div>
+
+      {cuisines.length > 0 && (
+        <label className="flex flex-wrap items-center gap-2 text-sm text-stone-700">
+          {t("cuisine")}
+          <select
+            value={cuisine ?? ""}
+            onChange={(e) => setCuisine(e.target.value || null)}
+            data-testid="filter-cuisine"
+            className="px-3 py-1.5 rounded-lg border border-stone-200 bg-white text-sm text-stone-900 focus:outline-none focus:border-stone-400"
+          >
+            <option value="">{t("allCuisines")}</option>
+            {cuisines.map((c) => (
+              <option key={c.key} value={c.key}>
+                {`${t(`cuisines.${c.key}`)} (${c.count})`}
+              </option>
+            ))}
+          </select>
+          {unknownCuisines > 0 && <span className="text-stone-400">· {t("unknown", { count: unknownCuisines })}</span>}
+        </label>
+      )}
 
       {error && <p className="text-sm text-red-700">{t("loadError")}</p>}
       {!data && !error && <p className="text-sm text-stone-500">{t("loading")}</p>}

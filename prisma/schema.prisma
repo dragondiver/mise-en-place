@@ -123,6 +123,13 @@ enum MealType {
   snack
 }
 
+enum Diet {
+  vegan
+  vegetarisch
+  /// Enthält Fleisch oder Fisch.
+  fleisch
+}
+
 model Recipe {
   id           String       @id @default(uuid())
   title        String
@@ -134,6 +141,12 @@ model Recipe {
   components   Json?
   /// Kernnamen der Hauptzutaten für den Kochbuch-Index (#169). Leer = noch nicht beurteilt.
   mainIngredients String[] @default([])
+  /// Küche für das Kochbuch (#157), ein Wert aus `src/lib/cuisines.ts`. Null = noch nicht beurteilt.
+  cuisine String?
+  /// Vegan, vegetarisch oder Fleisch/Fisch (#157). Null = noch nicht beurteilt.
+  diet Diet?
+  /// Monate (1 bis 12), in denen die frischen Hauptzutaten Saison haben (#157). Leer = noch nicht beurteilt, zwölf Monate = ganzjährig.
+  seasonMonths Int[] @default([])
   /// Zuordnung Schritt -> Zutaten für die Koch-Ansicht (#221), je Reiter mit Fingerabdruck. Null = nicht berechnet.
   stepIngredients Json?
   imageUrl     String?

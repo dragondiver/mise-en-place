@@ -473,7 +473,25 @@
       "proteinRich": "High protein",
       "fiberRich": "High fibre",
       "quick": "Quick (up to 30 min)",
-      "notCookedRecently": "Not cooked in a while"
+      "notCookedRecently": "Not cooked in a while",
+      "vegetarian": "Vegetarian",
+      "vegan": "Vegan",
+      "inSeason": "In season now"
+    },
+    "cuisine": "Cuisine",
+    "allCuisines": "All cuisines",
+    "cuisines": {
+      "deutsch": "German",
+      "italienisch": "Italian",
+      "französisch": "French",
+      "spanisch": "Spanish",
+      "griechisch": "Greek",
+      "orientalisch": "Middle Eastern",
+      "indisch": "Indian",
+      "asiatisch": "Asian",
+      "mexikanisch": "Mexican",
+      "amerikanisch": "American",
+      "international": "International"
     }
   },
   "cook": {

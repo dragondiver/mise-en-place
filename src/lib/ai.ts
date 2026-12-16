@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { UNITS, UNITS_PIPE, toUnitOrFallback, type Unit } from "./units";
 import { INGREDIENT_CATEGORIES, DEFAULT_CATEGORY, type IngredientCategory } from "./categories";
 import { MAIN_INGREDIENTS_MAX, parseMainIngredients } from "./kochbuch-gruppen";
+import { CUISINES, parseRecipeProfile, type RecipeProfile } from "./cuisines";
 import { parseStepAssignment, type AssignTab } from "./step-ingredients";
 
 const client = new Anthropic();
@@ -16,6 +17,7 @@ const MODELS = {
   normalizeIngredientNames: "claude-haiku-5-5",
   categorizeIngredients: "claude-haiku-5-5",
   identifyMainIngredients: "claude-haiku-5-5",
+  profileRecipe: "claude-haiku-5-5",
   assignStepIngredients: "claude-haiku-5-5",
   classifyComponents: "claude-sonnet-5-5",
   extractRecipes: "claude-opus-5-5",
@@ -26,6 +28,7 @@ type HaikuCaller =
   | "normalizeIngredientNames"
   | "categorizeIngredients"
   | "identifyMainIngredients"
+  | "profileRecipe"
   | "assignStepIngredients";
 type ThinkingCaller = Exclude<keyof typeof MODELS, HaikuCaller>;
 
@@ -919,6 +922,62 @@ Antworte NUR mit einem JSON-Array aus Texten (kein Markdown, keine Erklärung), 
     return names.length > 0 ? names : null;
   } catch (err) {
     console.error("[ai] identifyMainIngredients fehlgeschlagen:", err);
+    return null;
+  }
+}
+
+/**
+ * Küche, Diät und Saison eines Rezepts für das Kochbuch (#157), ein Aufruf für
+ * alle drei Urteile. `mainIngredients` sind die schon bestimmten Hauptzutaten:
+ * Die Saison richtet sich nach ihnen. Die Antwort wird im Code geprüft
+ * (`parseRecipeProfile`); Fehler, Verweigerung und unbrauchbare Antworten
+ * ergeben null, das Rezept bleibt dann "noch nicht beurteilt".
+ */
+export async function profileRecipe(
+  title: string,
+  ingredientNames: string[],
+  mainIngredients: string[] = []
+): Promise<RecipeProfile | null> {
+  try {
+    if (ingredientNames.length === 0) return null;
+    const response = await client.messages.create({
+      model: MODELS.profileRecipe,
+      max_tokens: 200,
+      thinking: { type: "disabled" },
+      messages: [
+        {
+          role: "user",
+          content: `Du ordnest ein Rezept für ein Kochbuch ein: Küche, Ernährungsform und Saison.
+
+cuisine: genau eine dieser Küchen: ${CUISINES.join(", ")}.
+- orientalisch: Türkei, Libanon, Israel, Nordafrika, Iran
+- asiatisch: China, Japan, Korea, Thailand, Vietnam
+- Indisch ist eine eigene Küche, nicht asiatisch
+- international, wenn das Gericht keiner Küche klar zuzuordnen ist
+
+diet: genau einer von vegan, vegetarisch, fleisch.
+- vegan: keine tierischen Produkte, auch kein Ei, keine Milchprodukte, kein Honig, keine Gelatine
+- vegetarisch: kein Fleisch und kein Fisch, aber Ei, Milchprodukte oder Honig
+- fleisch: enthält Fleisch, Fisch, Meeresfrüchte, Speck, Wurst oder Fleischbrühe als Zutat
+
+seasonMonths: die Monate (Zahlen 1 bis 12), in denen das Gericht mit frischen Zutaten aus der Region Saison hat. Saison in Deutschland.
+- Nur frische Hauptzutaten zählen. Tiefkühl- und Dosenware zählt nicht
+- Ein Gericht aus Vorrat (Nudeln, Reis, Linsen, Kichererbsen, Kartoffeln aus dem Lager) ist ganzjährig: alle zwölf Monate
+- Sind mehrere Hauptzutaten frisch, gelten die Monate, in denen alle Saison haben
+- Spargel zum Beispiel: [4, 5, 6]
+
+Rezept: ${title}
+${mainIngredients.length > 0 ? `Hauptzutaten: ${mainIngredients.join(", ")}\n` : ""}Zutaten:
+${ingredientNames.map((n) => `- ${n}`).join("\n")}
+
+Antworte NUR mit einem JSON-Objekt (kein Markdown, keine Erklärung), zum Beispiel: {"cuisine": "italienisch", "diet": "vegetarisch", "seasonMonths": [6, 7, 8, 9]}`,
+        },
+      ],
+    });
+    const text = textFromHaikuResponse(response, "profileRecipe");
+    return parseRecipeProfile(text);
+  } catch (err) {
+    console.error("[ai] profileRecipe fehlgeschlagen:", err);
     return null;
   }
 }

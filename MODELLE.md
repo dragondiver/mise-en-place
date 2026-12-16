@@ -28,6 +28,7 @@ Umgestellt am 15.11.2026, Messung alt gegen neu in der PR-Beschreibung.
 | `normalizeIngredientNames` | Zutatennamen vereinheitlichen | Anthropic | `claude-haiku-5-5` | wie Code | aus |
 | `categorizeIngredients` | Zutaten in Warengruppen einsortieren | Anthropic | `claude-haiku-5-5` | wie Code | aus |
 | `identifyMainIngredients` | Hauptzutaten eines Rezepts für den Kochbuch-Index bestimmen | Anthropic | `claude-haiku-5-5` | wie Code | aus |
+| `profileRecipe` | Küche, Diät und Saison eines Rezepts für die Kochbuch-Filter beurteilen (#157) | Anthropic | `claude-haiku-5-5` | wie Code | aus |
 | `assignStepIngredients` | Zutaten je Schritt für die Koch-Ansicht zuordnen | Anthropic | `claude-haiku-5-5` | wie Code | aus |
 
 ## Werkzeuge (kein Laufzeitcode)

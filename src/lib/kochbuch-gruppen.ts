@@ -251,9 +251,16 @@ function filterIndexTitles<T extends IndexEntryLike>(entries: T[], match: (id: s
 }
 
 /** Filter des Kochbuchs (#156). Die Werte rechnet `getKochbuch`, hier steht nur der Name. */
-export type KochbuchFilter = "proteinRich" | "fiberRich" | "quick" | "notCookedRecently";
+export type KochbuchFilter =
+  | "proteinRich"
+  | "fiberRich"
+  | "quick"
+  | "notCookedRecently"
+  | "vegetarian"
+  | "vegan"
+  | "inSeason";
 
-type FilterableRecipe = { id: string } & Record<KochbuchFilter, boolean | null>;
+type FilterableRecipe = { id: string; cuisine?: string | null } & Record<KochbuchFilter, boolean | null>;
 
 /**
  * Was das Kochbuch zu Suchtext und Filtern zeigt (#159). Dieselbe Funktion für
@@ -261,6 +268,8 @@ type FilterableRecipe = { id: string } & Record<KochbuchFilter, boolean | null>;
  * Küchen-Display dieselben Rezepte finden wie das Suchfeld.
  *
  * Filter wirken zusammen (UND). Nur "ja" zählt, "unbekannt" fällt heraus.
+ * Dasselbe gilt für die Küche (`cuisine`, #157): Rezepte ohne Küchenurteil
+ * erscheinen unter keiner Küche.
  * Danach sucht es im Index (Hauptzutat vor Titel, wie `filterIndexEntries`), Rezepte ohne Hauptzutaten
  * werden über den Titel gesucht. `recipeIds` sind alle sichtbaren Rezepte, jedes
  * einmal, in der Reihenfolge des Index, die nicht eingeordneten am Ende.
@@ -270,10 +279,15 @@ type FilterableRecipe = { id: string } & Record<KochbuchFilter, boolean | null>;
 export function searchKochbuch<E extends IndexEntryLike, U extends { id: string; title: string }>(
   data: { recipes: FilterableRecipe[]; index: E[]; unassigned: U[] },
   query: string,
-  filters: Iterable<KochbuchFilter>
+  filters: Iterable<KochbuchFilter>,
+  cuisine: string | null = null
 ): { index: E[]; unassigned: U[]; recipeIds: string[]; relevance: Map<string, number> } {
   const active = [...filters];
-  const matching = new Set(data.recipes.filter((r) => active.every((k) => r[k] === true)).map((r) => r.id));
+  const matching = new Set(
+    data.recipes
+      .filter((r) => active.every((k) => r[k] === true) && (cuisine === null || r.cuisine === cuisine))
+      .map((r) => r.id)
+  );
   const filtered = data.index
     .map((e) => ({ ...e, recipes: e.recipes.filter((r) => matching.has(r.id)) }))
     .filter((e) => e.recipes.length > 0);

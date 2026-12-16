@@ -37,6 +37,59 @@ test.describe("Kochbuch", () => {
   });
 });
 
+test.describe("Kochbuch: Küche, vegetarisch und Saison (#157)", () => {
+  test("filtert nach vegetarisch, vegan, gerade Saison und Küche; Rezepte ohne Urteil fallen heraus", async ({ authedPage: page }) => {
+    const titles = ["E2E Spargelsuppe", "E2E Gulasch", "E2E Dal", "E2E Neues Rezept"];
+    for (const [i, title] of titles.entries()) {
+      const res = await page.request.post("/api/recipes", {
+        data: { title, servings: 2, instructions: ["Testen"], ingredients: [{ name: `E2E-Profil-${i}`, amount: 1, unit: "stueck" }], tags: [] },
+      });
+      expect(res.ok()).toBeTruthy();
+    }
+    // In E2E antwortet die KI nicht (siehe AGENTS.md): Die Urteile kommen aus der Antwort der Kochbuch-API, die der Test ergänzt.
+    const profile: Record<string, object> = {
+      "E2E Spargelsuppe": { cuisine: "deutsch", vegetarian: true, vegan: false, inSeason: true },
+      "E2E Gulasch": { cuisine: "deutsch", vegetarian: false, vegan: false, inSeason: false },
+      "E2E Dal": { cuisine: "indisch", vegetarian: true, vegan: true, inSeason: null },
+    };
+    await page.route("**/api/kochbuch", async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      body.recipes = body.recipes.map((r: { title: string }) => ({ ...r, ...(profile[r.title] ?? {}) }));
+      await route.fulfill({ response, json: body });
+    });
+
+    await page.goto("/de/kochbuch");
+    const link = (name: string) => page.getByRole("link", { name });
+    await expect(link("E2E Dal")).toBeVisible({ timeout: 10_000 });
+    await expect(link("E2E Neues Rezept")).toBeVisible();
+
+    await page.getByTestId("filter-vegetarian").click();
+    await expect(link("E2E Spargelsuppe")).toBeVisible();
+    await expect(link("E2E Dal")).toBeVisible();
+    await expect(link("E2E Gulasch")).toHaveCount(0);
+    await expect(link("E2E Neues Rezept")).toHaveCount(0);
+
+    await page.getByTestId("filter-vegan").click();
+    await expect(link("E2E Dal")).toBeVisible();
+    await expect(link("E2E Spargelsuppe")).toHaveCount(0);
+    await page.getByTestId("filter-vegan").click();
+
+    await page.getByTestId("filter-inSeason").click();
+    await expect(link("E2E Spargelsuppe")).toBeVisible();
+    await expect(link("E2E Dal")).toHaveCount(0); // Saison unbekannt fällt heraus
+    await page.getByTestId("filter-inSeason").click();
+
+    await page.getByTestId("filter-cuisine").selectOption("indisch");
+    await expect(link("E2E Dal")).toBeVisible();
+    await expect(link("E2E Spargelsuppe")).toHaveCount(0);
+    await expect(link("E2E Neues Rezept")).toHaveCount(0);
+    await page.getByTestId("filter-cuisine").selectOption("");
+    await page.getByTestId("filter-vegetarian").click();
+    await expect(link("E2E Neues Rezept")).toBeVisible();
+  });
+});
+
 test.describe("Startseite Ladefehler", () => {
   test("zeigt bei fehlgeschlagenem Rezepte-Laden einen Fehler statt des Leerzustands", async ({ authedPage: page }) => {
     await page.route(/\/api\/recipes(\?.*)?$/, (route) => route.fulfill({ status: 500, body: "{}" }));
