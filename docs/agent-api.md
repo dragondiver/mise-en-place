@@ -157,7 +157,9 @@ gemeinsamen Hauptzutaten:
 
 Das vollständige Rezept mit Zutaten, Tags und Komponenten, so wie Prisma es
 mit `RECIPE_INCLUDE` liefert (`src/lib/recipes.ts`). `404`, wenn es das
-Rezept in der Familie nicht gibt.
+Rezept in der Familie nicht gibt. Die Zutaten kommen nach `position` sortiert, also in der
+Reihenfolge, in der sie gespeichert wurden (#231, #340); `position` steht in jedem
+Zutaten-Objekt.
 
 ## Rezept anlegen
 
