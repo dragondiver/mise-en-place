@@ -90,6 +90,16 @@ export function dauerKurz(sekunden: number): string {
   return [h ? `${h} h` : "", min ? `${min} min` : "", s ? `${s} s` : ""].filter(Boolean).join(" ");
 }
 
+/** Höchstens `n` UTF-16-Einheiten, ohne ein Surrogatpaar zu zerreißen. */
+function schneide(t: string, n: number): string {
+  let aus = "";
+  for (const z of t) {
+    if (aus.length + z.length > n) break;
+    aus += z;
+  }
+  return aus;
+}
+
 /**
  * Name des Timers: "Schritt n". Davor stehen, soweit Platz ist, der Reitername und der Rezeptname
  * ("Gulasch · Sauce · Schritt 3"). Der Küchen-Dienst führt Timer nach Namen; ohne Rezeptnamen ersetzte
@@ -102,14 +112,17 @@ export function timerName(
   opts: { rezept?: string; reiter?: string; laufend?: number } = {},
 ): string {
   const ende = `Schritt ${schritt}${opts.laufend && opts.laufend > 1 ? ` (${opts.laufend})` : ""}`;
-  const kuerze = (t: string, platz: number) => (t.length > platz ? `${t.slice(0, platz - 1).trimEnd()}…` : t);
+  const kuerze = (t: string, platz: number) =>
+    t.length > platz ? `${schneide(t, platz - 1).trimEnd()}…` : t;
+  // Leerraum zu einem Leerzeichen: Küchen-Dienst und Bridge tun es auch, sonst passt der Name nie zum laufenden Timer.
+  const glatt = (t?: string) => (t ? t.split(/\s+/).join(" ").trim() : "");
   let name = ende.slice(0, KD_TIMER_NAME_MAX);
-  const reiter = opts.reiter?.trim();
+  const reiter = glatt(opts.reiter);
   if (reiter) {
     const platz = KD_TIMER_NAME_MAX - ende.length - 3;
     if (platz >= 1) name = `${kuerze(reiter, platz)} · ${ende}`;
   }
-  const rezept = opts.rezept?.trim();
+  const rezept = glatt(opts.rezept);
   if (rezept) {
     const platz = KD_TIMER_NAME_MAX - name.length - 3;
     if (platz >= 2) name = `${kuerze(rezept, platz)} · ${name}`;

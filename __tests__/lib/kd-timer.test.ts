@@ -78,6 +78,15 @@ describe("findeZeiten: Minuten und Sekunden", () => {
 });
 
 describe("timerName", () => {
+  it("fasst mehrfachen Leerraum zusammen", () => {
+    expect(timerName(3, { rezept: "  Rind  gulasch\t", reiter: "Sauce \n 1" })).toBe("Rind gulasch · Sauce 1 · Schritt 3");
+  });
+  it("schneidet kein Surrogatpaar entzwei und bleibt in 40 UTF-16-Einheiten", () => {
+    const n = timerName(3, { rezept: "🍲".repeat(30) });
+    expect(n.length).toBeLessThanOrEqual(40);
+    expect(n).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/);
+    expect(n.endsWith("… · Schritt 3")).toBe(true);
+  });
   it("Rezeptname vorne, gekürzt zuerst, höchstens 40 Zeichen", () => {
     expect(timerName(3, { rezept: "Gulasch" })).toBe("Gulasch · Schritt 3");
     expect(timerName(3, { rezept: "Gulasch", reiter: "Sauce" })).toBe("Gulasch · Sauce · Schritt 3");
