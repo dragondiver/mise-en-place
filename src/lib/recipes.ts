@@ -24,12 +24,17 @@ import { classifyRecipeComponents, shouldClassifyComponents } from "@/lib/compon
 import { INGREDIENT_ORDER } from "@/lib/ingredient-order";
 import { PROTEINREICH_TAG, syncProteinreichTag } from "@/lib/nutrition-helpers";
 import type { createRecipeSchema, updateRecipeSchema } from "@/lib/validators";
+import type { Cuisine } from "@/lib/cuisines";
 import type { z } from "zod";
 
 export type Actor = { userId: string; familyId: string };
 
 export type CreateRecipeInput = z.infer<typeof createRecipeSchema>;
-export type UpdateRecipeInput = z.infer<typeof updateRecipeSchema>;
+/**
+ * `cuisine` kommt nur über die Weboberfläche (`webUpdateRecipeSchema`): `null`
+ * heißt "keine Küche". Wer es schickt, setzt die Küche von Hand (#157).
+ */
+export type UpdateRecipeInput = z.infer<typeof updateRecipeSchema> & { cuisine?: Cuisine | null };
 
 /** Include-Shape, den alle Leser teilen — sonst driften die Antworten auseinander. */
 const RECIPE_INCLUDE = {
@@ -152,7 +157,7 @@ function scheduleMainIngredients(
         if (!(await allowAiEnrichment(familyId, `Profil fuer ${recipeId}`))) return;
         const current = await prisma.recipe.findUnique({
           where: { id: recipeId },
-          select: { mainIngredients: true, tags: { select: { tag: { select: { name: true } } } } },
+          select: { mainIngredients: true, cuisineManual: true, tags: { select: { tag: { select: { name: true } } } } },
         });
         if (mainIngredients === null) mainIngredients = current?.mainIngredients ?? [];
         const tags = current?.tags.map((t) => t.tag.name) ?? [];
@@ -166,7 +171,8 @@ function scheduleMainIngredients(
         await prisma.recipe.update({
           where: { id: recipeId },
           data: {
-            ...(profile.cuisine !== null && { cuisine: profile.cuisine }),
+            // Eine von Hand gesetzte Küche bleibt, auch "keine" (#157).
+            ...(profile.cuisine !== null && !current?.cuisineManual && { cuisine: profile.cuisine }),
             ...(profile.diet !== null && { diet: profile.diet }),
             ...(profile.seasonMonths.length > 0 && { seasonMonths: profile.seasonMonths }),
           },
@@ -425,6 +431,8 @@ export async function updateRecipe(
       where: { id },
       data: {
         ...recipeData,
+        // Von Hand gesetzte Küche (auch "keine"): Die KI beurteilt sie nicht mehr neu (#157).
+        ...(recipeData.cuisine !== undefined && { cuisineManual: true }),
         ...(recipeData.instructions && { instructions: recipeData.instructions as string[] }),
         ...(components !== undefined && { components: components ?? undefined }),
         ...(newTagRecords && { tags: { create: newTagRecords } }),

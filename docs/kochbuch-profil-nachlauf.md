@@ -78,13 +78,24 @@ Kann das Modell ein Rezept nicht beurteilen (Antwort ohne lesbares JSON), fragt
 `profileRecipe` einmal neu. Bleibt es dabei, steht in der Warnung davor der Titel,
 der Stop-Grund und die Länge der Antwort, nichts vom Rezepttext.
 
+Die Küche „deutsch“ heißt in der Oberfläche „deutsch/österreichisch“; österreichische
+Gerichte zählen im Prompt als deutsch. Der gespeicherte Schlüssel bleibt `deutsch`.
+
+Die Küche lässt sich im Bearbeiten-Formular des Rezepts von Hand ändern (auch auf
+„keine“). Dann steht `Recipe.cuisineManual = true`, und weder das Beurteilen beim
+Speichern noch dieses Skript, auch mit `--all`, überschreibt sie. Diät und Saison
+bleiben Urteil der KI. Im Probelauf steht bei so einem Rezept „(von Hand, bleibt)“,
+in der Küchenzählung die von Hand gesetzte Küche. Ein Rezept, dessen Küche man
+wieder der KI überlassen will, setzt man in der Datenbank zurück:
+`UPDATE "Recipe" SET "cuisineManual" = false WHERE id = '…';`, danach `--all`.
+
 Zur Stichprobe: Liegt mehr als etwa eines von zehn Rezepten daneben, den Prompt in
 `profileRecipe` nachziehen und mit `--all` wiederholen.
 
 ## Danach prüfen
 
 ```sql
-SELECT count(*) FROM "Recipe" WHERE diet IS NULL OR cuisine IS NULL OR cardinality("seasonMonths") = 0;
+SELECT count(*) FROM "Recipe" WHERE diet IS NULL OR (cuisine IS NULL AND NOT "cuisineManual") OR cardinality("seasonMonths") = 0;
 SELECT cuisine, count(*) FROM "Recipe" GROUP BY 1 ORDER BY 2 DESC;
 ```
 

@@ -25,6 +25,8 @@ vi.mock("@/lib/ai", () => ({
   assignStepIngredients: vi.fn().mockResolvedValue(null),
 }));
 
+vi.mock("@/lib/agent-auth", () => ({ requireAgentAuth: vi.fn() }));
+
 vi.mock("@/lib/auth-helpers", () => ({
   requireFamily: vi.fn(),
   requireAuth: vi.fn(),
@@ -36,7 +38,7 @@ import { identifyMainIngredients, profileRecipe } from "@/lib/ai";
 import { requireFamily } from "@/lib/auth-helpers";
 import { createRecipe, updateRecipe } from "@/lib/recipes";
 import { getKochbuch } from "@/lib/kochbuch";
-import { createTestPrisma, seedTestFamily, cleanupTestFamily, type TestContext } from "../helpers/integration";
+import { createTestPrisma, seedTestFamily, cleanupTestFamily, makeRequest, type TestContext } from "../helpers/integration";
 
 const prisma = createTestPrisma();
 let ctx: TestContext;
@@ -179,6 +181,86 @@ describe("Profil beim Ändern", () => {
     await hintergrundAbwarten();
     const r = await prisma.recipe.findUniqueOrThrow({ where: { id: neu.id } });
     expect(r).toMatchObject({ cuisine: "deutsch", diet: "vegan", seasonMonths: [4, 5, 6] });
+  });
+});
+
+describe("Küche von Hand (#157)", () => {
+  it("eine von Hand gesetzte Küche bleibt bei neuen Zutaten und neuem Titel; Diät und Saison werden neu beurteilt", async () => {
+    const neu = await createRecipe(REZEPT, actor());
+    await hintergrundAbwarten();
+    await updateRecipe(neu.id, { cuisine: "griechisch" }, ["cuisine"], actor());
+    await hintergrundAbwarten();
+    expect(await prisma.recipe.findUniqueOrThrow({ where: { id: neu.id } })).toMatchObject({ cuisine: "griechisch", cuisineManual: true });
+
+    vi.mocked(profileRecipe).mockClear().mockResolvedValue({ cuisine: "indisch", diet: "vegan", seasonMonths: [1, 2] });
+    await updateRecipe(neu.id, { title: "Neuer Titel Handküche" }, ["title"], actor());
+    await hintergrundAbwarten();
+    await updateRecipe(neu.id, { ingredients: [{ name: "Profillinsen", category: "Trockenware", amount: 200, unit: "g" }] }, ["ingredients"], actor());
+    await hintergrundAbwarten();
+
+    expect(profileRecipe).toHaveBeenCalled();
+    expect(await prisma.recipe.findUniqueOrThrow({ where: { id: neu.id } })).toMatchObject({
+      cuisine: "griechisch",
+      cuisineManual: true,
+      diet: "vegan",
+      seasonMonths: [1, 2],
+    });
+  });
+
+  it("\"keine\" von Hand (null) bleibt null, die KI füllt sie nicht wieder", async () => {
+    const neu = await createRecipe(REZEPT, actor());
+    await hintergrundAbwarten();
+    await updateRecipe(neu.id, { cuisine: null }, ["cuisine"], actor());
+    expect(await prisma.recipe.findUniqueOrThrow({ where: { id: neu.id } })).toMatchObject({ cuisine: null, cuisineManual: true });
+
+    await updateRecipe(neu.id, { title: "Titel nach keine" }, ["title"], actor());
+    await hintergrundAbwarten();
+    expect(await prisma.recipe.findUniqueOrThrow({ where: { id: neu.id } })).toMatchObject({ cuisine: null, cuisineManual: true });
+  });
+
+  it("ohne Handwahl beurteilt die KI die Küche weiter neu (cuisineManual false)", async () => {
+    const neu = await createRecipe(REZEPT, actor());
+    await hintergrundAbwarten();
+    const r = await prisma.recipe.findUniqueOrThrow({ where: { id: neu.id } });
+    expect(r).toMatchObject({ cuisine: "deutsch", cuisineManual: false });
+  });
+
+  it("eine Änderung ohne Küche im Körper lässt Küche und Flag unberührt", async () => {
+    const neu = await createRecipe(REZEPT, actor());
+    await hintergrundAbwarten();
+    await updateRecipe(neu.id, { rating: 4 }, ["rating"], actor());
+    expect(await prisma.recipe.findUniqueOrThrow({ where: { id: neu.id } })).toMatchObject({ cuisine: "deutsch", cuisineManual: false });
+  });
+});
+
+describe("PUT /api/recipes/[id] und Agent-PUT (#157)", () => {
+  it("die Weboberfläche setzt die Küche und das Flag; unbekannte Küche gibt 400", async () => {
+    const { PUT } = await import("@/app/api/recipes/[id]/route");
+    const neu = await createRecipe(REZEPT, actor());
+    await hintergrundAbwarten();
+    const params = { params: Promise.resolve({ id: neu.id }) };
+
+    const bad = await PUT(makeRequest("PUT", `/api/recipes/${neu.id}`, { cuisine: "thailändisch" }), params);
+    expect(bad.status).toBe(400);
+
+    const ok = await PUT(makeRequest("PUT", `/api/recipes/${neu.id}`, { cuisine: "italienisch" }), params);
+    expect(ok.status).toBe(200);
+    expect(await prisma.recipe.findUniqueOrThrow({ where: { id: neu.id } })).toMatchObject({ cuisine: "italienisch", cuisineManual: true });
+  });
+
+  it("der Agent-PUT ignoriert eine mitgeschickte Küche", async () => {
+    const { PUT } = await import("@/app/api/agent/recipes/[id]/route");
+    const { requireAgentAuth } = await import("@/lib/agent-auth");
+    vi.mocked(requireAgentAuth).mockResolvedValue({ familyId: ctx.familyId, userId: ctx.user.id });
+    const neu = await createRecipe(REZEPT, actor());
+    await hintergrundAbwarten();
+
+    const res = await PUT(
+      makeRequest("PUT", `/api/agent/recipes/${neu.id}`, { servings: 3, cuisine: "mexikanisch" }),
+      { params: Promise.resolve({ id: neu.id }) }
+    );
+    expect(res.status).toBe(200);
+    expect(await prisma.recipe.findUniqueOrThrow({ where: { id: neu.id } })).toMatchObject({ servings: 3, cuisine: "deutsch", cuisineManual: false });
   });
 });
 

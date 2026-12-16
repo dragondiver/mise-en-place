@@ -6,7 +6,7 @@
  * Rezept das Urteil und schreibt nichts. Geschrieben wird nur mit `--apply`.
  * `--dry-run` ist erlaubt und ändert nichts am Verhalten, damit alte
  * Gewohnheiten (und die Anleitung der Hauptzutaten) nicht ins Schreiben führen.
- * Ohne `--all` werden nur Rezepte ohne Diät-Urteil angefasst.
+ * Ohne `--all` werden nur Rezepte ohne Diät-Urteil angefasst. Eine von Hand gesetzte Küche (`cuisineManual`) überschreibt das Skript nie, auch mit `--all` nicht.
  */
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
@@ -71,7 +71,9 @@ async function main() {
       failed++;
       continue;
     }
-    tally(cuisines, profile.cuisine ?? "(offen)");
+    // Von Hand gesetzt: Die Küche bleibt, wie sie ist, und zählt so in der Übersicht.
+    const cuisineKept = r.cuisineManual;
+    tally(cuisines, cuisineKept ? (r.cuisine ?? "(keine, von Hand)") : (profile.cuisine ?? "(offen)"));
     tally(diets, profile.diet ?? "(offen)");
     profile.seasonMonths.forEach((m) => tally(months, m));
     const hit = dietHints(profile.diet as Diet | null, names);
@@ -82,14 +84,14 @@ async function main() {
       await prisma.recipe.update({
         where: { id: r.id },
         data: {
-          ...(profile.cuisine !== null && { cuisine: profile.cuisine }),
+          ...(profile.cuisine !== null && !r.cuisineManual && { cuisine: profile.cuisine }),
           ...(profile.diet !== null && { diet: profile.diet }),
           ...(profile.seasonMonths.length > 0 && { seasonMonths: profile.seasonMonths }),
         },
       });
     }
     const season = profile.seasonMonths.length === 12 ? "ganzjährig" : profile.seasonMonths.join(",") || "-";
-    console.log(`[${i + 1}/${todo.length}] ✓ ${r.title}: ${profile.cuisine ?? "?"} | ${profile.diet ?? "?"} | Saison ${season}`);
+    console.log(`[${i + 1}/${todo.length}] ✓ ${r.title}: ${cuisineKept ? `${r.cuisine ?? "keine"} (von Hand, bleibt)` : (profile.cuisine ?? "?")} | ${profile.diet ?? "?"} | Saison ${season}`);
     success++;
   }
 

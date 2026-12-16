@@ -3,7 +3,7 @@ import { readWebJsonBody } from "@/lib/json-body";
 import { prisma } from "@/lib/prisma";
 import { requireFamily, unauthorized } from "@/lib/auth-helpers";
 import { apiError, invalidInput } from "@/lib/api-errors";
-import { updateRecipeSchema } from "@/lib/validators";
+import { webUpdateRecipeSchema } from "@/lib/validators";
 import { INGREDIENT_ORDER } from "@/lib/ingredient-order";
 import { deleteRecipe, updateRecipe } from "@/lib/recipes";
 
@@ -50,7 +50,7 @@ export async function PUT(
   const parsedBody = await readWebJsonBody(request);
   if (!parsedBody.ok) return parsedBody.response;
   const body = parsedBody.body;
-  const parsed = updateRecipeSchema.safeParse(body);
+  const parsed = webUpdateRecipeSchema.safeParse(body);
   if (!parsed.success) {
     return invalidInput(parsed.error.flatten().fieldErrors);
   }

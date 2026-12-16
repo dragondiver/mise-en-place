@@ -8,6 +8,7 @@ import { IngredientInput, type IngredientRow } from "./IngredientInput";
 import { InstructionEditor } from "./InstructionEditor";
 import { ImageUpload } from "./ImageUpload";
 import { DEFAULT_CATEGORY } from "@/lib/categories";
+import { CUISINES } from "@/lib/cuisines";
 
 type RecipeSource = "manual" | "ai_generated" | "scanned";
 
@@ -23,6 +24,10 @@ type RecipeData = {
   imageUrl?: string;
   sourceUrl?: string;
   source?: RecipeSource;
+  /** Nur beim Bearbeiten: Küche des Rezepts (#157). null = keine. */
+  cuisine?: string | null;
+  /** Nur beim Bearbeiten: Küche wurde von Hand gesetzt, die KI ändert sie nicht. */
+  cuisineManual?: boolean;
 };
 
 const defaultData: RecipeData = {
@@ -45,9 +50,11 @@ export function RecipeForm({
 }) {
   const t = useTranslations("recipe");
   const tErr = useTranslations("apiErrors");
+  const tCuisine = useTranslations("cookbook.cuisines");
   const router = useRouter();
   const locale = useLocale();
   const [data, setData] = useState<RecipeData>({ ...defaultData, ...initial });
+  const [initialCuisine] = useState<string | null>(initial?.cuisine ?? null);
   const [tagInput, setTagInput] = useState("");
   const [allTagNames, setAllTagNames] = useState<string[]>([]);
   const [tagSuggestions, setTagSuggestions] = useState<string[]>([]);
@@ -90,11 +97,17 @@ export function RecipeForm({
     const url = recipeId ? `/api/recipes/${recipeId}` : "/api/recipes";
     const method = recipeId ? "PUT" : "POST";
 
+    // Die Küche geht nur mit, wenn man sie hier geändert hat. Ein unverändertes
+    // KI-Urteil würde sonst beim Speichern zur Handwahl (#157).
+    const { cuisine, cuisineManual: _cuisineManual, ...rest } = data;
+    const cuisineChanged = Boolean(recipeId) && (cuisine ?? null) !== initialCuisine;
+
     const res = await fetch(url, {
       method,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        ...data,
+        ...rest,
+        ...(cuisineChanged && { cuisine: cuisine ?? null }),
         prepTime: data.prepTime || undefined,
         cookTime: data.cookTime || undefined,
       }),
@@ -181,6 +194,27 @@ export function RecipeForm({
           />
         </div>
       </div>
+
+      {recipeId && (
+        <div>
+          <label htmlFor="recipe-cuisine" className="block text-sm font-medium mb-1">{t("cuisine")}</label>
+          <select
+            id="recipe-cuisine"
+            value={data.cuisine ?? ""}
+            onChange={(e) => update("cuisine", e.target.value || null)}
+            data-testid="recipe-cuisine"
+            className="w-full sm:w-auto border rounded-lg px-3 py-2 text-sm bg-white"
+          >
+            <option value="">{t("cuisineNone")}</option>
+            {CUISINES.map((c) => (
+              <option key={c} value={c}>{tCuisine(c)}</option>
+            ))}
+          </select>
+          <p className="text-xs text-stone-500 mt-1">
+            {data.cuisineManual || (data.cuisine ?? null) !== initialCuisine ? t("cuisineHintManual") : t("cuisineHintAuto")}
+          </p>
+        </div>
+      )}
 
       <div>
         <label className="block text-sm font-medium mb-1">{t("tags")}</label>
