@@ -30,10 +30,10 @@ bewusst und nach Rückfrage.
 
 ## Lauf
 
-Die Werte stehen nicht auf der Kommandozeile (Shell-Verlauf, #339). `--env-file`
+Gib die Werte nicht auf der Kommandozeile ein, sonst landen sie im Shell-Verlauf (#339). `--env-file`
 liest `ANTHROPIC_API_KEY` und `DATABASE_URL` aus der von 1Password eingehängten
-`.env` (Environment des Repos, nicht im Git); ein Wert, der schon in der Umgebung
-steht, gewinnt gegen die Datei.
+`.env` (Environment des Repos, nicht im Git). Steht eine der beiden Variablen
+schon in deiner Shell-Umgebung, gilt dieser Wert und nicht der aus der Datei.
 
 ```bash
 npx tsx --env-file=.env scripts/backfill-nutrition.ts
@@ -45,7 +45,9 @@ Datenbank-URL von Railway (der Schlüssel bleibt in der `.env`):
 ```bash
 railway run --service Postgres sh -c \
   'DATABASE_URL="$DATABASE_PUBLIC_URL" npx tsx --env-file=.env scripts/backfill-nutrition.ts'
-``` Die Ausgabe zeigt je Rezept `✓` (mit kcal und Eiweiß), `⚠`
+```
+
+Die Ausgabe zeigt je Rezept `✓` (mit kcal und Eiweiß), `⚠`
 (Schätzung fehlgeschlagen) oder `✗` (Fehler), am Ende die Summe.
 
 ## Danach prüfen

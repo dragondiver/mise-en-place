@@ -14,9 +14,9 @@ schreibt in die Datenbank, auf die `DATABASE_URL` zeigt.
 Erst der Probelauf, er schreibt nichts und zeigt am Ende die Liste aller
 Index-Einträge. Dort sieht man, ob dieselbe Zutat unter zwei Namen steht.
 
-Die Werte stehen nicht auf der Kommandozeile (Shell-Verlauf, #339). `--env-file`
+Gib die Werte nicht auf der Kommandozeile ein, sonst landen sie im Shell-Verlauf (#339). `--env-file`
 liest `ANTHROPIC_API_KEY` und `DATABASE_URL` aus der von 1Password eingehängten
-`.env`; ein Wert, der schon in der Umgebung steht, gewinnt gegen die Datei.
+`.env`; steht eine der beiden Variablen schon in deiner Shell-Umgebung, gilt dieser Wert und nicht der aus der Datei.
 
 ```bash
 npx tsx --env-file=.env scripts/backfill-main-ingredients.ts --dry-run

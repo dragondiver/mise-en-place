@@ -21,9 +21,9 @@ Kosten: ein Haiku-Aufruf je Rezept. Das Skript prüft kein Familien-Budget und
 schreibt in die Datenbank, auf die `DATABASE_URL` zeigt. Der Probelauf ruft das
 Modell auch auf, schreibt aber nichts und zeigt je Schritt die zugeordneten Zutaten.
 
-Die Werte stehen nicht auf der Kommandozeile (Shell-Verlauf, #339). `--env-file`
+Gib die Werte nicht auf der Kommandozeile ein, sonst landen sie im Shell-Verlauf (#339). `--env-file`
 liest `ANTHROPIC_API_KEY` und `DATABASE_URL` aus der von 1Password eingehängten
-`.env`; ein Wert, der schon in der Umgebung steht, gewinnt gegen die Datei.
+`.env`; steht eine der beiden Variablen schon in deiner Shell-Umgebung, gilt dieser Wert und nicht der aus der Datei.
 
 ```bash
 npx tsx --env-file=.env scripts/backfill-step-ingredients.ts --dry-run

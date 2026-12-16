@@ -80,4 +80,10 @@ describe("POST /api/ai/generate preferences (issue #338)", () => {
     expect(res.status).toBe(200);
     expect(params?.preferences).toBe("ohne Pilze");
   });
+
+  it("macht einen Wert, der kein String ist, zu undefined", async () => {
+    const { res, params } = await post(12345);
+    expect(res.status).toBe(200);
+    expect(params?.preferences).toBeUndefined();
+  });
 });
