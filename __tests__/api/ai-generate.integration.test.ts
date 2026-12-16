@@ -87,3 +87,41 @@ describe("POST /api/ai/generate preferences (issue #338)", () => {
     expect(params?.preferences).toBeUndefined();
   });
 });
+
+describe("POST /api/ai/generate pantryIngredients (issue #356)", () => {
+  const post = async (pantryIngredients: unknown) => {
+    const POST = await loadPost();
+    vi.mocked(generateRecipe).mockClear();
+    const res = await POST(makeRequest("POST", "/api/ai/generate", { pantryIngredients }));
+    return { res, params: vi.mocked(generateRecipe).mock.calls[0]?.[0] };
+  };
+
+  it("reicht eine normale Liste unveraendert durch", async () => {
+    const { res, params } = await post(["Tomaten", "Reis"]);
+    expect(res.status).toBe(200);
+    expect(params?.pantryIngredients).toEqual(["Tomaten", "Reis"]);
+  });
+
+  it("macht einen Wert, der kein Array ist, zu undefined", async () => {
+    const { res, params } = await post("Tomaten");
+    expect(res.status).toBe(200);
+    expect(params?.pantryIngredients).toBeUndefined();
+  });
+
+  it("verwirft Eintraege, die keine Strings sind", async () => {
+    const { params } = await post(["Tomaten", 5, null, { a: 1 }, ["x"], "Reis"]);
+    expect(params?.pantryIngredients).toEqual(["Tomaten", "Reis"]);
+  });
+
+  it("behaelt hoechstens 50 Eintraege", async () => {
+    const { params } = await post(Array.from({ length: 200 }, (_, i) => `Zutat ${i}`));
+    expect(params?.pantryIngredients).toHaveLength(50);
+    expect(params?.pantryIngredients?.[49]).toBe("Zutat 49");
+  });
+
+  it("kuerzt zu lange Eintraege auf 60 Zeichen und trimmt", async () => {
+    const { params } = await post(["  Tomaten  ", "x".repeat(5000)]);
+    expect(params?.pantryIngredients?.[0]).toBe("Tomaten");
+    expect(params?.pantryIngredients?.[1]).toHaveLength(60);
+  });
+});
