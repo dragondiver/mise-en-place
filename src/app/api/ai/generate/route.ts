@@ -8,6 +8,19 @@ import { checkRateLimit } from "@/lib/rate-limit";
 /** Obergrenze für `preferences`: länger geht nicht in den Prompt, der Rest wird abgeschnitten (#338). */
 const PREFERENCES_MAX = 500;
 
+/** Obergrenzen für `pantryIngredients`: höchstens 50 Einträge mit je höchstens 60 Zeichen (#356). */
+const PANTRY_MAX_ITEMS = 50;
+const PANTRY_ITEM_MAX = 60;
+
+function sanitizePantry(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  return value
+    .filter((v): v is string => typeof v === "string")
+    .map((v) => v.trim().slice(0, PANTRY_ITEM_MAX))
+    .filter((v) => v.length > 0)
+    .slice(0, PANTRY_MAX_ITEMS);
+}
+
 export async function POST(request: NextRequest) {
   const user = await requireFamily();
   if (!user) return unauthorized();
@@ -25,7 +38,7 @@ export async function POST(request: NextRequest) {
       cuisine: typeof body.cuisine === "string" ? body.cuisine : undefined,
       preferences:
         typeof body.preferences === "string" ? body.preferences.slice(0, PREFERENCES_MAX) : undefined,
-      pantryIngredients: Array.isArray(body.pantryIngredients) ? body.pantryIngredients : undefined,
+      pantryIngredients: sanitizePantry(body.pantryIngredients),
       language: user.locale || "de",
     });
     return NextResponse.json(recipe);
