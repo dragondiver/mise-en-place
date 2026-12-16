@@ -9,6 +9,7 @@ import { layoutOverview, buildOverviewParts, stepSummary } from "@/lib/kd-overvi
 import { buildCookView } from "@/lib/cook-view";
 import { kdNutritionItems, type KdNutritionInput } from "@/lib/kd-nutrition";
 import { parseSprung, standUebersicht, zielIndex, zielReiter } from "@/lib/kd-sprung";
+import { clearResume } from "@/lib/kd-resume";
 import { initialServings, KD_SERVINGS_MIN, maxServings } from "@/lib/kd-servings";
 import { alignAmounts, UEBERSICHT_AMOUNT_MIN } from "../../../align-amounts";
 import { FitTitle } from "../../../fit-title";
@@ -83,6 +84,8 @@ export function Overview({ id, plan, servings: servingsParam }: { id: string; pl
     function onKey(e: KeyboardEvent) {
       if (e.key === "ArrowRight" && losRef.current.ready) {
         e.preventDefault();
+        // "Los" beginnt bei Schritt 1 (#223): ein gemerkter Stand dieses Rezepts wird verworfen.
+        clearResume(id);
         router.push(losRef.current.href);
       }
     }
@@ -106,7 +109,7 @@ export function Overview({ id, plan, servings: servingsParam }: { id: string; pl
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("message", onMessage);
     };
-  }, [router]);
+  }, [router, id]);
 
   let body: React.ReactNode;
   if (error) {
@@ -209,7 +212,7 @@ export function Overview({ id, plan, servings: servingsParam }: { id: string; pl
                 ? t("stepsInParts", { count: summary.steps, parts: summary.parts })
                 : t("steps", { count: summary.steps })}
             </span>
-            <Link href={losHref} className={`${styles.knopf} ${styles.los}`}>
+            <Link href={losHref} onClick={() => clearResume(id)} className={`${styles.knopf} ${styles.los}`}>
               <i />
               {t("go")}
             </Link>
