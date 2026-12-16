@@ -65,7 +65,29 @@ describe("dauerKurz", () => {
   });
 });
 
+describe("findeZeiten: Minuten und Sekunden", () => {
+  it("2 Min. 30 Sek. ist eine Zeit von 150 s", () => {
+    for (const t of ["2 Min. 30 Sek.", "2 Minuten 30 Sekunden", "2 Minuten und 30 Sekunden"]) {
+      expect(findeZeiten(`Rühren, ${t} köcheln.`)).toEqual([{ sekunden: 150, text: t }]);
+    }
+  });
+  it("Stunde + Minuten bleibt, Stunde + Sekunden werden zwei Zeiten", () => {
+    expect(findeZeiten("1 Stunde 30 Minuten")).toEqual([{ sekunden: 5400, text: "1 Stunde 30 Minuten" }]);
+    expect(findeZeiten("1 Stunde 30 Sekunden").map((z) => z.sekunden)).toEqual([3600, 30]);
+  });
+});
+
 describe("timerName", () => {
+  it("Rezeptname vorne, gekürzt zuerst, höchstens 40 Zeichen", () => {
+    expect(timerName(3, { rezept: "Gulasch" })).toBe("Gulasch · Schritt 3");
+    expect(timerName(3, { rezept: "Gulasch", reiter: "Sauce" })).toBe("Gulasch · Sauce · Schritt 3");
+    const lang = timerName(3, { rezept: "Ungarisches Rindergulasch mit Paprika und Kartoffeln", reiter: "Sauce" });
+    expect(lang.length).toBeLessThanOrEqual(40);
+    expect(lang).toMatch(/^Ungarisches R.*… · Sauce · Schritt 3$/);
+    const eng = timerName(12, { rezept: "Gulasch", reiter: "Ein sehr langer Reitername, der nie passt", laufend: 2 });
+    expect(eng.length).toBeLessThanOrEqual(40);
+    expect(eng.endsWith("· Schritt 12 (2)")).toBe(true);
+  });
   it("Schritt n, ab der zweiten Zeit mit Zähler", () => {
     expect(timerName(3)).toBe("Schritt 3");
     expect(timerName(3, { laufend: 1 })).toBe("Schritt 3");

@@ -26,8 +26,9 @@ const UNIT = "(?:sekunden?|sek\\.?|minuten?|min\\.?|stunden?|std\\.?|h)";
 const VOR = "(?<![\\p{L}\\d.,½])";
 const NACH = "(?![\\p{L}\\d])";
 const SPANNE = `(?:\\s*(?:[–—-]|bis)\\s*(${NUM}))?`;
-// "1 Stunde 30 Minuten", "1 Stunde und 30 Minuten": zweiter Teil nur nach einer Stunde.
-const REST = `(?:\\s*(?:und\\s+)?(\\d+)\\s*(minuten?|min\\.?)${NACH})?`;
+// "1 Stunde 30 Minuten", "2 Min. 30 Sek.", "2 Minuten und 30 Sekunden": ein zweiter Teil gehört dazu, wenn
+// er die nächstkleinere Einheit trägt (Stunde + Minuten, Minuten + Sekunden); sonst zählt er für sich.
+const REST = `(?:\\s*(?:und\\s+)?(\\d+)\\s*(minuten?|min\\.?|sekunden?|sek\\.?)${NACH})?`;
 const MUSTER = new RegExp(`${VOR}(${NUM})${SPANNE}\\s*(${UNIT})${NACH}${REST}`, "giu");
 const HALBE = new RegExp(`${VOR}(?:eine\\s+)?halbe\\s+(stunde)${NACH}`, "giu");
 
@@ -54,10 +55,14 @@ export function findeZeiten(text: string): ErkannteZeit[] {
     const [gesamt, von, bis, einheit, restZahl, restEinheit] = m;
     const wert = zahl(bis ?? von);
     let sekunden = wert * proEinheit(einheit);
-    if (restZahl && restEinheit && proEinheit(einheit) === 3600 && bis === undefined) {
-      sekunden += Number(restZahl) * 60;
+    const pos = m.index ?? 0;
+    if (restZahl && restEinheit) {
+      const rest = Number(restZahl) * proEinheit(restEinheit);
+      const passt = bis === undefined && proEinheit(einheit) === (restEinheit.toLowerCase().startsWith("m") ? 3600 : 60);
+      if (passt) sekunden += rest;
+      else funde.push({ sekunden: Math.round(rest), text: gesamt, pos: pos + gesamt.length - 1 });
     }
-    funde.push({ sekunden: Math.round(sekunden), text: gesamt, pos: m.index ?? 0 });
+    funde.push({ sekunden: Math.round(sekunden), text: gesamt, pos });
   }
   for (const m of text.matchAll(HALBE)) {
     const pos = m.index ?? 0;
@@ -86,18 +91,30 @@ export function dauerKurz(sekunden: number): string {
 }
 
 /**
- * Name des Timers: "Schritt n". Mit Reitern steht der Reitername davor ("Teig · Schritt 3"), sonst
- * trügen zwei Reiter denselben Namen und der zweite Timer ersetzte den ersten. Hat ein Schritt mehrere
- * Zeiten, heißt die k-te ab der zweiten "Schritt n (k)". Höchstens 40 Zeichen: gekürzt wird der Reitername.
+ * Name des Timers: "Schritt n". Davor stehen, soweit Platz ist, der Reitername und der Rezeptname
+ * ("Gulasch · Sauce · Schritt 3"). Der Küchen-Dienst führt Timer nach Namen; ohne Rezeptnamen ersetzte
+ * "Schritt 3" eines anderen Rezepts den laufenden Timer, ohne Reitername tat es der zweite Reiter.
+ * Hat ein Schritt mehrere Zeiten, heißt die k-te ab der zweiten "Schritt n (k)". Höchstens 40 Zeichen:
+ * gekürzt wird zuerst der Rezeptname (mit "…", fällt ganz weg, wenn kaum Platz bleibt), dann der Reitername.
  */
-export function timerName(schritt: number, opts: { reiter?: string; laufend?: number } = {}): string {
+export function timerName(
+  schritt: number,
+  opts: { rezept?: string; reiter?: string; laufend?: number } = {},
+): string {
   const ende = `Schritt ${schritt}${opts.laufend && opts.laufend > 1 ? ` (${opts.laufend})` : ""}`;
+  const kuerze = (t: string, platz: number) => (t.length > platz ? `${t.slice(0, platz - 1).trimEnd()}…` : t);
+  let name = ende.slice(0, KD_TIMER_NAME_MAX);
   const reiter = opts.reiter?.trim();
-  if (!reiter) return ende.slice(0, KD_TIMER_NAME_MAX);
-  const platz = KD_TIMER_NAME_MAX - ende.length - 3;
-  if (platz < 1) return ende.slice(0, KD_TIMER_NAME_MAX);
-  const kopf = reiter.length > platz ? `${reiter.slice(0, platz - 1).trimEnd()}…` : reiter;
-  return `${kopf} · ${ende}`;
+  if (reiter) {
+    const platz = KD_TIMER_NAME_MAX - ende.length - 3;
+    if (platz >= 1) name = `${kuerze(reiter, platz)} · ${ende}`;
+  }
+  const rezept = opts.rezept?.trim();
+  if (rezept) {
+    const platz = KD_TIMER_NAME_MAX - name.length - 3;
+    if (platz >= 2) name = `${kuerze(rezept, platz)} · ${name}`;
+  }
+  return name;
 }
 
 export type TimerAuftrag = {

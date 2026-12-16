@@ -10,6 +10,23 @@ import { StepTimers } from "@/app/[locale]/kd/recipes/[id]/step-timers";
 const base = { schritt: 3, bereit: true, laufend: [], fehlerName: null, onStart: () => {} };
 
 describe("StepTimers", () => {
+  it("setzt den Rezeptnamen in den Timernamen", () => {
+    const onStart = vi.fn();
+    render(<StepTimers {...base} rezept="Gulasch" text="18 Minuten backen" onStart={onStart} />);
+    fireEvent.click(screen.getByTestId("kd-timer-knopf"));
+    expect(onStart).toHaveBeenCalledWith("Gulasch · Schritt 3", 1080);
+  });
+  it("Timer eines anderen Rezepts mit gleichem Schritt gilt nicht als laufend", () => {
+    render(
+      <StepTimers
+        {...base}
+        rezept="Gulasch"
+        text="18 Minuten backen"
+        laufend={[{ name: "Kuchen · Schritt 3", text: "noch 12 min", klingelt: false }]}
+      />,
+    );
+    expect(screen.getByTestId("kd-timer-knopf").getAttribute("data-laeuft")).toBe("nein");
+  });
   it("zeigt ohne die Erweiterung keinen Knopf", () => {
     render(<StepTimers {...base} bereit={false} text="18 Minuten backen" />);
     expect(screen.queryByTestId("kd-timer-knopf")).toBeNull();

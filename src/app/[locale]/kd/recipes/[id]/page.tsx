@@ -457,6 +457,7 @@ function KochAnsicht({ id }: { id: string }) {
                 <StepTimers
                   text={step}
                   schritt={stepIndex + 1}
+                  rezept={recipe.title}
                   reiter={view.showTabs ? current.name : undefined}
                   bereit={timerBereit}
                   laufend={laufend}
