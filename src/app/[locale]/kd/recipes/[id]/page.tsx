@@ -16,6 +16,8 @@ import { buildResume, clearResume, discardResume, loadResume, saveResume, startS
 import { paginate, sizeCandidates } from "@/lib/kd-step-text";
 import { parseServingsParam } from "@/lib/kd-servings";
 import { parseReiterParam, parseSchrittParam, parseSprung, standSchritt, zielIndex, zielReiter } from "@/lib/kd-sprung";
+import { findeZeiten, KD_TIMER_QUELLE, parseRueckweg, timerAuftrag, type LaufenderTimer } from "@/lib/kd-timer";
+import { StepTimers } from "./step-timers";
 import { alignAmounts, KOCH_AMOUNT_MIN } from "../../align-amounts";
 import { FitTitle } from "../../fit-title";
 import { useFit } from "../../use-fit";
@@ -72,6 +74,14 @@ function KochAnsicht({ id }: { id: string }) {
   const fertigGekocht = useRef(false);
 
   useWakeLock(true);
+
+  // Timer aus dem Schritttext (#347): Die Rückweg-Erweiterung des Küchen-Displays meldet sich mit "bereit";
+  // erst dann gibt es Knöpfe. Sie schickt den Stand der Timer ("timer") und das Ergebnis jedes Auftrags.
+  const [timerBereit, setTimerBereit] = useState(false);
+  const [laufend, setLaufend] = useState<LaufenderTimer[]>([]);
+  const [timerFehler, setTimerFehler] = useState<string | null>(null);
+  const offeneAuftraege = useRef(new Map<string, string>());
+  const fehlerFrist = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -180,6 +190,12 @@ function KochAnsicht({ id }: { id: string }) {
     });
   }
 
+  function startTimer(name: string, sekunden: number) {
+    const auftragId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    offeneAuftraege.current.set(auftragId, name);
+    window.postMessage(timerAuftrag(auftragId, name, sekunden), window.location.origin);
+  }
+
   // "Fertig gekocht" (#350): der Stand fällt weg, weiter geht es auf der Rezeptauswahl.
   function finish() {
     fertigGekocht.current = true;
@@ -231,11 +247,29 @@ function KochAnsicht({ id }: { id: string }) {
       if (e.key === "ArrowLeft") goRef.current(-1);
     }
     function onMessage(e: MessageEvent) {
-      if (e.source === window) sprungRef.current(e.data);
+      if (e.source !== window) return;
+      sprungRef.current(e.data);
+      if (e.origin !== window.location.origin) return;
+      const m = parseRueckweg(e.data);
+      if (!m) return;
+      if (m.art === "bereit") setTimerBereit(true);
+      else if (m.art === "timer") setLaufend(m.timer);
+      else {
+        const name = offeneAuftraege.current.get(m.id);
+        offeneAuftraege.current.delete(m.id);
+        if (!m.ok && name) {
+          setTimerFehler(name);
+          if (fehlerFrist.current) clearTimeout(fehlerFrist.current);
+          fehlerFrist.current = setTimeout(() => setTimerFehler(null), 4000);
+        }
+      }
     }
     window.addEventListener("keydown", onKey);
     window.addEventListener("message", onMessage);
+    // Die Erweiterung meldet sich beim Laden einmal; war sie früher da als diese Seite, fragt das "hallo".
+    window.postMessage({ quelle: KD_TIMER_QUELLE, art: "hallo" }, window.location.origin);
     return () => {
+      if (fehlerFrist.current) clearTimeout(fehlerFrist.current);
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("message", onMessage);
     };
@@ -261,6 +295,8 @@ function KochAnsicht({ id }: { id: string }) {
   const stepText = current?.steps[stepIndex] ?? "";
   const showTabs = view?.showTabs ?? false;
   const textShown = view !== null && stepCount > 0;
+  // Die Knopfzeile nimmt Höhe vom Textkasten; sie ist Teil der Messung der Schrift.
+  const timerZeile = timerBereit && textShown && findeZeiten(stepText).length > 0;
   useLayoutEffect(() => {
     const el = textRef.current;
     if (!el) return;
@@ -281,7 +317,7 @@ function KochAnsicht({ id }: { id: string }) {
     el.style.fontSize = `${size}px`;
     el.textContent = pages[Math.min(sub, pages.length - 1)];
     setPageCount(pages.length);
-  }, [stepText, showTabs, textShown, fontsTick, sub]);
+  }, [stepText, showTabs, textShown, timerZeile, fontsTick, sub]);
 
   function onPointerDown(e: React.PointerEvent) {
     pointer.current = { x: e.clientX, y: e.clientY };
@@ -418,6 +454,15 @@ function KochAnsicht({ id }: { id: string }) {
                     </button>
                   )}
                 </div>
+                <StepTimers
+                  text={step}
+                  schritt={stepIndex + 1}
+                  reiter={view.showTabs ? current.name : undefined}
+                  bereit={timerBereit}
+                  laufend={laufend}
+                  fehlerName={timerFehler}
+                  onStart={startTimer}
+                />
                 <div className={styles.text} ref={textRef} data-testid="kd-text" />
                 <div
                   className={styles.skala}

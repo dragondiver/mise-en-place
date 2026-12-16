@@ -281,6 +281,47 @@
   padding-bottom: 10px;
   font-variant-numeric: tabular-nums;
 }
+/* Timer aus dem Schritttext (#347): eine eigene Zeile zwischen Kopf und Text, nur wenn der Schritt eine
+   Zeit nennt (die Seite reserviert die Höhe vor dem Messen der Schrift). Umriss in der Textfarbe; ein
+   laufender Timer zeigt seine Restzeit gefüllt in der Akzentfarbe und lässt sich nicht noch einmal drücken. */
+.timer {
+  display: flex;
+  flex: none;
+  gap: 16px;
+  margin-top: 24px;
+  max-width: 740px;
+}
+.timerKnopf {
+  font: inherit;
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg);
+  background: none;
+  border: 2px solid var(--fg);
+  height: 60px;
+  padding: 0 24px;
+  border-radius: 30px;
+  white-space: nowrap;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.timerKnopf:focus-visible {
+  outline: 2px solid var(--ac);
+  outline-offset: 2px;
+}
+.timerKnopf[data-laeuft="ja"],
+.timerKnopf[data-laeuft="fertig"] {
+  background: var(--ac);
+  border-color: var(--ac);
+  color: var(--bg);
+  cursor: default;
+}
+.timerKnopf[data-fehler="ja"] {
+  border-color: var(--mu);
+  color: var(--mu);
+}
 /* Der Kasten nimmt die ganze Höhe bis kurz über der Skala (44 px hoch, 36 px vom Rand, 20 px Luft).
    Mit Reitern ist die Spalte 88 px niedriger, der Kasten schrumpft mit. Die Schrift wird im Browser
    gemessen (kd-step-text), "overflow" ist nur der Gürtel zum Hosenträger. */
