@@ -5,6 +5,9 @@ import { apiError } from "@/lib/api-errors";
 import { generateRecipe } from "@/lib/ai";
 import { checkRateLimit } from "@/lib/rate-limit";
 
+/** Obergrenze für `preferences`: länger geht nicht in den Prompt, der Rest wird abgeschnitten (#338). */
+const PREFERENCES_MAX = 500;
+
 export async function POST(request: NextRequest) {
   const user = await requireFamily();
   if (!user) return unauthorized();
@@ -20,7 +23,8 @@ export async function POST(request: NextRequest) {
   try {
     const recipe = await generateRecipe({
       cuisine: typeof body.cuisine === "string" ? body.cuisine : undefined,
-      preferences: typeof body.preferences === "string" ? body.preferences : undefined,
+      preferences:
+        typeof body.preferences === "string" ? body.preferences.slice(0, PREFERENCES_MAX) : undefined,
       pantryIngredients: Array.isArray(body.pantryIngredients) ? body.pantryIngredients : undefined,
       language: user.locale || "de",
     });

@@ -14,8 +14,20 @@ schreibt in die Datenbank, auf die `DATABASE_URL` zeigt.
 Erst der Probelauf, er schreibt nichts und zeigt am Ende die Liste aller
 Index-Einträge. Dort sieht man, ob dieselbe Zutat unter zwei Namen steht.
 
+Gib die Werte nicht auf der Kommandozeile ein, sonst landen sie im Shell-Verlauf (#339). `--env-file`
+liest `ANTHROPIC_API_KEY` und `DATABASE_URL` aus der von 1Password eingehängten
+`.env`; steht eine der beiden Variablen schon in deiner Shell-Umgebung, gilt dieser Wert und nicht der aus der Datei.
+
 ```bash
-DATABASE_URL="postgresql://…" ANTHROPIC_API_KEY="…" npx tsx scripts/backfill-main-ingredients.ts --dry-run
+npx tsx --env-file=.env scripts/backfill-main-ingredients.ts --dry-run
+```
+
+Zeigt `DATABASE_URL` in der `.env` nicht auf die Produktion, kommt die
+Datenbank-URL von Railway (der Schlüssel bleibt in der `.env`):
+
+```bash
+railway run --service Postgres sh -c \
+  'DATABASE_URL="$DATABASE_PUBLIC_URL" npx tsx --env-file=.env scripts/backfill-main-ingredients.ts --dry-run'
 ```
 
 Dann derselbe Befehl ohne `--dry-run`. Ein erneuter Lauf fasst nur Rezepte ohne

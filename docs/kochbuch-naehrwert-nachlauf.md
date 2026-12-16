@@ -30,12 +30,24 @@ bewusst und nach Rückfrage.
 
 ## Lauf
 
+Gib die Werte nicht auf der Kommandozeile ein, sonst landen sie im Shell-Verlauf (#339). `--env-file`
+liest `ANTHROPIC_API_KEY` und `DATABASE_URL` aus der von 1Password eingehängten
+`.env` (Environment des Repos, nicht im Git). Steht eine der beiden Variablen
+schon in deiner Shell-Umgebung, gilt dieser Wert und nicht der aus der Datei.
+
 ```bash
-DATABASE_URL="postgresql://…" ANTHROPIC_API_KEY="…" npx tsx scripts/backfill-nutrition.ts
+npx tsx --env-file=.env scripts/backfill-nutrition.ts
 ```
 
-Beide Werte kommen aus dem Environment des Repos in 1Password, nicht aus einer
-Datei im Repo. Die Ausgabe zeigt je Rezept `✓` (mit kcal und Eiweiß), `⚠`
+Zeigt `DATABASE_URL` in der `.env` nicht auf die Produktion, kommt die
+Datenbank-URL von Railway (der Schlüssel bleibt in der `.env`):
+
+```bash
+railway run --service Postgres sh -c \
+  'DATABASE_URL="$DATABASE_PUBLIC_URL" npx tsx --env-file=.env scripts/backfill-nutrition.ts'
+```
+
+Die Ausgabe zeigt je Rezept `✓` (mit kcal und Eiweiß), `⚠`
 (Schätzung fehlgeschlagen) oder `✗` (Fehler), am Ende die Summe.
 
 ## Danach prüfen
@@ -53,8 +65,11 @@ mind. 20 % der Energie aus Eiweiß); die frühere 25-g-Schwelle entfällt. Beste
 Tags stammen noch aus der alten Regel und werden einmalig abgeglichen:
 
 ```bash
-DATABASE_URL="postgresql://…" npx tsx scripts/backfill-proteinreich.ts --dry-run   # nur anzeigen
-DATABASE_URL="postgresql://…" npx tsx scripts/backfill-proteinreich.ts             # schreiben
+npx tsx --env-file=.env scripts/backfill-proteinreich.ts --dry-run   # nur anzeigen
+npx tsx --env-file=.env scripts/backfill-proteinreich.ts             # schreiben
 ```
+
+Auch hier gilt: Soll es in die Produktion schreiben und zeigt die `.env` woandershin,
+die Railway-Variante von oben nehmen.
 
 Kein KI-Aufruf. Ausgabe: eine Zeile je geändertem Rezept (`+` gesetzt, `-` entfernt).
