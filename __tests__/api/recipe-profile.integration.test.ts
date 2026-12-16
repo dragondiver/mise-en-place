@@ -89,13 +89,19 @@ describe("Migration: Vorgabewerte", () => {
 });
 
 describe("Profil beim Anlegen", () => {
+  it("gibt dem Modell die Tags des Rezepts mit", async () => {
+    await createRecipe({ ...REZEPT, title: "Profil-Tagrezept", tags: ["profiltagvegetarisch"] }, actor());
+    await hintergrundAbwarten();
+    expect(profileRecipe).toHaveBeenCalledWith("Profil-Tagrezept", expect.any(Array), ["Spargel"], ["profiltagvegetarisch"]);
+  });
+
   it("schreibt Küche, Diät und Saison und gibt dem Modell die frischen Hauptzutaten mit", async () => {
     const neu = await createRecipe(REZEPT, actor());
     await hintergrundAbwarten();
 
     const r = await prisma.recipe.findUniqueOrThrow({ where: { id: neu.id } });
     expect(r).toMatchObject({ cuisine: "deutsch", diet: "vegetarisch", seasonMonths: [4, 5, 6], mainIngredients: ["Spargel"] });
-    expect(profileRecipe).toHaveBeenCalledWith("Profil-Testrezept", ["Profilspargel", "Profilbutter"], ["Spargel"]);
+    expect(profileRecipe).toHaveBeenCalledWith("Profil-Testrezept", ["Profilspargel", "Profilbutter"], ["Spargel"], expect.any(Array));
   });
 
   it("ein Fehlschlag des Modells lässt das Rezept ohne Urteil stehen", async () => {
@@ -129,7 +135,7 @@ describe("Profil beim Ändern", () => {
     const r = await prisma.recipe.findUniqueOrThrow({ where: { id: neu.id } });
     expect(r).toMatchObject({ cuisine: "indisch", diet: "vegan", mainIngredients: ["Linsen"] });
     expect(r.seasonMonths).toHaveLength(12);
-    expect(profileRecipe).toHaveBeenLastCalledWith("Profil-Testrezept", ["Profillinsen"], ["Linsen"]);
+    expect(profileRecipe).toHaveBeenLastCalledWith("Profil-Testrezept", ["Profillinsen"], ["Linsen"], expect.any(Array));
   });
 
   it("nur der Titel: das Profil wird neu beurteilt, die Hauptzutaten bleiben stehen", async () => {
@@ -144,7 +150,7 @@ describe("Profil beim Ändern", () => {
     expect(identifyMainIngredients).not.toHaveBeenCalled();
     const r = await prisma.recipe.findUniqueOrThrow({ where: { id: neu.id } });
     expect(r).toMatchObject({ cuisine: "griechisch", seasonMonths: [4, 5], mainIngredients: ["Spargel"] });
-    expect(profileRecipe).toHaveBeenCalledWith("Griechischer Spargel", ["Profilspargel", "Profilbutter"], ["Spargel"]);
+    expect(profileRecipe).toHaveBeenCalledWith("Griechischer Spargel", ["Profilspargel", "Profilbutter"], ["Spargel"], expect.any(Array));
   });
 
   it("ein gesendeter, aber gleicher Titel kostet keinen Modellaufruf", async () => {

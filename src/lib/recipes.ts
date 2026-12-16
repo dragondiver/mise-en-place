@@ -150,11 +150,13 @@ function scheduleMainIngredients(
       }
       try {
         if (!(await allowAiEnrichment(familyId, `Profil fuer ${recipeId}`))) return;
-        if (mainIngredients === null) {
-          const current = await prisma.recipe.findUnique({ where: { id: recipeId }, select: { mainIngredients: true } });
-          mainIngredients = current?.mainIngredients ?? [];
-        }
-        const profile = await profileRecipe(title, ingredientNames, mainIngredients);
+        const current = await prisma.recipe.findUnique({
+          where: { id: recipeId },
+          select: { mainIngredients: true, tags: { select: { tag: { select: { name: true } } } } },
+        });
+        if (mainIngredients === null) mainIngredients = current?.mainIngredients ?? [];
+        const tags = current?.tags.map((t) => t.tag.name) ?? [];
+        const profile = await profileRecipe(title, ingredientNames, mainIngredients, tags);
         if (!profile) {
           console.warn(`[recipes] Kein Profil fuer ${recipeId} — altes Urteil bleibt stehen`);
           return;
