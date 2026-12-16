@@ -1,0 +1,143 @@
+/**
+ * Timer aus dem Schritttext (kuechen-display#49, mise-en-place#347). Reine Logik, kein React.
+ *
+ * Die Seite erkennt Zeiten im Schritttext per Regex (kein Modell) und bietet pro Zeit einen Knopf an.
+ * Gestellt wird per window.postMessage an die eigene Seite; die Rückweg-Erweiterung des Küchen-Displays
+ * prüft den Auftrag und gibt ihn an den Küchen-Dienst weiter. Das Protokoll steht in
+ * kuechen-display/docs/kiosk-und-gesten.md, Abschnitt „Timer (#49)“.
+ */
+
+export const KD_TIMER_QUELLE = "kd-seite";
+export const KD_RUECKWEG_QUELLE = "kd-rueckweg";
+/** Grenzen des Küchen-Dienstes: 1 s bis 24 h, Name höchstens 40 Zeichen. */
+export const KD_TIMER_MAX_S = 86400;
+export const KD_TIMER_NAME_MAX = 40;
+
+export type ErkannteZeit = {
+  /** Dauer in Sekunden; bei einer Spanne der obere Wert. */
+  sekunden: number;
+  /** Fundstelle im Text, wie geschrieben ("15–20 Min."). */
+  text: string;
+};
+
+const NUM = "(?:\\d*½|\\d+(?:[.,]\\d+)?)";
+const UNIT = "(?:sekunden?|sek\\.?|minuten?|min\\.?|stunden?|std\\.?|h)";
+// Ränder per Lookaround: "Minuten" ja, "Minute3" und "Minimal" nein; "h" nur allein ("1 h", nicht "1 hell").
+const VOR = "(?<![\\p{L}\\d.,½])";
+const NACH = "(?![\\p{L}\\d])";
+const SPANNE = `(?:\\s*(?:[–—-]|bis)\\s*(${NUM}))?`;
+// "1 Stunde 30 Minuten", "1 Stunde und 30 Minuten": zweiter Teil nur nach einer Stunde.
+const REST = `(?:\\s*(?:und\\s+)?(\\d+)\\s*(minuten?|min\\.?)${NACH})?`;
+const MUSTER = new RegExp(`${VOR}(${NUM})${SPANNE}\\s*(${UNIT})${NACH}${REST}`, "giu");
+const HALBE = new RegExp(`${VOR}(?:eine\\s+)?halbe\\s+(stunde)${NACH}`, "giu");
+
+function zahl(s: string): number {
+  if (s.endsWith("½")) return (s.length > 1 ? Number(s.slice(0, -1)) : 0) + 0.5;
+  return Number(s.replace(",", "."));
+}
+
+function proEinheit(einheit: string): number {
+  const e = einheit.toLowerCase();
+  if (e.startsWith("s")) return e.startsWith("sek") ? 1 : 3600; // "std." beginnt mit "s"
+  if (e.startsWith("m")) return 60;
+  return 3600; // stunde, h
+}
+
+/**
+ * Alle Zeiten im Text in der Reihenfolge des Auftretens. Eine Spanne ("15–20 Minuten", "15 bis 20 Min.")
+ * zählt mit dem oberen Wert. Dieselbe Dauer zweimal im Text ergibt nur einen Eintrag. Alles unter einer
+ * Sekunde und über 24 Stunden fällt weg.
+ */
+export function findeZeiten(text: string): ErkannteZeit[] {
+  const funde: (ErkannteZeit & { pos: number })[] = [];
+  for (const m of text.matchAll(MUSTER)) {
+    const [gesamt, von, bis, einheit, restZahl, restEinheit] = m;
+    const wert = zahl(bis ?? von);
+    let sekunden = wert * proEinheit(einheit);
+    if (restZahl && restEinheit && proEinheit(einheit) === 3600 && bis === undefined) {
+      sekunden += Number(restZahl) * 60;
+    }
+    funde.push({ sekunden: Math.round(sekunden), text: gesamt, pos: m.index ?? 0 });
+  }
+  for (const m of text.matchAll(HALBE)) {
+    const pos = m.index ?? 0;
+    // Nicht, wenn die Stelle schon als Zahl erkannt wurde.
+    if (!funde.some((f) => pos < f.pos + f.text.length && f.pos < pos + m[0].length)) {
+      funde.push({ sekunden: 1800, text: m[0], pos });
+    }
+  }
+  funde.sort((a, b) => a.pos - b.pos);
+  const gesehen = new Set<number>();
+  const aus: ErkannteZeit[] = [];
+  for (const f of funde) {
+    if (f.sekunden < 1 || f.sekunden > KD_TIMER_MAX_S || gesehen.has(f.sekunden)) continue;
+    gesehen.add(f.sekunden);
+    aus.push({ sekunden: f.sekunden, text: f.text });
+  }
+  return aus;
+}
+
+/** "18 min", "1 h", "1 h 30 min", "45 s", "1 min 30 s": kurz, für den Knopf. */
+export function dauerKurz(sekunden: number): string {
+  const h = Math.floor(sekunden / 3600);
+  const min = Math.floor((sekunden % 3600) / 60);
+  const s = sekunden % 60;
+  return [h ? `${h} h` : "", min ? `${min} min` : "", s ? `${s} s` : ""].filter(Boolean).join(" ");
+}
+
+/**
+ * Name des Timers: "Schritt n". Mit Reitern steht der Reitername davor ("Teig · Schritt 3"), sonst
+ * trügen zwei Reiter denselben Namen und der zweite Timer ersetzte den ersten. Hat ein Schritt mehrere
+ * Zeiten, heißt die k-te ab der zweiten "Schritt n (k)". Höchstens 40 Zeichen: gekürzt wird der Reitername.
+ */
+export function timerName(schritt: number, opts: { reiter?: string; laufend?: number } = {}): string {
+  const ende = `Schritt ${schritt}${opts.laufend && opts.laufend > 1 ? ` (${opts.laufend})` : ""}`;
+  const reiter = opts.reiter?.trim();
+  if (!reiter) return ende.slice(0, KD_TIMER_NAME_MAX);
+  const platz = KD_TIMER_NAME_MAX - ende.length - 3;
+  if (platz < 1) return ende.slice(0, KD_TIMER_NAME_MAX);
+  const kopf = reiter.length > platz ? `${reiter.slice(0, platz - 1).trimEnd()}…` : reiter;
+  return `${kopf} · ${ende}`;
+}
+
+export type TimerAuftrag = {
+  quelle: typeof KD_TIMER_QUELLE;
+  art: "timer_stellen";
+  id: string;
+  name: string;
+  sekunden: number;
+};
+
+export function timerAuftrag(id: string, name: string, sekunden: number): TimerAuftrag {
+  return { quelle: KD_TIMER_QUELLE, art: "timer_stellen", id, name: name.slice(0, KD_TIMER_NAME_MAX), sekunden };
+}
+
+/** Ein laufender Timer aus der Meldung `timer` der Erweiterung (Stand aus /lage). */
+export type LaufenderTimer = { name: string; text: string; klingelt: boolean };
+
+export type RueckwegNachricht =
+  | { art: "bereit" }
+  | { art: "timer"; timer: LaufenderTimer[] }
+  | { art: "timer_antwort"; id: string; ok: boolean; fehler?: string };
+
+/** Liest eine Nachricht der Erweiterung; alles, was nicht genau dem Vertrag entspricht, ist null. */
+export function parseRueckweg(data: unknown): RueckwegNachricht | null {
+  if (!data || typeof data !== "object") return null;
+  const d = data as Record<string, unknown>;
+  if (d.quelle !== KD_RUECKWEG_QUELLE) return null;
+  if (d.art === "bereit" && d.timer === true) return { art: "bereit" };
+  if (d.art === "timer" && Array.isArray(d.timer)) {
+    const timer: LaufenderTimer[] = [];
+    for (const t of d.timer) {
+      if (!t || typeof t !== "object") continue;
+      const x = t as Record<string, unknown>;
+      if (typeof x.name !== "string") continue;
+      timer.push({ name: x.name, text: typeof x.text === "string" ? x.text : "", klingelt: x.klingelt === true });
+    }
+    return { art: "timer", timer };
+  }
+  if (d.art === "timer_antwort" && typeof d.id === "string" && typeof d.ok === "boolean") {
+    return { art: "timer_antwort", id: d.id, ok: d.ok, ...(typeof d.fehler === "string" ? { fehler: d.fehler } : {}) };
+  }
+  return null;
+}
