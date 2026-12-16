@@ -101,7 +101,19 @@ function componentIngredientNames(components: unknown): string[] {
   });
 }
 
-/** IDs der Rezepte, in denen ein Ausschlusswort (oder Synonym) wörtlich vorkommt. */
+/** Trifft, wenn ein Wort des Textes mit dem Begriff beginnt oder endet ("Ei" trifft Eier, nicht Reis). */
+function wordMatches(text: string, needles: string[]): boolean {
+  return text
+    .toLocaleLowerCase("de")
+    .split(/[^\p{L}\p{N}-]+/u)
+    .some((w) => needles.some((n) => w.startsWith(n) || w.endsWith(n)));
+}
+
+/**
+ * IDs der Rezepte, in denen ein Ausschlusswort (oder Synonym) als Wortanfang
+ * oder Wortende in Titel, Zutat oder Komponenten-Zutat steht. Ein Teilstring
+ * mitten im Wort zählt nicht ("ohne Ei" lässt Reis und Fleisch stehen).
+ */
 async function excludedRecipeIds(
   familyId: string,
   excludeWords: string[],
@@ -109,20 +121,15 @@ async function excludedRecipeIds(
 ): Promise<Set<string>> {
   const out = new Set<string>();
   if (excludeWords.length === 0) return out;
-  const terms = excludeWords.flatMap((w) => expandSearchTerms(w));
-  const needles = terms.map((t) => t.toLocaleLowerCase());
-  for (const r of componentNames) if (r.names.some((n) => needles.some((needle) => n.includes(needle)))) out.add(r.id);
+  const needles = excludeWords.flatMap((w) => expandSearchTerms(w)).map((t) => t.toLocaleLowerCase("de"));
+  for (const r of componentNames) if (r.names.some((n) => wordMatches(n, needles))) out.add(r.id);
   const rows = await prisma.recipe.findMany({
-    where: {
-      familyId,
-      OR: terms.flatMap((t) => [
-        { title: { contains: t, mode: "insensitive" as const } },
-        { ingredients: { some: { ingredient: { name: { contains: t, mode: "insensitive" as const } } } } },
-      ]),
-    },
-    select: { id: true },
+    where: { familyId },
+    select: { id: true, title: true, ingredients: { select: { ingredient: { select: { name: true } } } } },
   });
-  for (const r of rows) out.add(r.id);
+  for (const r of rows) {
+    if (wordMatches(r.title, needles) || r.ingredients.some((i) => wordMatches(i.ingredient.name, needles))) out.add(r.id);
+  }
   return out;
 }
 
@@ -135,7 +142,7 @@ async function excludedRecipeIds(
  * wörtliche Treffer (alphabetisch) vor den Tippfehler-Treffern.
  *
  * Wörter nach "ohne"/"kein…" (#343) schließen aus: Ein Rezept fällt heraus,
- * wenn so ein Wort (mit Synonymen) wörtlich im Titel, in einer Zutat oder in
+ * wenn so ein Wort (mit Synonymen) als Wortanfang oder Wortende im Titel, in einer Zutat oder in
  * einer Komponenten-Zutat steht; Tippfehler-Treffer schließen nicht aus. Bleiben
  * nur Ausschlüsse ("ohne Sahne"), kommen alle übrigen Rezepte der Familie,
  * alphabetisch.

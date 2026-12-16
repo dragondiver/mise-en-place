@@ -63,6 +63,15 @@ beforeAll(async () => {
   ids.nurFisch = await recipe(ctx, "Fischsuppe");
   ids.kuerbisSahne = await recipe(ctx, "Kürbissuppe mit Sahne-X");
   ids.kuerbisPur = await recipe(ctx, "Kürbispfanne-X");
+  ids.kuerbisReis = await recipe(ctx, "Kürbis-Reispfanne-X", {
+    components: [{ name: "Reis", ingredients: [{ name: "Reis", amount: 1, unit: "stueck" }, { name: "Fleischbrühe", amount: 1, unit: "stueck" }], instructions: ["x"] }],
+  });
+  ids.kuerbisEier = await recipe(ctx, "Kürbis-Omelett-X", {
+    components: [{ name: "Teig", ingredients: [{ name: "Eier", amount: 3, unit: "stueck" }], instructions: ["x"] }],
+  });
+  ids.schlagsahne = await recipe(ctx, "Beerencreme-X", {
+    components: [{ name: "Creme", ingredients: [{ name: "Schlagsahne", amount: 1, unit: "stueck" }], instructions: ["x"] }],
+  });
   ids.sahneKomp = await recipe(ctx, "Auflauf-X", {
     components: [{ name: "Guss", ingredients: [{ name: "Sahne", amount: 1, unit: "stueck" }], instructions: ["x"] }],
   });
@@ -214,6 +223,18 @@ describe("GET /api/kd/recipes?q= mit ohne (#343)", () => {
     const found = (await list("Nudeln ohne Fisch")).recipes.map((r) => r.id);
     expect(found).toContain(ids.nurNudeln);
     expect(found).not.toContain(ids.lachsNudeln);
+  });
+
+  it("\"Kürbis ohne Ei\" behält Reis und Fleisch, entfernt Eier", async () => {
+    const found = (await list("Kürbis ohne Ei")).recipes.map((r) => r.id);
+    expect(found).toContain(ids.kuerbisReis);
+    expect(found).not.toContain(ids.kuerbisEier);
+  });
+
+  it("\"ohne Sahne\" entfernt auch Schlagsahne", async () => {
+    const found = (await list("ohne Sahne")).recipes.map((r) => r.id);
+    expect(found).not.toContain(ids.schlagsahne);
+    expect(found).toContain(ids.kuerbisReis);
   });
 
   it("\"ohne\" allein: leere Liste", async () => {
