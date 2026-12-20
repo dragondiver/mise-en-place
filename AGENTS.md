@@ -121,3 +121,7 @@ Kept from `docs/archiv/2026-08-railway-architecture-findings.md`, still true in 
 North Star: *"Ein gut geführtes Notizbuch in der Küche"* — geordnet, vertraut, die App verschwindet hinter der Aufgabe.
 
 Vor jedem Design-Task: `node /Users/florian/.claude/skills/impeccable/scripts/load-context.mjs` ausführen.
+
+## READMEs
+
+`README.md` is English, `README.de.md` is German. A change to one goes into the other in the same PR.
