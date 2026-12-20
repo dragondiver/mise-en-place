@@ -23,7 +23,7 @@ vi.mock("@/lib/auth-helpers", () => ({
 
 vi.mock("@/lib/ai", () => ({
   estimateNutrition: vi.fn().mockResolvedValue(null),
-  normalizeIngredientNames: vi.fn().mockResolvedValue([]),
+  assignShoppingNames: vi.fn().mockResolvedValue([]),
   generateRecipe: vi.fn().mockRejectedValue(new Error("Anthropic kaputt")),
   scanRecipeFromImage: vi.fn().mockRejectedValue(new Error("Anthropic kaputt")),
   extractShoppingItemsWithAI: vi.fn().mockRejectedValue(new Error("Anthropic kaputt")),

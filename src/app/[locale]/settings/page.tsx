@@ -9,6 +9,7 @@ import Link from "next/link";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { CategorySortOrder } from "@/components/CategorySortOrder";
 import { ShoppingStandards } from "@/components/ShoppingStandards";
+import { IngredientMappings } from "@/components/IngredientMappings";
 import { PageHelp } from "@/components/PageHelp";
 import { AdminUserDeleteControl, type AdminDeleteInfo } from "@/components/AdminUserDeleteControl";
 
@@ -724,6 +725,13 @@ export default function SettingsPage() {
         <h2 className="font-semibold">{t("shoppingStandards")}</h2>
         <p className="text-sm text-stone-500">{t("shoppingStandardsHint")}</p>
         {family && <ShoppingStandards initialStandards={family.shoppingStandards} />}
+      </div>
+
+      {/* Shopping names: raw ingredient name -> name on the list (#370) */}
+      <div className="bg-white rounded-xl border p-6 space-y-3">
+        <h2 className="font-semibold">{t("mappingsTitle")}</h2>
+        <p className="text-sm text-stone-500">{t("mappingsHint")}</p>
+        {family && <IngredientMappings />}
       </div>
 
       {/* Category Sort Order */}

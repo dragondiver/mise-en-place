@@ -890,6 +890,18 @@ describe("Einkaufsliste", () => {
     expect(gelesen.text).toContain("MCP-Pfefferkörner (2 packung)");
   });
 
+  it("zeigt bei Menge 0 keine Klammer (Salz und Pfeffer aus Rezepten, #370)", async () => {
+    const zutat = await prisma.ingredient.create({ data: { name: "MCP-Pfeffer", category: "Gewürze & Kräuter" } });
+    await prisma.shoppingItem.create({
+      data: { shoppingListId: listId, ingredientId: zutat.id, amount: 0, unit: "prise", isManual: false },
+    });
+
+    const gelesen = await rufeWerkzeug(token, "get_shopping_list", {});
+
+    expect(gelesen.text).toMatch(/- MCP-Pfeffer(\n|$)/);
+    expect(gelesen.text).not.toContain("MCP-Pfeffer (");
+  });
+
   it("setzt bei einer unbekannten Einheit gar nichts, auch nicht die gültigen Artikel", async () => {
     const vorher = await prisma.shoppingItem.count({ where: { shoppingListId: listId } });
     const { text, isError } = await rufeWerkzeug(token, "add_shopping_items", {

@@ -24,7 +24,7 @@ vi.mock("@/lib/auth-helpers", () => ({
 }));
 
 vi.mock("@/lib/ai", () => ({
-  normalizeIngredientNames: vi.fn().mockResolvedValue([]),
+  assignShoppingNames: vi.fn().mockResolvedValue([]),
   categorizeIngredients: vi.fn().mockResolvedValue([]),
 }));
 
@@ -34,7 +34,7 @@ vi.mock("@/lib/ai-budget", () => ({
 
 import { POST as createList } from "@/app/api/shopping/route";
 import { requireFamily } from "@/lib/auth-helpers";
-import { normalizeIngredientNames } from "@/lib/ai";
+import { assignShoppingNames } from "@/lib/ai";
 import { allowAiEnrichment } from "@/lib/ai-budget";
 import {
   createTestPrisma,
@@ -71,7 +71,8 @@ beforeAll(async () => {
 
 afterEach(async () => {
   await prisma.shoppingList.deleteMany({ where: { familyId: ctx.familyId } });
-  vi.mocked(normalizeIngredientNames).mockReset().mockResolvedValue([]);
+  await prisma.ingredientMapping.deleteMany({ where: { familyId: ctx.familyId } });
+  vi.mocked(assignShoppingNames).mockReset().mockResolvedValue([]);
   vi.mocked(allowAiEnrichment).mockReset().mockResolvedValue(true);
   await prisma.ingredient.update({ where: { name: MILCH }, data: { category: "Milchprodukte & Eier" } });
 });
@@ -97,7 +98,7 @@ describe("POST /api/shopping, wenn die Erzeugung wirft (#194)", () => {
     });
     expect(before).toHaveLength(2);
 
-    vi.mocked(normalizeIngredientNames).mockRejectedValueOnce(new Error("529 overloaded"));
+    vi.mocked(assignShoppingNames).mockRejectedValueOnce(new Error("529 overloaded"));
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});
     const res2 = await createList(makeRequest("POST", "/api/shopping", { name: "Neu", ...WEEK })).catch(() => null);
     errors.mockRestore();
@@ -145,7 +146,7 @@ describe("POST /api/shopping, wenn die Erzeugung wirft (#194)", () => {
     const zucker = await prisma.ingredient.findUniqueOrThrow({ where: { name: ZUCKER } });
 
     // Während die KI rechnet, trägt jemand Zucker in die alte Liste ein
-    vi.mocked(normalizeIngredientNames).mockImplementationOnce(async () => {
+    vi.mocked(assignShoppingNames).mockImplementationOnce(async () => {
       await prisma.shoppingItem.create({
         data: { shoppingListId: oldId, ingredientId: zucker.id, amount: 500, unit: "g", isManual: true },
       });
@@ -170,14 +171,14 @@ describe("POST /api/shopping ohne KI-Kategorie (#195)", () => {
     const res = await createList(makeRequest("POST", "/api/shopping", { name: "Woche", ...WEEK }));
     expect(res.status).toBe(201);
 
-    expect(normalizeIngredientNames).not.toHaveBeenCalled();
+    expect(assignShoppingNames).not.toHaveBeenCalled();
     const milch = await prisma.ingredient.findUniqueOrThrow({ where: { name: MILCH } });
     expect(milch.category).toBe("Milchprodukte & Eier");
   });
 
   it("schreibt die Kategorie, wenn die KI eine liefert", async () => {
-    vi.mocked(normalizeIngredientNames).mockResolvedValueOnce([
-      { original: MILCH, canonical: MILCH, category: "Getränke" },
+    vi.mocked(assignShoppingNames).mockResolvedValueOnce([
+      { shoppingName: MILCH, category: "Getränke", handling: "normal", part: null },
     ]);
 
     const res = await createList(makeRequest("POST", "/api/shopping", { name: "Woche", ...WEEK }));

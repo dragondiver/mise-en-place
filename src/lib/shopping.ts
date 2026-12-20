@@ -1,7 +1,8 @@
 import { prisma } from "./prisma";
 import { allowAiEnrichment } from "./ai-budget";
 import { mergeListItems } from "./shopping-merge";
-import { convertAndAggregate, type RawItem } from "./ingredient-aggregate";
+import { aggregateMapped, applyMapping, identityMapping, type Mapping } from "./shopping-names";
+import { resolveMappings } from "./ingredient-mapping";
 export { convertAndAggregate, type RawItem } from "./ingredient-aggregate";
 import { type Unit } from "./units";
 import { DEFAULT_CATEGORY } from "./categories";
@@ -61,9 +62,23 @@ export async function buildListItems(
   language: string,
   listLabel: string
 ): Promise<GeneratedItem[]> {
-  // Dynamic import: ai.ts instantiates Anthropic at module scope which conflicts with jsdom unit tests.
-  const { normalizeIngredientNames } = await import("./ai");
+  return (await buildListItemsWithMappings(familyId, startDate, endDate, language, listLabel)).items;
+}
 
+/**
+ * Wie buildListItems, löst aber im selben Modellaufruf auch die Namen von
+ * Handeinträgen auf (`handNames`) und gibt die Zuordnungen zurück, damit der
+ * Aufrufer die Handzeilen umhängen kann (#370).
+ */
+async function buildListItemsWithMappings(
+  familyId: string,
+  startDate: Date,
+  endDate: Date,
+  language: string,
+  listLabel: string,
+  handNames: string[] = []
+): Promise<{ items: GeneratedItem[]; mappings: Map<string, Mapping> }> {
+  const none = { items: [], mappings: new Map<string, Mapping>() };
   const endOfDay = new Date(endDate);
   endOfDay.setUTCHours(23, 59, 59, 999);
 
@@ -74,8 +89,6 @@ export async function buildListItems(
     },
   });
 
-  if (meals.length === 0) return [];
-
   const rawIngredients = meals.flatMap((meal) =>
     meal.recipe.ingredients.map((ri) => ({
       name: ri.ingredient.name,
@@ -84,28 +97,26 @@ export async function buildListItems(
     }))
   );
 
-  if (rawIngredients.length === 0) return [];
+  if (rawIngredients.length === 0 && handNames.length === 0) return none;
 
-  // Phase 1: AI normalizes names and assigns categories (no math)
-  const uniqueNames = [...new Set(rawIngredients.map((i) => i.name))];
-  // Over budget: keep the raw names, no category from the AI.
-  const normalized = (await allowAiEnrichment(familyId, `Zutatennamen fuer ${listLabel}`))
-    ? await normalizeIngredientNames(uniqueNames, language)
-    : [];
-  const normMap = new Map(normalized.map((n) => [n.original, n]));
+  // Phase 1: Jeder Rohname hat eine gespeicherte Zuordnung zu einem Einkaufsnamen;
+  // unbekannte ordnet das Modell einmal zu (no math). Ohne Antwort gilt der Rohname.
+  const mappings = await resolveMappings(
+    familyId,
+    [...new Set(rawIngredients.map((i) => i.name))],
+    language,
+    listLabel,
+    handNames
+  );
 
-  // Phase 2: deterministic unit conversion and aggregation
-  const rawItems: RawItem[] = rawIngredients.map((ri) => {
-    const norm = normMap.get(ri.name);
-    return {
-      name: norm?.canonical ?? ri.name,
+  // Phase 2: deterministic conversion, aggregation and rounding
+  const aggregated = aggregateMapped(
+    rawIngredients.map((ri) => ({
+      mapping: mappings.get(ri.name) ?? identityMapping(ri.name),
       amount: ri.amount,
       unit: ri.unit,
-      category: norm?.category ?? null,
-    };
-  });
-
-  const aggregated = convertAndAggregate(rawItems);
+    }))
+  );
 
   const ingredientIds = new Map<string, string>();
   for (const item of aggregated) {
@@ -120,11 +131,27 @@ export async function buildListItems(
     ingredientIds.set(item.name, ingredient.id);
   }
 
-  return aggregated.map((item) => ({
-    ingredientId: ingredientIds.get(item.name)!,
-    amount: item.amount,
-    unit: item.unit,
-  }));
+  return {
+    items: aggregated.map((item) => ({
+      ingredientId: ingredientIds.get(item.name)!,
+      amount: item.amount,
+      unit: item.unit,
+    })),
+    mappings,
+  };
+}
+
+async function appendItems(listId: string, items: GeneratedItem[]): Promise<void> {
+  if (items.length === 0) return;
+  await prisma.shoppingItem.createMany({
+    data: items.map((item) => ({
+      shoppingListId: listId,
+      ingredientId: item.ingredientId,
+      amount: item.amount,
+      unit: item.unit,
+      isManual: false,
+    })),
+  });
 }
 
 /** Appends freshly built Wochenplan rows to an existing list. */
@@ -136,17 +163,7 @@ export async function generateItemsForList(
   language: string
 ): Promise<void> {
   const items = await buildListItems(familyId, startDate, endDate, language, `Liste ${listId}`);
-  if (items.length === 0) return;
-
-  await prisma.shoppingItem.createMany({
-    data: items.map((item) => ({
-      shoppingListId: listId,
-      ingredientId: item.ingredientId,
-      amount: item.amount,
-      unit: item.unit,
-      isManual: false,
-    })),
-  });
+  await appendItems(listId, items);
 }
 
 // Refreshes of the same list run one after another. Two at once would both
@@ -200,18 +217,70 @@ async function regenerate(
     .map((i) => ({
       ingredientId: i.ingredientId,
       name: i.ingredient.name,
-      unit: i.unit,
+      unit: i.unit as string,
       amount: Number(i.manualAmount),
     }));
 
-  await generateItemsForList(familyId, listId, startDate, endDate, language);
+  // Offene Handzeilen. Abgehakte bleiben, wie sie sind.
+  const handRows = await prisma.shoppingItem.findMany({
+    where: { shoppingListId: listId, isManual: true, checked: false },
+    include: { ingredient: { select: { name: true } } },
+  });
+
+  // Ein Modellaufruf für Rezeptnamen und Handnamen (#370).
+  // Handzeilen mit einer Ziffer im Namen ("2 Kisten Sprudel classic calw") tragen die
+  // Menge im Namen: nicht umbenennen, nicht ans Modell.
+  const keepsName = (name: string) => /\d/.test(name);
+  const handNames = [...new Set(handRows.map((r) => r.ingredient.name).filter((n) => !keepsName(n)))];
+  const { items, mappings } = await buildListItemsWithMappings(
+    familyId, startDate, endDate, language, `Liste ${listId}`, handNames
+  );
+  await appendItems(listId, items);
 
   // Generation succeeded — delete the old items (new ones have different IDs)
   if (oldItemIds.length > 0) {
     await prisma.shoppingItem.deleteMany({ where: { id: { in: oldItemIds } } });
   }
 
+  // Handzeilen und Handmengen unter ihren Einkaufsnamen, bevor zusammengeführt wird.
+  const ingredientIdFor = async (name: string, category: string | null) =>
+    (
+      await prisma.ingredient.upsert({
+        where: { name },
+        update: category ? { category } : {},
+        create: { name, category: category ?? DEFAULT_CATEGORY },
+      })
+    ).id;
+
+  for (const row of handRows) {
+    if (keepsName(row.ingredient.name)) continue;
+    const mapping = mappings.get(row.ingredient.name);
+    if (!mapping) continue;
+    const mapped = applyMapping(mapping, { amount: Number(row.amount), unit: row.unit });
+    // Menge und Einheit nur umrechnen, wenn die Zeile noch unter ihrem Rohnamen
+    // steht (der Name ändert sich). Sonst rechnete jedes Aktualisieren die schon
+    // umgerechneten Knollen noch einmal um. Salz und Pfeffer ohne Menge sind
+    // bei jeder Wiederholung gleich.
+    const renamed = mapped.name !== row.ingredient.name;
+    const next = renamed || mapping.handling === "noAmount"
+      ? mapped
+      : { ...mapped, amount: Number(row.amount), unit: row.unit as string };
+    if (!renamed && next.unit === row.unit && next.amount === Number(row.amount)) continue;
+    await prisma.shoppingItem.update({
+      where: { id: row.id },
+      data: {
+        ingredientId: renamed ? await ingredientIdFor(next.name, next.category) : row.ingredientId,
+        amount: next.amount,
+        unit: next.unit as Unit,
+      },
+    });
+  }
+
+  // manualExtras stammen aus Wochenplan-Zeilen und tragen schon Einkaufsnamen
+  // und umgerechnete Mengen: nicht noch einmal zuordnen.
+  const extras = manualExtras;
+
   // One row per ingredient and unit: hand-added rows (app or agent) and
   // singular/plural variants are folded into the regenerated Wochenplan rows.
-  await mergeListItems(listId, manualExtras);
+  await mergeListItems(listId, extras);
 }

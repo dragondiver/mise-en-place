@@ -15,7 +15,7 @@ describe("planMerge", () => {
     const plan = row("Ei", 10, "stueck", false);
     const manual = row("Eier", 1, "stueck", true);
     const result = planMerge([plan, manual]);
-    expect(result.updates).toEqual([{ id: plan.id, amount: 11, manualAmount: 1 }]);
+    expect(result.updates).toEqual([{ id: plan.id, amount: 11, manualAmount: 1, unit: "stueck" }]);
     expect(result.deletes).toEqual([manual.id]);
     expect(result.creates).toEqual([]);
   });
@@ -24,7 +24,7 @@ describe("planMerge", () => {
     const a = row("Tomaten", 2, "stueck", true);
     const b = row("Tomaten", 1, "stueck", true);
     const result = planMerge([a, b]);
-    expect(result.updates).toEqual([{ id: a.id, amount: 3, manualAmount: 0 }]);
+    expect(result.updates).toEqual([{ id: a.id, amount: 3, manualAmount: 0, unit: "stueck" }]);
     expect(result.deletes).toEqual([b.id]);
   });
 
@@ -42,7 +42,7 @@ describe("planMerge", () => {
   it("trägt manuelle Mengen gelöschter Wochenplan-Zeilen auf die neue Zeile", () => {
     const plan = row("Ei", 10, "stueck", false);
     const result = planMerge([plan], [{ ingredientId: "ing-Ei", name: "Ei", unit: "stueck", amount: 3 }]);
-    expect(result.updates).toEqual([{ id: plan.id, amount: 13, manualAmount: 3 }]);
+    expect(result.updates).toEqual([{ id: plan.id, amount: 13, manualAmount: 3, unit: "stueck" }]);
   });
 
   it("legt manuelle Mengen ohne passende Wochenplan-Zeile als eigene Zeile an", () => {
@@ -53,7 +53,7 @@ describe("planMerge", () => {
   it("addiert eine manuelle Menge auf eine schon vorhandene manuelle Zeile", () => {
     const manual = row("Eier", 2, "stueck", true);
     const result = planMerge([manual], [{ ingredientId: "ing-Ei", name: "Ei", unit: "stueck", amount: 3 }]);
-    expect(result.updates).toEqual([{ id: manual.id, amount: 5, manualAmount: 0 }]);
+    expect(result.updates).toEqual([{ id: manual.id, amount: 5, manualAmount: 0, unit: "stueck" }]);
     expect(result.creates).toEqual([]);
   });
 
@@ -63,5 +63,44 @@ describe("planMerge", () => {
       deletes: [],
       creates: [],
     });
+  });
+});
+
+describe("planMerge mit EL, TL und ml (#370)", () => {
+  it("Wochenplan-Zeile 2 EL + Handzeile 60 ml = 90 ml, die Wochenplan-Zeile ändert ihre Einheit", () => {
+    const plan = row("Olivenöl", 2, "el", false);
+    const manual = row("Olivenöl", 60, "ml", true);
+    const result = planMerge([plan, manual]);
+    expect(result.updates).toEqual([{ id: plan.id, amount: 90, manualAmount: 60, unit: "ml" }]);
+    expect(result.deletes).toEqual([manual.id]);
+  });
+
+  it("zwei Handzeilen 1 EL und 1 TL werden zu 4 TL", () => {
+    const a = row("Honig", 1, "el", true);
+    const b = row("Honig", 1, "tl", true);
+    const result = planMerge([a, b]);
+    expect(result.updates).toEqual([{ id: a.id, amount: 4, manualAmount: 0, unit: "tl" }]);
+  });
+
+  it("manualAmount wird mit umgerechnet: Zeile 3 EL (davon 1 EL von Hand) + extra 30 ml = 75 ml, davon 45 ml von Hand", () => {
+    const plan = row("Öl", 3, "el", false, 1);
+    const result = planMerge([plan], [{ ingredientId: "i", name: "Öl", unit: "ml", amount: 30 }]);
+    expect(result.updates).toEqual([{ id: plan.id, amount: 75, manualAmount: 45, unit: "ml" }]);
+  });
+
+  it("Liter bleibt eine eigene Zeile", () => {
+    expect(planMerge([row("Milch", 1, "l", false), row("Milch", 100, "ml", true)])).toEqual({
+      updates: [],
+      deletes: [],
+      creates: [],
+    });
+  });
+
+  it("zweimal angewendet ändert sich nichts mehr", () => {
+    const plan = row("Öl", 2, "el", false);
+    const manual = row("Öl", 60, "ml", true);
+    const first = planMerge([plan, manual]);
+    const merged = { ...plan, amount: first.updates[0].amount, unit: first.updates[0].unit, manualAmount: first.updates[0].manualAmount };
+    expect(planMerge([merged])).toEqual({ updates: [], deletes: [], creates: [] });
   });
 });
