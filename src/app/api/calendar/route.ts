@@ -63,7 +63,7 @@ export async function GET(request: NextRequest) {
         select: { id: true, title: true, imageUrl: true },
       },
     },
-    orderBy: [{ date: "asc" }, { mealType: "asc" }],
+    orderBy: [{ date: "asc" }, { mealType: "asc" }, { createdAt: "asc" }],
   });
 
   return NextResponse.json(meals);
@@ -91,16 +91,18 @@ export async function POST(request: NextRequest) {
   // Rezepte erlauben bis 100 Portionen, der Kalender nur bis MEAL_SERVINGS_MAX.
   const servings = Math.min(parsed.data.servings ?? recipe.servings, MEAL_SERVINGS_MAX);
 
+  // Eine Mahlzeit kann mehrere Rezepte haben (Vorspeise, Hauptgang, Nachtisch).
+  // Dasselbe Rezept ein zweites Mal ändert nur die Portionen.
   const meal = await prisma.mealPlan.upsert({
     where: {
-      familyId_date_mealType: {
+      familyId_date_mealType_recipeId: {
         familyId: user.familyId,
         date: mealDate,
         mealType: parsed.data.mealType,
+        recipeId: parsed.data.recipeId,
       },
     },
     update: {
-      recipeId: parsed.data.recipeId,
       servings,
     },
     create: {

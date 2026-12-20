@@ -267,7 +267,7 @@ export default function RezeptAuswahlPage() {
                 )}
                 {(today ?? []).map((e) => (
                   <Link
-                    key={e.mealType}
+                    key={`${e.mealType}-${e.recipe.id}`}
                     href={`/${locale}/kd/recipes/${e.recipe.id}/overview?plan=${e.servings}`}
                     className={`${styles.knopf} ${styles.heute}`}
                     data-testid="kd-heute-eintrag"

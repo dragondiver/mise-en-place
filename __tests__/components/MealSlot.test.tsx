@@ -24,7 +24,7 @@ function meal(servings: number) {
 function renderSlot(servings: number) {
   const onServingsChange = vi.fn();
   render(
-    <MealSlot mealType="dinner" meal={meal(servings)} onAdd={vi.fn()} onRemove={vi.fn()} onServingsChange={onServingsChange} />
+    <MealSlot mealType="dinner" meals={[meal(servings)]} onAdd={vi.fn()} onRemove={vi.fn()} onServingsChange={onServingsChange} />
   );
   return onServingsChange;
 }
@@ -63,5 +63,34 @@ describe("MealSlot servings (#150)", () => {
   it("shows no stepper on an empty slot", () => {
     render(<MealSlot mealType="dinner" onAdd={vi.fn()} onRemove={vi.fn()} onServingsChange={vi.fn()} />);
     expect(screen.queryByRole("button", { name: "moreServings" })).toBeNull();
+  });
+});
+
+describe("MealSlot mit mehreren Rezepten", () => {
+  const vorspeise = { id: "m1", mealType: "dinner" as const, servings: 4, recipe: { id: "r1", title: "Feldsalat", imageUrl: null } };
+  const hauptgang = { id: "m2", mealType: "dinner" as const, servings: 6, recipe: { id: "r2", title: "Rinderbraten", imageUrl: null } };
+
+  it("zeigt alle Rezepte in der Reihenfolge, jedes mit eigenen Portionen", () => {
+    render(<MealSlot mealType="dinner" meals={[vorspeise, hauptgang]} onAdd={vi.fn()} onRemove={vi.fn()} onServingsChange={vi.fn()} />);
+    expect(screen.getAllByRole("link").map((a) => a.textContent)).toEqual(["Feldsalat", "Rinderbraten"]);
+    expect(screen.getByLabelText("4 servings")).toBeInTheDocument();
+    expect(screen.getByLabelText("6 servings")).toBeInTheDocument();
+  });
+
+  it("entfernt und ändert jeweils nur das eine Rezept", () => {
+    const onRemove = vi.fn();
+    const onServingsChange = vi.fn();
+    render(<MealSlot mealType="dinner" meals={[vorspeise, hauptgang]} onAdd={vi.fn()} onRemove={onRemove} onServingsChange={onServingsChange} />);
+    fireEvent.click(screen.getAllByRole("button", { name: "removeMeal" })[1]);
+    fireEvent.click(screen.getAllByRole("button", { name: "moreServings" })[1]);
+    expect(onRemove.mock.calls).toEqual([["m2"]]);
+    expect(onServingsChange.mock.calls).toEqual([["m2", 7]]);
+  });
+
+  it("bietet auch in einer belegten Mahlzeit ein weiteres Rezept an", () => {
+    const onAdd = vi.fn();
+    render(<MealSlot mealType="dinner" meals={[vorspeise]} onAdd={onAdd} onRemove={vi.fn()} onServingsChange={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "addAnother" }));
+    expect(onAdd).toHaveBeenCalledTimes(1);
   });
 });

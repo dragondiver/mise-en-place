@@ -18,7 +18,7 @@ Issues und Pull Requests sind auf Deutsch und auf Englisch willkommen.
 - **KI-Rezepte** -- Rezepte generieren lassen nach Kueche und Vorlieben
 - **Naehrwerte** -- Kalorien pro Portion werden per KI geschaetzt
 - **Notizen und Bewertung** -- eigene Notizen und Sterne pro Rezept
-- **Wochenkalender** -- Mahlzeiten planen (Fruehstueck, Mittag, Abend, Snack)
+- **Wochenkalender** -- Mahlzeiten planen (Fruehstueck, Mittag, Abend, Snack), mehrere Rezepte pro Mahlzeit
 - **Einkaufsliste** -- KI-aggregiert aus dem Kalender, intelligent zusammengefasst; Einkaufszettel per Foto
 - **Familien** -- Gemeinsame Rezepte, Kalender und Listen fuer die ganze Familie
 - **Nur mit Einladung** -- Anmeldung per E-Mail-Code oder Google, Admin-Bereich fuer Einladungen und Nutzer
