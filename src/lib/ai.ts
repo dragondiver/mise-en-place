@@ -571,10 +571,12 @@ async function assignChunk(
 
 Regeln für den Einkaufsnamen:
 - Der Einkaufsname ist die Ware, wie man sie im Laden kauft, im Singular: "Tomaten" → "Tomate", "Eier" → "Ei".
-- Weglassen: Größe ("große", "kleine", "mittelgroße"), Schnitt und Zubereitung ("in Scheiben geschnitten", "fein gewürfelt", "grob gehackt", "Zehen halbiert"), Zusätze und Hinweise ("aus der Mühle", "frisch gemahlen", "für die Sauce", "nach Geschmack", "kochend heiß"), Qualitätsangaben ("beste", "extra nativ", "hochwertig").
+- Weglassen: Größe ("große", "kleine", "mittelgroße"), Schnitt und Zubereitung, also wie die Ware geschnitten oder zubereitet wird ("in Scheiben geschnitten", "fein gewürfelt", "grob gehackt", "in Stücke gesägt", "Zehen halbiert"), Zusätze und Hinweise ("aus der Mühle", "frisch gemahlen", "für die Sauce", "nach Geschmack", "kochend heiß"), Qualitätsangaben ("beste", "extra nativ", "hochwertig").
   - "große Zwiebeln, in Scheiben geschnitten" → "Zwiebel"
   - "Bestes Olivenöl (für die Sauce)" → "Olivenöl"
   - "frisch gemahlener schwarzer Pfeffer" → "Pfeffer"
+- Beibehalten: Fleisch- und Fischstücke wie Hachse, Schulter, Keule, Brust, Filet, Hüfte, Kotelett. Das ist die Ware, kein Schnitt: "Lammhachsen, in Stücke gesägt" → "Lammhachse", "Rinderhüfte in Scheiben" → "Rinderhüfte", "Hähnchenbrustfilet, gewürfelt" → "Hähnchenbrustfilet".
+- Bei Alternativen ("A oder B") gilt die erste Ware: "Lammhachsen (6 ganze) oder 1 Lammschulter mit Knochen, küchenfertig, in 6 Stücke gesägt" → "Lammhachse".
 - Beibehalten: Sorte und Produktform. Rote und weiße Zwiebeln sind verschiedene Waren, ebenso frisch und verarbeitet:
   - "Kleine rote Zwiebel, fein gewürfelt" → "Zwiebel, rot"
   - "Dosentomaten", "Tomatendose" → "Dosentomaten" (NICHT "Tomate")

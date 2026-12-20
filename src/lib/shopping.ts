@@ -228,7 +228,10 @@ async function regenerate(
   });
 
   // Ein Modellaufruf für Rezeptnamen und Handnamen (#370).
-  const handNames = [...new Set(handRows.map((r) => r.ingredient.name))];
+  // Handzeilen mit einer Ziffer im Namen ("2 Kisten Sprudel classic calw") tragen die
+  // Menge im Namen: nicht umbenennen, nicht ans Modell.
+  const keepsName = (name: string) => /\d/.test(name);
+  const handNames = [...new Set(handRows.map((r) => r.ingredient.name).filter((n) => !keepsName(n)))];
   const { items, mappings } = await buildListItemsWithMappings(
     familyId, startDate, endDate, language, `Liste ${listId}`, handNames
   );
@@ -250,6 +253,7 @@ async function regenerate(
     ).id;
 
   for (const row of handRows) {
+    if (keepsName(row.ingredient.name)) continue;
     const mapping = mappings.get(row.ingredient.name);
     if (!mapping) continue;
     const mapped = applyMapping(mapping, { amount: Number(row.amount), unit: row.unit });

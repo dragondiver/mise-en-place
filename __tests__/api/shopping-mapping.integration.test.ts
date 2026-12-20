@@ -51,7 +51,8 @@ let ctx: TestContext;
 let other: TestContext;
 let listId: string;
 
-const s = Math.random().toString(36).slice(2, 8);
+// Ohne Ziffern: Handnamen mit Ziffer werden beim Aktualisieren nicht zugeordnet.
+const s = Math.random().toString(36).slice(2, 8).replace(/\d/g, "x");
 const RANGE = { startDate: "2026-04-06", endDate: "2026-04-12" };
 
 // Rohname -> was das (gemockte) Modell antwortet
@@ -308,6 +309,24 @@ describe("Liste aus gespeicherten Zuordnungen", () => {
     expect((await refresh()).status).toBe(200);
 
     expect(await rowOf(SALZ)).toEqual([{ name: SALZ, amount: 0, unit: "prise", manualAmount: 0 }]);
+  });
+
+  it("eine Handzeile mit Ziffer im Namen wird beim Aktualisieren weder umbenannt noch ans Modell geschickt", async () => {
+    const name = `2 Kisten Sprudel classic calw ${s}`; // Ziffer im Namen
+    const zutat = await prisma.ingredient.upsert({ where: { name }, update: {}, create: { name } });
+    await prisma.shoppingItem.create({
+      data: { shoppingListId: listId, ingredientId: zutat.id, amount: 0, unit: "stueck", isManual: true },
+    });
+    // Das Modell würde sie zu "Sprudel classic calw" machen.
+    vi.mocked(assignShoppingNames).mockReset().mockImplementation(async (names: string[]) =>
+      names.map((n) => ({ shoppingName: n.replace(/^\d+ Kisten /, ""), category: null, handling: "normal", part: null } as never))
+    );
+
+    expect((await refresh()).status).toBe(200);
+
+    expect(await rowOf(name)).toEqual([{ name, amount: 0, unit: "stueck", manualAmount: 0 }]);
+    const asked = vi.mocked(assignShoppingNames).mock.calls.flatMap((c) => c[0]);
+    expect(asked).not.toContain(name);
   });
 
   it("Aktualisieren fasst Handwasser nicht an und lässt abgehakte Handzeilen stehen", async () => {

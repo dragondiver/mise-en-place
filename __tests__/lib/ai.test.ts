@@ -484,6 +484,20 @@ describe("assignShoppingNames prompt", () => {
     expect(text).toMatch(/Eigene Waren sind "normal"/);
     expect(text).toMatch(/Eigene Waren mit "Wasser" im Namen sind "normal"/);
   });
+
+  // Das Modell las "Schnitt" als Fleischstück: Lammhachse wurde in allen 3 Läufen zu "Lamm".
+  it("separates how something is cut from the cut of meat and takes the first of two alternatives", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    await assignShoppingNames(["Lammhachsen (6 ganze) oder 1 Lammschulter"], [], "de");
+
+    const text = prompt();
+    expect(text).toMatch(/wie die Ware geschnitten oder zubereitet wird/);
+    expect(text).toContain('"in Stücke gesägt"');
+    expect(text).toMatch(/Fleisch- und Fischstücke wie Hachse, Schulter, Keule, Brust, Filet, Hüfte, Kotelett/);
+    expect(text).toContain('"Lammhachsen, in Stücke gesägt" → "Lammhachse"');
+    expect(text).toMatch(/Bei Alternativen \("A oder B"\) gilt die erste Ware/);
+    expect(text).toContain('→ "Lammhachse"');
+  });
 });
 
 // #370: Die Antwort kommt über die Nummer. Was nicht lesbar zugeordnet ist,
