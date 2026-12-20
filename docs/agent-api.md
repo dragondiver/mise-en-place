@@ -9,8 +9,8 @@ deren Seiten holen ihre Daten über `/api/kd/today` und `/api/kd/recipes` mit
 der Anmeldung der Familie, nicht mit dem `AGENT_SECRET`. Diese Datei ist der Vertrag. Wer eine Route hier ändert, prüft
 ki-telefon einschließlich des Werkzeugdienstes mit.
 
-Der Claude-Connector (`/api/mcp`) ist ein eigener Weg mit OAuth und steht im
-README.
+Der Claude-Connector (`/api/mcp`) ist ein eigener Weg mit OAuth und steht in
+`README.de.md` (Abschnitt „MCP“, englisch: `README.md`).
 
 ## Anmeldung
 
