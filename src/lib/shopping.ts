@@ -228,7 +228,7 @@ async function regenerate(
   });
 
   // Ein Modellaufruf für Rezeptnamen und Handnamen (#370).
-  const handNames = [...new Set([...handRows.map((r) => r.ingredient.name), ...manualExtras.map((e) => e.name)])];
+  const handNames = [...new Set(handRows.map((r) => r.ingredient.name))];
   const { items, mappings } = await buildListItemsWithMappings(
     familyId, startDate, endDate, language, `Liste ${listId}`, handNames
   );
@@ -253,32 +253,28 @@ async function regenerate(
     const mapping = mappings.get(row.ingredient.name);
     if (!mapping) continue;
     const mapped = applyMapping(mapping, { amount: Number(row.amount), unit: row.unit });
-    if (mapped.name === row.ingredient.name && mapped.unit === row.unit && mapped.amount === Number(row.amount)) continue;
+    // Menge und Einheit nur umrechnen, wenn die Zeile noch unter ihrem Rohnamen
+    // steht (der Name ändert sich). Sonst rechnete jedes Aktualisieren die schon
+    // umgerechneten Knollen noch einmal um. Salz und Pfeffer ohne Menge sind
+    // bei jeder Wiederholung gleich.
+    const renamed = mapped.name !== row.ingredient.name;
+    const next = renamed || mapping.handling === "noAmount"
+      ? mapped
+      : { ...mapped, amount: Number(row.amount), unit: row.unit as string };
+    if (!renamed && next.unit === row.unit && next.amount === Number(row.amount)) continue;
     await prisma.shoppingItem.update({
       where: { id: row.id },
       data: {
-        ingredientId: await ingredientIdFor(mapped.name, mapped.category),
-        amount: mapped.amount,
-        unit: mapped.unit as Unit,
+        ingredientId: renamed ? await ingredientIdFor(next.name, next.category) : row.ingredientId,
+        amount: next.amount,
+        unit: next.unit as Unit,
       },
     });
   }
 
-  const extras = [];
-  for (const extra of manualExtras) {
-    const mapping = mappings.get(extra.name);
-    if (!mapping) {
-      extras.push(extra);
-      continue;
-    }
-    const mapped = applyMapping(mapping, { amount: extra.amount, unit: extra.unit });
-    extras.push({
-      ingredientId: mapped.name === extra.name ? extra.ingredientId : await ingredientIdFor(mapped.name, mapped.category),
-      name: mapped.name,
-      unit: mapped.unit,
-      amount: mapped.amount,
-    });
-  }
+  // manualExtras stammen aus Wochenplan-Zeilen und tragen schon Einkaufsnamen
+  // und umgerechnete Mengen: nicht noch einmal zuordnen.
+  const extras = manualExtras;
 
   // One row per ingredient and unit: hand-added rows (app or agent) and
   // singular/plural variants are folded into the regenerated Wochenplan rows.

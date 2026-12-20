@@ -58,13 +58,21 @@ export async function resolveMappings(
   // Einkaufsnamen, die die Familie schon vergeben hat. Ein Handeintrag, der
   // schon so heißt (auch ein früherer Handeintrag unter dem Einkaufsnamen),
   // braucht keine Zuordnung und kein Modell.
-  const existing = await prisma.ingredientMapping.findMany({
+  const all = await prisma.ingredientMapping.findMany({
     where: { familyId },
-    select: { shoppingName: true },
-    distinct: ["shoppingName"],
-    orderBy: { shoppingName: "asc" },
+    select: { shoppingName: true, category: true, handling: true, part: true, source: true, createdAt: true },
+    orderBy: { createdAt: "asc" },
   });
-  const shoppingNames = new Set(existing.map((e) => mappingKey(e.shoppingName)));
+  const existing = [...new Set(all.map((e) => e.shoppingName))].sort((a, b) => a.localeCompare(b));
+  // Zu jedem vergebenen Einkaufsnamen die Zuordnung, deren handling und part
+  // für einen Handeintrag unter diesem Namen gelten: eine von Hand gesetzte
+  // gewinnt, sonst die älteste (die Liste ist nach createdAt sortiert).
+  const bySharedName = new Map<string, (typeof all)[number]>();
+  for (const e of [...all.filter((x) => x.source === "manual"), ...all]) {
+    const key = mappingKey(e.shoppingName);
+    if (!bySharedName.has(key)) bySharedName.set(key, e);
+  }
+  const shoppingNames = new Set(bySharedName.keys());
   const handOnly = new Set(handNames.map(mappingKey));
   for (const n of rawNames) handOnly.delete(mappingKey(n));
 
@@ -74,7 +82,13 @@ export async function resolveMappings(
     const key = mappingKey(name);
     if (byKey.has(key) || seen.has(key)) continue;
     seen.add(key);
-    if (handOnly.has(key) && shoppingNames.has(key)) continue;
+    if (handOnly.has(key) && shoppingNames.has(key)) {
+      // Kein Modellaufruf, aber handling und part des Einkaufsnamens gelten
+      // (ein Handeintrag "Salz 1 Prise" steht danach ohne Menge da).
+      const shared = bySharedName.get(key)!;
+      byKey.set(key, { ...toMapping(shared), shoppingName: shared.shoppingName });
+      continue;
+    }
     unknown.push(name);
   }
 
@@ -84,7 +98,7 @@ export async function resolveMappings(
       const { assignShoppingNames } = await import("./ai");
       const assigned = await assignShoppingNames(
         unknown,
-        existing.map((e) => e.shoppingName),
+        existing,
         language
       );
       const toStore: {

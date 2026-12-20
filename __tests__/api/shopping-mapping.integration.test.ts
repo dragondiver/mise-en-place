@@ -269,6 +269,47 @@ describe("Liste aus gespeicherten Zuordnungen", () => {
     expect(await rowOf(KNOLLE)).toEqual([{ name: KNOLLE, amount: 4, unit: "stueck", manualAmount: 1 }]);
   });
 
+  it("Zehen-Umrechnung ist beim Aktualisieren idempotent: Zuordnung part zehe auf den Einkaufsnamen selbst, Handzeile und manualAmount schrumpfen nicht", async () => {
+    // Ein Rezept schreibt den Einkaufsnamen selbst für Zehen: rawKey gleich shoppingName, part zehe.
+    await prisma.ingredientMapping.create({
+      data: { familyId: ctx.familyId, rawKey: KNOLLE.toLowerCase(), rawName: KNOLLE, shoppingName: KNOLLE, part: "zehe", source: "manual" },
+    });
+    expect((await agentAdd({ name: KNOLLE, amount: 2, unit: "stueck" })).status).toBe(201);
+    // zusätzlich eine eigene Handzeile unter demselben Namen (vor dem Zusammenführen)
+    const knolle = await prisma.ingredient.findUniqueOrThrow({ where: { name: KNOLLE } });
+    await prisma.shoppingItem.create({
+      data: { shoppingListId: listId, ingredientId: knolle.id, amount: 2, unit: "stueck", isManual: true },
+    });
+    const before = await rowOf(KNOLLE);
+
+    for (let i = 0; i < 3; i++) {
+      expect((await refresh()).status).toBe(200);
+      const rows3 = await rowOf(KNOLLE);
+      expect(rows3).toHaveLength(1);
+      expect(rows3[0].amount).toBeGreaterThanOrEqual(before[0].amount);
+      expect(rows3[0].manualAmount).toBeGreaterThanOrEqual(before[0].manualAmount);
+      if (i > 0) expect(rows3).toEqual(await rowOf(KNOLLE));
+    }
+    const settled = await rowOf(KNOLLE);
+    expect((await refresh()).status).toBe(200);
+    expect(await rowOf(KNOLLE)).toEqual(settled);
+    // 3 aus dem Rezept + 2 per Telefon (ceil(2/10) = 1 beim Hinzufügen, siehe applyMapping) + 2 Handzeile
+    expect(settled[0].amount).toBe(3 + 1 + 2);
+  });
+
+  it("Handeintrag unter dem Einkaufsnamen Salz bekommt handling noAmount der bestehenden Zuordnung: 1 Prise wird ohne Menge", async () => {
+    const salz = await prisma.ingredient.findUniqueOrThrow({ where: { name: SALZ } });
+    const planRow = await prisma.shoppingItem.findFirstOrThrow({ where: { shoppingListId: listId, ingredientId: salz.id } });
+    await prisma.shoppingItem.create({
+      data: { shoppingListId: listId, ingredientId: salz.id, amount: 1, unit: "prise", isManual: true },
+    });
+    expect(planRow.isManual).toBe(false);
+
+    expect((await refresh()).status).toBe(200);
+
+    expect(await rowOf(SALZ)).toEqual([{ name: SALZ, amount: 0, unit: "prise", manualAmount: 0 }]);
+  });
+
   it("Aktualisieren fasst Handwasser nicht an und lässt abgehakte Handzeilen stehen", async () => {
     await agentAdd({ name: WASSER_RAW, amount: 1, unit: "l" });
     const kori = await prisma.ingredient.upsert({ where: { name: HAND_KORI }, update: {}, create: { name: HAND_KORI } });
