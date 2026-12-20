@@ -1,7 +1,8 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { dauerKurz, findeZeiten, timerName, type LaufenderTimer } from "@/lib/kd-timer";
+import { dauerKurz, findeZeitenPos, timerKurzname, type LaufenderTimer } from "@/lib/kd-timer";
+import { timerSchluessel, type TimerMerk } from "@/lib/kd-timer-merk";
 import styles from "../../kd.module.css";
 
 /** Mehr als drei Knöpfe passen nicht in den Kopf des Schritts. */
@@ -12,46 +13,78 @@ type Props = {
   text: string;
   /** Nummer des Schritts, wie angezeigt (ab 1). */
   schritt: number;
-  /** Rezeptname; gehört in den Timernamen, weil Timer nach Namen laufen und Rezepte sonst kollidieren. */
+  /** Rezept-Id und Reiter (ab 0): zusammen mit Schritt und Dauer der Schlüssel des Knopfs. */
+  rezeptId: string;
+  reiterIndex: number;
+  /** Rezeptname; Rückfall für den Timernamen, wenn im Satz keine Zutat steht. */
   rezept?: string;
-  /** Reitername, nur wenn die Ansicht Reiter zeigt. */
-  reiter?: string;
+  /** Zutatennamen des offenen Reiters und die gespeicherte Zuordnung dieses Schritts. */
+  zutaten?: string[];
+  zugeordnet?: number[] | null;
   /** Erst nach der Meldung "bereit" der Rückweg-Erweiterung; ohne sie kein Knopf. */
   bereit: boolean;
   laufend: LaufenderTimer[];
-  /** Name des Timers, dessen Auftrag zuletzt abgelehnt wurde. */
-  fehlerName: string | null;
-  onStart: (name: string, sekunden: number) => void;
+  /** Knopf-Schlüssel -> Timer-Id (mit Zeitpunkt), gemerkt von der Seite. */
+  merk: TimerMerk;
+  /** Schlüssel der Knöpfe, deren Auftrag abgeschickt ist, der Timer aber noch nicht in der Liste steht. */
+  ausstehend: string[];
+  /** Schlüssel des Knopfs, dessen Auftrag zuletzt abgelehnt wurde. */
+  fehlerKey: string | null;
+  /** Gibt den Wunschnamen weiter; die Seite macht daraus einen freien Namen. */
+  onStart: (wunschname: string, sekunden: number, key: string) => void;
 };
 
-export function StepTimers({ text, schritt, rezept, reiter, bereit, laufend, fehlerName, onStart }: Props) {
+export function StepTimers({
+  text,
+  schritt,
+  rezeptId,
+  reiterIndex,
+  rezept,
+  zutaten = [],
+  zugeordnet,
+  bereit,
+  laufend,
+  merk,
+  ausstehend,
+  fehlerKey,
+  onStart,
+}: Props) {
   const t = useTranslations("kd");
   if (!bereit) return null;
-  const zeiten = findeZeiten(text).slice(0, MAX_KNOEPFE);
+  const zeiten = findeZeitenPos(text).slice(0, MAX_KNOEPFE);
   if (zeiten.length === 0) return null;
   return (
     <div className={styles.timer} data-testid="kd-timer">
-      {zeiten.map((z, i) => {
-        const name = timerName(schritt, { rezept, reiter, laufend: i + 1 });
-        const lauf = laufend.find((x) => x.name === name);
-        const fehler = fehlerName === name && !lauf;
+      {zeiten.map((z) => {
+        const key = timerSchluessel(rezeptId, reiterIndex, schritt, z.sekunden);
+        const id = merk[key]?.id;
+        const lauf = id === undefined ? undefined : laufend.find((x) => x.id === id);
+        const wartet = !lauf && ausstehend.includes(key);
+        const fehler = fehlerKey === key && !lauf && !wartet;
         return (
           <button
             key={z.sekunden}
             type="button"
             className={styles.timerKnopf}
-            data-laeuft={lauf ? (lauf.klingelt ? "fertig" : "ja") : "nein"}
+            data-laeuft={lauf ? (lauf.klingelt ? "fertig" : "ja") : wartet ? "ja" : "nein"}
             data-fehler={fehler ? "ja" : "nein"}
             data-testid="kd-timer-knopf"
-            aria-disabled={lauf ? true : undefined}
+            aria-disabled={lauf || wartet ? true : undefined}
             // Zeiger-Ereignisse bleiben am Knopf, sonst zählt der Tipp als Weiterblättern.
             onPointerDown={(e) => e.stopPropagation()}
             onPointerUp={(e) => e.stopPropagation()}
             onClick={() => {
-              if (!lauf) onStart(name, z.sekunden);
+              if (lauf || wartet) return;
+              onStart(timerKurzname({ text, zeit: z, zutaten, zugeordnet, rezept }).name, z.sekunden, key);
             }}
           >
-            {lauf ? lauf.text || t("timerLaeuft") : fehler ? t("timerFehler") : t("timerStart", { dauer: dauerKurz(z.sekunden) })}
+            {lauf
+              ? lauf.text || t("timerLaeuft")
+              : wartet
+                ? t("timerLaeuft")
+                : fehler
+                  ? t("timerFehler")
+                  : t("timerStart", { dauer: dauerKurz(z.sekunden) })}
           </button>
         );
       })}

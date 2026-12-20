@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
@@ -16,7 +16,17 @@ import { buildResume, clearResume, discardResume, loadResume, saveResume, startS
 import { paginate, sizeCandidates } from "@/lib/kd-step-text";
 import { parseServingsParam } from "@/lib/kd-servings";
 import { parseReiterParam, parseSchrittParam, parseSprung, standSchritt, zielIndex, zielReiter } from "@/lib/kd-sprung";
-import { findeZeiten, KD_TIMER_QUELLE, parseRueckweg, timerAuftrag, type LaufenderTimer } from "@/lib/kd-timer";
+import { findeZeiten, freierTimerName, KD_TIMER_QUELLE, parseRueckweg, timerAuftrag, type LaufenderTimer } from "@/lib/kd-timer";
+import {
+  aktuelleAusstehende,
+  bereinigeMerk,
+  erzeugeMerkSpeicher,
+  erzeugeOffenSpeicher,
+  gleichMerk,
+  lerneIds,
+  msBisAblauf,
+  type TimerMerk,
+} from "@/lib/kd-timer-merk";
 import { StepTimers } from "./step-timers";
 import { alignAmounts, KOCH_AMOUNT_MIN } from "../../align-amounts";
 import { FitTitle } from "../../fit-title";
@@ -80,7 +90,18 @@ function KochAnsicht({ id }: { id: string }) {
   const [timerBereit, setTimerBereit] = useState(false);
   const [laufend, setLaufend] = useState<LaufenderTimer[]>([]);
   const [timerFehler, setTimerFehler] = useState<string | null>(null);
-  const offeneAuftraege = useRef(new Map<string, string>());
+  // Welcher Knopf welchen Timer gestellt hat (#368): Knopf-Schlüssel -> Id aus der Liste der Erweiterung.
+  const [merk, setMerk] = useState<TimerMerk>({});
+  const merkRef = useRef<TimerMerk>({});
+  const merkSpeicher = useRef(erzeugeMerkSpeicher());
+  // Abgeschickte Aufträge, deren Timer noch nicht in der Liste steht. Sie liegen auch im localStorage: wer das Rezept
+  // sofort verlässt, bindet die id auf der nächsten Seite. Sie zählen für die Namenswahl mit (zwei Tipps innerhalb
+  // einer Sekunde) und sperren den Knopf bis zur Liste.
+  const offenSpeicher = useRef(erzeugeOffenSpeicher());
+  const [ausstehend, setAusstehend] = useState<string[]>([]);
+  const laufendRef = useRef<LaufenderTimer[]>([]);
+  const ablaufRef = useRef<() => unknown>(() => {});
+  const ablaufFrist = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fehlerFrist = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -190,9 +211,34 @@ function KochAnsicht({ id }: { id: string }) {
     });
   }
 
-  function startTimer(name: string, sekunden: number) {
+  /** Abgelaufene Aufträge wegwerfen, die übrigen zurückgeben und die gesperrten Knöpfe nachziehen. */
+  const frischeAusstehende = useCallback(() => {
+    const alle = offenSpeicher.current.lade();
+    const frisch = aktuelleAusstehende(alle, Date.now());
+    if (frisch.length !== alle.length) offenSpeicher.current.speichere(frisch);
+    setAusstehend(frisch.map((a) => a.key));
+    // Auch ein Auftrag, der von einer früheren Seite im localStorage liegt, verfällt ohne weitere Meldung der
+    // Erweiterung (abgelehnt, abgelaufen): der Knopf wird zur rechten Zeit wieder frei.
+    if (ablaufFrist.current) clearTimeout(ablaufFrist.current);
+    const bis = msBisAblauf(frisch, Date.now());
+    ablaufFrist.current = bis === null ? null : setTimeout(() => ablaufRef.current(), bis + 50);
+    return frisch;
+  }, []);
+
+  useEffect(() => {
+    ablaufRef.current = frischeAusstehende;
+  }, [frischeAusstehende]);
+
+  function startTimer(wunschname: string, sekunden: number, key: string) {
+    const offen = frischeAusstehende();
+    // Frei heißt: kein Timer des Geräts und kein eben abgeschickter Auftrag trägt den Namen (ohne Groß-/Kleinschreibung).
+    const belegt = [...laufendRef.current.map((x) => x.name), ...offen.map((a) => a.name)];
+    const name = freierTimerName(wunschname, belegt);
     const auftragId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-    offeneAuftraege.current.set(auftragId, name);
+    const vorher = laufendRef.current.flatMap((x) => (x.id === null ? [] : [x.id]));
+    const neu = [...offen, { auftrag: auftragId, key, name, t: Date.now(), vorher }];
+    offenSpeicher.current.speichere(neu);
+    frischeAusstehende();
     window.postMessage(timerAuftrag(auftragId, name, sekunden), window.location.origin);
   }
 
@@ -253,27 +299,51 @@ function KochAnsicht({ id }: { id: string }) {
       const m = parseRueckweg(e.data);
       if (!m) return;
       if (m.art === "bereit") setTimerBereit(true);
-      else if (m.art === "timer") setLaufend(m.timer);
-      else {
-        const name = offeneAuftraege.current.get(m.id);
-        offeneAuftraege.current.delete(m.id);
-        if (!m.ok && name) {
-          setTimerFehler(name);
+      else if (m.art === "timer") {
+        setLaufend(m.timer);
+        laufendRef.current = m.timer;
+        // Ids der eben gestellten Timer lernen (auch von einer früheren Seite); alte Einträge nach Alter wegwerfen,
+        // nicht weil sie hier fehlen: nach einem Neustart des Küchen-Dienstes ist die Liste erst einmal leer.
+        const jetzt = Date.now();
+        const offen = aktuelleAusstehende(offenSpeicher.current.lade(), jetzt);
+        const gelernt = lerneIds(merkRef.current, offen, m.timer, jetzt);
+        offenSpeicher.current.speichere(gelernt.offen);
+        const neu = bereinigeMerk(gelernt.merk, jetzt);
+        if (!gleichMerk(neu, merkRef.current)) {
+          merkRef.current = neu;
+          merkSpeicher.current.speichere(neu);
+          setMerk(neu);
+        }
+        frischeAusstehende();
+      } else {
+        const alle = offenSpeicher.current.lade();
+        const auftrag = alle.find((x) => x.auftrag === m.id);
+        // Abgelehnt: kein Timer, nichts zu lernen. Angenommen: bleibt ausstehend, bis die Liste ihn zeigt.
+        if (!m.ok && auftrag) offenSpeicher.current.speichere(alle.filter((x) => x !== auftrag));
+        frischeAusstehende();
+        if (!m.ok && auftrag) {
+          setTimerFehler(auftrag.key);
           if (fehlerFrist.current) clearTimeout(fehlerFrist.current);
           fehlerFrist.current = setTimeout(() => setTimerFehler(null), 4000);
         }
       }
     }
+    const gemerkt = bereinigeMerk(merkSpeicher.current.lade(), Date.now());
+    merkRef.current = gemerkt;
+    merkSpeicher.current.speichere(gemerkt);
+    setMerk(gemerkt);
+    frischeAusstehende();
     window.addEventListener("keydown", onKey);
     window.addEventListener("message", onMessage);
     // Die Erweiterung meldet sich beim Laden einmal; war sie früher da als diese Seite, fragt das "hallo".
     window.postMessage({ quelle: KD_TIMER_QUELLE, art: "hallo" }, window.location.origin);
     return () => {
       if (fehlerFrist.current) clearTimeout(fehlerFrist.current);
+      if (ablaufFrist.current) clearTimeout(ablaufFrist.current);
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("message", onMessage);
     };
-  }, []);
+  }, [frischeAusstehende]);
 
   // Schrifthöhe: Der Text startet in seiner Stufe und wird nach dem Layout gemessen, bis er in den
   // Kasten passt (bis 24 px). Passt er auch dann nicht, wird er in Seiten geteilt.
@@ -457,11 +527,16 @@ function KochAnsicht({ id }: { id: string }) {
                 <StepTimers
                   text={step}
                   schritt={stepIndex + 1}
+                  rezeptId={id}
+                  reiterIndex={tab}
                   rezept={recipe.title}
-                  reiter={view.showTabs ? current.name : undefined}
+                  zutaten={current.ingredients.map((i) => i.name)}
+                  zugeordnet={stored?.[stepIndex]}
                   bereit={timerBereit}
                   laufend={laufend}
-                  fehlerName={timerFehler}
+                  merk={merk}
+                  ausstehend={ausstehend}
+                  fehlerKey={timerFehler}
                   onStart={startTimer}
                 />
                 <div className={styles.text} ref={textRef} data-testid="kd-text" />
