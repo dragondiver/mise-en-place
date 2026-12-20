@@ -12,7 +12,7 @@ Issues and pull requests in English or German are welcome.
 
 ## Running it on its own
 
-The web app is complete in this repo. It needs no other repo of the author's setup, only the services below. All of this comes from the code.
+The web app is complete in this repo. It needs no other repo of the author's setup, only the services below.
 
 - The user interface is available in German and English (`messages/de.json`, `messages/en.json`, next-intl). German is the default, and `LanguageSwitcher` changes the language.
 - It needs a Postgres database (`DATABASE_URL`).
@@ -34,7 +34,7 @@ The web app is complete in this repo. It needs no other repo of the author's set
 - **Shopping list** -- aggregated by AI from the calendar, merged intelligently; shopping slip by photo
 - **Families** -- shared recipes, calendars and lists for the whole family
 - **Invitation only** -- sign-in by email code or Google, admin area for invitations and users
-- **Claude connection** -- MCP connector for claude.ai (with OAuth) and Agent API for the KI-Telefon
+- **Claude connection** -- MCP connector for claude.ai (with OAuth) and Agent API for the ki-telefon
 - **Multilingual** -- German and English (next-intl)
 - **Responsive** -- mobile first with a desktop layout
 
@@ -62,7 +62,7 @@ src/
     [locale]/           # Pages (recipes, calendar, shopping, suggestions, settings, admin, login)
     api/                # API routes
       admin/            #   Invitations and users (ADMIN_EMAILS only)
-      agent/            #   KI-Telefon (bearer token, AGENT_SECRET)
+      agent/            #   ki-telefon (bearer token, AGENT_SECRET)
       ai/               #   AI: generate, scan; suggest is a plain DB query
       auth/             #   NextAuth, email code, test sign-in (mise_test only)
       calendar/         #   Meal planning
@@ -97,7 +97,7 @@ prisma/
 Template with explanations: `.env.example`. Besides the database, `AUTH_SECRET` and
 `ANTHROPIC_API_KEY`, the full app needs R2 (images), `RESEND_API_KEY` and
 `EMAIL_FROM` (sign-in codes, invitations), `GOOGLE_CLIENT_ID/SECRET`,
-`ADMIN_EMAILS`, `AGENT_SECRET`/`AGENT_FAMILY_EMAIL` (KI-Telefon) and
+`ADMIN_EMAILS`, `AGENT_SECRET`/`AGENT_FAMILY_EMAIL` (ki-telefon) and
 `MCP_ISSUER_URL` (connector, see below).
 
 ### Installation
@@ -133,6 +133,8 @@ wants their own access creates their own connector, so nothing is shared.
 ### Putting it into service
 
 After each step, a note says how you can tell that it worked.
+
+The commands and URLs below use the domain of the author's own deployment. Put in your own domain.
 
 **1. Set `MCP_ISSUER_URL` in Railway**
 

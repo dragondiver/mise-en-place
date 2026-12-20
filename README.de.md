@@ -124,6 +124,8 @@ Connector an — es gibt nichts zu teilen.
 
 Nach jedem Schritt steht, woran man erkennt, dass er geklappt hat.
 
+Die Befehle und URLs unten benutzen die Domain der eigenen Installation des Autors. Setze deine eigene Domain ein.
+
 **1. `MCP_ISSUER_URL` in Railway setzen**
 
 Dashboard -> Service -> *Variables*:
