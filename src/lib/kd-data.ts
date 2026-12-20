@@ -66,6 +66,9 @@ export async function kdToday(familyId: string, now: Date = new Date()): Promise
   const rows = await prisma.mealPlan.findMany({
     where: { familyId, date: new Date(date) },
     select: { mealType: true, servings: true, recipe: { select: CARD_SELECT } },
+    // Mehrere Rezepte in einer Mahlzeit in der Reihenfolge, in der sie eingetragen wurden;
+    // sortByMealType sortiert stabil und behält sie bei.
+    orderBy: { createdAt: "asc" },
   });
   return {
     date,

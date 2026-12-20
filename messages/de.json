@@ -200,7 +200,9 @@
     "tapToAssign": "Tippe auf ein Feld um es einzutragen",
     "servings": "Portionen",
     "fewerServings": "Weniger Portionen",
-    "moreServings": "Mehr Portionen"
+    "moreServings": "Mehr Portionen",
+    "removeMeal": "{title} entfernen",
+    "addAnother": "Weiteres Rezept zum {meal}"
   },
   "shopping": {
     "title": "Einkaufsliste",
@@ -371,7 +373,7 @@
   "help": {
     "button": "Hilfe",
     "recipes": "Hier siehst du alle Rezepte deiner Familie.\n• Nutze die Suche, um Rezepte nach Name zu finden\n• Filtere nach Favoriten oder Quelle (manuell, KI, gescannt)\n• Tippe auf ein Rezept, um es zu öffnen\n• Über + kannst du ein neues Rezept anlegen",
-    "calendar": "Der Wochenplan zeigt Frühstück, Mittag, Abendessen und Snack für jede Woche.\n• Tippe auf ein leeres Feld, um ein Rezept zuzuweisen\n• Wische oder nutze die Pfeile, um zwischen Wochen zu navigieren\n• Von der Rezeptansicht aus kannst du ein Rezept direkt in den Kalender eintragen",
+    "calendar": "Der Wochenplan zeigt Frühstück, Mittag, Abendessen und Snack für jede Woche.\n• Tippe auf ein leeres Feld, um ein Rezept zuzuweisen\n• Mit „+“ unter einem Rezept kommt ein weiteres in dieselbe Mahlzeit, etwa Vorspeise, Hauptgang und Nachtisch\n• Wische oder nutze die Pfeile, um zwischen Wochen zu navigieren\n• Von der Rezeptansicht aus kannst du ein Rezept direkt in den Kalender eintragen",
     "shopping": "Die Einkaufsliste wird automatisch aus deinem Wochenplan generiert.\n• Wähle einen Zeitraum und tippe auf 'Aus Kalender generieren'\n• Die KI fasst gleiche Zutaten zusammen und sortiert nach Kategorien\n• Hake ab, was du schon hast — abgehakte Artikel rutschen nach unten\n• Über das Eingabefeld oben kannst du manuell Artikel hinzufügen\n• Mit ↻ aktualisierst du die Liste, wenn sich der Wochenplan geändert hat — dabei sortiert die KI auch alle Artikel neu in ihre Warengruppen ein",
     "suggestions": "Lass dir von der KI neue Rezeptideen vorschlagen.\n• Gib optional eine Küche (z.B. 'Italienisch') und Vorlieben (z.B. 'vegetarisch') ein\n• Tippe auf 'Generieren' — die KI erstellt ein vollständiges Rezept\n• Gefällt es dir? Speichere es in deine Sammlung\n• Unten siehst du zufällige Vorschläge aus deiner bestehenden Sammlung",
     "settings": "Hier verwaltest du dein Profil, deine Familie und App-Einstellungen.\n• Tippe auf Name oder E-Mail, um sie zu bearbeiten\n• Lade Familienmitglieder per E-Mail ein\n• Einkaufs-Standards sind häufige Artikel, die als Vorschläge erscheinen\n• Die Kategorien-Reihenfolge bestimmt die Sortierung deiner Einkaufsliste",

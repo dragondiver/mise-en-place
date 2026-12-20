@@ -235,14 +235,14 @@ export function WeekCalendar() {
                   </div>
                   <div className="grid grid-cols-2 gap-1.5">
                     {MEAL_TYPES.map((mt) => {
-                      const meal = meals.find(
+                      const slotMeals = meals.filter(
                         (m) => formatDate(new Date(m.date)) === dateStr && m.mealType === mt
                       );
                       return (
                         <MealSlot
                           key={mt}
                           mealType={mt}
-                          meal={meal}
+                          meals={slotMeals}
                           onAdd={() => addRecipeId ? addRecipeDirectly(dateStr, mt) : setPicker({ date: dateStr, mealType: mt })}
                           onRemove={removeMeal}
                           onServingsChange={changeServings}
@@ -287,14 +287,14 @@ export function WeekCalendar() {
                       <span className={`text-xs tabular-nums ${dateColor}`}>{day.getDate()}.{day.getMonth() + 1}</span>
                     </div>
                     {MEAL_TYPES.map((mt) => {
-                      const meal = meals.find(
+                      const slotMeals = meals.filter(
                         (m) => formatDate(new Date(m.date)) === dateStr && m.mealType === mt
                       );
                       return (
                         <MealSlot
                           key={mt}
                           mealType={mt}
-                          meal={meal}
+                          meals={slotMeals}
                           onAdd={() => addRecipeId ? addRecipeDirectly(dateStr, mt) : setPicker({ date: dateStr, mealType: mt })}
                           onRemove={removeMeal}
                           onServingsChange={changeServings}

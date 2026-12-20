@@ -55,7 +55,7 @@ vi.mock("@/lib/shopping", () => ({
   regenerateListItems: vi.fn().mockResolvedValue(undefined),
 }));
 
-import { POST, PATCH, DELETE } from "@/app/api/calendar/route";
+import { GET, POST, PATCH, DELETE } from "@/app/api/calendar/route";
 import { requireFamily } from "@/lib/auth-helpers";
 import { regenerateListItems } from "@/lib/shopping";
 import {
@@ -201,6 +201,62 @@ describe("POST /api/calendar", () => {
     await waitForAfterWork();
 
     expect(regenerateListItems).not.toHaveBeenCalled();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Mehrere Rezepte pro Mahlzeit (Feiertagsmenü: Vorspeise, Hauptgang, Nachtisch)
+// ---------------------------------------------------------------------------
+
+describe("POST /api/calendar, mehrere Rezepte in einer Mahlzeit", () => {
+  async function recipe(title: string, servings = 4) {
+    return prisma.recipe.create({
+      data: { title, servings, instructions: [], familyId: ctx.familyId, createdById: ctx.user.id },
+    });
+  }
+  function plan(recipeId: string, servings?: number) {
+    return POST(makeRequest("POST", "/api/calendar", { recipeId, date: "2025-12-25", mealType: "dinner", servings }));
+  }
+
+  it("behält alle Rezepte und liefert sie in der Reihenfolge des Eintragens", async () => {
+    const vorspeise = await recipe("Feldsalat");
+    const hauptgang = await recipe("Rinderbraten");
+    const nachtisch = await recipe("Mousse au Chocolat");
+    for (const r of [vorspeise, hauptgang, nachtisch]) {
+      expect((await plan(r.id)).status).toBe(201);
+    }
+
+    const res = await GET(makeRequest("GET", "/api/calendar", undefined, { start: "2025-12-25", end: "2025-12-25" }));
+    expect(res.status).toBe(200);
+    const meals = (await res.json()) as { mealType: string; recipe: { title: string } }[];
+    expect(meals.map((m) => [m.mealType, m.recipe.title])).toEqual([
+      ["dinner", "Feldsalat"],
+      ["dinner", "Rinderbraten"],
+      ["dinner", "Mousse au Chocolat"],
+    ]);
+  });
+
+  it("legt dasselbe Rezept kein zweites Mal an, sondern übernimmt die neuen Portionen", async () => {
+    const braten = await recipe("Gänsebraten");
+    const first = await (await plan(braten.id, 4)).json();
+    const second = await (await plan(braten.id, 8)).json();
+
+    expect(second.id).toBe(first.id);
+    const rows = await prisma.mealPlan.findMany({ where: { familyId: ctx.familyId, recipeId: braten.id } });
+    expect(rows.map((r) => r.servings)).toEqual([8]);
+  });
+
+  it("entfernt nur das eine Rezept und lässt die anderen der Mahlzeit stehen", async () => {
+    const suppe = await recipe("Maronensuppe");
+    const ente = await recipe("Ente");
+    const a = await (await plan(suppe.id)).json();
+    await plan(ente.id);
+
+    const res = await DELETE(makeRequest("DELETE", "/api/calendar", undefined, { id: a.id }));
+    expect(res.status).toBe(200);
+
+    const left = await prisma.mealPlan.findMany({ where: { familyId: ctx.familyId, date: new Date("2025-12-25") } });
+    expect(left.map((m) => m.recipeId)).toEqual([ente.id]);
   });
 });
 
