@@ -18,6 +18,7 @@ model Family {
   mealPlans     MealPlan[]
   shoppingLists ShoppingList[]
   invitations   Invitation[]
+  ingredientMappings IngredientMapping[]
 }
 
 model User {
@@ -204,6 +205,34 @@ model Ingredient {
 
   recipeIngredients RecipeIngredient[]
   shoppingItems     ShoppingItem[]
+}
+
+// Welcher Einkaufsname zu einem Rohnamen aus einem Rezept gehört (#370). Je
+// Familie, weil Ingredient allen Familien gemeinsam gehört: Eine Korrektur in
+// den Einstellungen soll nur die eigenen Listen ändern. Das Modell ordnet
+// einen Rohnamen einmal zu (source "ai"); was die Familie korrigiert hat
+// (source "manual"), überschreibt es nie wieder.
+model IngredientMapping {
+  id           String   @id @default(uuid())
+  // Rohname in Kleinschreibung ohne Mehrfach-Leerzeichen (mappingKey)
+  rawKey       String
+  rawName      String
+  shoppingName String
+  // null: keine Kategorie bekannt, die der Zutat bleibt stehen
+  category     String?
+  // "normal" | "skip" (Wasser aus Rezepten) | "noAmount" (Salz, Pfeffer)
+  handling     String   @default("normal")
+  // "zehe" | "ganz": Knoblauch wird in Knollen gezählt; null für alles andere
+  part         String?
+  // "ai" | "manual"
+  source       String   @default("ai")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  familyId String
+  family   Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
+
+  @@unique([familyId, rawKey])
 }
 
 model RecipeIngredient {

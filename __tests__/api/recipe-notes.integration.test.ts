@@ -19,7 +19,7 @@ vi.mock("@/lib/auth-helpers", () => ({
 
 vi.mock("@/lib/ai", () => ({
   estimateNutrition: vi.fn().mockResolvedValue(null),
-  normalizeIngredientNames: vi.fn().mockResolvedValue([]),
+  assignShoppingNames: vi.fn().mockResolvedValue([]),
 }));
 
 import { PUT, GET } from "@/app/api/recipes/[id]/route";

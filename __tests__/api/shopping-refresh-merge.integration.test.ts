@@ -28,7 +28,7 @@ vi.mock("@/lib/auth-helpers", () => ({
 }));
 vi.mock("@/lib/agent-auth", () => ({ requireAgentAuth: vi.fn() }));
 vi.mock("@/lib/ai", () => ({
-  normalizeIngredientNames: vi.fn().mockResolvedValue([]),
+  assignShoppingNames: vi.fn().mockResolvedValue([]),
   categorizeIngredients: vi.fn().mockResolvedValue([]),
 }));
 

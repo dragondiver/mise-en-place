@@ -1,7 +1,8 @@
 import { prisma } from "./prisma";
 import { allowAiEnrichment } from "./ai-budget";
 import { mergeListItems } from "./shopping-merge";
-import { convertAndAggregate, type RawItem } from "./ingredient-aggregate";
+import { aggregateMapped, identityMapping } from "./shopping-names";
+import { resolveMappings } from "./ingredient-mapping";
 export { convertAndAggregate, type RawItem } from "./ingredient-aggregate";
 import { type Unit } from "./units";
 import { DEFAULT_CATEGORY } from "./categories";
@@ -61,9 +62,6 @@ export async function buildListItems(
   language: string,
   listLabel: string
 ): Promise<GeneratedItem[]> {
-  // Dynamic import: ai.ts instantiates Anthropic at module scope which conflicts with jsdom unit tests.
-  const { normalizeIngredientNames } = await import("./ai");
-
   const endOfDay = new Date(endDate);
   endOfDay.setUTCHours(23, 59, 59, 999);
 
@@ -86,26 +84,23 @@ export async function buildListItems(
 
   if (rawIngredients.length === 0) return [];
 
-  // Phase 1: AI normalizes names and assigns categories (no math)
-  const uniqueNames = [...new Set(rawIngredients.map((i) => i.name))];
-  // Over budget: keep the raw names, no category from the AI.
-  const normalized = (await allowAiEnrichment(familyId, `Zutatennamen fuer ${listLabel}`))
-    ? await normalizeIngredientNames(uniqueNames, language)
-    : [];
-  const normMap = new Map(normalized.map((n) => [n.original, n]));
+  // Phase 1: Jeder Rohname hat eine gespeicherte Zuordnung zu einem Einkaufsnamen;
+  // unbekannte ordnet das Modell einmal zu (no math). Ohne Antwort gilt der Rohname.
+  const mappings = await resolveMappings(
+    familyId,
+    [...new Set(rawIngredients.map((i) => i.name))],
+    language,
+    listLabel
+  );
 
-  // Phase 2: deterministic unit conversion and aggregation
-  const rawItems: RawItem[] = rawIngredients.map((ri) => {
-    const norm = normMap.get(ri.name);
-    return {
-      name: norm?.canonical ?? ri.name,
+  // Phase 2: deterministic conversion, aggregation and rounding
+  const aggregated = aggregateMapped(
+    rawIngredients.map((ri) => ({
+      mapping: mappings.get(ri.name) ?? identityMapping(ri.name),
       amount: ri.amount,
       unit: ri.unit,
-      category: norm?.category ?? null,
-    };
-  });
-
-  const aggregated = convertAndAggregate(rawItems);
+    }))
+  );
 
   const ingredientIds = new Map<string, string>();
   for (const item of aggregated) {

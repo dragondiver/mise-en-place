@@ -11,7 +11,7 @@ vi.mock("@anthropic-ai/sdk", () => {
   return { default: Anthropic };
 });
 
-import { validateGeneratedRecipe, stripMarkdownCodeBlock, extractShoppingItemsWithAI, scanRecipeFromImage, extractRecipesWithAI, translateRecipe, TranslationFailedError, categorizeIngredients, normalizeIngredientNames, estimateNutrition, assignStepIngredients, profileRecipe } from "@/lib/ai";
+import { validateGeneratedRecipe, stripMarkdownCodeBlock, extractShoppingItemsWithAI, scanRecipeFromImage, extractRecipesWithAI, translateRecipe, TranslationFailedError, categorizeIngredients, assignShoppingNames, estimateNutrition, assignStepIngredients, profileRecipe } from "@/lib/ai";
 
 const validRecipe = {
   title: "Pasta Carbonara",
@@ -438,7 +438,7 @@ describe("categorizeIngredients", () => {
   });
 });
 
-describe("normalizeIngredientNames prompt", () => {
+describe("assignShoppingNames prompt", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockCreate.mockResolvedValueOnce({
@@ -447,56 +447,108 @@ describe("normalizeIngredientNames prompt", () => {
     });
   });
 
+  const prompt = () => mockCreate.mock.calls[0][0].messages[0].content as string;
+
   // #134: dieselbe Regel, sonst überschreibt "Liste generieren" die Kategorie
   it("sends the fresh-vs-dried herb rule and keeps 'frisch' in the name", async () => {
-    await normalizeIngredientNames(["Basilikum, frisch"], "de");
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    await assignShoppingNames(["Basilikum, frisch"], [], "de");
 
-    const promptText = mockCreate.mock.calls[0][0].messages[0].content as string;
-    expect(promptText).toMatch(/Frische Kräuter gehören zu "Obst & Gemüse"/);
-    expect(promptText).toMatch(/"frisch" bzw\. "getrocknet" bleibt im Namen/);
+    expect(prompt()).toMatch(/Frische Kräuter gehören zu "Obst & Gemüse"/);
+    expect(prompt()).toMatch(/"frisch" bzw\. "getrocknet" bleibt im Namen/);
+  });
+
+  it("numbers the raw names and lists the existing shopping names (#370)", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    await assignShoppingNames(["Meersalz", "Kochend heißes Wasser"], ["Zwiebel, rot"], "de");
+
+    expect(prompt()).toContain("1. Meersalz\n2. Kochend heißes Wasser");
+    expect(prompt()).toContain("- Zwiebel, rot");
+    expect(prompt()).toMatch(/Größe/);
+    expect(prompt()).toMatch(/"skip"/);
+    expect(prompt()).toMatch(/"noAmount"/);
+    expect(prompt()).toMatch(/"zehe"/);
   });
 });
 
-// #195: Ohne brauchbare Kategorie aus der Antwort steht null da, nicht
-// "Sonstiges", damit der Aufrufer die gespeicherte Kategorie stehen lässt.
-describe("normalizeIngredientNames without a usable category", () => {
+// #370: Die Antwort kommt über die Nummer. Was nicht lesbar zugeordnet ist,
+// steht als null da (der Aufrufer nimmt den Rohnamen, speichert aber nichts)
+// und wird geloggt.
+describe("assignShoppingNames answers", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it.each([
-    ["unreadable JSON", "[{kaputt"],
-    ["not an array", JSON.stringify({ original: "Milch" })],
-  ])("returns null categories on %s", async (_label, text) => {
-    const err = vi.spyOn(console, "error").mockImplementation(() => {});
-    mockCreate.mockResolvedValueOnce({ content: [{ type: "text", text }], stop_reason: "end_turn" });
-
-    await expect(normalizeIngredientNames(["Milch"], "de")).resolves.toEqual([
-      { original: "Milch", canonical: "Milch", category: null },
-    ]);
-    err.mockRestore();
-  });
-
-  it("returns null for a category outside the list and keeps the others", async () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const answer = (items: unknown) =>
     mockCreate.mockResolvedValueOnce({
-      content: [{
-        type: "text",
-        text: JSON.stringify([
-          { original: "Milch", canonical: "Milch", category: "Kühlregal" },
-          { original: "Mehl", canonical: "Mehl", category: "Nudeln, Reis & Getreide" },
-          { original: "Salz", canonical: "Salz", category: "Sonstiges" },
-        ]),
-      }],
+      content: [{ type: "text", text: JSON.stringify(items) }],
       stop_reason: "end_turn",
     });
 
-    await expect(normalizeIngredientNames(["Milch", "Mehl", "Salz"], "de")).resolves.toEqual([
-      { original: "Milch", canonical: "Milch", category: null },
-      { original: "Mehl", canonical: "Mehl", category: "Nudeln, Reis & Getreide" },
-      { original: "Salz", canonical: "Salz", category: "Sonstiges" },
+  it("maps by number, even when the model does not repeat the raw name", async () => {
+    answer([
+      { n: 2, name: "Pfeffer", category: "Gewürze & Kräuter", handling: "noAmount", teil: null },
+      { n: 1, name: "Knoblauchknolle", category: "Obst & Gemüse", handling: "normal", teil: "zehe" },
+    ]);
+
+    await expect(assignShoppingNames(["Knoblauchzehen, in dünne Scheiben geschnitten", "schwarzer Pfeffer aus der Mühle"], [], "de")).resolves.toEqual([
+      { shoppingName: "Knoblauchknolle", category: "Obst & Gemüse", handling: "normal", part: "zehe" },
+      { shoppingName: "Pfeffer", category: "Gewürze & Kräuter", handling: "noAmount", part: null },
+    ]);
+  });
+
+  it("returns null and logs for a missing number", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    answer([{ n: 1, name: "Milch", category: "Milchprodukte & Eier", handling: "normal", teil: null }]);
+
+    const result = await assignShoppingNames(["Milch", "Mehl"], [], "de");
+
+    expect(result[0]?.shoppingName).toBe("Milch");
+    expect(result[1]).toBeNull();
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("assignShoppingNames"), expect.objectContaining({ names: ["Mehl"] }));
+    warn.mockRestore();
+  });
+
+  it.each([
+    ["unreadable JSON", "[{kaputt"],
+    ["not an array", JSON.stringify({ n: 1, name: "Milch" })],
+  ])("returns null for every name and logs on %s", async (_label, text) => {
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    mockCreate.mockResolvedValueOnce({ content: [{ type: "text", text }], stop_reason: "end_turn" });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    await expect(assignShoppingNames(["Milch"], [], "de")).resolves.toEqual([null]);
+    expect(err).toHaveBeenCalled();
+    err.mockRestore();
+    warn.mockRestore();
+  });
+
+  it("returns null category for a value outside the list and keeps the others", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    answer([
+      { n: 1, name: "Milch", category: "Kühlregal", handling: "normal", teil: null },
+      { n: 2, name: "Mehl", category: "Nudeln, Reis & Getreide", handling: "normal", teil: null },
+      { n: 3, name: "Wasser", category: "Getränke", handling: "skip", teil: null },
+    ]);
+
+    await expect(assignShoppingNames(["Milch", "Mehl", "Wasser"], [], "de")).resolves.toEqual([
+      { shoppingName: "Milch", category: null, handling: "normal", part: null },
+      { shoppingName: "Mehl", category: "Nudeln, Reis & Getreide", handling: "normal", part: null },
+      { shoppingName: "Wasser", category: "Getränke", handling: "skip", part: null },
     ]);
     warn.mockRestore();
+  });
+
+  it("runs the chunks one after another and passes the names given so far to the next chunk", async () => {
+    const names = Array.from({ length: 41 }, (_, i) => `Zutat ${i + 1}`);
+    answer(names.slice(0, 40).map((_, i) => ({ n: i + 1, name: i === 0 ? "Zwiebel, rot" : `Z${i}`, category: "Sonstiges", handling: "normal", teil: null })));
+    answer([{ n: 1, name: "Z40", category: "Sonstiges", handling: "normal", teil: null }]);
+
+    const result = await assignShoppingNames(names, [], "de");
+
+    expect(result).toHaveLength(41);
+    expect(mockCreate).toHaveBeenCalledTimes(2);
+    expect(mockCreate.mock.calls[1][0].messages[0].content).toContain("- Zwiebel, rot");
   });
 });
 
@@ -509,10 +561,10 @@ describe.each([
     expected: [{ name: "Tomate", category: "Obst & Gemüse" }],
   },
   {
-    fn: "normalizeIngredientNames",
-    call: () => normalizeIngredientNames(["Tomate"], "de"),
-    payload: [{ original: "Tomate", canonical: "Tomate", category: "Obst & Gemüse" }],
-    expected: [{ original: "Tomate", canonical: "Tomate", category: "Obst & Gemüse" }],
+    fn: "assignShoppingNames",
+    call: () => assignShoppingNames(["Tomate"], [], "de"),
+    payload: [{ n: 1, name: "Tomate", category: "Obst & Gemüse", handling: "normal", teil: null }],
+    expected: [{ shoppingName: "Tomate", category: "Obst & Gemüse", handling: "normal", part: null }],
   },
 ])("$fn on Haiku 5.5", ({ call, payload, expected }) => {
   beforeEach(() => {

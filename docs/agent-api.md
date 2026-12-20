@@ -215,8 +215,17 @@ keine Liste hat.
 
 Nur `name` ist Pflicht. Vorgaben: `amount` 1, `unit` `stueck`, `category` die
 Standardkategorie. Steht der Artikel schon offen und in derselben Einheit auf
-der Liste (auch in Singular oder Plural), wird die Menge addiert. Sonst
-entsteht eine neue Zeile (`addOrMergeItem` in `src/lib/shopping-merge.ts`).
+der Liste (auch in Singular oder Plural), wird die Menge addiert. EL, TL und
+ml zählen dabei als eine Einheit (1 EL = 15 ml, 1 TL = 5 ml); die Zeile zeigt
+ml, sobald ml dabei ist, sonst TL, wenn EL und TL gemischt sind. Alle anderen
+Einheiten bleiben getrennte Zeilen. Sonst entsteht eine neue Zeile
+(`addOrMergeItem` in `src/lib/shopping-merge.ts`).
+
+Kein Modellaufruf, aber die gespeicherte Zuordnung der Familie gilt (#370):
+Kennt die Familie `name` als Rohnamen aus einem Rezept, steht der Artikel unter
+dem zugeordneten Einkaufsnamen, und die Antwort nennt diesen Namen. Knoblauchzehen
+werden dabei zu Knollen aufgerundet (10 Zehen = 1 Knolle). Ohne gespeicherte
+Zuordnung bleibt der Name, wie er ist. Die Felder und Statuscodes ändern sich nicht.
 
 Antwort `201`:
 

@@ -130,7 +130,9 @@ export function registerShoppingTools(server: McpServer, principal: McpPrincipal
           gruppe = i.ingredient.category;
           zeilen.push(`\n${gruppe}:`);
         }
-        zeilen.push(`- ${i.ingredient.name} (${menge(i.amount, i.unit)})${i.checked ? " ✓" : ""}`);
+        // Menge 0: Salz und Pfeffer aus Rezepten stehen ohne Menge da (#370), also keine Klammer.
+        const angabe = Number(i.amount) > 0 ? ` (${menge(i.amount, i.unit)})` : "";
+        zeilen.push(`- ${i.ingredient.name}${angabe}${i.checked ? " ✓" : ""}`);
       }
       return text(`„${liste.name}":${zeilen.join("\n")}`);
     },

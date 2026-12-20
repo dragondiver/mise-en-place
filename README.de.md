@@ -19,7 +19,7 @@ Issues und Pull Requests sind auf Deutsch und auf Englisch willkommen.
 - **Naehrwerte** -- Kalorien pro Portion werden per KI geschaetzt
 - **Notizen und Bewertung** -- eigene Notizen und Sterne pro Rezept
 - **Wochenkalender** -- Mahlzeiten planen (Fruehstueck, Mittag, Abend, Snack), mehrere Rezepte pro Mahlzeit
-- **Einkaufsliste** -- KI-aggregiert aus dem Kalender, intelligent zusammengefasst; Einkaufszettel per Foto
+- **Einkaufsliste** -- aus dem Kalender gebaut; die KI ordnet jeden Zutatennamen aus den Rezepten einmal einem Einkaufsnamen zu (gespeichert je Familie, in den Einstellungen korrigierbar), gerechnet wird im Code; Einkaufszettel per Foto
 - **Familien** -- Gemeinsame Rezepte, Kalender und Listen fuer die ganze Familie
 - **Nur mit Einladung** -- Anmeldung per E-Mail-Code oder Google, Admin-Bereich fuer Einladungen und Nutzer
 - **Claude-Anbindung** -- MCP-Connector fuer claude.ai (mit OAuth) und Agent-API fuer das KI-Telefon

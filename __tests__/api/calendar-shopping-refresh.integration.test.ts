@@ -37,7 +37,7 @@ vi.mock("next/server", async (importOriginal) => {
 });
 
 vi.mock("@/lib/ai", () => ({
-  normalizeIngredientNames: vi.fn().mockResolvedValue([]),
+  assignShoppingNames: vi.fn().mockResolvedValue([]),
   categorizeIngredients: vi.fn().mockResolvedValue([]),
 }));
 

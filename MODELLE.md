@@ -25,7 +25,7 @@ Umgestellt am 15.11.2026, Messung alt gegen neu in der PR-Beschreibung.
 | `extractShoppingItems` | Einkaufszettel von einem Foto lesen (auch handschriftlich) | Anthropic | `claude-sonnet-5-5` | wie Code | adaptiv, effort `low` |
 | `estimateNutrition` | Nährwerte schätzen | Anthropic | `claude-sonnet-5-5` | wie Code | adaptiv, effort `low` |
 | `classifyComponents` | Zutatenliste eines Rezepts in Bestandteile gliedern (z. B. Teig, Füllung) | Anthropic | `claude-sonnet-5-5` | wie Code | adaptiv, effort `low` |
-| `normalizeIngredientNames` | Zutatennamen vereinheitlichen | Anthropic | `claude-haiku-5-5` | wie Code | aus |
+| `assignShoppingNames` | Rohnamen von Zutaten einmal einem Einkaufsnamen zuordnen (gespeichert je Familie) | Anthropic | `claude-haiku-5-5` | wie Code | aus |
 | `categorizeIngredients` | Zutaten in Warengruppen einsortieren | Anthropic | `claude-haiku-5-5` | wie Code | aus |
 | `identifyMainIngredients` | Hauptzutaten eines Rezepts für den Kochbuch-Index bestimmen | Anthropic | `claude-haiku-5-5` | wie Code | aus |
 | `profileRecipe` | Küche, Diät und Saison eines Rezepts für die Kochbuch-Filter beurteilen (#157) | Anthropic | `claude-haiku-5-5` | wie Code | aus |

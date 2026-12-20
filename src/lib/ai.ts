@@ -3,6 +3,7 @@ import { UNITS, UNITS_PIPE, toUnitOrFallback, type Unit } from "./units";
 import { INGREDIENT_CATEGORIES, DEFAULT_CATEGORY, type IngredientCategory } from "./categories";
 import { MAIN_INGREDIENTS_MAX, parseMainIngredients } from "./kochbuch-gruppen";
 import { buildProfilePrompt, parseRecipeProfile, type RecipeProfile } from "./cuisines";
+import { HANDLINGS, PARTS, type Handling, type Part } from "./shopping-names";
 import { parseStepAssignment, type AssignTab } from "./step-ingredients";
 
 const client = new Anthropic();
@@ -14,7 +15,7 @@ const MODELS = {
   scanRecipeFromImage: "claude-opus-5-5",
   extractShoppingItems: "claude-sonnet-5-5",
   estimateNutrition: "claude-sonnet-5-5",
-  normalizeIngredientNames: "claude-haiku-5-5",
+  assignShoppingNames: "claude-haiku-5-5",
   categorizeIngredients: "claude-haiku-5-5",
   identifyMainIngredients: "claude-haiku-5-5",
   profileRecipe: "claude-haiku-5-5",
@@ -25,7 +26,7 @@ const MODELS = {
 } as const;
 
 type HaikuCaller =
-  | "normalizeIngredientNames"
+  | "assignShoppingNames"
   | "categorizeIngredients"
   | "identifyMainIngredients"
   | "profileRecipe"
@@ -508,109 +509,161 @@ Alle Werte in kcal bzw. Gramm, auf eine Dezimalstelle gerundet.`,
   }
 }
 
-export type NormalizedIngredient = {
-  original: string;
-  canonical: string;
-  // null: die Antwort hatte keine brauchbare Kategorie (unlesbar, kein Array,
-  // Wert außerhalb der Liste). Der Aufrufer lässt dann die gespeicherte
-  // Kategorie stehen (#195).
+export type ShoppingNameAssignment = {
+  shoppingName: string;
+  // null: die Antwort hatte keine brauchbare Kategorie (Wert außerhalb der
+  // Liste). Der Aufrufer lässt dann die gespeicherte Kategorie stehen (#195).
   category: IngredientCategory | null;
+  handling: Handling;
+  part: Part | null;
 };
 
-const NORMALIZE_CHUNK_SIZE = 40;
+const ASSIGN_CHUNK_SIZE = 40;
+// Mehr vorhandene Namen schickt der Prompt nicht mit; die Liste einer Familie
+// bleibt weit darunter.
+const EXISTING_NAMES_MAX = 400;
 
-export async function normalizeIngredientNames(
+/**
+ * Ordnet jeden Rohnamen einem Einkaufsnamen zu (#370). Das Modell urteilt nur
+ * über Namen, Kategorie und zwei Merkmale (Wasser/Salz/Pfeffer, Zehe/Knolle);
+ * alle Mengen rechnet der Code. Die Antwort kommt über die Nummer der Zeile,
+ * nicht über den zurückgegebenen Text: Ein abgewandelter Rohname fiel früher
+ * still auf den Rohnamen zurück.
+ *
+ * Das Ergebnis hat so viele Einträge wie `names`. `null` heißt: keine
+ * brauchbare Antwort für diese Zeile (Nummer fehlt, Antwort unlesbar). Der
+ * Aufrufer nimmt dann den Rohnamen, speichert das aber nicht. Jeder Rückfall
+ * steht im Log.
+ *
+ * Die Blöcke laufen nacheinander und bekommen die bisher vergebenen Namen
+ * mit; unabhängige Blöcke vergaben für dieselbe Ware verschiedene Namen.
+ */
+export async function assignShoppingNames(
   names: string[],
+  existingNames: string[],
   language: string
-): Promise<NormalizedIngredient[]> {
-  if (names.length === 0) return [];
-
-  if (names.length > NORMALIZE_CHUNK_SIZE) {
-    const chunks: string[][] = [];
-    for (let i = 0; i < names.length; i += NORMALIZE_CHUNK_SIZE) {
-      chunks.push(names.slice(i, i + NORMALIZE_CHUNK_SIZE));
-    }
-    const results = await Promise.all(chunks.map((c) => normalizeIngredientNames(c, language)));
-    return results.flat();
+): Promise<(ShoppingNameAssignment | null)[]> {
+  const out: (ShoppingNameAssignment | null)[] = [];
+  const known = new Set(existingNames);
+  for (let i = 0; i < names.length; i += ASSIGN_CHUNK_SIZE) {
+    const chunk = names.slice(i, i + ASSIGN_CHUNK_SIZE);
+    const result = await assignChunk(chunk, [...known], language);
+    for (const r of result) if (r) known.add(r.shoppingName);
+    out.push(...result);
   }
+  return out;
+}
 
+async function assignChunk(
+  names: string[],
+  existingNames: string[],
+  language: string
+): Promise<(ShoppingNameAssignment | null)[]> {
+  const existing = existingNames.slice(0, EXISTING_NAMES_MAX);
   const response = await client.messages.create({
-    model: MODELS.normalizeIngredientNames,
+    model: MODELS.assignShoppingNames,
     max_tokens: 4000,
     thinking: { type: "disabled" },
     messages: [
       {
         role: "user",
-        content: `Du bist ein Einkaufslisten-Assistent. Normalisiere diese Zutatennamen.
+        content: `Du bist ein Einkaufslisten-Assistent. Ordne jeder Zutat aus einem Rezept den Namen zu, unter dem sie auf der Einkaufsliste stehen soll. Du urteilst nur über Namen, Kategorie und zwei Merkmale. Mengen und Einheiten kennst du nicht und rechnest nichts.
 
-Regeln:
-- Singular statt Plural: "Tomaten" → "Tomate", "Zwiebeln" → "Zwiebel", "Eier" → "Ei"
-- Echte Synonyme zusammenfassen: "Knoblauchzehe" → "Knoblauch"
-- WICHTIG: Verarbeitungsform beibehalten — frische und verarbeitete Varianten sind verschiedene Produkte:
-  - "Dosentomaten", "Tomatendose", "gehackte Tomaten Dose" → canonical "Dosentomaten" (NICHT "Tomate")
-  - "Kichererbsen (Dose)", "Dose Kichererbsen" → canonical "Kichererbsen (Dose)" (NICHT "Kichererbsen")
+Regeln für den Einkaufsnamen:
+- Der Einkaufsname ist die Ware, wie man sie im Laden kauft, im Singular: "Tomaten" → "Tomate", "Eier" → "Ei".
+- Weglassen: Größe ("große", "kleine", "mittelgroße"), Schnitt und Zubereitung ("in Scheiben geschnitten", "fein gewürfelt", "grob gehackt", "Zehen halbiert"), Zusätze und Hinweise ("aus der Mühle", "frisch gemahlen", "für die Sauce", "nach Geschmack", "kochend heiß"), Qualitätsangaben ("beste", "extra nativ", "hochwertig").
+  - "große Zwiebeln, in Scheiben geschnitten" → "Zwiebel"
+  - "Bestes Olivenöl (für die Sauce)" → "Olivenöl"
+  - "frisch gemahlener schwarzer Pfeffer" → "Pfeffer"
+- Beibehalten: Sorte und Produktform. Rote und weiße Zwiebeln sind verschiedene Waren, ebenso frisch und verarbeitet:
+  - "Kleine rote Zwiebel, fein gewürfelt" → "Zwiebel, rot"
+  - "Dosentomaten", "Tomatendose" → "Dosentomaten" (NICHT "Tomate")
+  - "Kichererbsen (Dose)" → "Kichererbsen (Dose)"
   - Tiefkühlprodukte, Konserven, eingelegte Zutaten behalten ihre Produktform im Namen
-  - Frische und getrocknete Kräuter nicht zusammenfassen: "frisch" bzw. "getrocknet" bleibt im Namen ("Basilikum, frisch" → "Basilikum, frisch", NICHT "Basilikum"; "Oregano, getrocknet" → "Oregano, getrocknet")
+  - Kräuter: "frisch" bzw. "getrocknet" bleibt im Namen ("Basilikum, frisch", "Oregano, getrocknet"); "frisches Koriandergrün, grob gehackt" → "Koriandergrün, frisch"
+- Dieselbe Ware bekommt immer denselben Namen, auch innerhalb dieser Anfrage. Steht die Ware schon unter den vorhandenen Einkaufsnamen, nimm diesen Namen Zeichen für Zeichen, ohne ihn zu ändern. Einen neuen Namen vergibst du nur, wenn keiner passt.
 - ${language === "de" ? "Deutsche" : "English"} Bezeichnungen verwenden
 - Weise jede Zutat einer Kategorie zu (NUR diese verwenden): ${CATEGORY_LIST}
 ${HERB_CATEGORY_RULE}
-- Mengen und Einheiten NICHT verändern — nur Namen normalisieren
+
+Merkmal "handling":
+- "skip": Wasser in jeder Form ("kochend heißes Wasser", "Wasser (nach Geschmack)", "Eiswasser"). Wasser kommt nicht auf die Einkaufsliste.
+- "noAmount": Salz und Pfeffer in jeder Form. Der Einkaufsname ist dann "Salz" bzw. "Pfeffer" ("Meersalz" → "Salz", "schwarzer Pfeffer aus der Mühle" → "Pfeffer"). Die Zutat steht einmal ohne Menge auf der Liste.
+- "normal": alles andere.
+
+Merkmal "teil" (nur für Knoblauch, sonst null):
+- "zehe": die Zutat zählt einzelne Zehen ("Knoblauchzehen, in dünne Scheiben geschnitten", "Knoblauchzehe"). Der Einkaufsname ist die ganze Knolle: "${language === "de" ? "Knoblauchknolle" : "Garlic bulb"}".
+- "ganz": die Zutat zählt ganze Knollen ("kleine Knoblauchknollen, Zehen halbiert", "Knoblauchknolle"). Gleicher Einkaufsname.
+
+Vorhandene Einkaufsnamen:
+${existing.length > 0 ? existing.map((n) => `- ${n}`).join("\n") : "(noch keine)"}
 
 Zutaten:
 ${names.map((n, i) => `${i + 1}. ${n}`).join("\n")}
 
-Antworte NUR mit einem JSON-Array (kein Markdown, keine Erklärung):
-[{"original": "Tomaten", "canonical": "Tomate", "category": "Obst & Gemüse"}]`,
+Antworte NUR mit einem JSON-Array (kein Markdown, keine Erklärung), ein Eintrag je Zutat, "n" ist die Nummer der Zutat:
+[{"n": 1, "name": "Tomate", "category": "Obst & Gemüse", "handling": "normal", "teil": null}]`,
       },
     ],
   });
 
-  const text = textFromHaikuResponse(response, "normalizeIngredientNames");
+  const text = textFromHaikuResponse(response, "assignShoppingNames");
   const cleaned = stripMarkdownCodeBlock(text);
+  const fallback = () => names.map(() => null);
 
   let parsed: unknown;
   try {
     parsed = JSON.parse(cleaned);
   } catch (e) {
-    console.error("[normalizeIngredientNames] JSON parse failed", {
+    console.error("[assignShoppingNames] JSON parse failed, Rohnamen bleiben stehen", {
       stopReason: response.stop_reason,
       count: names.length,
       textLen: text.length,
       tail: text.slice(-200),
       err: e instanceof Error ? e.message : String(e),
     });
-    return names.map((n) => ({ original: n, canonical: n, category: null }));
+    return fallback();
   }
 
   if (!Array.isArray(parsed)) {
-    console.error("[normalizeIngredientNames] response not an array", { stopReason: response.stop_reason });
-    return names.map((n) => ({ original: n, canonical: n, category: null }));
+    console.error("[assignShoppingNames] response not an array, Rohnamen bleiben stehen", {
+      stopReason: response.stop_reason,
+    });
+    return fallback();
   }
 
   const categoryByKey = new Map(
     INGREDIENT_CATEGORIES.map((c) => [normalizeForMatch(c), c] as const)
   );
+  const byNumber = new Map<number, ShoppingNameAssignment>();
   const unmatched: string[] = [];
-  const result = (parsed as Record<string, unknown>[]).map((item, i) => {
+  for (const item of parsed as Record<string, unknown>[]) {
+    if (!item || typeof item !== "object") continue;
+    const n = Number(item.n);
+    const name = typeof item.name === "string" ? item.name.trim() : "";
+    if (!Number.isInteger(n) || n < 1 || n > names.length || !name || byNumber.has(n)) continue;
     let category: IngredientCategory | null = null;
     if (typeof item.category === "string") {
       const matched = categoryByKey.get(normalizeForMatch(item.category));
-      if (matched) {
-        category = matched;
-      } else {
-        unmatched.push(item.category);
-      }
+      if (matched) category = matched;
+      else unmatched.push(item.category);
     }
-    return {
-      original: typeof item.original === "string" ? item.original : names[i] ?? "",
-      canonical: typeof item.canonical === "string" ? item.canonical : names[i] ?? "",
-      category,
-    };
-  });
-  if (unmatched.length > 0) {
-    console.warn("[normalizeIngredientNames] unmapped categories", unmatched);
+    const handling = HANDLINGS.find((h) => h === item.handling) ?? "normal";
+    const part = PARTS.find((p) => p === item.teil) ?? null;
+    byNumber.set(n, { shoppingName: name, category, handling, part });
   }
-  return result;
+  if (unmatched.length > 0) {
+    console.warn("[assignShoppingNames] unmapped categories", unmatched);
+  }
+
+  const missing = names.filter((_, i) => !byNumber.has(i + 1));
+  if (missing.length > 0) {
+    console.warn("[assignShoppingNames] keine Antwort fuer Nummer, Rohname bleibt stehen und wird nicht gespeichert", {
+      count: missing.length,
+      names: missing,
+    });
+  }
+  return names.map((_, i) => byNumber.get(i + 1) ?? null);
 }
 
 export type CategorizedIngredient = {

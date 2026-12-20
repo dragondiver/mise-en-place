@@ -31,7 +31,7 @@ The web app is complete in this repo. It needs no other repo of the author's set
 - **Nutrition** -- calories per serving are estimated by AI
 - **Notes and rating** -- your own notes and stars for each recipe
 - **Week calendar** -- plan meals (breakfast, lunch, dinner, snack), several recipes per meal
-- **Shopping list** -- aggregated by AI from the calendar, merged intelligently; shopping slip by photo
+- **Shopping list** -- built from the calendar; the AI assigns each recipe ingredient name to a shopping name once (saved per family, correctable in the settings), the code does all the maths; shopping slip by photo
 - **Families** -- shared recipes, calendars and lists for the whole family
 - **Invitation only** -- sign-in by email code or Google, admin area for invitations and users
 - **Claude connection** -- MCP connector for claude.ai (with OAuth) and Agent API for the ki-telefon

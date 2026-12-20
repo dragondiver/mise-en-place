@@ -19,7 +19,7 @@ vi.mock("@/lib/ai", () => ({
   ]),
   classifyComponentsWithAI: vi.fn().mockResolvedValue(null),
   estimateNutrition: vi.fn().mockResolvedValue(null),
-  normalizeIngredientNames: vi.fn().mockResolvedValue([]),
+  assignShoppingNames: vi.fn().mockResolvedValue([]),
 }));
 
 const mockFetch = vi.fn();
