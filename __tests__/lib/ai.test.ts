@@ -469,6 +469,21 @@ describe("assignShoppingNames prompt", () => {
     expect(prompt()).toMatch(/"noAmount"/);
     expect(prompt()).toMatch(/"zehe"/);
   });
+
+  // Zu weit gefasste Regeln ("in jeder Form") hätten Kokoswasser und Cayennepfeffer weggeworfen.
+  it("limits skip and noAmount to plain water, salt and pepper and names counter-examples as normal", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    await assignShoppingNames(["Kokoswasser"], [], "de");
+
+    const text = prompt();
+    expect(text).not.toMatch(/in jeder Form/);
+    expect(text).toMatch(/Salz oder Pfeffer als Würze, auch mit Zusatz wie "Meersalz", "schwarz", "aus der Mühle"/);
+    for (const name of ["Cayennepfeffer", "Pfefferkörner, rosa", "Selleriesalz", "Kokoswasser", "Rosenwasser"]) {
+      expect(text).toContain(`"${name}"`);
+    }
+    expect(text).toMatch(/Eigene Waren sind "normal"/);
+    expect(text).toMatch(/Eigene Waren mit "Wasser" im Namen sind "normal"/);
+  });
 });
 
 // #370: Die Antwort kommt über die Nummer. Was nicht lesbar zugeordnet ist,

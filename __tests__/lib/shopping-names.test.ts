@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   aggregateMapped,
+  applyMapping,
   identityMapping,
   mappingKey,
   type Mapping,
@@ -126,5 +127,24 @@ describe("spoon-units", () => {
     expect(sameUnitClass("l", "ml")).toBe(false);
     expect(sameUnitClass("g", "g")).toBe(true);
     expect(sameUnitClass("stueck", "g")).toBe(false);
+  });
+});
+
+describe("applyMapping (Handeinträge, #370)", () => {
+  const apply = (mapping: Mapping, amount: number, unit: string) => applyMapping(mapping, { amount, unit });
+
+  it("noAmount: Menge 0 in prise, egal in welcher Einheit", () => {
+    expect(apply(m("Salz", { handling: "noAmount" }), 2, "stueck")).toMatchObject({ name: "Salz", amount: 0, unit: "prise" });
+  });
+
+  it("zehe und ganz runden auf, nur bei stueck", () => {
+    expect(apply(m("Knolle", { part: "zehe" }), 3, "stueck").amount).toBe(1);
+    expect(apply(m("Knolle", { part: "zehe" }), 10, "stueck").amount).toBe(1);
+    expect(apply(m("Knolle", { part: "ganz" }), 1.2, "stueck").amount).toBe(2);
+    expect(apply(m("Knolle", { part: "ganz" }), 1.2, "g").amount).toBe(1.2);
+  });
+
+  it("skip lässt Menge und Einheit stehen", () => {
+    expect(apply(m("Wasser", { handling: "skip" }), 1, "l")).toMatchObject({ name: "Wasser", amount: 1, unit: "l" });
   });
 });

@@ -1,7 +1,7 @@
 import { prisma } from "./prisma";
 import { allowAiEnrichment } from "./ai-budget";
 import {
-  CLOVES_PER_BULB,
+  applyMapping,
   HANDLINGS,
   PARTS,
   identityMapping,
@@ -44,21 +44,37 @@ export async function resolveMappings(
   familyId: string,
   rawNames: string[],
   language: string,
-  listLabel: string
+  listLabel: string,
+  handNames: string[] = []
 ): Promise<Map<string, Mapping>> {
   const result = new Map<string, Mapping>();
-  const keys = [...new Set(rawNames.map(mappingKey))];
+  const allNames = [...rawNames, ...handNames];
+  const keys = [...new Set(allNames.map(mappingKey))];
   const stored = await prisma.ingredientMapping.findMany({
     where: { familyId, rawKey: { in: keys } },
   });
   const byKey = new Map(stored.map((r) => [r.rawKey, toMapping(r)]));
 
+  // Einkaufsnamen, die die Familie schon vergeben hat. Ein Handeintrag, der
+  // schon so heißt (auch ein früherer Handeintrag unter dem Einkaufsnamen),
+  // braucht keine Zuordnung und kein Modell.
+  const existing = await prisma.ingredientMapping.findMany({
+    where: { familyId },
+    select: { shoppingName: true },
+    distinct: ["shoppingName"],
+    orderBy: { shoppingName: "asc" },
+  });
+  const shoppingNames = new Set(existing.map((e) => mappingKey(e.shoppingName)));
+  const handOnly = new Set(handNames.map(mappingKey));
+  for (const n of rawNames) handOnly.delete(mappingKey(n));
+
   const unknown: string[] = [];
   const seen = new Set<string>();
-  for (const name of rawNames) {
+  for (const name of allNames) {
     const key = mappingKey(name);
     if (byKey.has(key) || seen.has(key)) continue;
     seen.add(key);
+    if (handOnly.has(key) && shoppingNames.has(key)) continue;
     unknown.push(name);
   }
 
@@ -66,12 +82,6 @@ export async function resolveMappings(
     if (await allowAiEnrichment(familyId, `Einkaufsnamen fuer ${listLabel}`)) {
       // Dynamic import: ai.ts instantiates Anthropic at module scope which conflicts with jsdom unit tests.
       const { assignShoppingNames } = await import("./ai");
-      const existing = await prisma.ingredientMapping.findMany({
-        where: { familyId },
-        select: { shoppingName: true },
-        distinct: ["shoppingName"],
-        orderBy: { shoppingName: "asc" },
-      });
       const assigned = await assignShoppingNames(
         unknown,
         existing.map((e) => e.shoppingName),
@@ -118,7 +128,7 @@ export async function resolveMappings(
     }
   }
 
-  for (const name of rawNames) {
+  for (const name of allNames) {
     result.set(name, byKey.get(mappingKey(name)) ?? identityMapping(name));
   }
   return result;
@@ -126,24 +136,19 @@ export async function resolveMappings(
 
 /**
  * Zuordnung für einen von Hand, per Telefon oder MCP hinzugefügten Namen.
- * Kein Modellaufruf: gibt es keine gespeicherte Zuordnung, bleibt der Name.
- * Zehen werden zu Knollen aufgerundet (#370), damit die Zeile zu den
- * Wochenplan-Zeilen passt.
+ * Kein Modellaufruf: gibt es keine gespeicherte Zuordnung, bleibt alles, wie
+ * es ist. Sonst gilt `applyMapping`: Name, Zehen und Knollen als ganze Knollen,
+ * Salz und Pfeffer ohne Menge (#370).
  */
 export async function applyStoredMapping(
   familyId: string,
   input: { name: string; amount: number; unit: string }
-): Promise<{ name: string; amount: number; category: string | null }> {
+): Promise<{ name: string; amount: number; unit: string; category: string | null }> {
   const row = await prisma.ingredientMapping.findUnique({
     where: { familyId_rawKey: { familyId, rawKey: mappingKey(input.name) } },
   });
-  if (!row) return { name: input.name, amount: input.amount, category: null };
-  const m = toMapping(row);
-  let amount = input.amount;
-  if (m.part === "zehe" && input.unit === "stueck") {
-    amount = Math.ceil(input.amount / CLOVES_PER_BULB - 1e-6);
-  }
-  return { name: m.shoppingName, amount, category: m.category };
+  if (!row) return { ...input, category: null };
+  return applyMapping(toMapping(row), input);
 }
 
 export type { Handling, Part };

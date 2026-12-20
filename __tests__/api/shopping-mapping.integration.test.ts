@@ -66,6 +66,11 @@ const WASSER = `Wasser ${s}`;
 const SALZ_RAW = `Meersalz ${s}`;
 const SALZ = `Salz ${s}`;
 const BUTTER_RAW = `Butter ${s}`;
+const KORI_RAW = `frisches Koriandergrün, grob gehackt ${s}`;
+const KORI = `Koriandergrün, frisch ${s}`;
+// Namen, die nur von Hand auf die Liste kommen (nicht aus einem Rezept)
+const HAND_KORI = `Koriander ${s}`;
+const HAND_KNOBLAUCH = `Knoblauch ${s}`;
 
 const ANSWERS: Record<string, { shoppingName: string; category: string; handling?: string; part?: string }> = {
   [OEL_RAW]: { shoppingName: OEL, category: "Öle & Essig" },
@@ -75,12 +80,19 @@ const ANSWERS: Record<string, { shoppingName: string; category: string; handling
   [WASSER_RAW]: { shoppingName: WASSER, category: "Getränke", handling: "skip" },
   [SALZ_RAW]: { shoppingName: SALZ, category: "Gewürze & Kräuter", handling: "noAmount" },
   [BUTTER_RAW]: { shoppingName: BUTTER_RAW, category: "Milchprodukte & Eier" },
+  [KORI_RAW]: { shoppingName: KORI, category: "Obst & Gemüse" },
+};
+
+// Nur beim Aktualisieren aufgelöst: Namen von Handzeilen
+const HAND_ANSWERS: typeof ANSWERS = {
+  [HAND_KORI]: { shoppingName: KORI, category: "Obst & Gemüse" },
+  [HAND_KNOBLAUCH]: { shoppingName: KNOLLE, category: "Obst & Gemüse", part: "zehe" },
 };
 
 function mockModel() {
   vi.mocked(assignShoppingNames).mockReset().mockImplementation(async (names: string[]) =>
     names.map((n) => {
-      const a = ANSWERS[n];
+      const a = ANSWERS[n] ?? HAND_ANSWERS[n];
       return a ? ({ handling: "normal", part: null, ...a } as never) : null;
     })
   );
@@ -131,6 +143,7 @@ beforeAll(async () => {
   await seedMeal(ctx, "Pasta", [
     [OEL2_RAW, 60, "ml"],
     [BUTTER_RAW, 150, "g"],
+    [KORI_RAW, 1, "bund"],
   ]);
 });
 
@@ -167,6 +180,7 @@ describe("Liste aus gespeicherten Zuordnungen", () => {
   it("speichert die Zuordnungen je Familie als source ai", async () => {
     const stored = await prisma.ingredientMapping.findMany({ where: { familyId: ctx.familyId } });
     expect(stored.map((m) => m.rawName).sort()).toEqual(Object.keys(ANSWERS).sort());
+    // Handnamen werden nur beim Aktualisieren aufgelöst, nicht beim Bauen der Liste
     expect(stored.every((m) => m.source === "ai")).toBe(true);
     expect(await prisma.ingredientMapping.count({ where: { familyId: other.familyId } })).toBe(0);
   });
@@ -207,10 +221,20 @@ describe("Liste aus gespeicherten Zuordnungen", () => {
     expect(await rowOf(KNOLLE)).toEqual([{ name: KNOLLE, amount: 4, unit: "stueck", manualAmount: 1 }]);
   });
 
-  it("Salz von Hand unter dem Rohnamen landet auf der Salz-Zeile", async () => {
-    expect((await agentAdd({ name: SALZ_RAW, amount: 1, unit: "prise" })).status).toBe(201);
-    expect(await rowOf(SALZ)).toEqual([{ name: SALZ, amount: 1, unit: "prise", manualAmount: 1 }]);
+  it("Salz per Telefon mit Einheit stueck fällt auf die Salz-Zeile aus dem Rezept: Menge bleibt 0 in prise", async () => {
+    expect((await agentAdd({ name: SALZ_RAW, amount: 2, unit: "stueck" })).status).toBe(201);
+    expect(await rowOf(SALZ)).toEqual([{ name: SALZ, amount: 0, unit: "prise", manualAmount: 0 }]);
     expect(await rowOf(SALZ_RAW)).toEqual([]);
+  });
+
+  it("ganze Knollen von Hand werden aufgerundet: 1,2 Knollen = 2", async () => {
+    expect((await agentAdd({ name: KNOLLE_RAW, amount: 1.2, unit: "stueck" })).status).toBe(201);
+    expect(await rowOf(KNOLLE)).toEqual([{ name: KNOLLE, amount: 5, unit: "stueck", manualAmount: 2 }]);
+  });
+
+  it("Handwasser unter dem Rohnamen wird beim Hinzufügen nicht verworfen", async () => {
+    expect((await agentAdd({ name: WASSER_RAW, amount: 1, unit: "l" })).status).toBe(201);
+    expect(await rowOf(WASSER)).toEqual([{ name: WASSER, amount: 1, unit: "l", manualAmount: 0 }]);
   });
 
   it("von Hand eingetragenes Wasser bleibt, auch nach dem Aktualisieren", async () => {
@@ -219,6 +243,43 @@ describe("Liste aus gespeicherten Zuordnungen", () => {
     expect((await refresh()).status).toBe(200);
     expect(await rowOf(WASSER)).toEqual([{ name: WASSER, amount: 1, unit: "l", manualAmount: 0 }]);
     expect(await rowOf(`2 Kisten Sprudel classic calw ${s}`)).toHaveLength(1);
+  });
+
+  it("Aktualisieren ordnet Handeinträge zu: Koriander von Hand plus Rezept-Koriandergrün ergeben eine Zeile", async () => {
+    // Beim Hinzufügen unbekannt: bleibt unter dem eigenen Namen stehen, ohne Modellaufruf
+    expect((await agentAdd({ name: HAND_KORI, amount: 2, unit: "bund" })).status).toBe(201);
+    expect(await rowOf(HAND_KORI)).toHaveLength(1);
+    expect(await rowOf(KORI)).toHaveLength(1);
+
+    for (let i = 0; i < 2; i++) {
+      expect((await refresh()).status).toBe(200);
+      expect(await rowOf(HAND_KORI)).toEqual([]);
+      expect(await rowOf(KORI)).toEqual([{ name: KORI, amount: 3, unit: "bund", manualAmount: 2 }]);
+    }
+  });
+
+  it("Aktualisieren hängt einen Handeintrag Knoblauch auf die Knoblauchknolle um", async () => {
+    expect((await agentAdd({ name: HAND_KNOBLAUCH, amount: 3, unit: "stueck" })).status).toBe(201);
+
+    expect((await refresh()).status).toBe(200);
+
+    expect(await rowOf(HAND_KNOBLAUCH)).toEqual([]);
+    expect(await rowOf(KNOLLE)).toEqual([{ name: KNOLLE, amount: 4, unit: "stueck", manualAmount: 1 }]);
+    expect((await refresh()).status).toBe(200);
+    expect(await rowOf(KNOLLE)).toEqual([{ name: KNOLLE, amount: 4, unit: "stueck", manualAmount: 1 }]);
+  });
+
+  it("Aktualisieren fasst Handwasser nicht an und lässt abgehakte Handzeilen stehen", async () => {
+    await agentAdd({ name: WASSER_RAW, amount: 1, unit: "l" });
+    const kori = await prisma.ingredient.upsert({ where: { name: HAND_KORI }, update: {}, create: { name: HAND_KORI } });
+    await prisma.shoppingItem.create({
+      data: { shoppingListId: listId, ingredientId: kori.id, amount: 5, unit: "bund", isManual: true, checked: true },
+    });
+
+    expect((await refresh()).status).toBe(200);
+
+    expect(await rowOf(WASSER)).toEqual([{ name: WASSER, amount: 1, unit: "l", manualAmount: 0 }]);
+    expect(await rowOf(HAND_KORI)).toEqual([{ name: HAND_KORI, amount: 5, unit: "bund", manualAmount: 0 }]);
   });
 
   it("Hinzufügen ruft das Modell nie auf", async () => {

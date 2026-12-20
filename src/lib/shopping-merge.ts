@@ -165,7 +165,8 @@ export async function addOrMergeItem(
   });
   const mapped = list
     ? await applyStoredMapping(list.familyId, input)
-    : { name: input.name, amount: input.amount, category: null };
+    : { name: input.name, amount: input.amount, unit: input.unit as string, category: null };
+  const unitIn = mapped.unit as Unit;
   const name = mapped.name;
   const category = mapped.category && input.category === DEFAULT_CATEGORY ? mapped.category : input.category;
 
@@ -179,10 +180,10 @@ export async function addOrMergeItem(
     .sort((a, b) => Number(b.ingredient.name === name) - Number(a.ingredient.name === name));
 
   // Gleiche Einheit (EL/TL/ml: umgerechnet): Menge addieren. Andere Einheit: eigene Zeile.
-  const sameUnit = matches.find((i) => sameUnitClass(i.unit, input.unit));
+  const sameUnit = matches.find((i) => sameUnitClass(i.unit, unitIn));
   if (sameUnit) {
     // Gleiche Einheit: atomar erhöhen, wie bisher (zwei Agent-Aufrufe gleichzeitig).
-    if (sameUnit.unit === input.unit) {
+    if (sameUnit.unit === unitIn) {
       return prisma.shoppingItem.update({
         where: { id: sameUnit.id },
         data: {
@@ -194,8 +195,8 @@ export async function addOrMergeItem(
     }
     // EL/TL/ml in der Zeile in eine gemeinsame Einheit umrechnen.
     const from = sameUnit.unit as SpoonUnit;
-    const target = combinedSpoonUnit(from, input.unit as SpoonUnit);
-    const added = convertSpoon(mapped.amount, input.unit as SpoonUnit, target);
+    const target = combinedSpoonUnit(from, unitIn as SpoonUnit);
+    const added = convertSpoon(mapped.amount, unitIn as SpoonUnit, target);
     return prisma.shoppingItem.update({
       where: { id: sameUnit.id },
       data: {
@@ -220,7 +221,7 @@ export async function addOrMergeItem(
       shoppingListId: listId,
       ingredientId: ingredient.id,
       amount: mapped.amount,
-      unit: input.unit,
+      unit: unitIn,
       isManual: true,
     },
     include: { ingredient: true },

@@ -23,6 +23,7 @@ export function IngredientMappings() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editValue, setEditValue] = useState("");
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const editRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -43,23 +44,36 @@ export function IngredientMappings() {
     setEditingId(null);
     if (!trimmed || trimmed === row.shoppingName) return;
     setSaving(true);
-    const res = await fetch(`/api/family/ingredient-mappings/${row.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ shoppingName: trimmed }),
-    });
-    setSaving(false);
-    if (res.ok) {
-      const updated: Mapping = await res.json();
-      setRows((prev) => prev?.map((r) => (r.id === row.id ? updated : r)) ?? prev);
+    setError(null);
+    try {
+      const res = await fetch(`/api/family/ingredient-mappings/${row.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ shoppingName: trimmed }),
+      });
+      if (res.ok) {
+        const updated: Mapping = await res.json();
+        setRows((prev) => prev?.map((r) => (r.id === row.id ? updated : r)) ?? prev);
+      } else {
+        setError(t("mappingsSaveFailed"));
+      }
+    } catch {
+      setError(t("mappingsSaveFailed"));
     }
+    setSaving(false);
   }
 
   async function reset(row: Mapping) {
     setSaving(true);
-    const res = await fetch(`/api/family/ingredient-mappings/${row.id}`, { method: "DELETE" });
+    setError(null);
+    try {
+      const res = await fetch(`/api/family/ingredient-mappings/${row.id}`, { method: "DELETE" });
+      if (res.ok) setRows((prev) => prev?.filter((r) => r.id !== row.id) ?? prev);
+      else setError(t("mappingsResetFailed"));
+    } catch {
+      setError(t("mappingsResetFailed"));
+    }
     setSaving(false);
-    if (res.ok) setRows((prev) => prev?.filter((r) => r.id !== row.id) ?? prev);
   }
 
   if (failed) return <p role="alert" className="text-sm text-red-600">{t("mappingsLoadFailed")}</p>;
@@ -80,6 +94,7 @@ export function IngredientMappings() {
         aria-label={t("mappingsFilter")}
         className="w-full border rounded-lg px-3 py-2 text-sm"
       />
+      {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
       <ul className="divide-y divide-stone-100 max-h-96 overflow-y-auto">
         {shown.map((row) => (
           <li key={row.id} className="py-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-sm">

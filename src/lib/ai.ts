@@ -587,8 +587,8 @@ Regeln für den Einkaufsnamen:
 ${HERB_CATEGORY_RULE}
 
 Merkmal "handling":
-- "skip": Wasser in jeder Form ("kochend heißes Wasser", "Wasser (nach Geschmack)", "Eiswasser"). Wasser kommt nicht auf die Einkaufsliste.
-- "noAmount": Salz und Pfeffer in jeder Form. Der Einkaufsname ist dann "Salz" bzw. "Pfeffer" ("Meersalz" → "Salz", "schwarzer Pfeffer aus der Mühle" → "Pfeffer"). Die Zutat steht einmal ohne Menge auf der Liste.
+- "skip": Wasser, das nur Zutat zum Kochen ist ("kochend heißes Wasser", "Wasser (nach Geschmack)", "Eiswasser"). Wasser kommt nicht auf die Einkaufsliste. Eigene Waren mit "Wasser" im Namen sind "normal": "Kokoswasser", "Rosenwasser", "Orangenblütenwasser", "Mineralwasser".
+- "noAmount": Salz oder Pfeffer als Würze, auch mit Zusatz wie "Meersalz", "schwarz", "aus der Mühle". Der Einkaufsname ist dann "Salz" bzw. "Pfeffer" ("Meersalz" → "Salz", "schwarzer Pfeffer aus der Mühle" → "Pfeffer"). Die Zutat steht einmal ohne Menge auf der Liste. Eigene Waren sind "normal" und behalten ihren Namen: "Cayennepfeffer", "Pfefferkörner, rosa", "Selleriesalz", "Zitronenpfeffer", "Salzzitronen".
 - "normal": alles andere.
 
 Merkmal "teil" (nur für Knoblauch, sonst null):

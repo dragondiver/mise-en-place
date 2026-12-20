@@ -40,6 +40,28 @@ export function identityMapping(rawName: string): Mapping {
   return { shoppingName: rawName, category: null, handling: "normal", part: null };
 }
 
+/**
+ * Wendet eine Zuordnung auf einen Handeintrag an (hinzugefügt oder beim
+ * Aktualisieren umgehängt, #370). Wasser (skip) bleibt stehen, nur der Name
+ * wechselt: Handwasser fällt nie weg. Salz und Pfeffer (noAmount) werden zu
+ * Menge 0 in prise, damit sie auf die Zeile aus dem Rezept fallen, egal in
+ * welcher Einheit sie ankamen. Zehen und Knollen werden zu ganzen Knollen
+ * aufgerundet.
+ */
+export function applyMapping(
+  mapping: Mapping,
+  entry: { amount: number; unit: string }
+): { name: string; amount: number; unit: string; category: string | null } {
+  const name = mapping.shoppingName;
+  const category = mapping.category;
+  if (mapping.handling === "noAmount") return { name, amount: 0, unit: "prise", category };
+  if (mapping.part && entry.unit === "stueck") {
+    const wholes = mapping.part === "zehe" ? entry.amount / CLOVES_PER_BULB : entry.amount;
+    return { name, amount: Math.ceil(wholes - EPSILON), unit: "stueck", category };
+  }
+  return { name, amount: entry.amount, unit: entry.unit, category };
+}
+
 export type MappedIngredient = { mapping: Mapping; amount: number; unit: string };
 
 export type ListRow = { name: string; amount: number; unit: Unit; category: string | null };
