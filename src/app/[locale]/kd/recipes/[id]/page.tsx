@@ -18,11 +18,13 @@ import { parseServingsParam } from "@/lib/kd-servings";
 import { parseReiterParam, parseSchrittParam, parseSprung, standSchritt, zielIndex, zielReiter } from "@/lib/kd-sprung";
 import { findeZeiten, freierTimerName, KD_TIMER_QUELLE, parseRueckweg, timerAuftrag, type LaufenderTimer } from "@/lib/kd-timer";
 import {
+  aktuelleAusstehende,
+  AUSSTEHEND_MS,
   bereinigeMerk,
   erzeugeMerkSpeicher,
+  erzeugeOffenSpeicher,
   gleichMerk,
   lerneIds,
-  type Ausstehend,
   type TimerMerk,
 } from "@/lib/kd-timer-merk";
 import { StepTimers } from "./step-timers";
@@ -34,8 +36,6 @@ import styles from "../../kd.module.css";
 
 const SWIPE_MIN_PX = 60;
 const TAP_MAX_PX = 12;
-/** So lange zählt ein abgeschickter Auftrag, dessen Timer nicht in der Liste auftaucht (abgelehnt, schon abgelaufen). */
-const AUSSTEHEND_MS = 20_000;
 
 type ApiRecipe = CookRecipeInput & {
   id: string;
@@ -94,9 +94,10 @@ function KochAnsicht({ id }: { id: string }) {
   const [merk, setMerk] = useState<TimerMerk>({});
   const merkRef = useRef<TimerMerk>({});
   const merkSpeicher = useRef(erzeugeMerkSpeicher());
-  // Abgeschickte Aufträge, deren Timer noch nicht in der Liste steht. Zählen für die Namenswahl mit (zwei Tipps
-  // innerhalb einer Sekunde) und lassen den Knopf bis zur Liste gesperrt.
-  const offeneAuftraege = useRef(new Map<string, Ausstehend & { bis: number }>());
+  // Abgeschickte Aufträge, deren Timer noch nicht in der Liste steht. Sie liegen auch im localStorage: wer das Rezept
+  // sofort verlässt, bindet die id auf der nächsten Seite. Sie zählen für die Namenswahl mit (zwei Tipps innerhalb
+  // einer Sekunde) und sperren den Knopf bis zur Liste.
+  const offenSpeicher = useRef(erzeugeOffenSpeicher());
   const [ausstehend, setAusstehend] = useState<string[]>([]);
   const laufendRef = useRef<LaufenderTimer[]>([]);
   const fehlerFrist = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -208,21 +209,26 @@ function KochAnsicht({ id }: { id: string }) {
     });
   }
 
-  function aktualisiereAusstehend() {
-    const jetzt = Date.now();
-    for (const [k, a] of offeneAuftraege.current) if (a.bis <= jetzt) offeneAuftraege.current.delete(k);
-    setAusstehend([...offeneAuftraege.current.values()].map((a) => a.key));
+  /** Abgelaufene Aufträge wegwerfen, die übrigen zurückgeben und die gesperrten Knöpfe nachziehen. */
+  function frischeAusstehende() {
+    const alle = offenSpeicher.current.lade();
+    const frisch = aktuelleAusstehende(alle, Date.now());
+    if (frisch.length !== alle.length) offenSpeicher.current.speichere(frisch);
+    setAusstehend(frisch.map((a) => a.key));
+    return frisch;
   }
 
   function startTimer(wunschname: string, sekunden: number, key: string) {
-    aktualisiereAusstehend();
+    const offen = frischeAusstehende();
     // Frei heißt: kein Timer des Geräts und kein eben abgeschickter Auftrag trägt den Namen (ohne Groß-/Kleinschreibung).
-    const belegt = [...laufendRef.current.map((x) => x.name), ...[...offeneAuftraege.current.values()].map((a) => a.name)];
+    const belegt = [...laufendRef.current.map((x) => x.name), ...offen.map((a) => a.name)];
     const name = freierTimerName(wunschname, belegt);
     const auftragId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-    offeneAuftraege.current.set(auftragId, { key, name, bis: Date.now() + AUSSTEHEND_MS });
-    setAusstehend([...offeneAuftraege.current.values()].map((a) => a.key));
-    window.setTimeout(aktualisiereAusstehend, AUSSTEHEND_MS + 50);
+    const vorher = laufendRef.current.flatMap((x) => (x.id === null ? [] : [x.id]));
+    const neu = [...offen, { auftrag: auftragId, key, name, t: Date.now(), vorher }];
+    offenSpeicher.current.speichere(neu);
+    setAusstehend(neu.map((a) => a.key));
+    window.setTimeout(frischeAusstehende, AUSSTEHEND_MS + 50);
     window.postMessage(timerAuftrag(auftragId, name, sekunden), window.location.origin);
   }
 
@@ -286,22 +292,25 @@ function KochAnsicht({ id }: { id: string }) {
       else if (m.art === "timer") {
         setLaufend(m.timer);
         laufendRef.current = m.timer;
-        // Ids der eben gestellten Timer lernen, Einträge erloschener Timer wegwerfen.
-        const offen = [...offeneAuftraege.current.entries()];
-        const gelernt = lerneIds(merkRef.current, offen.map(([, a]) => a), m.timer);
-        for (const [auftrag, a] of offen) if (!gelernt.offen.includes(a)) offeneAuftraege.current.delete(auftrag);
-        const neu = bereinigeMerk(gelernt.merk, m.timer.flatMap((x) => (x.id === null ? [] : [x.id])));
+        // Ids der eben gestellten Timer lernen (auch von einer früheren Seite); alte Einträge nach Alter wegwerfen,
+        // nicht weil sie hier fehlen: nach einem Neustart des Küchen-Dienstes ist die Liste erst einmal leer.
+        const jetzt = Date.now();
+        const offen = aktuelleAusstehende(offenSpeicher.current.lade(), jetzt);
+        const gelernt = lerneIds(merkRef.current, offen, m.timer, jetzt);
+        offenSpeicher.current.speichere(gelernt.offen);
+        const neu = bereinigeMerk(gelernt.merk, jetzt);
         if (!gleichMerk(neu, merkRef.current)) {
           merkRef.current = neu;
           merkSpeicher.current.speichere(neu);
           setMerk(neu);
         }
-        aktualisiereAusstehend();
+        frischeAusstehende();
       } else {
-        const auftrag = offeneAuftraege.current.get(m.id);
+        const alle = offenSpeicher.current.lade();
+        const auftrag = alle.find((x) => x.auftrag === m.id);
         // Abgelehnt: kein Timer, nichts zu lernen. Angenommen: bleibt ausstehend, bis die Liste ihn zeigt.
-        if (!m.ok) offeneAuftraege.current.delete(m.id);
-        aktualisiereAusstehend();
+        if (!m.ok && auftrag) offenSpeicher.current.speichere(alle.filter((x) => x !== auftrag));
+        frischeAusstehende();
         if (!m.ok && auftrag) {
           setTimerFehler(auftrag.key);
           if (fehlerFrist.current) clearTimeout(fehlerFrist.current);
@@ -309,9 +318,11 @@ function KochAnsicht({ id }: { id: string }) {
         }
       }
     }
-    const gemerkt = merkSpeicher.current.lade();
+    const gemerkt = bereinigeMerk(merkSpeicher.current.lade(), Date.now());
     merkRef.current = gemerkt;
+    merkSpeicher.current.speichere(gemerkt);
     setMerk(gemerkt);
+    frischeAusstehende();
     window.addEventListener("keydown", onKey);
     window.addEventListener("message", onMessage);
     // Die Erweiterung meldet sich beim Laden einmal; war sie früher da als diese Seite, fragt das "hallo".

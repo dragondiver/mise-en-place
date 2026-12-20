@@ -126,11 +126,40 @@ test.describe("Timer aus dem Schritttext (#347, #368)", () => {
     await liste(page, [{ id: 31, name: "Nudeln", rest: 19 }]);
     await expect(knoepfe(page)).toHaveText(["20 min starten", "1 h starten"]);
 
-    // Ist der Timer aus der Liste verschwunden, verliert der Knopf ihn und die Seite vergisst die id.
+    // Leere Liste (der Küchen-Dienst ist neu gestartet, die Bridge hat noch nichts geschickt): der Knopf fällt auf
+    // "starten", die gemerkte id bleibt, und sobald dieselbe Liste wieder kommt, ist die Restzeit wieder da.
     await oeffne(page, a, 2);
     await liste(page, []);
     await expect(knoepfe(page).first()).toHaveText("20 min starten");
-    await expect.poll(() => page.evaluate(() => window.localStorage.getItem("kd-timer-ids"))).toBe("{}");
+    await liste(page, [{ id: 31, name: "Nudeln", rest: 18 }]);
+    await expect(knoepfe(page).first()).toHaveText("noch 18 min");
+  });
+
+  test("Tippen und sofort das Rezept verlassen: die id wird auf der nächsten Seite gebunden", async ({ authedPage: page }) => {
+    const a = await createRecipe(page, { ...base, title: "Rezept A", instructions: SCHRITTE });
+    const b = await createRecipe(page, { ...base, title: "Rezept B", instructions: SCHRITTE });
+    await oeffne(page, a, 2);
+    await knoepfe(page).first().click();
+    await expect.poll(async () => (await auftraege(page)).length).toBe(1);
+    // Keine Liste abgewartet: gleich in ein anderes Rezept. Dort kommt die Liste mit dem neuen Timer.
+    await oeffne(page, b, 2);
+    await liste(page, [{ id: 61, name: "Nudeln", rest: 20 }]);
+    await expect(knoepfe(page).first()).toHaveText("20 min starten");
+    // Zurück ins erste Rezept: die Restzeit steht am Knopf.
+    await oeffne(page, a, 2);
+    await liste(page, [{ id: 61, name: "Nudeln", rest: 19 }]);
+    await expect(knoepfe(page).first()).toHaveText("noch 19 min");
+    await expect(knoepfe(page).nth(1)).toHaveText("1 h starten");
+  });
+
+  test("Tippen, Rezept sofort neu öffnen: derselbe Knopf zeigt den laufenden Timer", async ({ authedPage: page }) => {
+    const a = await createRecipe(page, { ...base, title: "Rezept A", instructions: SCHRITTE });
+    await oeffne(page, a, 2);
+    await knoepfe(page).first().click();
+    await expect.poll(async () => (await auftraege(page)).length).toBe(1);
+    await oeffne(page, a, 2);
+    await liste(page, [{ id: 71, name: "Nudeln", rest: 20 }]);
+    await expect(knoepfe(page).first()).toHaveText("noch 20 min");
   });
 
   test("zwei Tipps in einer Sekunde: zweiter Name bekommt eine Zahl", async ({ authedPage: page }) => {

@@ -7,8 +7,6 @@
  * kuechen-display/docs/kiosk-und-gesten.md, Abschnitt „Timer (#49)“.
  */
 
-import { matchIngredientsByName } from "./cook-view";
-
 export const KD_TIMER_QUELLE = "kd-seite";
 export const KD_RUECKWEG_QUELLE = "kd-rueckweg";
 /** Grenzen des Küchen-Dienstes: 1 s bis 24 h, Name höchstens 40 Zeichen. */
@@ -104,9 +102,9 @@ export function dauerKurz(sekunden: number): string {
 // (`freierTimerName`) und erkennt "ihren" Timer an der `id`, nicht am Namen.
 
 /** Richtwert für den Namen; harte Grenze bleibt KD_TIMER_NAME_MAX. */
-export const KD_TIMER_NAME_ZIEL = 20;
+export const KD_TIMER_NAME_ZIEL = 24;
 /** Ein einzelnes Wort, das länger ist als das Ziel, bleibt ganz, bis hierhin. */
-const EIN_WORT_MAX = 24;
+const EIN_WORT_MAX = 28;
 const FALLBACK_NAME = "Timer";
 
 /** Leerraum zu einem Leerzeichen: Küchen-Dienst und Bridge tun es auch, sonst passt der Name nie zum laufenden Timer. */
@@ -135,7 +133,12 @@ function ohneEndFuellwoerter(woerter: string[]): string[] {
   return w;
 }
 
-/** Kürzt an einer Wortgrenze auf höchstens `ziel` Zeichen, ohne Auslassungspunkte. */
+// Endungen von Eigenschaftswörtern ("Cremige", "Ungarisches", "Ganzes"): ein Name soll nicht darauf enden.
+const ADJEKTIV = /(?:ig|isch|lich|bar|sam|los|voll|ganz|klein|groß|frisch|einfach|schnell|fein|knusprig|gefüllt|gebacken|gerührt|gebraten|gekocht)(?:e|er|es|en|em)?$/iu;
+/** Obergrenze, wenn ein Eigenschaftswort am Ende noch sein Hauptwort braucht. */
+const ADJEKTIV_MAX = 32;
+
+/** Kürzt an einer Wortgrenze auf höchstens `ziel` Zeichen, ohne Auslassungspunkte und ohne Eigenschaftswort am Ende. */
 function kuerzeAmWort(text: string, ziel: number): string {
   const t = glatt(text);
   if (t.length <= ziel) return t;
@@ -146,7 +149,14 @@ function kuerzeAmWort(text: string, ziel: number): string {
     passt.push(w);
   }
   if (passt.length === 0) return schneide(woerter[0], EIN_WORT_MAX);
-  return ohneEndFuellwoerter(passt).join(" ");
+  let aus = ohneEndFuellwoerter(passt);
+  // Endet der Name auf ein Eigenschaftswort, kommt das nächste Wort dazu, soweit es noch passt.
+  while (aus.length < woerter.length && ADJEKTIV.test(aus[aus.length - 1])) {
+    const mehr = [...woerter.slice(0, aus.length + 1)];
+    if (mehr.join(" ").length > ADJEKTIV_MAX) break;
+    aus = mehr;
+  }
+  return aus.join(" ");
 }
 
 const MENGE = /^[\d½][\d.,/½–-]*\s*(?:kg|mg|g|ml|cl|dl|l|el|tl|stk\.?|stück|prisen?|bund|dosen?|pck\.?|pkg\.?|packung(?:en)?)?\s+(?=\p{L})/iu;
@@ -163,7 +173,7 @@ export function zutatKurz(name: string): string {
 export function rezeptKurz(titel: string | undefined): string {
   const t = glatt(titel);
   if (!t) return "";
-  const kopf = glatt(t.split(/[,;:(]| – | — | - /)[0]) || t;
+  const kopf = glatt(t.split(/[,;:(|]| – | — | - /)[0]) || t;
   return kuerzeAmWort(kopf, KD_TIMER_NAME_ZIEL);
 }
 
@@ -191,34 +201,94 @@ function satzUm(text: string, von: number, bis: number): [number, number] {
   return [start, ende];
 }
 
-/** Grenzen des Teilsatzes (Komma, "und", "dann" ...) um die Zeit, innerhalb des Satzes. */
-function teilUm(text: string, satz: [number, number], von: number, bis: number): [number, number] {
+/** Alle Teilsätze (Komma, "und", "dann" ...) des Satzes; die Zeit selbst ("1 Stunde und 30 Minuten") trennt nicht. */
+function teileVon(text: string, satz: [number, number], von: number, bis: number): Array<[number, number]> {
+  const aus: Array<[number, number]> = [];
   let start = satz[0];
-  let ende = satz[1];
   for (const m of text.slice(satz[0], satz[1]).matchAll(TEIL_ENDE)) {
     const i = satz[0] + (m.index ?? 0);
     const j = i + m[0].length;
-    if (i < bis && j > von) continue; // gehört zur Zeit ("1 Stunde und 30 Minuten")
-    if (j <= von) start = j;
-    else {
-      ende = i;
-      break;
-    }
+    if (i < bis && j > von) continue;
+    aus.push([start, i]);
+    start = j;
   }
-  return [start, ende];
+  aus.push([start, satz[1]]);
+  return aus;
 }
 
-/** Stellen, an denen `name` im Text beginnt: nur an einer Wortgrenze, am Ende darf das Wort weitergehen (wie matchIngredientsByName). */
-function stellen(text: string, name: string): number[] {
-  const t = text.toLocaleLowerCase();
-  const n = name.toLocaleLowerCase();
-  const aus: number[] = [];
-  for (let from = 0; ; ) {
-    const at = t.indexOf(n, from);
-    if (at === -1) return aus;
-    if (at === 0 || !/\p{L}|\p{N}/u.test(t[at - 1])) aus.push(at);
-    from = at + 1;
+// Zutaten, die nie den Namen geben: Fette, Salz, Gewürze, Kräuter, Zucker, Mehl, Hefe, Mark, Wasser, Brühe, Wein,
+// Essig und ähnliche Helfer. Ein Timer "Salz" oder "Olivenöl" sagt nicht, worum es im Schritt geht. Geprüft wird
+// das letzte Wort des Zutatennamens (kleingeschrieben): endet es auf eines der ENDEN oder beginnt es mit einem der
+// ANFAENGE, ist die Zutat ein Helfer. Eine Zutat fehlt hier lieber, als dass ein Helfer den Namen bekommt, denn
+// der Rückfall ist der Rezeptname.
+const HELFER_ENDEN = [
+  "öl", "salz", "pfeffer", "mehl", "hefe", "wasser", "brühe", "fond", "wein", "essig", "zucker", "butter",
+  "schmalz", "ghee", "senf", "sauce", "soße", "gewürz", "pulver", "flocken", "mark", "paste", "saft", "abrieb",
+  "kräuter", "bouillon", "stärke", "sirup", "honig", "likör", "schale",
+];
+const HELFER_ANFAENGE = [
+  "knoblauch", "ingwer", "thymian", "rosmarin", "petersilie", "basilikum", "oregano", "koriander", "dill",
+  "lorbeer", "nelke", "gewürznelke", "sternanis", "zimt", "muskat", "kurkuma", "kreuzkümmel", "kümmel", "garam",
+  "sumach", "harissa", "dukkah", "tahin", "sesam", "vanille", "backpulver", "natron", "chili", "cayenne", "salbei",
+  "minze", "majoran", "zitron", "limette", "cognac", "rum", "riesling", "brandy", "worcester", "biber", "curry",
+  "schnittlauch", "estragon", "kerbel", "bohnenkraut", "wacholder", "piment", "safran", "kardamom", "anis",
+];
+// Wörter, die vor dem eigentlichen Zutatennamen stehen können und im Text meist wegfallen ("Babyspinat" -> "Spinat").
+const VORSILBEN = ["baby", "blatt", "kirsch", "cherry", "cocktail", "bio", "tk", "rispen", "stangen", "weiß", "schwarz", "rot", "grün", "braun", "gelb"];
+// Teile, die an den Namen hängen und im Text weggelassen werden ("Lachsfilets" -> "Lachs").
+const NACHSILBEN = [
+  "filets", "filet", "keulen", "keule", "brüste", "brust", "schenkel", "scheiben", "scheibe", "würfel", "stücke",
+  "stück", "schoten", "schote", "zehen", "zehe", "blätter", "blatt", "köpfe", "kopf", "stangen", "stange",
+];
+// Endungen, mit denen ein Wort im Text noch zum Zutatennamen gehört: Zwiebel/Zwiebeln, Karotte/Karotten, Ei/Eier.
+const BEUGUNG = "(?:n|en|e|er|ern|nen)?";
+
+function istHelfer(wort: string): boolean {
+  const w = wort.toLocaleLowerCase();
+  return HELFER_ENDEN.some((e) => w.endsWith(e)) || HELFER_ANFAENGE.some((a) => w.startsWith(a)) || w === "rum";
+}
+
+/** Zutatenname in die Wörter, die im Text stehen können: Alternativen ("A oder B"), letztes Wort, Stamm. Helfer fallen weg. */
+function begriffe(roh: string): string[] {
+  const aus = new Set<string>();
+  const t = zutatKurz(roh);
+  for (const teil of t.split(/\s+(?:oder|bzw\.?|und\/oder)\s+|\s*\/\s*/i)) {
+    // Alles ab "mit", "in", "zum" ... gehört nicht zum Namen ("Hühnerkeulen mit Knochen").
+    const woerter = glatt(teil.split(/\s+(?:mit|in|im|zum|zur|für|aus|ohne|vom|von|auf)\s+/i)[0]).split(" ").filter(Boolean);
+    if (woerter.length === 0) continue;
+    const kopf = woerter[woerter.length - 1];
+    if (kopf.endsWith("-") || [...kopf].length < 2 || istHelfer(kopf)) continue;
+    const kandidaten = new Set<string>([woerter.join(" "), kopf]);
+    // "Alb-Linsen" -> "Linsen"
+    const nachBindestrich = kopf.split("-").at(-1) ?? "";
+    kandidaten.add(nachBindestrich);
+    for (const wort of [kopf, nachBindestrich]) {
+      const klein = wort.toLocaleLowerCase();
+      for (const s of NACHSILBEN) {
+        if (klein.endsWith(s) && klein.length - s.length >= 4) kandidaten.add(wort.slice(0, wort.length - s.length));
+      }
+      for (const v of VORSILBEN) {
+        if (klein.startsWith(v) && klein.length - v.length >= 4) kandidaten.add(wort.slice(v.length));
+      }
+    }
+    // Mehrzahl im Namen, Einzahl im Text ("Zwiebeln" -> "Zwiebel", "Eier" -> "Ei").
+    for (const k of [...kandidaten]) {
+      if (k.endsWith("n") && [...k].length - 1 >= 4) kandidaten.add(k.slice(0, -1));
+      if (k.endsWith("er") && [...k].length - 2 >= 2) kandidaten.add(k.slice(0, -2));
+    }
+    for (const k of kandidaten) {
+      // Kurze Wörter nur, wenn sie der ganze Name sind ("Ei"); als letztes Wort mindestens 4 Buchstaben.
+      if ([...k].length >= 4 || k === woerter.join(" ")) aus.add(k);
+    }
   }
+  return [...aus].filter((k) => [...k].length >= 2 && !istHelfer(k.split(" ").at(-1) ?? k));
+}
+
+/** Stellen, an denen `begriff` im Text steht: am Anfang eine Wortgrenze, am Ende höchstens eine Beugungsendung. */
+function treffer(text: string, begriff: string): Array<{ pos: number; ende: number }> {
+  const maskiert = begriff.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const re = new RegExp(`(?<![\\p{L}\\p{N}])${maskiert}${BEUGUNG}(?![\\p{L}\\p{N}])`, "giu");
+  return [...text.matchAll(re)].map((m) => ({ pos: m.index ?? 0, ende: (m.index ?? 0) + begriff.length }));
 }
 
 /** Was die Namenssuche braucht. */
@@ -242,53 +312,65 @@ function grossBeginn(t: string): string {
 }
 
 /**
- * Kurzer Name für den Timer: die Zutat, die im Satz (genauer: im Teilsatz) mit der Zeit steht, die nächste zur
- * Zeit, bei Gleichstand die davor. Steht im Teilsatz keine, zählt der ganze Satz. Gibt es dort auch keine, ist es
- * der gekürzte Rezeptname, zuletzt "Timer". Keine Menge, keine Klammern, höchstens etwa 20 Zeichen.
- * Einen Zahlenzusatz bei doppeltem Namen gibt erst `freierTimerName`.
+ * Kurzer Name für den Timer. Im Deutschen steht das Essen meist als erstes Nomen im Teilsatz, also gilt die
+ * erste Zutat im Teilsatz mit der Zeit (Komma, "und", "dann" trennen); sonst die erste im ganzen Satz. Gewürze,
+ * Fette, Wasser und ähnliche Helfer (siehe HELFER_*) zählen nie, und ein Zutatenname muss als ganzes Wort im Text
+ * stehen (nur Beugungsendungen dahinter; "Salz" steht nicht in "Salzwasser"). Zutatennamen aus echten Rezepten sind
+ * unordentlich ("festkochende Kartoffeln (Drillinge)", "Weißbrot oder Ciabatta", "Lachsfilets"); darum zählen auch
+ * die Alternativen, das letzte Wort und der Stamm ("Lachs"). Findet sich nichts, ist es der gekürzte Rezeptname,
+ * zuletzt "Timer". Einen Zahlenzusatz bei doppeltem Namen gibt erst `freierTimerName`.
  */
 export function timerKurzname(e: NamensEingabe): KurzerName {
   const von = e.zeit.pos;
   const bis = von + e.zeit.text.length;
   const satz = satzUm(e.text, von, bis);
-  const teil = teilUm(e.text, satz, von, bis);
+  const teile = teileVon(e.text, satz, von, bis);
+  const meins = Math.max(0, teile.findIndex(([x, y]) => x <= von && bis <= y));
 
-  // Je Zutat der volle Name und als zweite Möglichkeit das letzte Wort ("Ganzes Hähnchen" -> "Hähnchen").
-  const varianten: Array<{ index: number; text: string }> = [];
+  const alle: Array<{ index: number; begriff: string }> = [];
   e.zutaten.forEach((roh, index) => {
-    const voll = zutatKurz(roh);
-    if (!voll) return;
-    varianten.push({ index, text: voll });
-    const wort = voll.split(" ").at(-1) ?? "";
-    if (wort !== voll && [...wort].length >= 4) varianten.push({ index, text: wort });
+    for (const begriff of begriffe(roh)) alle.push({ index, begriff });
   });
   const erlaubt = e.zugeordnet && e.zugeordnet.length > 0 ? new Set(e.zugeordnet) : null;
 
-  const suche = (bereich: [number, number]): string | null => {
+  /** Die erste Zutat im Bereich (das Essen steht im Deutschen meist als erstes Nomen). */
+  const erste = (bereich: [number, number]): string | null => {
     const stueck = e.text.slice(bereich[0], bereich[1]);
-    const kandidaten = matchIngredientsByName(stueck, varianten.map((v) => ({ name: v.text }))).map((i) => varianten[i]);
-    const pool = erlaubt && kandidaten.some((k) => erlaubt.has(k.index)) ? kandidaten.filter((k) => erlaubt.has(k.index)) : kandidaten;
-    let beste: { abstand: number; davor: boolean; text: string } | null = null;
-    for (const k of pool) {
-      for (const at of stellen(stueck, k.text)) {
-        const pos = bereich[0] + at;
-        const ende = pos + k.text.length;
-        const davor = ende <= von;
-        const abstand = davor ? von - ende : pos >= bis ? pos - bis : 0;
-        const besser =
-          !beste ||
-          abstand < beste.abstand ||
-          (abstand === beste.abstand && davor && !beste.davor) ||
-          (abstand === beste.abstand && davor === beste.davor && k.text.length > beste.text.length);
-        if (besser) beste = { abstand, davor, text: k.text };
-      }
-    }
-    return beste ? beste.text : null;
+    const funde: Array<{ pos: number; index: number; begriff: string }> = [];
+    for (const a of alle) for (const t of treffer(stueck, a.begriff)) funde.push({ pos: t.pos, index: a.index, begriff: a.begriff });
+    const pool = erlaubt && funde.some((f) => erlaubt.has(f.index)) ? funde.filter((f) => erlaubt.has(f.index)) : funde;
+    pool.sort((a, b) => a.pos - b.pos || b.begriff.length - a.begriff.length);
+    return pool[0]?.begriff ?? null;
   };
 
-  const zutat = suche(teil) ?? suche(satz);
+  // 1. Zutat im Teilsatz mit der Zeit. Die Zeit selbst ("15 Minuten") ist kein Zutatenname und steht nicht im Weg:
+  //    sie enthält keinen Zutatennamen.
+  let zutat = erste(teile[meins]);
+  // 2. Sonst eine Zutat in einem Teilsatz davor ("Spinat dazugeben und 5 Minuten zusammenfallen lassen"), aber nur,
+  //    wenn der Teilsatz mit der Zeit kein eigenes Nomen hat ("... und den Eintopf 15 Minuten köcheln"): dann geht
+  //    es um etwas anderes. Zutaten hinter der Zeit in einem anderen Teilsatz zählen nie.
+  if (!zutat && !hatEigenesNomen(e.text.slice(teile[meins][0], teile[meins][1]), e.zeit.text, teile[meins][0] === satz[0])) {
+    for (let i = meins - 1; i >= 0 && !zutat; i--) zutat = erste(teile[i]);
+  }
   if (zutat) return { name: grossBeginn(kuerzeAmWort(zutat, KD_TIMER_NAME_ZIEL)), quelle: "zutat" };
   return { name: rezeptKurz(e.rezept) || FALLBACK_NAME, quelle: "rezept" };
+}
+
+// Nomen, die nichts über das Essen sagen ("bei kleiner Hitze", "im Topf").
+const NEUTRALE_NOMEN = new Set(
+  "hitze stufe topf pfanne bräter ofen backofen herd deckel seite seiten schüssel form blech rand mal rest teil grad temperatur minute minuten stunde stunden sekunden luft heißluft airfryer korb sieb".split(" "),
+);
+
+/** Steht im Teilsatz ein eigenes Nomen (großgeschriebenes Wort, das kein Helfer und kein neutrales Nomen ist)? */
+function hatEigenesNomen(teil: string, zeit: string, satzAnfang: boolean): boolean {
+  const ohneZeit = teil.replace(zeit, " ");
+  const woerter = ohneZeit.match(/\p{L}[\p{L}-]*/gu) ?? [];
+  return woerter.some((w, i) => {
+    if (i === 0 && satzAnfang) return false;
+    if (!/^\p{Lu}/u.test(w) || /^\p{Lu}+$/u.test(w)) return false; // "EL", "TK" sind keine Nomen
+    const klein = w.toLocaleLowerCase();
+    return !NEUTRALE_NOMEN.has(klein) && !istHelfer(klein);
+  });
 }
 
 /**

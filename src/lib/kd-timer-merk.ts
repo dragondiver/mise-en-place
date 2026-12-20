@@ -5,14 +5,33 @@
  * (Rezept, Reiter, Schritt, Dauer) die `id`, sobald der Timer in der Liste der Erweiterung steht, und erkennt ihn
  * daran, auch nach dem Verlassen und Wiederöffnen des Rezepts. Der Name taugt nicht dazu: er ist kurz ("Nudeln")
  * und kann in einem anderen Rezept genauso heißen.
+ *
+ * Gemerkte Ids werden nach Alter gelöscht, nicht weil sie in einer Liste fehlen: Die Liste ist auch mal leer, wenn
+ * der Küchen-Dienst neu gestartet ist und die Bridge ihren Stand noch nicht geschickt hat. Eine veraltete id schadet
+ * nicht, weil Ids nie wieder vergeben werden.
  */
 import type { LaufenderTimer } from "./kd-timer";
 
-export type TimerMerk = Record<string, number>;
-/** Ein abgeschickter Auftrag, dessen Timer noch nicht in der Liste steht. */
-export type Ausstehend = { key: string; name: string };
+/** Eintrag je Knopf: die id und wann sie gemerkt wurde (ms). */
+export type MerkEintrag = { id: number; t: number };
+export type TimerMerk = Record<string, MerkEintrag>;
+/** Ein abgeschickter Auftrag, dessen Timer noch nicht in der Liste steht. Wird gespeichert, damit ein Seitenwechsel ihn nicht verliert. */
+export type Ausstehend = {
+  auftrag: string;
+  key: string;
+  name: string;
+  /** Zeitpunkt des Auftrags (ms). */
+  t: number;
+  /** Ids, die vor dem Auftrag schon in der Liste standen: keine davon gehört zum neuen Timer. */
+  vorher: number[];
+};
 
 export const KD_TIMER_MERK_SCHLUESSEL = "kd-timer-ids";
+export const KD_TIMER_OFFEN_SCHLUESSEL = "kd-timer-offen";
+/** So lange darf eine Liste nach dem Auftrag brauchen, bis der Timer darin auftaucht. */
+export const AUSSTEHEND_MS = 20_000;
+/** Längster Timer 24 h plus Rand: danach läuft garantiert nichts mehr unter dieser id. */
+export const MERK_MAX_ALTER_MS = 26 * 3600 * 1000;
 
 /** Schlüssel eines Knopfs. Die Dauer unterscheidet die Knöpfe eines Schritts (findeZeiten liefert jede Dauer nur einmal). */
 export function timerSchluessel(rezept: string, reiter: number, schritt: number, sekunden: number): string {
@@ -20,86 +39,129 @@ export function timerSchluessel(rezept: string, reiter: number, schritt: number,
 }
 
 const normName = (t: string) => t.split(/\s+/).join(" ").trim().toLowerCase();
+const istId = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= 0;
+const istZeit = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 
-/** Liest den gespeicherten Text; alles, was nicht {schlüssel: ganze Zahl} ist, fällt weg. */
-export function parseMerk(raw: string | null): TimerMerk {
-  if (!raw) return {};
-  let data: unknown;
+function parseJson(raw: string | null): unknown {
+  if (!raw) return null;
   try {
-    data = JSON.parse(raw);
+    return JSON.parse(raw);
   } catch {
-    return {};
+    return null;
   }
+}
+
+/**
+ * Liest den gespeicherten Text. Alles, was nicht passt, fällt weg. Das ältere Format {schlüssel: id} (ohne Zeit)
+ * bleibt gültig: die Zeit ist dann `jetzt`, der Eintrag altert ab dem ersten Lesen.
+ */
+export function parseMerk(raw: string | null, jetzt: number = Date.now()): TimerMerk {
+  const data = parseJson(raw);
   if (!data || typeof data !== "object" || Array.isArray(data)) return {};
   const aus: TimerMerk = {};
   for (const [k, v] of Object.entries(data)) {
-    if (typeof v === "number" && Number.isSafeInteger(v) && v >= 0) aus[k] = v;
+    if (istId(v)) aus[k] = { id: v, t: jetzt };
+    else if (v && typeof v === "object" && istId((v as MerkEintrag).id) && istZeit((v as MerkEintrag).t)) {
+      aus[k] = { id: (v as MerkEintrag).id, t: (v as MerkEintrag).t };
+    }
   }
   return aus;
 }
 
+export function parseAusstehend(raw: string | null): Ausstehend[] {
+  const data = parseJson(raw);
+  if (!Array.isArray(data)) return [];
+  const aus: Ausstehend[] = [];
+  for (const x of data) {
+    if (!x || typeof x !== "object") continue;
+    const a = x as Record<string, unknown>;
+    if (typeof a.auftrag !== "string" || typeof a.key !== "string" || typeof a.name !== "string" || !istZeit(a.t)) continue;
+    if (!Array.isArray(a.vorher) || !a.vorher.every(istId)) continue;
+    aus.push({ auftrag: a.auftrag, key: a.key, name: a.name, t: a.t, vorher: a.vorher });
+  }
+  return aus;
+}
+
+/** Aufträge, die noch in der Frist liegen. */
+export function aktuelleAusstehende(liste: Ausstehend[], jetzt: number): Ausstehend[] {
+  return liste.filter((a) => a.t + AUSSTEHEND_MS > jetzt && a.t <= jetzt + AUSSTEHEND_MS);
+}
+
 /**
  * Trägt für jeden ausstehenden Auftrag die `id` ein, sobald ein Timer mit dem Namen in der Liste steht (ohne
- * Rücksicht auf Groß-/Kleinschreibung). Der Name war frei, also gibt es höchstens einen; eine `id`, die schon einem
- * anderen Knopf gehört, wird nicht noch einmal vergeben. Gibt den neuen Stand und die noch offenen Aufträge zurück.
+ * Rücksicht auf Groß-/Kleinschreibung) und seine id vor dem Auftrag noch nicht in der Liste war. Eine `id`, die
+ * schon einem anderen Knopf gehört, wird nicht noch einmal vergeben. Gibt den neuen Stand und die noch offenen
+ * Aufträge zurück.
  */
 export function lerneIds(
   merk: TimerMerk,
   ausstehend: Ausstehend[],
   laufend: LaufenderTimer[],
+  jetzt: number,
 ): { merk: TimerMerk; offen: Ausstehend[] } {
   const neu = { ...merk };
   const offen: Ausstehend[] = [];
   for (const a of ausstehend) {
-    const vergeben = new Set(Object.values(neu));
-    const t = laufend.find((x) => x.id !== null && normName(x.name) === normName(a.name) && !vergeben.has(x.id));
-    if (t && t.id !== null) neu[a.key] = t.id;
+    const vergeben = new Set(Object.values(neu).map((e) => e.id));
+    const t = laufend.find(
+      (x) => x.id !== null && normName(x.name) === normName(a.name) && !a.vorher.includes(x.id) && !vergeben.has(x.id),
+    );
+    if (t && t.id !== null) neu[a.key] = { id: t.id, t: jetzt };
     else offen.push(a);
   }
   return { merk: neu, offen };
 }
 
-/** Wirft Einträge weg, deren Timer nicht mehr in der Liste steht (abgelaufen und gelöscht). */
-export function bereinigeMerk(merk: TimerMerk, ids: Iterable<number>): TimerMerk {
-  const da = new Set(ids);
+/** Wirft Einträge weg, die älter sind als der längste mögliche Timer (nicht: die nicht in der Liste stehen). */
+export function bereinigeMerk(merk: TimerMerk, jetzt: number): TimerMerk {
   const aus: TimerMerk = {};
-  for (const [k, v] of Object.entries(merk)) if (da.has(v)) aus[k] = v;
+  for (const [k, v] of Object.entries(merk)) if (jetzt - v.t <= MERK_MAX_ALTER_MS) aus[k] = v;
   return aus;
 }
 
 export function gleichMerk(a: TimerMerk, b: TimerMerk): boolean {
   const ka = Object.keys(a);
-  return ka.length === Object.keys(b).length && ka.every((k) => a[k] === b[k]);
+  return ka.length === Object.keys(b).length && ka.every((k) => b[k] && a[k].id === b[k].id && a[k].t === b[k].t);
 }
 
-export type MerkSpeicher = { lade(): TimerMerk; speichere(merk: TimerMerk): void };
+export type KleinerSpeicher<T> = { lade(): T; speichere(wert: T): void };
 
 /**
  * Speicher im localStorage mit Rückfall auf den Arbeitsspeicher: fehlt localStorage, wirft es oder ist der Inhalt
- * kaputt, läuft die Seite weiter und merkt sich die Ids, solange sie offen ist.
+ * kaputt, läuft die Seite weiter und merkt sich den Stand, solange sie offen ist.
  */
-export function erzeugeMerkSpeicher(holeStorage: () => Pick<Storage, "getItem" | "setItem"> | null = standardStorage): MerkSpeicher {
-  let speicher: TimerMerk | null = null;
+export function erzeugeSpeicher<T>(
+  schluessel: string,
+  parse: (raw: string | null) => T,
+  leer: T,
+  holeStorage: () => Pick<Storage, "getItem" | "setItem"> | null = standardStorage,
+): KleinerSpeicher<T> {
+  let speicher: T | null = null;
   return {
     lade() {
       try {
-        const raw = holeStorage()?.getItem(KD_TIMER_MERK_SCHLUESSEL) ?? null;
-        if (raw !== null) return (speicher = parseMerk(raw));
+        const raw = holeStorage()?.getItem(schluessel) ?? null;
+        if (raw !== null) return (speicher = parse(raw));
       } catch {
         /* weiter mit dem Arbeitsspeicher */
       }
-      return speicher ?? {};
+      return speicher ?? leer;
     },
-    speichere(merk) {
-      speicher = merk;
+    speichere(wert) {
+      speicher = wert;
       try {
-        holeStorage()?.setItem(KD_TIMER_MERK_SCHLUESSEL, JSON.stringify(merk));
+        holeStorage()?.setItem(schluessel, JSON.stringify(wert));
       } catch {
         /* voll oder gesperrt: bleibt im Arbeitsspeicher */
       }
     },
   };
 }
+
+export const erzeugeMerkSpeicher = (holeStorage?: Parameters<typeof erzeugeSpeicher>[3]): KleinerSpeicher<TimerMerk> =>
+  erzeugeSpeicher<TimerMerk>(KD_TIMER_MERK_SCHLUESSEL, (r) => parseMerk(r), {}, holeStorage);
+export const erzeugeOffenSpeicher = (holeStorage?: Parameters<typeof erzeugeSpeicher>[3]): KleinerSpeicher<Ausstehend[]> =>
+  erzeugeSpeicher<Ausstehend[]>(KD_TIMER_OFFEN_SCHLUESSEL, parseAusstehend, [], holeStorage);
 
 function standardStorage(): Storage | null {
   try {

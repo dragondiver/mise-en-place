@@ -24,7 +24,7 @@ type Props = {
   /** Erst nach der Meldung "bereit" der Rückweg-Erweiterung; ohne sie kein Knopf. */
   bereit: boolean;
   laufend: LaufenderTimer[];
-  /** Knopf-Schlüssel -> Timer-Id, gemerkt von der Seite. */
+  /** Knopf-Schlüssel -> Timer-Id (mit Zeitpunkt), gemerkt von der Seite. */
   merk: TimerMerk;
   /** Schlüssel der Knöpfe, deren Auftrag abgeschickt ist, der Timer aber noch nicht in der Liste steht. */
   ausstehend: string[];
@@ -57,7 +57,7 @@ export function StepTimers({
     <div className={styles.timer} data-testid="kd-timer">
       {zeiten.map((z) => {
         const key = timerSchluessel(rezeptId, reiterIndex, schritt, z.sekunden);
-        const id = merk[key];
+        const id = merk[key]?.id;
         const lauf = id === undefined ? undefined : laufend.find((x) => x.id === id);
         const wartet = !lauf && ausstehend.includes(key);
         const fehler = fehlerKey === key && !lauf && !wartet;

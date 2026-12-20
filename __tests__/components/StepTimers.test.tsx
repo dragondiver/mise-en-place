@@ -59,7 +59,7 @@ describe("StepTimers", () => {
 
   it("erkennt den Timer an der id: Restzeit, kein zweiter Auftrag", () => {
     const onStart = vi.fn();
-    render(<StepTimers {...base} onStart={onStart} text="18 Minuten backen" merk={{ [key(1080)]: 7 }} laufend={[lauf(7, "Kuchen")]} />);
+    render(<StepTimers {...base} onStart={onStart} text="18 Minuten backen" merk={{ [key(1080)]: { id: 7, t: 1 } }} laufend={[lauf(7, "Kuchen")]} />);
     const knopf = screen.getByTestId("kd-timer-knopf");
     expect(knopf).toHaveTextContent("noch 12 min");
     expect(knopf).toHaveAttribute("data-laeuft", "ja");
@@ -67,7 +67,7 @@ describe("StepTimers", () => {
     expect(onStart).not.toHaveBeenCalled();
   });
   it("klingelnder Timer: fertig", () => {
-    render(<StepTimers {...base} text="18 Minuten backen" merk={{ [key(1080)]: 7 }} laufend={[{ ...lauf(7, "Kuchen"), klingelt: true }]} />);
+    render(<StepTimers {...base} text="18 Minuten backen" merk={{ [key(1080)]: { id: 7, t: 1 } }} laufend={[{ ...lauf(7, "Kuchen"), klingelt: true }]} />);
     expect(screen.getByTestId("kd-timer-knopf")).toHaveAttribute("data-laeuft", "fertig");
   });
   it("ein Timer gleichen Namens, der nicht zum Knopf gehört, berührt ihn nicht", () => {
@@ -79,7 +79,7 @@ describe("StepTimers", () => {
         onStart={onStart}
         text="Nudeln 18 Minuten kochen"
         laufend={[lauf(9, "Nudeln")]}
-        merk={{ [key(1080, "r2")]: 9 }}
+        merk={{ [key(1080, "r2")]: { id: 9, t: 1 } }}
       />,
     );
     const knopf = screen.getByTestId("kd-timer-knopf");
@@ -88,7 +88,7 @@ describe("StepTimers", () => {
     expect(onStart).toHaveBeenCalledWith("Nudeln", 1080, key(1080));
   });
   it("derselbe Schritt in einem anderen Rezept oder Reiter zeigt den Timer nicht", () => {
-    const merk = { [key(1080, "r1", 0, 3)]: 7 };
+    const merk = { [key(1080, "r1", 0, 3)]: { id: 7, t: 1 } };
     const { rerender } = render(<StepTimers {...base} text="18 Minuten backen" merk={merk} laufend={[lauf(7, "x")]} />);
     expect(screen.getByTestId("kd-timer-knopf")).toHaveAttribute("data-laeuft", "ja");
     rerender(<StepTimers {...base} rezeptId="r2" text="18 Minuten backen" merk={merk} laufend={[lauf(7, "x")]} />);
@@ -97,7 +97,7 @@ describe("StepTimers", () => {
     expect(screen.getByTestId("kd-timer-knopf")).toHaveAttribute("data-laeuft", "nein");
   });
   it("gemerkte id, deren Timer nicht mehr läuft: Startknopf", () => {
-    render(<StepTimers {...base} text="18 Minuten backen" merk={{ [key(1080)]: 7 }} laufend={[lauf(8, "x")]} />);
+    render(<StepTimers {...base} text="18 Minuten backen" merk={{ [key(1080)]: { id: 7, t: 1 } }} laufend={[lauf(8, "x")]} />);
     expect(screen.getByTestId("kd-timer-knopf")).toHaveTextContent("18 min starten");
   });
   it("abgeschickter Auftrag ohne Timer in der Liste: Knopf gesperrt", () => {
