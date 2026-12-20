@@ -197,6 +197,20 @@ test.describe("Timer aus dem Schritttext (#347, #368)", () => {
     await expect(knoepfe(page).first()).toHaveText("noch 10 min");
   });
 
+  test("Auftrag einer früheren Seite verfällt von selbst: der Knopf wird ohne Liste wieder frei", async ({ authedPage: page }) => {
+    const id = await createRecipe(page, { ...base, title: "Verfall", instructions: ["Die Nudeln 10 Minuten kochen."] });
+    // Auftrag von vor 18,5 s im localStorage, die Erweiterung hat nie geantwortet (etwa abgelehnt).
+    const key = JSON.stringify([id, 0, 1, 600]);
+    await page.addInitScript(
+      ([k]) => window.localStorage.setItem("kd-timer-offen", JSON.stringify([{ auftrag: "alt", key: k, name: "Nudeln", t: Date.now() - 18_500, vorher: [] }])),
+      [key],
+    );
+    await oeffne(page, id, 1);
+    await expect(knoepfe(page).first()).toHaveAttribute("aria-disabled", "true");
+    await expect(knoepfe(page).first()).not.toHaveAttribute("aria-disabled", "true", { timeout: 6_000 });
+    await expect(knoepfe(page).first()).toHaveText("10 min starten");
+  });
+
   test("localStorage kaputt: kein Absturz", async ({ authedPage: page }) => {
     const id = await createRecipe(page, { ...base, title: "Kaputt", instructions: ["Die Nudeln 10 Minuten kochen."] });
     await page.addInitScript(() => window.localStorage.setItem("kd-timer-ids", "{kaputt"));

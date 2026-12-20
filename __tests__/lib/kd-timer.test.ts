@@ -230,16 +230,24 @@ describe("timerKurzname: Rezeptname als Rückfall", () => {
   });
   it("kurze Namen: Wortgrenze, ohne Auslassungspunkte, ohne hängendes Füllwort, nie ein einzelnes Eigenschaftswort", () => {
     expect(rezeptKurz("Tagliatelle mit Trüffelbutter und Salbei")).toBe("Tagliatelle");
-    expect(rezeptKurz("Ungarisches Rindergulasch mit Paprika und Kartoffeln")).toBe("Ungarisches Rindergulasch");
+    expect(rezeptKurz("Ungarisches Rindergulasch mit Paprika und Kartoffeln")).toBe("Rindergulasch");
     expect(rezeptKurz("Knusprige Kürbis-Gnocchi mit Salbei")).toBe("Knusprige Kürbis-Gnocchi");
     expect(rezeptKurz("Zarter Gugelhupf aus Rührteig mit Nüssen")).toBe("Zarter Gugelhupf");
     expect(rezeptKurz("Ganzes Huhn aus dem Ofen | extra saftig")).toBe("Ganzes Huhn aus dem Ofen");
     expect(rezeptKurz("Gulasch, ungarisch (4 Portionen)")).toBe("Gulasch");
     expect(rezeptKurz("Caesar Salad")).toBe("Caesar Salad");
-    for (const t of ["Knusprige Kürbis-Gnocchi mit Salbei", "Knusprige Hähnchenschenkel vom Blech mit Gemüse"]) {
-      expect(rezeptKurz(t).split(" ").length).toBeGreaterThan(1);
-    }
-    expect(rezeptKurz("Donaudampfschifffahrtsgesellschaftskapitänsmütze").length).toBeLessThanOrEqual(28);
+    // Eigenschaftswort vor langem Hauptwort: das Hauptwort bleibt, nie "Warmer".
+    expect(rezeptKurz("Warmer Möhren-Linsen-Salat mit Joghurt")).toBe("Möhren-Linsen-Salat");
+    expect(rezeptKurz("Einfache Kartoffel-Kürbissuppe")).toBe("Kartoffel-Kürbissuppe");
+    expect(rezeptKurz("Kleiner Pilz-Walnuss-Rote-Bete-Salat mit Dill")).toBe("Pilz-Walnuss-Rote-Bete-Salat");
+    // Ein Wort, das noch länger ist, wird am Bindestrich gekürzt, nicht mitten im Wort.
+    expect(rezeptKurz("Sommerlicher Tomaten-Gurken-Paprika-Fenchel-Salat")).toBe("Tomaten-Gurken-Paprika-Fenchel");
+    expect(rezeptKurz("Zucchini-Kartoffel-Paprika-Kürbis-Pfanne mit Käse").length).toBeLessThanOrEqual(32);
+    // "Rezept" am Ende sagt nichts.
+    expect(rezeptKurz("Rehgulasch Rezept : Würzig für zu Hause")).toBe("Rehgulasch");
+    expect(rezeptKurz("Rezept")).toBe("Rezept");
+    expect(rezeptKurz("Knusprige Hähnchenschenkel vom Blech mit Gemüse")).toBe("Hähnchenschenkel");
+    expect(rezeptKurz("Donaudampfschifffahrtsgesellschaftskapitänsmütze").length).toBeLessThanOrEqual(32);
     expect(rezeptKurz("🍲".repeat(30))).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/);
   });
   it("ohne alles: 'Timer'; Leerraum wird geglättet", () => {

@@ -104,7 +104,7 @@ export function dauerKurz(sekunden: number): string {
 /** Richtwert für den Namen; harte Grenze bleibt KD_TIMER_NAME_MAX. */
 export const KD_TIMER_NAME_ZIEL = 24;
 /** Ein einzelnes Wort, das länger ist als das Ziel, bleibt ganz, bis hierhin. */
-const EIN_WORT_MAX = 28;
+const EIN_WORT_MAX = 32;
 const FALLBACK_NAME = "Timer";
 
 /** Leerraum zu einem Leerzeichen: Küchen-Dienst und Bridge tun es auch, sonst passt der Name nie zum laufenden Timer. */
@@ -138,6 +138,19 @@ const ADJEKTIV = /(?:ig|isch|lich|bar|sam|los|voll|ganz|klein|groß|frisch|einfa
 /** Obergrenze, wenn ein Eigenschaftswort am Ende noch sein Hauptwort braucht. */
 const ADJEKTIV_MAX = 32;
 
+/** Ein einzelnes Wort bis EIN_WORT_MAX ganz; ein längeres an einem Bindestrich gekürzt, sonst hart. */
+function langesWort(wort: string): string {
+  if ([...wort].length <= EIN_WORT_MAX) return wort;
+  const teile = wort.split("-");
+  let aus = teile[0];
+  if ([...aus].length > EIN_WORT_MAX) return schneide(wort, EIN_WORT_MAX);
+  for (const t of teile.slice(1)) {
+    if ([...`${aus}-${t}`].length > EIN_WORT_MAX) break;
+    aus = `${aus}-${t}`;
+  }
+  return aus;
+}
+
 /** Kürzt an einer Wortgrenze auf höchstens `ziel` Zeichen, ohne Auslassungspunkte und ohne Eigenschaftswort am Ende. */
 function kuerzeAmWort(text: string, ziel: number): string {
   const t = glatt(text);
@@ -148,8 +161,13 @@ function kuerzeAmWort(text: string, ziel: number): string {
     if ([...passt, w].join(" ").length > ziel) break;
     passt.push(w);
   }
-  if (passt.length === 0) return schneide(woerter[0], EIN_WORT_MAX);
+  if (passt.length === 0) return langesWort(woerter[0]);
   let aus = ohneEndFuellwoerter(passt);
+  // Bleibt nur ein Wort übrig und das nächste ist kein Füllwort, war es ein vorangestelltes Eigenschaftswort
+  // ("Warmer Kürbis-Salat"): weg damit, das Hauptwort bleibt.
+  if (aus.length === 1 && woerter.length > 1 && !FUELLWOERTER.has(woerter[1].toLowerCase())) {
+    return kuerzeAmWort(woerter.slice(1).join(" "), ziel);
+  }
   // Endet der Name auf ein Eigenschaftswort, kommt das nächste Wort dazu, soweit es noch passt.
   while (aus.length < woerter.length && ADJEKTIV.test(aus[aus.length - 1])) {
     const mehr = [...woerter.slice(0, aus.length + 1)];
@@ -174,7 +192,10 @@ export function rezeptKurz(titel: string | undefined): string {
   const t = glatt(titel);
   if (!t) return "";
   const kopf = glatt(t.split(/[,;:(|]| – | — | - /)[0]) || t;
-  return kuerzeAmWort(kopf, KD_TIMER_NAME_ZIEL);
+  // "Hirschgulasch Rezept": das Wort "Rezept" am Ende sagt nichts.
+  const woerter = kopf.split(" ");
+  while (woerter.length > 1 && /^(?:rezept|rezepte|rezeptidee)$/i.test(woerter[woerter.length - 1])) woerter.pop();
+  return kuerzeAmWort(woerter.join(" "), KD_TIMER_NAME_ZIEL);
 }
 
 const ABKUERZUNGEN = new Set(["min", "sek", "std", "ca", "bzw", "evtl", "ggf", "etc", "inkl", "max", "vgl", "z", "b", "d", "h", "u", "s"]);

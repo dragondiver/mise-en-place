@@ -8,6 +8,7 @@ import {
   KD_TIMER_MERK_SCHLUESSEL,
   KD_TIMER_OFFEN_SCHLUESSEL,
   lerneIds,
+  msBisAblauf,
   MERK_MAX_ALTER_MS,
   parseAusstehend,
   parseMerk,
@@ -89,6 +90,11 @@ describe("Ausstehende Aufträge", () => {
     const gut = auftrag("k", "Nudeln", { vorher: [1, 2] });
     expect(parseAusstehend(JSON.stringify([gut, { ...gut, vorher: ["x"] }, { key: "k" }, 5, null]))).toEqual([gut]);
     for (const raw of [null, "", "{", "{}", "7"]) expect(parseAusstehend(raw)).toEqual([]);
+  });
+  it("msBisAblauf: Zeit bis der erste Auftrag verfällt", () => {
+    expect(msBisAblauf([], 0)).toBeNull();
+    expect(msBisAblauf([auftrag("a", "A", { t: 1000 }), auftrag("b", "B", { t: 5000 })], 2000)).toBe(AUSSTEHEND_MS - 1000);
+    expect(msBisAblauf([auftrag("a", "A", { t: 1000 })], 1000 + AUSSTEHEND_MS + 5)).toBe(0);
   });
   it("nur innerhalb der Frist von 20 s", () => {
     const l = [auftrag("a", "A", { t: 1000 }), auftrag("b", "B", { t: 1000 + AUSSTEHEND_MS })];

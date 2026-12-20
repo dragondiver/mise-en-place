@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
@@ -19,12 +19,12 @@ import { parseReiterParam, parseSchrittParam, parseSprung, standSchritt, zielInd
 import { findeZeiten, freierTimerName, KD_TIMER_QUELLE, parseRueckweg, timerAuftrag, type LaufenderTimer } from "@/lib/kd-timer";
 import {
   aktuelleAusstehende,
-  AUSSTEHEND_MS,
   bereinigeMerk,
   erzeugeMerkSpeicher,
   erzeugeOffenSpeicher,
   gleichMerk,
   lerneIds,
+  msBisAblauf,
   type TimerMerk,
 } from "@/lib/kd-timer-merk";
 import { StepTimers } from "./step-timers";
@@ -100,6 +100,8 @@ function KochAnsicht({ id }: { id: string }) {
   const offenSpeicher = useRef(erzeugeOffenSpeicher());
   const [ausstehend, setAusstehend] = useState<string[]>([]);
   const laufendRef = useRef<LaufenderTimer[]>([]);
+  const ablaufRef = useRef<() => unknown>(() => {});
+  const ablaufFrist = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fehlerFrist = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -210,13 +212,22 @@ function KochAnsicht({ id }: { id: string }) {
   }
 
   /** Abgelaufene Aufträge wegwerfen, die übrigen zurückgeben und die gesperrten Knöpfe nachziehen. */
-  function frischeAusstehende() {
+  const frischeAusstehende = useCallback(() => {
     const alle = offenSpeicher.current.lade();
     const frisch = aktuelleAusstehende(alle, Date.now());
     if (frisch.length !== alle.length) offenSpeicher.current.speichere(frisch);
     setAusstehend(frisch.map((a) => a.key));
+    // Auch ein Auftrag, der von einer früheren Seite im localStorage liegt, verfällt ohne weitere Meldung der
+    // Erweiterung (abgelehnt, abgelaufen): der Knopf wird zur rechten Zeit wieder frei.
+    if (ablaufFrist.current) clearTimeout(ablaufFrist.current);
+    const bis = msBisAblauf(frisch, Date.now());
+    ablaufFrist.current = bis === null ? null : setTimeout(() => ablaufRef.current(), bis + 50);
     return frisch;
-  }
+  }, []);
+
+  useEffect(() => {
+    ablaufRef.current = frischeAusstehende;
+  }, [frischeAusstehende]);
 
   function startTimer(wunschname: string, sekunden: number, key: string) {
     const offen = frischeAusstehende();
@@ -227,8 +238,7 @@ function KochAnsicht({ id }: { id: string }) {
     const vorher = laufendRef.current.flatMap((x) => (x.id === null ? [] : [x.id]));
     const neu = [...offen, { auftrag: auftragId, key, name, t: Date.now(), vorher }];
     offenSpeicher.current.speichere(neu);
-    setAusstehend(neu.map((a) => a.key));
-    window.setTimeout(frischeAusstehende, AUSSTEHEND_MS + 50);
+    frischeAusstehende();
     window.postMessage(timerAuftrag(auftragId, name, sekunden), window.location.origin);
   }
 
@@ -329,10 +339,11 @@ function KochAnsicht({ id }: { id: string }) {
     window.postMessage({ quelle: KD_TIMER_QUELLE, art: "hallo" }, window.location.origin);
     return () => {
       if (fehlerFrist.current) clearTimeout(fehlerFrist.current);
+      if (ablaufFrist.current) clearTimeout(ablaufFrist.current);
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("message", onMessage);
     };
-  }, []);
+  }, [frischeAusstehende]);
 
   // Schrifthöhe: Der Text startet in seiner Stufe und wird nach dem Layout gemessen, bis er in den
   // Kasten passt (bis 24 px). Passt er auch dann nicht, wird er in Seiten geteilt.

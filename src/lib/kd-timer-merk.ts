@@ -87,6 +87,12 @@ export function aktuelleAusstehende(liste: Ausstehend[], jetzt: number): Aussteh
   return liste.filter((a) => a.t + AUSSTEHEND_MS > jetzt && a.t <= jetzt + AUSSTEHEND_MS);
 }
 
+/** Millisekunden, bis der erste Auftrag der Liste verfällt; null, wenn die Liste leer ist. */
+export function msBisAblauf(liste: Ausstehend[], jetzt: number): number | null {
+  if (liste.length === 0) return null;
+  return Math.max(0, Math.min(...liste.map((a) => a.t + AUSSTEHEND_MS)) - jetzt);
+}
+
 /**
  * Trägt für jeden ausstehenden Auftrag die `id` ein, sobald ein Timer mit dem Namen in der Liste steht (ohne
  * Rücksicht auf Groß-/Kleinschreibung) und seine id vor dem Auftrag noch nicht in der Liste war. Eine `id`, die
