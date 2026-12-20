@@ -7,6 +7,8 @@
  * kuechen-display/docs/kiosk-und-gesten.md, Abschnitt „Timer (#49)“.
  */
 
+import { matchIngredientsByName } from "./cook-view";
+
 export const KD_TIMER_QUELLE = "kd-seite";
 export const KD_RUECKWEG_QUELLE = "kd-rueckweg";
 /** Grenzen des Küchen-Dienstes: 1 s bis 24 h, Name höchstens 40 Zeichen. */
@@ -50,6 +52,11 @@ function proEinheit(einheit: string): number {
  * Sekunde und über 24 Stunden fällt weg.
  */
 export function findeZeiten(text: string): ErkannteZeit[] {
+  return findeZeitenPos(text).map(({ sekunden, text: t }) => ({ sekunden, text: t }));
+}
+
+/** Wie `findeZeiten`, mit der Stelle (UTF-16-Index) im Text; für die Namensfindung. */
+export function findeZeitenPos(text: string): Array<ErkannteZeit & { pos: number }> {
   const funde: (ErkannteZeit & { pos: number })[] = [];
   for (const m of text.matchAll(MUSTER)) {
     const [gesamt, von, bis, einheit, restZahl, restEinheit] = m;
@@ -73,11 +80,11 @@ export function findeZeiten(text: string): ErkannteZeit[] {
   }
   funde.sort((a, b) => a.pos - b.pos);
   const gesehen = new Set<number>();
-  const aus: ErkannteZeit[] = [];
+  const aus: Array<ErkannteZeit & { pos: number }> = [];
   for (const f of funde) {
     if (f.sekunden < 1 || f.sekunden > KD_TIMER_MAX_S || gesehen.has(f.sekunden)) continue;
     gesehen.add(f.sekunden);
-    aus.push({ sekunden: f.sekunden, text: f.text });
+    aus.push({ sekunden: f.sekunden, text: f.text, pos: f.pos });
   }
   return aus;
 }
@@ -90,6 +97,23 @@ export function dauerKurz(sekunden: number): string {
   return [h ? `${h} h` : "", min ? `${min} min` : "", s ? `${s} s` : ""].filter(Boolean).join(" ");
 }
 
+// --- Namen --------------------------------------------------------------------------------------------------
+// Der Name sagt, worum es im Schritt geht ("Nudeln"), nicht wo er steht. Er erscheint in der Timer-Liste des
+// Küchen-Displays und wird vom Assistenten vorgelesen. Der Küchen-Dienst führt Timer nach Namen und ersetzt
+// einen laufenden gleichen Namens (Groß-/Kleinschreibung egal); deshalb vergibt die Seite nur freie Namen
+// (`freierTimerName`) und erkennt "ihren" Timer an der `id`, nicht am Namen.
+
+/** Richtwert für den Namen; harte Grenze bleibt KD_TIMER_NAME_MAX. */
+export const KD_TIMER_NAME_ZIEL = 20;
+/** Ein einzelnes Wort, das länger ist als das Ziel, bleibt ganz, bis hierhin. */
+const EIN_WORT_MAX = 24;
+const FALLBACK_NAME = "Timer";
+
+/** Leerraum zu einem Leerzeichen: Küchen-Dienst und Bridge tun es auch, sonst passt der Name nie zum laufenden Timer. */
+function glatt(t: string | undefined | null): string {
+  return t ? t.split(/\s+/).join(" ").trim() : "";
+}
+
 /** Höchstens `n` UTF-16-Einheiten, ohne ein Surrogatpaar zu zerreißen. */
 function schneide(t: string, n: number): string {
   let aus = "";
@@ -100,35 +124,221 @@ function schneide(t: string, n: number): string {
   return aus;
 }
 
-/**
- * Name des Timers: "Schritt n". Davor stehen, soweit Platz ist, der Reitername und der Rezeptname
- * ("Gulasch · Sauce · Schritt 3"). Der Küchen-Dienst führt Timer nach Namen; ohne Rezeptnamen ersetzte
- * "Schritt 3" eines anderen Rezepts den laufenden Timer, ohne Reitername tat es der zweite Reiter.
- * Hat ein Schritt mehrere Zeiten, heißt die k-te ab der zweiten "Schritt n (k)". Höchstens 40 Zeichen:
- * gekürzt wird zuerst der Rezeptname (mit "…", fällt ganz weg, wenn kaum Platz bleibt), dann der Reitername.
- */
-export function timerName(
-  schritt: number,
-  opts: { rezept?: string; reiter?: string; laufend?: number } = {},
-): string {
-  const ende = `Schritt ${schritt}${opts.laufend && opts.laufend > 1 ? ` (${opts.laufend})` : ""}`;
-  const kuerze = (t: string, platz: number) =>
-    t.length > platz ? `${schneide(t, platz - 1).trimEnd()}…` : t;
-  // Leerraum zu einem Leerzeichen: Küchen-Dienst und Bridge tun es auch, sonst passt der Name nie zum laufenden Timer.
-  const glatt = (t?: string) => (t ? t.split(/\s+/).join(" ").trim() : "");
-  let name = ende.slice(0, KD_TIMER_NAME_MAX);
-  const reiter = glatt(opts.reiter);
-  if (reiter) {
-    const platz = KD_TIMER_NAME_MAX - ende.length - 3;
-    if (platz >= 1) name = `${kuerze(reiter, platz)} · ${ende}`;
-  }
-  const rezept = glatt(opts.rezept);
-  if (rezept) {
-    const platz = KD_TIMER_NAME_MAX - name.length - 3;
-    if (platz >= 2) name = `${kuerze(rezept, platz)} · ${name}`;
-  }
-  return name;
+// Wörter, mit denen ein gekürzter Name nicht enden soll ("Tagliatelle mit").
+const FUELLWOERTER = new Set(
+  "mit und oder in im an am auf aus der die das dem den des ein eine einer von vom zu zur zum für nach bei ohne à a al alla con de du la le with and of the on".split(" "),
+);
+
+function ohneEndFuellwoerter(woerter: string[]): string[] {
+  const w = [...woerter];
+  while (w.length > 1 && FUELLWOERTER.has(w[w.length - 1].toLowerCase())) w.pop();
+  return w;
 }
+
+/** Kürzt an einer Wortgrenze auf höchstens `ziel` Zeichen, ohne Auslassungspunkte. */
+function kuerzeAmWort(text: string, ziel: number): string {
+  const t = glatt(text);
+  if (t.length <= ziel) return t;
+  const woerter = t.split(" ");
+  const passt: string[] = [];
+  for (const w of woerter) {
+    if ([...passt, w].join(" ").length > ziel) break;
+    passt.push(w);
+  }
+  if (passt.length === 0) return schneide(woerter[0], EIN_WORT_MAX);
+  return ohneEndFuellwoerter(passt).join(" ");
+}
+
+const MENGE = /^[\d½][\d.,/½–-]*\s*(?:kg|mg|g|ml|cl|dl|l|el|tl|stk\.?|stück|prisen?|bund|dosen?|pck\.?|pkg\.?|packung(?:en)?)?\s+(?=\p{L})/iu;
+
+/** Zutatenname kurz: ohne Klammern, ohne Zusatz nach dem Komma, ohne Menge davor. "Tagliatelle (frisch)" wird "Tagliatelle". */
+export function zutatKurz(name: string): string {
+  let t = glatt(name).replace(/\([^)]*\)?/g, " ");
+  t = glatt(t.split(/[,;:]| – | - /)[0]);
+  t = t.replace(MENGE, "");
+  return glatt(t);
+}
+
+/** Rezeptname kurz: erster Teil vor Komma, Doppelpunkt, Strich oder Klammer, an einer Wortgrenze gekürzt, ohne "…". */
+export function rezeptKurz(titel: string | undefined): string {
+  const t = glatt(titel);
+  if (!t) return "";
+  const kopf = glatt(t.split(/[,;:(]| – | — | - /)[0]) || t;
+  return kuerzeAmWort(kopf, KD_TIMER_NAME_ZIEL);
+}
+
+const ABKUERZUNGEN = new Set(["min", "sek", "std", "ca", "bzw", "evtl", "ggf", "etc", "inkl", "max", "vgl", "z", "b", "d", "h", "u", "s"]);
+const SATZ_ENDE = /[.!?](?=\s)|[;\n]/gu;
+const TEIL_ENDE = /(?<!\d),|,(?!\d)|;|\s(?:und|dann|danach|anschließend|währenddessen|sowie)\s/giu;
+
+/** Grenzen [von, bis) des Satzes um die Zeit. Punkt nach einer Abkürzung ("Min.", "ca.") beendet keinen Satz. */
+function satzUm(text: string, von: number, bis: number): [number, number] {
+  let start = 0;
+  let ende = text.length;
+  for (const m of text.matchAll(SATZ_ENDE)) {
+    const i = m.index ?? 0;
+    if (i >= von && i < bis) continue; // innerhalb der Zeit ("Min.")
+    if (m[0] === ".") {
+      const wort = /([\p{L}]+)$/u.exec(text.slice(0, i))?.[1]?.toLowerCase();
+      if (wort && ABKUERZUNGEN.has(wort)) continue;
+    }
+    if (i < von) start = i + 1;
+    else {
+      ende = i;
+      break;
+    }
+  }
+  return [start, ende];
+}
+
+/** Grenzen des Teilsatzes (Komma, "und", "dann" ...) um die Zeit, innerhalb des Satzes. */
+function teilUm(text: string, satz: [number, number], von: number, bis: number): [number, number] {
+  let start = satz[0];
+  let ende = satz[1];
+  for (const m of text.slice(satz[0], satz[1]).matchAll(TEIL_ENDE)) {
+    const i = satz[0] + (m.index ?? 0);
+    const j = i + m[0].length;
+    if (i < bis && j > von) continue; // gehört zur Zeit ("1 Stunde und 30 Minuten")
+    if (j <= von) start = j;
+    else {
+      ende = i;
+      break;
+    }
+  }
+  return [start, ende];
+}
+
+/** Stellen, an denen `name` im Text beginnt: nur an einer Wortgrenze, am Ende darf das Wort weitergehen (wie matchIngredientsByName). */
+function stellen(text: string, name: string): number[] {
+  const t = text.toLocaleLowerCase();
+  const n = name.toLocaleLowerCase();
+  const aus: number[] = [];
+  for (let from = 0; ; ) {
+    const at = t.indexOf(n, from);
+    if (at === -1) return aus;
+    if (at === 0 || !/\p{L}|\p{N}/u.test(t[at - 1])) aus.push(at);
+    from = at + 1;
+  }
+}
+
+/** Was die Namenssuche braucht. */
+export type NamensEingabe = {
+  /** Ganzer Schritttext. */
+  text: string;
+  /** Die Zeit, für die der Timer gestellt wird: Stelle und Wortlaut, wie `findeZeitenPos` sie liefert. */
+  zeit: { pos: number; text: string };
+  /** Zutatennamen des Reiters, in Rezeptreihenfolge. */
+  zutaten: string[];
+  /** Gespeicherte Zuordnung des Schritts (Indizes in `zutaten`); null/leer = nur der Namensvergleich. */
+  zugeordnet?: number[] | null;
+  rezept?: string;
+};
+
+export type KurzerName = { name: string; quelle: "zutat" | "rezept" };
+
+function grossBeginn(t: string): string {
+  const z = [...t];
+  return z.length ? z[0].toLocaleUpperCase() + z.slice(1).join("") : t;
+}
+
+/**
+ * Kurzer Name für den Timer: die Zutat, die im Satz (genauer: im Teilsatz) mit der Zeit steht, die nächste zur
+ * Zeit, bei Gleichstand die davor. Steht im Teilsatz keine, zählt der ganze Satz. Gibt es dort auch keine, ist es
+ * der gekürzte Rezeptname, zuletzt "Timer". Keine Menge, keine Klammern, höchstens etwa 20 Zeichen.
+ * Einen Zahlenzusatz bei doppeltem Namen gibt erst `freierTimerName`.
+ */
+export function timerKurzname(e: NamensEingabe): KurzerName {
+  const von = e.zeit.pos;
+  const bis = von + e.zeit.text.length;
+  const satz = satzUm(e.text, von, bis);
+  const teil = teilUm(e.text, satz, von, bis);
+
+  // Je Zutat der volle Name und als zweite Möglichkeit das letzte Wort ("Ganzes Hähnchen" -> "Hähnchen").
+  const varianten: Array<{ index: number; text: string }> = [];
+  e.zutaten.forEach((roh, index) => {
+    const voll = zutatKurz(roh);
+    if (!voll) return;
+    varianten.push({ index, text: voll });
+    const wort = voll.split(" ").at(-1) ?? "";
+    if (wort !== voll && [...wort].length >= 4) varianten.push({ index, text: wort });
+  });
+  const erlaubt = e.zugeordnet && e.zugeordnet.length > 0 ? new Set(e.zugeordnet) : null;
+
+  const suche = (bereich: [number, number]): string | null => {
+    const stueck = e.text.slice(bereich[0], bereich[1]);
+    const kandidaten = matchIngredientsByName(stueck, varianten.map((v) => ({ name: v.text }))).map((i) => varianten[i]);
+    const pool = erlaubt && kandidaten.some((k) => erlaubt.has(k.index)) ? kandidaten.filter((k) => erlaubt.has(k.index)) : kandidaten;
+    let beste: { abstand: number; davor: boolean; text: string } | null = null;
+    for (const k of pool) {
+      for (const at of stellen(stueck, k.text)) {
+        const pos = bereich[0] + at;
+        const ende = pos + k.text.length;
+        const davor = ende <= von;
+        const abstand = davor ? von - ende : pos >= bis ? pos - bis : 0;
+        const besser =
+          !beste ||
+          abstand < beste.abstand ||
+          (abstand === beste.abstand && davor && !beste.davor) ||
+          (abstand === beste.abstand && davor === beste.davor && k.text.length > beste.text.length);
+        if (besser) beste = { abstand, davor, text: k.text };
+      }
+    }
+    return beste ? beste.text : null;
+  };
+
+  const zutat = suche(teil) ?? suche(satz);
+  if (zutat) return { name: grossBeginn(kuerzeAmWort(zutat, KD_TIMER_NAME_ZIEL)), quelle: "zutat" };
+  return { name: rezeptKurz(e.rezept) || FALLBACK_NAME, quelle: "rezept" };
+}
+
+/**
+ * Macht aus dem Wunschnamen einen freien: "Nudeln", sonst "Nudeln 2", "Nudeln 3" ... `belegt` sind die Namen aller
+ * Timer des Geräts und der gerade abgeschickten Aufträge. Verglichen wird ohne Rücksicht auf Groß-/Kleinschreibung
+ * und Leerraum, weil die Bridge einen laufenden Timer gleichen Namens so ersetzt. Höchstens KD_TIMER_NAME_MAX Zeichen.
+ */
+export function freierTimerName(wunsch: string, belegt: Iterable<string>): string {
+  const norm = (t: string) => glatt(t).toLowerCase();
+  const benutzt = new Set<string>();
+  for (const b of belegt) benutzt.add(norm(b));
+  const basis = schneide(glatt(wunsch) || FALLBACK_NAME, KD_TIMER_NAME_MAX - 3).trimEnd();
+  if (!benutzt.has(norm(basis))) return basis;
+  for (let n = 2; ; n++) {
+    const zusatz = ` ${n}`;
+    const name = `${schneide(basis, KD_TIMER_NAME_MAX - zusatz.length).trimEnd()}${zusatz}`;
+    if (!benutzt.has(norm(name))) return name;
+  }
+}
+
+export type RezeptNamenZeile = { reiter: number; schritt: number; zeit: string; sekunden: number; name: string; quelle: "zutat" | "rezept" };
+
+/**
+ * Die Namen aller Timer-Knöpfe eines Rezepts, ohne Zahlenzusatz. Reine Funktion für Auszählungen über echte Rezepte:
+ * `tabs` ist `buildCookView(rezeptAusDerApi).tabs`, optional mit `zugeordnet` je Schritt (`storedStepsForTab`).
+ * Reiter und Schritt zählen ab 1. Es gelten dieselben höchstens drei Knöpfe je Schritt wie auf der Seite.
+ */
+export function timerNamenFuerRezept(
+  titel: string,
+  tabs: Array<{ steps: string[]; ingredients: Array<{ name: string }>; zugeordnet?: Array<number[] | null> | null }>,
+  maxKnoepfe = 3,
+): RezeptNamenZeile[] {
+  const aus: RezeptNamenZeile[] = [];
+  tabs.forEach((tab, r) => {
+    tab.steps.forEach((text, s) => {
+      for (const z of findeZeitenPos(text).slice(0, maxKnoepfe)) {
+        const k = timerKurzname({
+          text,
+          zeit: z,
+          zutaten: tab.ingredients.map((i) => i.name),
+          zugeordnet: tab.zugeordnet?.[s] ?? null,
+          rezept: titel,
+        });
+        aus.push({ reiter: r + 1, schritt: s + 1, zeit: z.text, sekunden: z.sekunden, name: k.name, quelle: k.quelle });
+      }
+    });
+  });
+  return aus;
+}
+
 
 export type TimerAuftrag = {
   quelle: typeof KD_TIMER_QUELLE;
@@ -143,7 +353,13 @@ export function timerAuftrag(id: string, name: string, sekunden: number): TimerA
 }
 
 /** Ein laufender Timer aus der Meldung `timer` der Erweiterung (Stand aus /lage). */
-export type LaufenderTimer = { name: string; text: string; klingelt: boolean };
+export type LaufenderTimer = {
+  /** Nummer des Timers in der Bridge (ganze Zahl, wird nie wieder vergeben); null, wenn die Erweiterung keine liefert. */
+  id: number | null;
+  name: string;
+  text: string;
+  klingelt: boolean;
+};
 
 export type RueckwegNachricht =
   | { art: "bereit" }
@@ -162,7 +378,8 @@ export function parseRueckweg(data: unknown): RueckwegNachricht | null {
       if (!t || typeof t !== "object") continue;
       const x = t as Record<string, unknown>;
       if (typeof x.name !== "string") continue;
-      timer.push({ name: x.name, text: typeof x.text === "string" ? x.text : "", klingelt: x.klingelt === true });
+      const id = typeof x.id === "number" && Number.isSafeInteger(x.id) && x.id >= 0 ? x.id : null;
+      timer.push({ id, name: x.name, text: typeof x.text === "string" ? x.text : "", klingelt: x.klingelt === true });
     }
     return { art: "timer", timer };
   }

@@ -16,7 +16,15 @@ import { buildResume, clearResume, discardResume, loadResume, saveResume, startS
 import { paginate, sizeCandidates } from "@/lib/kd-step-text";
 import { parseServingsParam } from "@/lib/kd-servings";
 import { parseReiterParam, parseSchrittParam, parseSprung, standSchritt, zielIndex, zielReiter } from "@/lib/kd-sprung";
-import { findeZeiten, KD_TIMER_QUELLE, parseRueckweg, timerAuftrag, type LaufenderTimer } from "@/lib/kd-timer";
+import { findeZeiten, freierTimerName, KD_TIMER_QUELLE, parseRueckweg, timerAuftrag, type LaufenderTimer } from "@/lib/kd-timer";
+import {
+  bereinigeMerk,
+  erzeugeMerkSpeicher,
+  gleichMerk,
+  lerneIds,
+  type Ausstehend,
+  type TimerMerk,
+} from "@/lib/kd-timer-merk";
 import { StepTimers } from "./step-timers";
 import { alignAmounts, KOCH_AMOUNT_MIN } from "../../align-amounts";
 import { FitTitle } from "../../fit-title";
@@ -26,6 +34,8 @@ import styles from "../../kd.module.css";
 
 const SWIPE_MIN_PX = 60;
 const TAP_MAX_PX = 12;
+/** So lange zählt ein abgeschickter Auftrag, dessen Timer nicht in der Liste auftaucht (abgelehnt, schon abgelaufen). */
+const AUSSTEHEND_MS = 20_000;
 
 type ApiRecipe = CookRecipeInput & {
   id: string;
@@ -80,7 +90,15 @@ function KochAnsicht({ id }: { id: string }) {
   const [timerBereit, setTimerBereit] = useState(false);
   const [laufend, setLaufend] = useState<LaufenderTimer[]>([]);
   const [timerFehler, setTimerFehler] = useState<string | null>(null);
-  const offeneAuftraege = useRef(new Map<string, string>());
+  // Welcher Knopf welchen Timer gestellt hat (#368): Knopf-Schlüssel -> Id aus der Liste der Erweiterung.
+  const [merk, setMerk] = useState<TimerMerk>({});
+  const merkRef = useRef<TimerMerk>({});
+  const merkSpeicher = useRef(erzeugeMerkSpeicher());
+  // Abgeschickte Aufträge, deren Timer noch nicht in der Liste steht. Zählen für die Namenswahl mit (zwei Tipps
+  // innerhalb einer Sekunde) und lassen den Knopf bis zur Liste gesperrt.
+  const offeneAuftraege = useRef(new Map<string, Ausstehend & { bis: number }>());
+  const [ausstehend, setAusstehend] = useState<string[]>([]);
+  const laufendRef = useRef<LaufenderTimer[]>([]);
   const fehlerFrist = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -190,9 +208,21 @@ function KochAnsicht({ id }: { id: string }) {
     });
   }
 
-  function startTimer(name: string, sekunden: number) {
+  function aktualisiereAusstehend() {
+    const jetzt = Date.now();
+    for (const [k, a] of offeneAuftraege.current) if (a.bis <= jetzt) offeneAuftraege.current.delete(k);
+    setAusstehend([...offeneAuftraege.current.values()].map((a) => a.key));
+  }
+
+  function startTimer(wunschname: string, sekunden: number, key: string) {
+    aktualisiereAusstehend();
+    // Frei heißt: kein Timer des Geräts und kein eben abgeschickter Auftrag trägt den Namen (ohne Groß-/Kleinschreibung).
+    const belegt = [...laufendRef.current.map((x) => x.name), ...[...offeneAuftraege.current.values()].map((a) => a.name)];
+    const name = freierTimerName(wunschname, belegt);
     const auftragId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-    offeneAuftraege.current.set(auftragId, name);
+    offeneAuftraege.current.set(auftragId, { key, name, bis: Date.now() + AUSSTEHEND_MS });
+    setAusstehend([...offeneAuftraege.current.values()].map((a) => a.key));
+    window.setTimeout(aktualisiereAusstehend, AUSSTEHEND_MS + 50);
     window.postMessage(timerAuftrag(auftragId, name, sekunden), window.location.origin);
   }
 
@@ -253,17 +283,35 @@ function KochAnsicht({ id }: { id: string }) {
       const m = parseRueckweg(e.data);
       if (!m) return;
       if (m.art === "bereit") setTimerBereit(true);
-      else if (m.art === "timer") setLaufend(m.timer);
-      else {
-        const name = offeneAuftraege.current.get(m.id);
-        offeneAuftraege.current.delete(m.id);
-        if (!m.ok && name) {
-          setTimerFehler(name);
+      else if (m.art === "timer") {
+        setLaufend(m.timer);
+        laufendRef.current = m.timer;
+        // Ids der eben gestellten Timer lernen, Einträge erloschener Timer wegwerfen.
+        const offen = [...offeneAuftraege.current.entries()];
+        const gelernt = lerneIds(merkRef.current, offen.map(([, a]) => a), m.timer);
+        for (const [auftrag, a] of offen) if (!gelernt.offen.includes(a)) offeneAuftraege.current.delete(auftrag);
+        const neu = bereinigeMerk(gelernt.merk, m.timer.flatMap((x) => (x.id === null ? [] : [x.id])));
+        if (!gleichMerk(neu, merkRef.current)) {
+          merkRef.current = neu;
+          merkSpeicher.current.speichere(neu);
+          setMerk(neu);
+        }
+        aktualisiereAusstehend();
+      } else {
+        const auftrag = offeneAuftraege.current.get(m.id);
+        // Abgelehnt: kein Timer, nichts zu lernen. Angenommen: bleibt ausstehend, bis die Liste ihn zeigt.
+        if (!m.ok) offeneAuftraege.current.delete(m.id);
+        aktualisiereAusstehend();
+        if (!m.ok && auftrag) {
+          setTimerFehler(auftrag.key);
           if (fehlerFrist.current) clearTimeout(fehlerFrist.current);
           fehlerFrist.current = setTimeout(() => setTimerFehler(null), 4000);
         }
       }
     }
+    const gemerkt = merkSpeicher.current.lade();
+    merkRef.current = gemerkt;
+    setMerk(gemerkt);
     window.addEventListener("keydown", onKey);
     window.addEventListener("message", onMessage);
     // Die Erweiterung meldet sich beim Laden einmal; war sie früher da als diese Seite, fragt das "hallo".
@@ -457,11 +505,16 @@ function KochAnsicht({ id }: { id: string }) {
                 <StepTimers
                   text={step}
                   schritt={stepIndex + 1}
+                  rezeptId={id}
+                  reiterIndex={tab}
                   rezept={recipe.title}
-                  reiter={view.showTabs ? current.name : undefined}
+                  zutaten={current.ingredients.map((i) => i.name)}
+                  zugeordnet={stored?.[stepIndex]}
                   bereit={timerBereit}
                   laufend={laufend}
-                  fehlerName={timerFehler}
+                  merk={merk}
+                  ausstehend={ausstehend}
+                  fehlerKey={timerFehler}
                   onStart={startTimer}
                 />
                 <div className={styles.text} ref={textRef} data-testid="kd-text" />
