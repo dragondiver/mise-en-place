@@ -150,6 +150,10 @@ describe("generateItemsForList", () => {
       makeMeal("Tomatendose", 400, "g", 4, 4),
       makeMeal("Tomaten", 800, "g", 4, 4),
     ]);
+    // Die Zutaten-ID folgt dem Einkaufsnamen, damit der Test Tomate von Dosentomaten unterscheidet.
+    mockPrisma.ingredient.upsert.mockImplementation(async ({ where }: { where: { name: string } }) => ({
+      id: `ing-${where.name}`,
+    }));
     // AI correctly keeps processing form — canned ≠ fresh
     modelAnswers({
       "Dosentomaten": { shoppingName: "Dosentomaten", category: "Konserven & Fertigprodukte" },
@@ -162,12 +166,11 @@ describe("generateItemsForList", () => {
     expect(mockPrisma.shoppingItem.createMany).toHaveBeenCalledTimes(1);
     const data = mockPrisma.shoppingItem.createMany.mock.calls[0][0].data;
     expect(data).toHaveLength(2);
-    expect(data).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ amount: 800, unit: "g" }), // Dosentomaten (400+400)
-        expect.objectContaining({ amount: 800, unit: "g" }), // Tomate (800, separate)
-      ])
+    const byIngredient = Object.fromEntries(
+      data.map((d: { ingredientId: string; amount: number; unit: string }) => [d.ingredientId, d]),
     );
+    expect(byIngredient["ing-Dosentomaten"]).toMatchObject({ amount: 800, unit: "g" }); // 400 + 400
+    expect(byIngredient["ing-Tomate"]).toMatchObject({ amount: 800, unit: "g" }); // 800, separate
   });
 
   it("AI returns unknown unit → item stored as stueck, not dropped", async () => {

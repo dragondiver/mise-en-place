@@ -18,15 +18,17 @@ das KI-Budget der Familie wie Nährwerte und Hauptzutaten.
 ## Nachlauf für bestehende Rezepte
 
 Kosten: ein Haiku-Aufruf je Rezept. Das Skript prüft kein Familien-Budget und
-schreibt in die Datenbank, auf die `DATABASE_URL` zeigt. Der Probelauf ruft das
-Modell auch auf, schreibt aber nichts und zeigt je Schritt die zugeordneten Zutaten.
+schreibt, wenn man `--apply` angibt, in die Datenbank, auf die `DATABASE_URL`
+zeigt. Ohne `--apply` ist es ein Probelauf: Er ruft das Modell auch auf, schreibt
+aber nichts und zeigt je Schritt die zugeordneten Zutaten. Das Skript nennt als
+Erstes Host und Datenbankname (ohne Zugangsdaten); prüfe sie, bevor du `--apply` setzt.
 
 Gib die Werte nicht auf der Kommandozeile ein, sonst landen sie im Shell-Verlauf (#339). `--env-file`
 liest `ANTHROPIC_API_KEY` und `DATABASE_URL` aus der von 1Password eingehängten
 `.env`; steht eine der beiden Variablen schon in deiner Shell-Umgebung, gilt dieser Wert und nicht der aus der Datei.
 
 ```bash
-npx tsx --env-file=.env scripts/backfill-step-ingredients.ts --dry-run
+npx tsx --env-file=.env scripts/backfill-step-ingredients.ts
 ```
 
 Zeigt `DATABASE_URL` in der `.env` nicht auf die Produktion, kommt die
@@ -34,11 +36,11 @@ Datenbank-URL von Railway (der Schlüssel bleibt in der `.env`):
 
 ```bash
 railway run --service Postgres sh -c \
-  'DATABASE_URL="$DATABASE_PUBLIC_URL" npx tsx --env-file=.env scripts/backfill-step-ingredients.ts --dry-run'
+  'DATABASE_URL="$DATABASE_PUBLIC_URL" npx tsx --env-file=.env scripts/backfill-step-ingredients.ts'
 ```
 
-Danach derselbe Befehl ohne `--dry-run`. Ein erneuter Lauf fasst nur Rezepte ohne
-gültige Zuordnung an, `--all` berechnet alle neu (etwa nach einer Änderung am
+Danach derselbe Befehl mit `--apply`. Ein erneuter Lauf fasst nur Rezepte ohne
+gültige Zuordnung an, `--apply --all` berechnet alle neu (etwa nach einer Änderung am
 Prompt).
 
 ## Danach prüfen

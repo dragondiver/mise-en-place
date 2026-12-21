@@ -25,8 +25,11 @@ vi.mock("@/lib/ai", () => ({
 const mockFetch = vi.fn();
 vi.stubGlobal("fetch", mockFetch);
 
+// Ein Bild aus dem PDF, damit der Bildweg der Route (Upload, imageCandidates,
+// imageUrl) mitläuft. Der alte Mock hieß extractFirstImageFromPdf, das es nicht
+// mehr gibt; die Route lief dann in "PDF image extraction failed".
 vi.mock("@/lib/pdf-images", () => ({
-  extractFirstImageFromPdf: vi.fn().mockResolvedValue(null),
+  extractImagesFromPdf: vi.fn().mockResolvedValue([Buffer.from("fake-jpeg")]),
 }));
 
 // The PDF-import route uploads straight to R2 via lib/r2's getUploadUrl
@@ -144,9 +147,9 @@ describe("POST /api/recipes/import/pdf — sourceUrl", () => {
   beforeEach(async () => {
     await testPrisma.rateLimitLog.deleteMany({ where: RATE_LIMIT_WHERE });
     mockFetch.mockReset();
-    // Only the presigned PUT to R2 goes through the global fetch mock now
-    // (see the @/lib/r2 mock above for the signed/public URL it PUTs to).
-    mockFetch.mockResolvedValueOnce({ ok: true } as Response);
+    // Only the presigned PUTs to R2 (image, then PDF) go through the global
+    // fetch mock (see the @/lib/r2 mock above for the signed/public URL).
+    mockFetch.mockResolvedValue({ ok: true } as Response);
   });
 
   it("returns sourceUrl in response", async () => {
@@ -164,8 +167,16 @@ describe("POST /api/recipes/import/pdf — sourceUrl", () => {
 
     const res = await POST(req);
     expect(res.status).toBe(200);
-    const body = await res.json() as { recipes: unknown[]; sourceUrl?: string };
+    const body = await res.json() as {
+      recipes: Array<{ imageUrl?: string }>;
+      sourceUrl?: string;
+      imageCandidates: string[];
+    };
     expect(body.sourceUrl).toBe("https://r2.example.com/file.pdf");
     expect(body.recipes).toHaveLength(1);
+    // Bildweg: das extrahierte Bild wurde hochgeladen und ist vorgewählt.
+    expect(body.imageCandidates).toEqual(["https://r2.example.com/file.pdf"]);
+    expect(body.recipes[0].imageUrl).toBe("https://r2.example.com/file.pdf");
+    expect(mockFetch).toHaveBeenCalledTimes(2);
   });
 });

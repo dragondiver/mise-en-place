@@ -371,12 +371,12 @@ export default function RecipeDetailPage() {
       </div>
 
       <div className="flex flex-wrap gap-4 text-sm text-stone-400">
-        {recipe.prepTime && (
+        {recipe.prepTime != null && recipe.prepTime > 0 && (
           <span>
             {t("prepTime")}: {recipe.prepTime} {t("minutes")}
           </span>
         )}
-        {recipe.cookTime && (
+        {recipe.cookTime != null && recipe.cookTime > 0 && (
           <span>
             {t("cookTime")}: {recipe.cookTime} {t("minutes")}
           </span>

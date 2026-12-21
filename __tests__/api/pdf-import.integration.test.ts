@@ -106,12 +106,15 @@ describe("POST /api/recipes/import/pdf", () => {
     expect(vi.mocked(getUploadUrl)).toHaveBeenCalledWith(
       expect.stringMatching(/^recipes\/.+\.pdf$/), "application/pdf", PDF_CONTENT.length,
     );
+  });
 
-    // The signed Content-Length (issue #91) must match the bytes actually
-    // PUT, or R2 rejects the upload. pdfjs detaching the route's buffer used
-    // to make this PUT throw, so sourceUrl never came back in production.
-    // (Asserted here rather than in a test of its own: the route allows 5
-    // calls per minute for the mocked user across all integration files.)
+  // The signed Content-Length (issue #91) must match the bytes actually PUT,
+  // or R2 rejects the upload. pdfjs detaching the route's buffer used to make
+  // this PUT throw, so sourceUrl never came back in production.
+  it("sends exactly the signed number of bytes in the PDF upload", async () => {
+    const res = await POST(makePdfRequest());
+    expect(res.status).toBe(200);
+
     const put = vi.mocked(fetch).mock.calls.find(([url]) => String(url).includes(".pdf"));
     expect((put![1]!.body as ArrayBuffer).byteLength).toBe(PDF_CONTENT.length);
   });

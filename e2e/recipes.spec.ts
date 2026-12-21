@@ -30,6 +30,33 @@ test.describe("Recipes", () => {
     await page.request.delete(`/api/recipes/${id}`);
   });
 
+  test("recipe detail shows no stray 0 for a time of 0 minutes, but shows a real time", async ({ authedPage: page }) => {
+    const res = await page.request.post("/api/recipes", {
+      data: {
+        title: "Zeit Null Rezept",
+        servings: 2,
+        instructions: ["Rühren"],
+        ingredients: [{ name: "Salz", amount: 1, unit: "prise" }],
+        tags: [],
+        prepTime: 0,
+        cookTime: 25,
+      },
+    });
+    expect(res.ok()).toBeTruthy();
+    const { id } = await res.json() as { id: string };
+
+    try {
+      await page.goto(`/de/recipes/${id}`);
+      await expect(page.getByRole("heading", { name: /Zeit Null Rezept/i })).toBeVisible({ timeout: 10_000 });
+      await expect(page.getByText("Kochzeit: 25 Min.")).toBeVisible();
+      await expect(page.getByText(/Vorbereitung/)).toHaveCount(0);
+      // Ohne den Fix steht "0" als eigener Textknoten in der Zeile der Zeiten.
+      await expect(page.locator("div.flex-wrap.gap-4", { hasText: "Kochzeit" })).toHaveText(/^Kochzeit: 25 Min\.$/);
+    } finally {
+      await page.request.delete(`/api/recipes/${id}`);
+    }
+  });
+
   test("recipe detail page loads", async ({ authedPage: page }) => {
     const res = await page.request.post("/api/recipes", {
       data: {

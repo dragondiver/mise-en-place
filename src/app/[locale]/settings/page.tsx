@@ -459,6 +459,7 @@ export default function SettingsPage() {
   const [respondingId, setRespondingId] = useState<string | null>(null);
   const [cancelingId, setCancelingId] = useState<string | null>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
+  const [removeMemberError, setRemoveMemberError] = useState("");
   const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
   const [confirmCancelId, setConfirmCancelId] = useState<string | null>(null);
 
@@ -517,10 +518,20 @@ export default function SettingsPage() {
   const removeMember = useCallback(async (id: string) => {
     setConfirmRemoveId(null);
     setRemovingId(id);
-    await fetch(`/api/family/members/${id}`, { method: "DELETE" }).catch(() => { /* non-critical */ });
+    setRemoveMemberError("");
+    try {
+      const res = await fetch(`/api/family/members/${id}`, { method: "DELETE" });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({})) as { error?: string };
+        setRemoveMemberError(translateApiError(tErr, data.error, t("removeMemberError")));
+      }
+    } catch {
+      setRemoveMemberError(t("removeMemberError"));
+    }
+    // Immer neu laden, damit die Liste dem Stand auf dem Server entspricht, auch nach einem Fehler.
     await fetchFamily();
     setRemovingId(null);
-  }, [fetchFamily]);
+  }, [fetchFamily, t, tErr]);
 
   const handleEmailChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     setInviteEmail(e.target.value);
@@ -648,6 +659,7 @@ export default function SettingsPage() {
               </li>
             ))}
           </ul>
+          {removeMemberError && <p role="alert" className="text-red-500 text-xs mt-2">{removeMemberError}</p>}
         </div>
 
         <form onSubmit={handleInvite} className="space-y-2 pt-2 border-t">

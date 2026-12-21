@@ -683,8 +683,11 @@ describe("MCP-Werkzeuge", () => {
   });
 
   it("findet ein Rezept über ein Tag", async () => {
+    // Eigenes Rezept anlegen, damit der Test auch allein (-t, it.only) läuft.
+    await rufeWerkzeug(token, "create_recipe", { ...AUBERGINE, title: "Über das Tag gefunden" });
+
     const { text } = await rufeWerkzeug(token, "search_recipes", { query: "asiatisch" });
-    expect(text).toContain("Angelegtes Rezept");
+    expect(text).toContain("Über das Tag gefunden");
   });
 
   it("liest ein Rezept vollständig", async () => {

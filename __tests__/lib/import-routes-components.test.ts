@@ -15,7 +15,7 @@ vi.mock("unpdf", () => ({
   getDocumentProxy: vi.fn().mockResolvedValue({}),
   extractText: vi.fn().mockResolvedValue({ text: "x".repeat(80) }),
 }));
-vi.mock("@/lib/pdf-images", () => ({ extractFirstImageFromPdf: vi.fn().mockResolvedValue(null) }));
+vi.mock("@/lib/pdf-images", () => ({ extractImagesFromPdf: vi.fn().mockResolvedValue([]) }));
 vi.mock("@/lib/r2", () => ({
   getUploadUrl: vi.fn().mockResolvedValue({ signedUrl: "https://r2.example/x", publicUrl: "https://pub.example/x" }),
 }));
