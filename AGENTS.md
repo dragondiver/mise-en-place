@@ -45,6 +45,8 @@ AUTH_SECRET=ci-dummy-secret-not-for-production \
 
 E2E additionally needs `AUTH_SECRET`, which normally comes from `.env` — a fresh worktree has none. Without it the dev server cannot issue the test sign-in cookie, and the suite ends in `page.waitForURL` timeouts whose cause (`AUTH_SECRET not set`) shows up only in the WebServer log. The value is the same dummy as in `ci.yml` and must never be a real secret. `NEXTAUTH_SECRET` is only read as a fallback and is not needed.
 
+Local E2E runs also need the Chromium browser, installed once with `npx playwright install chromium` and again after every Playwright update. If it is missing, the run fails at once with "Executable doesn't exist".
+
 Both database variables are required. `__tests__/helpers/setup-env.ts` copies `TEST_DATABASE_URL` over `DATABASE_URL`, so setting only the latter silently falls back to whatever `.env.test.local` points at. Putting both lines into `.env.test.local` (gitignored) saves the exports. `docker compose down` stops the container and keeps the data; `down -v` throws it away.
 
 Parallel local runs: `?schema=` in the URL does not separate them, because `src/lib/prisma.ts` builds the pg pool without a schema option and everything lands in `public`. Give each parallel run its own database. Give each run its own `E2E_PORT` (default 3000, e.g. `E2E_PORT=3300`) and its own throwaway Postgres on its own port. Before the run, check with `docker ps` that your container is really up: if `docker run` failed on a taken port binding, `DATABASE_URL` points at another worktree's database. After an aborted run, kill the orphaned `next-server` that still holds the port (`pkill playwright` does not end it).
