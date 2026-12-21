@@ -213,6 +213,63 @@ describe("POST /api/agent/shopping/items — Menge 0 (#373)", () => {
   });
 });
 
+// Gleichzeitige Aufrufe auf eine 0-Zeile (#373): keine Menge darf verloren
+// gehen und keine Einheit vermischt werden. Ob eine oder zwei Zeilen daraus
+// werden, ist egal, die Summe je Einheit zählt.
+describe("POST /api/agent/shopping/items — gleichzeitig auf eine 0-Zeile (#373)", () => {
+  const RUNS = 8;
+  const TIMEOUT = 30_000;
+
+  async function zeroRow() {
+    const ing = await prisma.ingredient.upsert({ where: { name: TOMATE }, update: {}, create: { name: TOMATE } });
+    await prisma.shoppingItem.create({
+      data: { shoppingListId: listId, ingredientId: ing.id, amount: 0, unit: "stueck", isManual: true },
+    });
+  }
+
+  async function sums() {
+    const out: Record<string, number> = {};
+    for (const r of await rows()) out[r.unit] = (out[r.unit] ?? 0) + Number(r.amount);
+    return out;
+  }
+
+  it(`2 EL + 3 EL gleichzeitig ergeben 5 EL (${RUNS} Läufe)`, async () => {
+    for (let i = 0; i < RUNS; i++) {
+      await prisma.shoppingItem.deleteMany({ where: { shoppingListId: listId } });
+      await zeroRow();
+      await Promise.all([
+        addItem({ name: TOMATE, amount: 2, unit: "el" }),
+        addItem({ name: TOMATE, amount: 3, unit: "el" }),
+      ]);
+      expect(await sums()).toEqual({ el: 5 });
+    }
+  }, TIMEOUT);
+
+  it(`2 EL + 3 Bund gleichzeitig verlieren nichts (${RUNS} Läufe)`, async () => {
+    for (let i = 0; i < RUNS; i++) {
+      await prisma.shoppingItem.deleteMany({ where: { shoppingListId: listId } });
+      await zeroRow();
+      await Promise.all([
+        addItem({ name: TOMATE, amount: 2, unit: "el" }),
+        addItem({ name: TOMATE, amount: 3, unit: "bund" }),
+      ]);
+      expect(await sums()).toEqual({ el: 2, bund: 3 });
+    }
+  }, TIMEOUT);
+
+  it(`1 Stück + 2 EL gleichzeitig: nichts verloren, nichts vermischt (${RUNS} Läufe)`, async () => {
+    for (let i = 0; i < RUNS; i++) {
+      await prisma.shoppingItem.deleteMany({ where: { shoppingListId: listId } });
+      await zeroRow();
+      await Promise.all([
+        addItem({ name: TOMATE, amount: 1, unit: "stueck" }),
+        addItem({ name: TOMATE, amount: 2, unit: "el" }),
+      ]);
+      expect(await sums()).toEqual({ stueck: 1, el: 2 });
+    }
+  }, TIMEOUT);
+});
+
 // Ein Body, der kein JSON ist, ist ein Fehler des Aufrufers: 400 mit einem
 // Satz, keine 500 (#200, wie #197 bei den Rezepten).
 describe("Body ist kein JSON", () => {
