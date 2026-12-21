@@ -149,6 +149,70 @@ describe("POST /api/agent/shopping/items — Zusammenführen", () => {
   });
 });
 
+describe("POST /api/agent/shopping/items — Menge 0 (#373)", () => {
+  it("0 Stück geht in der Zeile 6 EL auf, auch wenn die Einheit nicht passt", async () => {
+    const first = await addItem({ name: TOMATE, amount: 6, unit: "el" });
+    const res = await addItem({ name: `${TOMATE}n`, amount: 0, unit: "stueck" });
+
+    expect(res.status).toBe(201);
+    expect(res.body.id).toBe(first.body.id);
+    expect(res.body.amount).toBe("6");
+    expect(res.body.unit).toBe("el");
+    expect(await rows()).toHaveLength(1);
+  });
+
+  it("6 EL kommt zur Zeile 0 Stück: die Zeile übernimmt Einheit und Menge", async () => {
+    const first = await addItem({ name: TOMATE, amount: 0, unit: "stueck" });
+    const res = await addItem({ name: `${TOMATE}n`, amount: 6, unit: "el" });
+
+    expect(res.body.id).toBe(first.body.id);
+    expect(res.body.amount).toBe("6");
+    expect(res.body.unit).toBe("el");
+    const all = await rows();
+    expect(all).toHaveLength(1);
+    expect([all[0].unit, Number(all[0].amount)]).toEqual(["el", 6]);
+  });
+
+  it("Zeile derselben Einheitenklasse hat Vorrang: 3 Bund erhöht die Bund-Zeile, nicht die 0-Zeile", async () => {
+    const ing = await prisma.ingredient.upsert({ where: { name: TOMATE }, update: {}, create: { name: TOMATE } });
+    await prisma.shoppingItem.createMany({
+      data: [
+        { shoppingListId: listId, ingredientId: ing.id, amount: 0, unit: "stueck", isManual: true },
+        { shoppingListId: listId, ingredientId: ing.id, amount: 2, unit: "bund", isManual: true },
+      ],
+    });
+    const res = await addItem({ name: TOMATE, amount: 3, unit: "bund" });
+    expect(res.body.amount).toBe("5");
+    const all = await rows();
+    expect(all.map((r) => [r.unit, Number(r.amount)])).toEqual([["stueck", 0], ["bund", 5]]);
+  });
+
+  it("drei Zeilen (6 EL, 2 Bund, dann 0 Stück): EL und Bund bleiben getrennt, 0 Stück legt keine Zeile an", async () => {
+    await addItem({ name: TOMATE, amount: 6, unit: "el" });
+    await addItem({ name: TOMATE, amount: 2, unit: "bund" });
+    await addItem({ name: TOMATE, amount: 0, unit: "stueck" });
+    const all = await rows();
+    expect(all.map((r) => [r.unit, Number(r.amount)])).toEqual([["el", 6], ["bund", 2]]);
+  });
+
+  it("1 Stück bleibt eine echte Menge und gibt eine eigene Zeile", async () => {
+    await addItem({ name: TOMATE, amount: 6, unit: "el" });
+    await addItem({ name: TOMATE, amount: 1, unit: "stueck" });
+    expect(await rows()).toHaveLength(2);
+  });
+
+  it("eine abgehakte Zeile bleibt unberührt: 0 Stück legt daneben eine neue Zeile an", async () => {
+    const first = await addItem({ name: TOMATE, amount: 6, unit: "el" });
+    await prisma.shoppingItem.update({ where: { id: first.body.id }, data: { checked: true } });
+    const res = await addItem({ name: TOMATE, amount: 0, unit: "stueck" });
+    expect(res.body.id).not.toBe(first.body.id);
+    const all = await rows();
+    expect(all).toHaveLength(2);
+    expect(all[0].checked).toBe(true);
+    expect(Number(all[0].amount)).toBe(6);
+  });
+});
+
 // Ein Body, der kein JSON ist, ist ein Fehler des Aufrufers: 400 mit einem
 // Satz, keine 500 (#200, wie #197 bei den Rezepten).
 describe("Body ist kein JSON", () => {

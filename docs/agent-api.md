@@ -234,6 +234,12 @@ getrennte Zeilen. Findet sich keine passende Zeile, entsteht eine neue
 (`addOrMergeItem` in `src/lib/shopping-merge.ts`). Felder und Statuscodes
 ändern sich nicht.
 
+Menge 0 ist die Ausnahme (#373): Ein Eintrag mit Menge 0 geht in einer offenen
+Zeile derselben Zutat auf, egal in welcher Einheit. Eine Zeile mit Menge 0
+nimmt Einheit und Menge eines neuen Eintrags an. Eine Zeile derselben
+Einheitenklasse hat immer Vorrang. 1 Stück ist eine echte Menge und zählt
+nicht dazu.
+
 Antwort `201`:
 
 ```json
