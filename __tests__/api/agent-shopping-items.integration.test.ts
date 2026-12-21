@@ -184,7 +184,8 @@ describe("POST /api/agent/shopping/items — Menge 0 (#373)", () => {
     const res = await addItem({ name: TOMATE, amount: 3, unit: "bund" });
     expect(res.body.amount).toBe("5");
     const all = await rows();
-    expect(all.map((r) => [r.unit, Number(r.amount)])).toEqual([["stueck", 0], ["bund", 5]]);
+    // createMany gibt beiden Zeilen dasselbe createdAt: Reihenfolge nicht voraussetzen.
+    expect(all.map((r) => [r.unit, Number(r.amount)]).sort()).toEqual([["bund", 5], ["stueck", 0]]);
   });
 
   it("drei Zeilen (6 EL, 2 Bund, dann 0 Stück): EL und Bund bleiben getrennt, 0 Stück legt keine Zeile an", async () => {
@@ -192,7 +193,7 @@ describe("POST /api/agent/shopping/items — Menge 0 (#373)", () => {
     await addItem({ name: TOMATE, amount: 2, unit: "bund" });
     await addItem({ name: TOMATE, amount: 0, unit: "stueck" });
     const all = await rows();
-    expect(all.map((r) => [r.unit, Number(r.amount)])).toEqual([["el", 6], ["bund", 2]]);
+    expect(all.map((r) => [r.unit, Number(r.amount)]).sort()).toEqual([["bund", 2], ["el", 6]]);
   });
 
   it("1 Stück bleibt eine echte Menge und gibt eine eigene Zeile", async () => {
@@ -218,7 +219,6 @@ describe("POST /api/agent/shopping/items — Menge 0 (#373)", () => {
 // werden, ist egal, die Summe je Einheit zählt.
 describe("POST /api/agent/shopping/items — gleichzeitig auf eine 0-Zeile (#373)", () => {
   const RUNS = 8;
-  const TIMEOUT = 30_000;
 
   async function zeroRow() {
     const ing = await prisma.ingredient.upsert({ where: { name: TOMATE }, update: {}, create: { name: TOMATE } });
@@ -243,7 +243,7 @@ describe("POST /api/agent/shopping/items — gleichzeitig auf eine 0-Zeile (#373
       ]);
       expect(await sums()).toEqual({ el: 5 });
     }
-  }, TIMEOUT);
+  });
 
   it(`2 EL + 3 Bund gleichzeitig verlieren nichts (${RUNS} Läufe)`, async () => {
     for (let i = 0; i < RUNS; i++) {
@@ -255,7 +255,7 @@ describe("POST /api/agent/shopping/items — gleichzeitig auf eine 0-Zeile (#373
       ]);
       expect(await sums()).toEqual({ el: 2, bund: 3 });
     }
-  }, TIMEOUT);
+  });
 
   it(`1 Stück + 2 EL gleichzeitig: nichts verloren, nichts vermischt (${RUNS} Läufe)`, async () => {
     for (let i = 0; i < RUNS; i++) {
@@ -267,7 +267,7 @@ describe("POST /api/agent/shopping/items — gleichzeitig auf eine 0-Zeile (#373
       ]);
       expect(await sums()).toEqual({ stueck: 1, el: 2 });
     }
-  }, TIMEOUT);
+  });
 });
 
 // Ein Body, der kein JSON ist, ist ein Fehler des Aufrufers: 400 mit einem
