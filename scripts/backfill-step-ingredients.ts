@@ -1,13 +1,15 @@
 /**
  * Zuordnung "Schritt -> Zutaten" für bestehende Rezepte nachtragen (#221).
  *
- *   npx tsx scripts/backfill-step-ingredients.ts --dry-run   # zeigt, was geändert würde, schreibt nichts
- *   npx tsx scripts/backfill-step-ingredients.ts             # nur Rezepte ohne gültige Zuordnung
- *   npx tsx scripts/backfill-step-ingredients.ts --all       # alle Rezepte neu berechnen
+ *   npx tsx scripts/backfill-step-ingredients.ts                 # Probelauf: zeigt, was geändert würde, schreibt nichts
+ *   npx tsx scripts/backfill-step-ingredients.ts --apply         # schreibt, nur Rezepte ohne gültige Zuordnung
+ *   npx tsx scripts/backfill-step-ingredients.ts --apply --all   # schreibt, alle Rezepte neu berechnen
  *
- * Der Probelauf ruft das Modell trotzdem auf (sonst gäbe es nichts zu zeigen);
- * nur das Schreiben entfällt. Ohne ANTHROPIC_API_KEY schlägt jeder Aufruf fehl
- * und das Rezept bleibt unverändert.
+ * Ohne `--apply` ist es ein Probelauf. Er ruft das Modell trotzdem auf (sonst
+ * gäbe es nichts zu zeigen); nur das Schreiben entfällt. `--dry-run` ist erlaubt
+ * und gewinnt gegen `--apply`, wie bei backfill-recipe-profile.ts. Das Skript
+ * zeigt zuerst Host und Datenbankname (ohne Zugangsdaten). Ohne ANTHROPIC_API_KEY
+ * schlägt jeder Aufruf fehl und das Rezept bleibt unverändert.
  * Anleitung: docs/koch-ansicht-zuordnung-nachlauf.md
  */
 import { PrismaClient, Prisma } from "@prisma/client";
@@ -17,13 +19,32 @@ import { computeStepIngredients } from "../src/lib/step-ingredients-ai";
 import { INGREDIENT_ORDER } from "../src/lib/ingredient-order";
 import { hasCurrentAssignment, nothingToAssign, storedStepsForTab } from "../src/lib/step-ingredients";
 
-const dryRun = process.argv.includes("--dry-run");
+const apply = process.argv.includes("--apply") && !process.argv.includes("--dry-run");
 const all = process.argv.includes("--all");
 
-const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL! });
+const connectionString = process.env.DATABASE_URL;
+if (!connectionString) {
+  console.error("DATABASE_URL fehlt. Die Anleitung steht in docs/koch-ansicht-zuordnung-nachlauf.md.");
+  process.exit(1);
+}
+
+/** Host und Datenbankname ohne Zugangsdaten, damit man vor dem Lauf sieht, wohin es schreibt. */
+function describeTarget(url: string): string {
+  try {
+    const u = new URL(url);
+    return `${u.hostname}:${u.port || "5432"}${u.pathname}`;
+  } catch {
+    return "(DATABASE_URL nicht lesbar)";
+  }
+}
+
+const adapter = new PrismaPg({ connectionString });
 const prisma = new PrismaClient({ adapter });
 
 async function main() {
+  console.log(`Ziel: ${describeTarget(connectionString!)}`);
+  console.log(apply ? "Modus: schreibt (--apply)" : "Modus: Probelauf, schreibt nichts (zum Schreiben --apply)");
+
   const recipes = await prisma.recipe.findMany({
     include: { ingredients: { include: { ingredient: true }, orderBy: INGREDIENT_ORDER } },
     orderBy: { createdAt: "asc" },
@@ -37,7 +58,7 @@ async function main() {
   const candidates = withView.filter((x) => !nothingToAssign(x.view));
   const todo = all ? candidates : candidates.filter((x) => !hasCurrentAssignment(x.recipe.stepIngredients, x.view));
   console.log(
-    `${todo.length} von ${recipes.length} Rezepten zu berechnen, ${recipes.length - candidates.length} ohne Schritte oder Zutaten (nichts zuzuordnen)${dryRun ? " (Probelauf, schreibt nichts)" : ""}.`
+    `${todo.length} von ${recipes.length} Rezepten zu berechnen, ${recipes.length - candidates.length} ohne Schritte oder Zutaten (nichts zuzuordnen)${apply ? "" : " (Probelauf, schreibt nichts)"}.`
   );
 
   let success = 0;
@@ -49,7 +70,7 @@ async function main() {
       failed++;
       continue;
     }
-    if (!dryRun) {
+    if (apply) {
       await prisma.recipe.update({
         where: { id: recipe.id },
         data: { stepIngredients: stored as unknown as Prisma.InputJsonValue },

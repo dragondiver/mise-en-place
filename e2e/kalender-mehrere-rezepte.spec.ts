@@ -28,7 +28,7 @@ test.describe("Kalender: mehrere Rezepte in einer Mahlzeit", () => {
 
     // Die Mahlzeit ist belegt, bietet aber ein weiteres Rezept an.
     await page.getByRole("button", { name: "Weiteres Rezept zum Abendessen" }).click();
-    await page.getByLabel("Search recipes").fill("Rinderbraten");
+    await page.getByLabel("Rezepte suchen", { exact: true }).fill("Rinderbraten");
     await page.getByRole("button", { name: /Rinderbraten E2E/ }).click();
 
     await expect(page.getByRole("link", { name: "Rinderbraten E2E" })).toBeVisible();

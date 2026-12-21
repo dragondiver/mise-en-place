@@ -78,14 +78,15 @@ describe("clampToRecipe / startState", () => {
 });
 
 describe("startServings", () => {
-  it("die Adresse gilt, wenn sie 1 bis 12 nennt", () => {
+  it("die Adresse gilt, wenn sie 1 bis 100 nennt", () => {
     expect(startServings("5", base, "r1", 4)).toBe(5);
     expect(startServings("5", null, "r1", 4)).toBe(5);
+    expect(startServings("13", base, "r1", 4)).toBe(13);
+    expect(startServings("100", base, "r1", 4)).toBe(100);
   });
   it("ohne gültige Adresse: gemerkte Portionen desselben Rezepts", () => {
     expect(startServings(null, base, "r1", 4)).toBe(3);
     expect(startServings("0", base, "r1", 4)).toBe(3);
-    expect(startServings("13", base, "r1", 4)).toBe(13);
     expect(startServings("101", base, "r1", 4)).toBe(3);
     expect(startServings("abc", base, "r1", 4)).toBe(3);
   });

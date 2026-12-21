@@ -83,6 +83,42 @@ test.describe("Settings", () => {
       await page.request.delete(`/api/auth/test-cleanup?email=${encodeURIComponent(secondEmail)}`);
     }
   });
+  test("a failed removal shows an error and keeps the member in the list", async ({ authedPage: page }) => {
+    const secondEmail = `e2e-remove-target-${Date.now()}@test.example`;
+    const headers = { "Content-Type": "application/json" };
+
+    const secondCtx = await playwrightRequest.newContext({ baseURL: test.info().project.use.baseURL });
+    try {
+      await secondCtx.get(`/api/auth/test-signin?email=${encodeURIComponent(secondEmail)}`);
+      await page.request.post("/api/family/invite", { data: { email: secondEmail }, headers });
+      const sent = (await (await page.request.get("/api/family/invite/sent")).json()) as Array<{
+        id: string;
+        inviteeEmail: string | null;
+      }>;
+      const inv = sent.find((i) => i.inviteeEmail === secondEmail);
+      expect(inv).toBeTruthy();
+      await secondCtx.post("/api/family/invite/respond", { data: { invitationId: inv!.id, action: "accept" }, headers });
+    } finally {
+      await secondCtx.dispose();
+    }
+
+    try {
+      await page.route("**/api/family/members/*", (route) =>
+        route.request().method() === "DELETE" ? route.fulfill({ status: 500, contentType: "application/json", body: "{}" }) : route.continue(),
+      );
+      await page.goto("/de/settings");
+      await expect(page.getByText(secondEmail, { exact: true })).toBeVisible();
+
+      await page.getByRole("button", { name: "Entfernen", exact: true }).first().click();
+      await page.getByRole("button", { name: "Ja", exact: true }).click();
+
+      await expect(page.getByRole("alert").filter({ hasText: "Entfernen fehlgeschlagen" })).toBeVisible();
+      await expect(page.getByText(secondEmail, { exact: true })).toBeVisible();
+    } finally {
+      await page.request.delete(`/api/auth/test-cleanup?email=${encodeURIComponent(secondEmail)}`);
+    }
+  });
+
   test("confirm prompts for removing a member and cancelling an invitation are translated (en)", async ({ authedPage: page }) => {
     const memberEmail = `e2e-remove-target-${Date.now()}@test.example`;
     const inviteeEmail = `e2e-pending-${Date.now()}@test.example`;

@@ -35,8 +35,14 @@ type PendingDelete = {
   listId: string;
   itemId: string;
   item: ShoppingItem;
+  /** Position in der Liste beim Löschen, damit "Rückgängig" den Eintrag an dieselbe Stelle setzt. */
+  index: number;
   timeoutId: ReturnType<typeof setTimeout>;
 };
+
+function deleteItemRequest(listId: string, itemId: string, keepalive = false): Promise<Response> {
+  return fetch(`/api/shopping/${listId}/items?itemId=${itemId}`, { method: "DELETE", keepalive });
+}
 
 type AddItemFormProps = {
   listId: string;
@@ -182,17 +188,40 @@ export function ShoppingListView() {
 
   // Add form collapse state (expanded for one list at a time)
   const [expandedAddFormId, setExpandedAddFormId] = useState<string | null>(null);
-  const pendingDeletesRef = useRef(pendingDeletes);
-  useEffect(() => {
-    pendingDeletesRef.current = pendingDeletes;
-  }, [pendingDeletes]);
+  // Die Ref ist die Wahrheit für offene Löschungen und wird sofort gesetzt, nicht
+  // über einen Effekt: Timer, Rückgängig, Verlassen der Seite und fetchLists
+  // lesen sie alle, und jede Löschung darf genau einmal rausgehen.
+  const pendingDeletesRef = useRef<PendingDelete[]>([]);
+  // Löschungen, die gesendet sind und noch keine Antwort haben: Ein Neuladen in
+  // dieser Zeit soll den Eintrag nicht zurückbringen.
+  const inFlightDeletesRef = useRef(new Set<string>());
 
-  // Cancel all pending delete timers on unmount
-  useEffect(() => {
-    return () => {
-      pendingDeletesRef.current.forEach((p) => clearTimeout(p.timeoutId));
-    };
+  // Beim Verlassen der Seite (Unmount) und beim Schließen des Tabs (pagehide)
+  // gehen offene Löschungen sofort raus. keepalive lässt die Anfrage die Seite
+  // überleben. Strict Mode ruft den Cleanup im Dev einmal ohne echten Abschied
+  // auf: Dann ist die Liste leer, oder sie ist nach dem Senden schon geleert.
+  const flushPendingDeletes = useCallback(() => {
+    const open = pendingDeletesRef.current;
+    if (open.length === 0) return;
+    pendingDeletesRef.current = [];
+    setPendingDeletes([]);
+    setRemovedItems((prev) => [...prev, ...open.map(({ listId, itemId, item, index }) => ({ listId, itemId, item, index }))]);
+    for (const p of open) {
+      clearTimeout(p.timeoutId);
+      inFlightDeletesRef.current.add(p.itemId);
+      deleteItemRequest(p.listId, p.itemId, true)
+        .catch(() => { /* Seite ist weg oder offline, nichts mehr zu tun */ })
+        .finally(() => inFlightDeletesRef.current.delete(p.itemId));
+    }
   }, []);
+
+  useEffect(() => {
+    window.addEventListener("pagehide", flushPendingDeletes);
+    return () => {
+      window.removeEventListener("pagehide", flushPendingDeletes);
+      flushPendingDeletes();
+    };
+  }, [flushPendingDeletes]);
 
   // Scan state
   const [scanningListId, setScanningListId] = useState<string | null>(null);
@@ -200,6 +229,7 @@ export function ShoppingListView() {
   const [editedScanItems, setEditedScanItems] = useState<ScanItem[]>([]);
   const [scanError, setScanError] = useState<string | null>(null);
   const [isAddingAll, setIsAddingAll] = useState(false);
+  const addingAllRef = useRef(false);
   const [scanListId, setScanListId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -224,7 +254,16 @@ export function ShoppingListView() {
   const fetchLists = useCallback(() => {
     return fetch("/api/shopping", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : Promise.reject(r)))
-      .then((data: ShoppingList[]) => { setLists(data); setError(null); })
+      .then((data: ShoppingList[]) => {
+        // Einträge mit offener oder unterwegs befindlicher Löschung bleiben draußen,
+        // sonst tauchen sie nach einem Neuladen wieder auf.
+        const hidden = new Set([
+          ...pendingDeletesRef.current.map((p) => p.itemId),
+          ...inFlightDeletesRef.current,
+        ]);
+        setLists(hidden.size === 0 ? data : data.map((l) => ({ ...l, items: l.items.filter((i) => !hidden.has(i.id)) })));
+        setError(null);
+      })
       .catch(() => setError(tCommon("loadFailed")));
   }, [tCommon]);
 
@@ -343,6 +382,7 @@ export function ShoppingListView() {
   // Optimistic removal with 5-second undo window
   const deleteItem = useCallback(
     (listId: string, item: ShoppingItem) => {
+      const index = lists.find((l) => l.id === listId)?.items.findIndex((i) => i.id === item.id) ?? -1;
       setLists((prev) =>
         prev.map((list) =>
           list.id !== listId
@@ -352,34 +392,47 @@ export function ShoppingListView() {
       );
 
       const timeoutId = setTimeout(async () => {
-        setPendingDeletes((prev) => prev.filter((p) => p.itemId !== item.id));
-        setRemovedItems((prev) => [...prev, { listId, itemId: item.id, item }]);
-        const res = await fetch(`/api/shopping/${listId}/items?itemId=${item.id}`, {
-          method: "DELETE",
-        });
-        if (!res.ok) {
+        // Nur senden, wenn die Löschung noch offen ist (Verlassen der Seite oder Rückgängig war schneller).
+        if (!pendingDeletesRef.current.some((p) => p.itemId === item.id)) return;
+        pendingDeletesRef.current = pendingDeletesRef.current.filter((p) => p.itemId !== item.id);
+        setPendingDeletes(pendingDeletesRef.current);
+        setRemovedItems((prev) => [...prev, { listId, itemId: item.id, item, index }]);
+        inFlightDeletesRef.current.add(item.id);
+        let ok = false;
+        try {
+          ok = (await deleteItemRequest(listId, item.id)).ok;
+        } catch {
+          ok = false;
+        }
+        inFlightDeletesRef.current.delete(item.id);
+        if (!ok) {
           fetchLists();
         }
       }, 5000);
 
-      setPendingDeletes((prev) => [...prev, { listId, itemId: item.id, item, timeoutId }]);
+      pendingDeletesRef.current = [...pendingDeletesRef.current, { listId, itemId: item.id, item, index, timeoutId }];
+      setPendingDeletes(pendingDeletesRef.current);
     },
-    [fetchLists]
+    [fetchLists, lists]
   );
 
   const undoItemDelete = useCallback((itemId: string) => {
-    const pending = pendingDeletes.find((p) => p.itemId === itemId);
+    const pending = pendingDeletesRef.current.find((p) => p.itemId === itemId);
     if (!pending) return;
     clearTimeout(pending.timeoutId);
+    pendingDeletesRef.current = pendingDeletesRef.current.filter((p) => p.itemId !== itemId);
+    setPendingDeletes(pendingDeletesRef.current);
+    // Genau einmal und an der alten Stelle: Ein Neuladen hat den Eintrag nicht zurückgebracht,
+    // und falls er doch in der Liste steht, bleibt er einfach.
     setLists((prev) =>
-      prev.map((list) =>
-        list.id !== pending.listId
-          ? list
-          : { ...list, items: [...list.items, pending.item] }
-      )
+      prev.map((list) => {
+        if (list.id !== pending.listId || list.items.some((i) => i.id === pending.item.id)) return list;
+        const items = [...list.items];
+        items.splice(Math.min(Math.max(pending.index, 0), items.length), 0, pending.item);
+        return { ...list, items };
+      })
     );
-    setPendingDeletes((prev) => prev.filter((p) => p.itemId !== itemId));
-  }, [pendingDeletes]);
+  }, []);
 
   async function handleScan(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -424,11 +477,13 @@ export function ShoppingListView() {
   }
 
   async function handleAddAll() {
+    if (addingAllRef.current) return; // Doppelklick: der erste Durchlauf läuft noch
     if (!editedScanItems.length || !scanListId) {
       setScanItems(null);
       return;
     }
 
+    addingAllRef.current = true;
     setIsAddingAll(true);
     let hasError = false;
 
@@ -445,7 +500,13 @@ export function ShoppingListView() {
               isManual: true,
             }),
           });
-          if (!res.ok) hasError = true;
+          if (res.ok) {
+            // Gesendete Zeilen fallen sofort raus: Ein zweiter Versuch nach einem
+            // Teilfehler darf sie nicht noch einmal schicken (die Mengen würden addiert).
+            setEditedScanItems((prev) => prev.filter((x) => x !== item));
+          } else {
+            hasError = true;
+          }
         } catch {
           hasError = true;
         }
@@ -453,10 +514,11 @@ export function ShoppingListView() {
     } finally {
       if (hasError) {
         setScanError(t("scan.addingError"));
-        // Modal stays open so user can see the error
+        // Modal stays open with the failed rows so user can see the error
       } else {
         setScanItems(null); // only close on full success
       }
+      addingAllRef.current = false;
       setIsAddingAll(false);
       fetchLists(); // always refresh
     }
@@ -784,6 +846,7 @@ export function ShoppingListView() {
                     <input
                       value={item.name}
                       onChange={(e) => updateScanItem(i, "name", e.target.value)}
+                      disabled={isAddingAll}
                       className="flex-1 border border-stone-200 rounded-lg px-2 py-1.5 text-sm"
                       placeholder={t("scan.itemName")}
                     />
@@ -791,6 +854,7 @@ export function ShoppingListView() {
                       type="number"
                       value={item.amount}
                       onChange={(e) => updateScanItem(i, "amount", Number(e.target.value))}
+                      disabled={isAddingAll}
                       className="w-16 border border-stone-200 rounded-lg px-2 py-1.5 text-sm"
                       placeholder={t("scan.itemAmount")}
                       min="0"
@@ -799,6 +863,7 @@ export function ShoppingListView() {
                     <select
                       value={item.unit}
                       onChange={(e) => updateScanItem(i, "unit", e.target.value)}
+                      disabled={isAddingAll}
                       className="border border-stone-200 rounded-lg px-2 py-1.5 text-sm"
                       aria-label={t("scan.itemUnit")}
                     >
@@ -810,6 +875,7 @@ export function ShoppingListView() {
                     </select>
                     <button
                       onClick={() => removeScanItem(i)}
+                      disabled={isAddingAll}
                       aria-label={t("scan.removeItem")}
                       className="w-8 h-8 flex items-center justify-center rounded-lg text-stone-400 hover:text-red-500 hover:bg-red-50 transition-colors flex-shrink-0"
                     >
@@ -825,6 +891,7 @@ export function ShoppingListView() {
             <div className="flex gap-2 justify-end pt-2">
               <button
                 onClick={() => { setScanItems(null); setScanError(null); }}
+                disabled={isAddingAll}
                 className="px-4 py-2 text-sm text-stone-600 hover:text-stone-900 transition-colors"
               >
                 {tCommon("cancel")}

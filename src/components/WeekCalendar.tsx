@@ -61,7 +61,38 @@ export function WeekCalendar() {
       .catch(() => setAddRecipeTitle(null));
   }, [addRecipeId]);
 
-  const today = useMemo(() => formatDate(new Date()), []);
+  // "Heute" springt nach Mitternacht um, auch wenn die Seite offen bleibt: per
+  // Timer bis Mitternacht und beim Sichtbarwerden der Seite (Hintergrund-Tabs
+  // und ein schlafender Rechner halten Timer an). Die gewählte Woche bleibt.
+  const [today, setToday] = useState(() => formatDate(new Date()));
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const refresh = () => {
+      const now = formatDate(new Date());
+      setToday((prev) => (prev === now ? prev : now));
+    };
+    const schedule = () => {
+      clearTimeout(timer);
+      const now = new Date();
+      const midnight = new Date(now);
+      midnight.setHours(24, 0, 0, 0);
+      timer = setTimeout(() => {
+        refresh();
+        schedule();
+      }, midnight.getTime() - now.getTime() + 50);
+    };
+    const onVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      refresh();
+      schedule();
+    };
+    schedule();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, []);
 
   const days = useMemo(
     () =>
@@ -75,17 +106,37 @@ export function WeekCalendar() {
 
   // Fetch only — callers reset error/loading themselves beforehand (kept out
   // of here so the mount effect below never calls setState synchronously).
+  // Nur die Antwort der zuletzt gestarteten Anfrage zählt: Blättert man schnell
+  // oder lädt nach einer Bearbeitung neu, darf eine späte Antwort einer anderen
+  // Woche die Anzeige nicht überschreiben. Beim Unmount verfällt die laufende.
+  const latestRequest = useRef(0);
   const fetchMeals = useCallback(async () => {
+    const request = ++latestRequest.current;
+    const isCurrent = () => request === latestRequest.current;
     const start = formatDate(days[0]);
     const end = formatDate(days[6]);
     fetch(`/api/calendar?start=${start}&end=${end}`)
       .then((r) => (r.ok ? r.json() : r.text().then((t) => Promise.reject(new Error(`${r.status}: ${t}`)))))
-      .then((data) => { setMeals(data); setLoadingMeals(false); })
-      .catch((e) => { console.error("[calendar] fetch error:", e); setMeals([]); setError(true); setLoadingMeals(false); });
+      .then((data) => {
+        if (!isCurrent()) return;
+        setMeals(data);
+        setLoadingMeals(false);
+      })
+      .catch((e) => {
+        if (!isCurrent()) return;
+        console.error("[calendar] fetch error:", e);
+        setMeals([]);
+        setError(true);
+        setLoadingMeals(false);
+      });
   }, [days]);
 
   useEffect(() => {
     fetchMeals();
+    const requests = latestRequest;
+    return () => {
+      requests.current++;
+    };
   }, [fetchMeals]);
 
   function navigate(dir: number) {
