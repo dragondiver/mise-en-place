@@ -10,6 +10,12 @@ import { DEFAULT_CATEGORY } from "./categories";
 // Einheit und werden umgerechnet (#370). Alle anderen Einheiten bleiben
 // getrennt, abgehakte Zeilen bleiben unberührt.
 //
+// Ausnahme Menge 0 (#373): Ein Eintrag mit Menge 0 ("Koriander, 0 Stück") geht
+// in einer offenen Zeile derselben Zutat auf, egal in welcher Einheit. Ebenso
+// nimmt eine Zeile mit Menge 0 Einheit und Menge eines neuen Eintrags an. Eine
+// Zeile derselben Einheitenklasse hat immer Vorrang. "1 Stück" ist eine echte
+// Menge und gehört nicht dazu.
+//
 // Wochenplan-Zeilen (isManual: false) baut "Aktualisieren" jedes Mal neu. Was
 // von Hand dazukommt, wird deshalb in manualAmount mitgeführt, damit es beim
 // nächsten Aktualisieren weder verloren geht noch doppelt zählt.
@@ -71,16 +77,35 @@ function sumInto(
 export function planMerge(rows: MergeRow[], extras: ManualExtra[] = []): MergePlan {
   const groups: Group[] = [];
   const deletes: string[] = [];
-  const find = (name: string, unit: string) =>
-    groups.find((g) => sameUnitClass(g.unit, unit) && isSameIngredientName(g.name, name));
+  // Zeile derselben Einheitenklasse zuerst. Sonst, nur bei Menge 0 auf einer
+  // der beiden Seiten, die erste Zeile derselben Zutat in beliebiger Einheit.
+  const find = (name: string, unit: string, amount: number) => {
+    const sameName = groups.filter((g) => isSameIngredientName(g.name, name));
+    return (
+      sameName.find((g) => sameUnitClass(g.unit, unit)) ??
+      (amount === 0 ? sameName[0] : sameName.find((g) => g.amount === 0))
+    );
+  };
 
   const add = (
     entry: { ingredientId: string; name: string; unit: string; amount: number; manualAmount: number; isManual: boolean },
     rowId: string | null
   ) => {
-    const group = find(entry.name, entry.unit);
+    const group = find(entry.name, entry.unit, entry.amount);
     if (!group) {
       groups.push({ ...entry, rowId, changed: rowId === null });
+      return;
+    }
+    if (!sameUnitClass(group.unit, entry.unit)) {
+      // Menge 0 auf einer Seite (#373): die Zeile mit Menge > 0 gibt Einheit
+      // und Menge vor. Wochenplan-Zeilen zählen das Hinzugekommene als manuell.
+      if (entry.amount > 0) {
+        group.unit = entry.unit;
+        group.amount = entry.amount;
+      }
+      group.manualAmount += group.isManual ? 0 : entry.isManual ? entry.amount : entry.manualAmount;
+      group.changed = true;
+      if (rowId) deletes.push(rowId);
       return;
     }
     // Auf einer Wochenplan-Zeile zählt alles Hinzugekommene als manueller Anteil.
@@ -170,44 +195,79 @@ export async function addOrMergeItem(
   const name = mapped.name;
   const category = mapped.category && input.category === DEFAULT_CATEGORY ? mapped.category : input.category;
 
-  const openItems = await prisma.shoppingItem.findMany({
-    where: { shoppingListId: listId, checked: false },
-    include: { ingredient: true },
-    orderBy: { createdAt: "asc" },
-  });
-  const matches = openItems
-    .filter((i) => isSameIngredientName(i.ingredient.name, name))
-    .sort((a, b) => Number(b.ingredient.name === name) - Number(a.ingredient.name === name));
+  const readMatches = async () => {
+    const openItems = await prisma.shoppingItem.findMany({
+      where: { shoppingListId: listId, checked: false },
+      include: { ingredient: true },
+      orderBy: { createdAt: "asc" },
+    });
+    return openItems
+      .filter((i) => isSameIngredientName(i.ingredient.name, name))
+      .sort((a, b) => Number(b.ingredient.name === name) - Number(a.ingredient.name === name));
+  };
 
-  // Gleiche Einheit (EL/TL/ml: umgerechnet): Menge addieren. Andere Einheit: eigene Zeile.
-  const sameUnit = matches.find((i) => sameUnitClass(i.unit, unitIn));
-  if (sameUnit) {
-    // Gleiche Einheit: atomar erhöhen, wie bisher (zwei Agent-Aufrufe gleichzeitig).
-    if (sameUnit.unit === unitIn) {
+  // Schreibzugriffe auf bestehende Zeilen sind an den gelesenen Stand gebunden
+  // (nicht abgehakt, Einheit, bei 0-Zeilen Menge 0). Hat ein gleichzeitiger
+  // Aufruf die Zeile inzwischen geändert, wird neu gelesen und gesucht. Nach
+  // MAX_TRIES entsteht eine eigene Zeile, damit nie eine Menge verloren geht.
+  const MAX_TRIES = 4;
+  let matches: Awaited<ReturnType<typeof readMatches>> = [];
+  for (let attempt = 0; attempt < MAX_TRIES; attempt++) {
+    matches = await readMatches();
+
+    // Gleiche Einheit (EL/TL/ml: umgerechnet): Menge addieren. Andere Einheit: eigene Zeile.
+    // Ausnahme Menge 0 (#373): ein Eintrag mit Menge 0 geht in der ersten Zeile
+    // derselben Zutat auf, und eine Zeile mit Menge 0 nimmt Einheit und Menge
+    // des Neuen an. Eine Zeile derselben Einheitenklasse hat Vorrang.
+    const sameUnit = matches.find((i) => sameUnitClass(i.unit, unitIn));
+    if (!sameUnit) {
+      if (mapped.amount === 0 && matches[0]) return matches[0];
+      const empty = matches.find((i) => Number(i.amount) === 0);
+      if (empty) {
+        const { count } = await prisma.shoppingItem.updateMany({
+          where: { id: empty.id, checked: false, amount: 0, unit: empty.unit },
+          data: {
+            amount: mapped.amount,
+            unit: unitIn,
+            ...(empty.isManual ? {} : { manualAmount: { increment: mapped.amount } }),
+          },
+        });
+        if (count === 0) continue;
+        return prisma.shoppingItem.findUniqueOrThrow({ where: { id: empty.id }, include: { ingredient: true } });
+      }
+    }
+    if (sameUnit) {
+      // Gleiche Einheit: atomar erhöhen, wie bisher (zwei Agent-Aufrufe gleichzeitig).
+      // An die gelesene Einheit gebunden: stellt ein anderer Aufruf die 0-Zeile
+      // gerade auf eine andere Einheit um, würde sonst in der falschen gezählt.
+      if (sameUnit.unit === unitIn) {
+        const { count } = await prisma.shoppingItem.updateMany({
+          where: { id: sameUnit.id, checked: false, unit: unitIn },
+          data: {
+            amount: { increment: mapped.amount },
+            ...(sameUnit.isManual ? {} : { manualAmount: { increment: mapped.amount } }),
+          },
+        });
+        if (count === 0) continue;
+        return prisma.shoppingItem.findUniqueOrThrow({ where: { id: sameUnit.id }, include: { ingredient: true } });
+      }
+      // EL/TL/ml in der Zeile in eine gemeinsame Einheit umrechnen (nicht atomar, seit #370 bekannt).
+      const from = sameUnit.unit as SpoonUnit;
+      const target = combinedSpoonUnit(from, unitIn as SpoonUnit);
+      const added = convertSpoon(mapped.amount, unitIn as SpoonUnit, target);
       return prisma.shoppingItem.update({
         where: { id: sameUnit.id },
         data: {
-          amount: { increment: mapped.amount },
-          ...(sameUnit.isManual ? {} : { manualAmount: { increment: mapped.amount } }),
+          amount: convertSpoon(Number(sameUnit.amount), from, target) + added,
+          unit: target as Unit,
+          ...(sameUnit.isManual
+            ? {}
+            : { manualAmount: convertSpoon(Number(sameUnit.manualAmount), from, target) + added }),
         },
         include: { ingredient: true },
       });
     }
-    // EL/TL/ml in der Zeile in eine gemeinsame Einheit umrechnen.
-    const from = sameUnit.unit as SpoonUnit;
-    const target = combinedSpoonUnit(from, unitIn as SpoonUnit);
-    const added = convertSpoon(mapped.amount, unitIn as SpoonUnit, target);
-    return prisma.shoppingItem.update({
-      where: { id: sameUnit.id },
-      data: {
-        amount: convertSpoon(Number(sameUnit.amount), from, target) + added,
-        unit: target as Unit,
-        ...(sameUnit.isManual
-          ? {}
-          : { manualAmount: convertSpoon(Number(sameUnit.manualAmount), from, target) + added }),
-      },
-      include: { ingredient: true },
-    });
+    break;
   }
 
   const ingredient = matches[0]?.ingredient ?? await prisma.ingredient.upsert({

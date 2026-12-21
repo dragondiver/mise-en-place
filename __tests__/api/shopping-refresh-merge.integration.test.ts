@@ -162,6 +162,29 @@ describe("Zusammenführen über Wochenplan, App und Agent", () => {
     expect(all).toContainEqual({ name: EI, amount: 11, unit: "stueck", manualAmount: 1, isManual: false });
   });
 
+  it("0 Stück von Hand geht in der Wochenplan-Zeile 900 g auf und übersteht Aktualisieren (#373)", async () => {
+    expect((await agentAdd({ name: `${TOMATE}n`, amount: 0, unit: "stueck" })).status).toBe(201);
+
+    for (let i = 0; i < 2; i++) {
+      const tomaten = (await rows()).filter((r) => r.name.startsWith(TOMATE));
+      expect(tomaten).toEqual([{ name: TOMATE, amount: 900, unit: "g", manualAmount: 0, isManual: false }]);
+      expect((await refresh()).status).toBe(200);
+    }
+  });
+
+  it("Handeintrag 0 Stück in einer Wochenplan-Zeile trägt keinen manualAmount: ohne das Rezept verschwindet er (#373)", async () => {
+    await agentAdd({ name: `${TOMATE}n`, amount: 0, unit: "stueck" });
+    // Der Wochenplan gehört allen Tests dieser Datei: danach wieder herstellen.
+    const plans = await prisma.mealPlan.findMany({ where: { familyId: ctx.familyId } });
+    await prisma.mealPlan.deleteMany({ where: { familyId: ctx.familyId } });
+    try {
+      expect((await refresh()).status).toBe(200);
+      expect((await rows()).filter((r) => r.name.startsWith(TOMATE))).toEqual([]);
+    } finally {
+      await prisma.mealPlan.createMany({ data: plans });
+    }
+  });
+
   it("abgehakte Zeilen werden nicht angefasst", async () => {
     const eier = await prisma.ingredient.create({ data: { name: `${EI}er` } }).catch(() =>
       prisma.ingredient.findUniqueOrThrow({ where: { name: `${EI}er` } })
