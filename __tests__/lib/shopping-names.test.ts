@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import {
   aggregateMapped,
   applyMapping,
@@ -82,6 +82,22 @@ describe("aggregateMapped (#370)", () => {
       item(m("Reis"), 200, "g"),
     ]);
     expect(rows.map((r) => r.name)).toEqual(["Reis"]);
+  });
+
+  it("warnt, wenn normale Zeilen wegen eines gleichnamigen noAmount-Eintrags verworfen werden (#382)", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const rows = aggregateMapped([
+      item(m("Salz", { handling: "noAmount" }), 1, "prise"),
+      item(m("Salz"), 5, "g"),
+      item(m("Reis"), 100, "g"),
+    ]);
+    expect(rows.map((r) => r.name)).toEqual(["Reis", "Salz"]);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0][0])).toContain("Salz");
+    warn.mockClear();
+    aggregateMapped([item(m("Reis"), 100, "g")]);
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
   });
 
   it("Salz und Pfeffer stehen je einmal ohne Menge da, Meersalz zählt als Salz", () => {

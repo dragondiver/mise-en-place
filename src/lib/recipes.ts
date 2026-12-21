@@ -11,7 +11,7 @@
  * (Komponenten-Klassifikation, Nährwerte).
  */
 import { after } from "next/server";
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { estimateNutrition, identifyMainIngredients, profileRecipe } from "@/lib/ai";
 import { rankSimilarRecipes, type SimilarRecipe } from "@/lib/kochbuch";
@@ -197,55 +197,124 @@ function scheduleMainIngredients(
  * dann den Namensvergleich. Gelesen wird das Rezept frisch aus der Datenbank,
  * damit Schritte, Zutaten und Komponenten so sind, wie die Ansicht sie sieht.
  */
+async function refreshStepIngredients(recipeId: string, familyId: string): Promise<void> {
+  try {
+    const load = () =>
+      prisma.recipe.findUnique({
+        where: { id: recipeId },
+        select: {
+          title: true,
+          instructions: true,
+          components: true,
+          stepIngredients: true,
+          ingredients: {
+            select: { amount: true, unit: true, ingredient: { select: { name: true } } },
+            orderBy: INGREDIENT_ORDER,
+          },
+        },
+      });
+    const recipe = await load();
+    if (!recipe) return;
+    const input = recipe as unknown as CookRecipeInput & { title: string };
+    // Passt die vorhandene Zuordnung noch (z. B. nur eine Menge wurde geändert),
+    // oder gibt es nichts zuzuordnen, kostet das weder Modellaufruf noch Budget.
+    if (hasCurrentAssignment(recipe.stepIngredients, buildCookView(input))) return;
+    if (!(await allowAiEnrichment(familyId, `Schritt-Zutaten fuer ${recipeId}`))) return;
+    const stored = await computeStepIngredients(input);
+    if (!stored) {
+      console.warn(`[recipes] Keine Schritt-Zutaten fuer ${recipeId} — Namensvergleich bleibt`);
+      return;
+    }
+    // Hat sich das Rezept während des Modellaufrufs geändert, ist das
+    // Ergebnis schon veraltet; der Lauf der neueren Änderung schreibt.
+    const again = await load();
+    if (!again) return;
+    const view = buildCookView(again as unknown as CookRecipeInput);
+    const fresh = view.tabs.every((tab, i) => {
+      const entry = stored.tabs[i];
+      return !entry || entry.hash === tabFingerprint(assignTabOf(tab));
+    });
+    if (!fresh) return;
+    await prisma.recipe.update({ where: { id: recipeId }, data: { stepIngredients: stored } });
+  } catch (err) {
+    console.error(`[recipes] Schritt-Zutaten fuer ${recipeId} fehlgeschlagen:`, err);
+  }
+}
+
 function scheduleStepIngredients(recipeId: string, familyId: string): void {
   try {
-    after(async () => {
-      try {
-        const load = () =>
-          prisma.recipe.findUnique({
-            where: { id: recipeId },
-            select: {
-              title: true,
-              instructions: true,
-              components: true,
-              stepIngredients: true,
-              ingredients: {
-                select: { amount: true, unit: true, ingredient: { select: { name: true } } },
-                orderBy: INGREDIENT_ORDER,
-              },
-            },
-          });
-        const recipe = await load();
-        if (!recipe) return;
-        const input = recipe as unknown as CookRecipeInput & { title: string };
-        // Passt die vorhandene Zuordnung noch (z. B. nur eine Menge wurde geändert),
-        // oder gibt es nichts zuzuordnen, kostet das weder Modellaufruf noch Budget.
-        if (hasCurrentAssignment(recipe.stepIngredients, buildCookView(input))) return;
-        if (!(await allowAiEnrichment(familyId, `Schritt-Zutaten fuer ${recipeId}`))) return;
-        const stored = await computeStepIngredients(input);
-        if (!stored) {
-          console.warn(`[recipes] Keine Schritt-Zutaten fuer ${recipeId} — Namensvergleich bleibt`);
-          return;
-        }
-        // Hat sich das Rezept während des Modellaufrufs geändert, ist das
-        // Ergebnis schon veraltet; der Lauf der neueren Änderung schreibt.
-        const again = await load();
-        if (!again) return;
-        const view = buildCookView(again as unknown as CookRecipeInput);
-        const fresh = view.tabs.every((tab, i) => {
-          const entry = stored.tabs[i];
-          return !entry || entry.hash === tabFingerprint(assignTabOf(tab));
-        });
-        if (!fresh) return;
-        await prisma.recipe.update({ where: { id: recipeId }, data: { stepIngredients: stored } });
-      } catch (err) {
-        console.error(`[recipes] Schritt-Zutaten fuer ${recipeId} fehlgeschlagen:`, err);
-      }
-    });
+    after(() => refreshStepIngredients(recipeId, familyId));
   } catch (err) {
     // `after()` wirft ausserhalb eines Request-Scopes, in den Tests ist das normal.
     if (process.env.NODE_ENV !== "test") {
       console.error(`[recipes] Schritt-Zutaten fuer ${recipeId} nicht eingeplant:`, err);
+    }
+  }
+}
+
+type ContentIngredient = { name: string; amount: number; unit: string };
+type ContentSnapshot = { ingredients: ContentIngredient[]; instructions: string[] };
+
+/** Gleiche Zutaten (Name, Menge, Einheit, Reihenfolge) und gleiche Schritte? Mengen kommen als Decimal. */
+function sameContent(a: ContentSnapshot, b: ContentSnapshot): boolean {
+  if (a.instructions.length !== b.instructions.length) return false;
+  if (a.instructions.some((step, i) => step !== b.instructions[i])) return false;
+  if (a.ingredients.length !== b.ingredients.length) return false;
+  return a.ingredients.every((x, i) => {
+    const y = b.ingredients[i];
+    return x.name === y.name && x.unit === y.unit && Math.abs(x.amount - y.amount) < 1e-9;
+  });
+}
+
+/**
+ * Komponenten nach einer Änderung von Zutaten oder Schritten im Hintergrund
+ * neu zerlegen (#379). `updateRecipe` hat `components` schon auf NULL gesetzt;
+ * die Seite zeigt bis dahin die flache Liste. Gleiche Regeln wie beim Anlegen
+ * (`classifyComponents`: Heuristik, Budget). Geschrieben wird nur, wenn
+ * Zutaten und Schritte noch dem Stand entsprechen, für den berechnet wurde,
+ * und niemand inzwischen Komponenten gesetzt hat. Die Schritt-Zutaten hängen
+ * an den Komponenten und laufen deshalb erst danach.
+ */
+function scheduleComponents(
+  recipeId: string,
+  familyId: string,
+  title: string,
+  snapshot: ContentSnapshot
+): void {
+  try {
+    after(async () => {
+      try {
+        const components = await classifyComponents(familyId, title, snapshot.ingredients, snapshot.instructions);
+        if (components && components.length > 0) {
+          await prisma.$transaction(async (tx) => {
+            const r = await tx.recipe.findUnique({
+              where: { id: recipeId },
+              select: {
+                instructions: true,
+                components: true,
+                ingredients: {
+                  select: { amount: true, unit: true, ingredient: { select: { name: true } } },
+                  orderBy: INGREDIENT_ORDER,
+                },
+              },
+            });
+            if (!r || r.components !== null) return;
+            const now: ContentSnapshot = {
+              instructions: r.instructions as string[],
+              ingredients: r.ingredients.map((i) => ({ name: i.ingredient.name, amount: Number(i.amount), unit: i.unit as string })),
+            };
+            if (!sameContent(snapshot, now)) return;
+            await tx.recipe.update({ where: { id: recipeId }, data: { components } });
+          });
+        }
+      } catch (err) {
+        console.error(`[recipes] Komponenten fuer ${recipeId} fehlgeschlagen:`, err);
+      }
+      await refreshStepIngredients(recipeId, familyId);
+    });
+  } catch (err) {
+    if (process.env.NODE_ENV !== "test") {
+      console.error(`[recipes] Komponenten fuer ${recipeId} nicht eingeplant:`, err);
     }
   }
 }
@@ -295,7 +364,7 @@ async function upsertIngredients(ingredients: IngredientInput) {
 async function classifyComponents(
   familyId: string,
   title: string,
-  ingredients: IngredientInput,
+  ingredients: { name: string; amount?: number; unit?: string }[],
   instructions: string[]
 ): Promise<CreateRecipeInput["components"]> {
   if (!shouldClassifyComponents(title, ingredients.length)) return undefined;
@@ -405,7 +474,15 @@ export async function updateRecipe(
 ): Promise<RecipeWithRelations | null> {
   const existing = await prisma.recipe.findFirst({
     where: { id, familyId: actor.familyId },
-    select: { id: true, title: true },
+    select: {
+      id: true,
+      title: true,
+      instructions: true,
+      ingredients: {
+        select: { amount: true, unit: true, ingredient: { select: { name: true } } },
+        orderBy: INGREDIENT_ORDER,
+      },
+    },
   });
   if (!existing) return null;
 
@@ -415,6 +492,24 @@ export async function updateRecipe(
   ) as Partial<UpdateRecipeInput>;
 
   const { tags, ingredients, components, ...recipeData } = onlySent;
+
+  // Haben sich Zutaten oder Schritte wirklich geändert und schickt der
+  // Aufrufer keine Komponenten mit, sind die gespeicherten veraltet (#379):
+  // gleich in der Transaktion leeren und danach neu zerlegen. Unverändertes
+  // Speichern (neuer Titel, andere Tags) lässt sie stehen.
+  const stored: ContentSnapshot = {
+    instructions: existing.instructions as string[],
+    ingredients: existing.ingredients.map((i) => ({
+      name: i.ingredient.name,
+      amount: Number(i.amount),
+      unit: i.unit as string,
+    })),
+  };
+  const sentContent: ContentSnapshot = {
+    instructions: (recipeData.instructions as string[] | undefined) ?? stored.instructions,
+    ingredients: ingredients ?? stored.ingredients,
+  };
+  const staleComponents = components === undefined && !sameContent(stored, sentContent);
 
   // Lookup-Tabellen ausserhalb der Transaktion füllen — sonst läuft die
   // Transaktion gegen die entfernte DB in den Timeout.
@@ -435,6 +530,7 @@ export async function updateRecipe(
         ...(recipeData.cuisine !== undefined && { cuisineManual: true }),
         ...(recipeData.instructions && { instructions: recipeData.instructions as string[] }),
         ...(components !== undefined && { components: components ?? undefined }),
+        ...(staleComponents && { components: Prisma.DbNull }),
         ...(newTagRecords && { tags: { create: newTagRecords } }),
         ...(newIngredientRecords && { ingredients: { create: newIngredientRecords } }),
       },
@@ -463,8 +559,21 @@ export async function updateRecipe(
     );
   }
 
-  // Die Koch-Ansicht hängt an Schritten, Zutaten und Komponenten.
-  if (
+  // Die Koch-Ansicht hängt an Schritten, Zutaten und Komponenten. Soll neu
+  // zerlegt werden, laufen die Schritt-Zutaten erst nach den Komponenten.
+  const reclassify = staleComponents && shouldClassifyComponents(recipe.title, recipe.ingredients.length);
+  if (reclassify) {
+    // Vergleichsstand ist, was nach dem Update in der Datenbank steht (Decimal,
+    // Namen, Reihenfolge), nicht, was gesendet wurde.
+    scheduleComponents(id, actor.familyId, recipe.title, {
+      instructions: recipe.instructions as string[],
+      ingredients: recipe.ingredients.map((ri) => ({
+        name: ri.ingredient.name,
+        amount: Number(ri.amount),
+        unit: ri.unit as string,
+      })),
+    });
+  } else if (
     ingredients !== undefined ||
     components !== undefined ||
     recipeData.instructions !== undefined

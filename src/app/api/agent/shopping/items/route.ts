@@ -8,7 +8,7 @@ import { UNITS } from "@/lib/units";
 import { DEFAULT_CATEGORY } from "@/lib/categories";
 
 const addItemSchema = z.object({
-  name: z.string().min(1),
+  name: z.string().trim().min(1),
   amount: z.number().nonnegative().default(1),
   unit: z.enum(UNITS).default("stueck"),
   category: z.string().default(DEFAULT_CATEGORY),

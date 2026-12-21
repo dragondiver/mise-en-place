@@ -83,6 +83,19 @@ afterAll(async () => {
 });
 
 describe("POST /api/agent/shopping/items — Zusammenführen", () => {
+  it("weist einen Namen nur aus Leerzeichen mit 400 ab und legt nichts an (#382)", async () => {
+    const res = await addItem({ name: "   ", amount: 1 });
+    expect(res.status).toBe(400);
+    expect(await rows()).toHaveLength(0);
+    expect(await prisma.ingredient.count({ where: { name: "" } })).toBe(0);
+  });
+
+  it("trimmt den Namen vor dem Anlegen (#382)", async () => {
+    const res = await addItem({ name: `  ${TOMATE}  `, amount: 1 });
+    expect(res.status).toBe(201);
+    expect((await rows())[0].ingredient.name).toBe(TOMATE);
+  });
+
   it("addiert bei gleicher Einheit und Plural/Singular: 2 + 1 Tomaten = 3", async () => {
     const first = await addItem({ name: `${TOMATE}n`, amount: 2 });
     const second = await addItem({ name: `${TOMATE}n` });

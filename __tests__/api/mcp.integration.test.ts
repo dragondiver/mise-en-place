@@ -720,6 +720,20 @@ describe("MCP-Werkzeuge", () => {
     expect(nachher?.source).toBe("ai_generated");
   });
 
+  it("leert veraltete Komponenten, wenn sich Schritte ändern; Unverändertes lässt sie stehen (#379)", async () => {
+    const angelegt = await rufeWerkzeug(token, "create_recipe", { ...AUBERGINE, title: "Mit Komponenten" });
+    const id = idAus(angelegt.text);
+    const komponenten = [{ name: "Aubergine", ingredients: [{ name: "Auberginen" }], instructions: ["Salzen"] }];
+    await prisma.recipe.update({ where: { id }, data: { components: komponenten } });
+    const lese = async () => (await prisma.recipe.findUniqueOrThrow({ where: { id } })).components;
+
+    await rufeWerkzeug(token, "update_recipe", { id, servings: 3, steps: AUBERGINE.steps });
+    expect(await lese()).toEqual(komponenten);
+
+    await rufeWerkzeug(token, "update_recipe", { id, steps: ["Nur noch braten"] });
+    expect(await lese()).toBeNull();
+  });
+
   it("meldet sich, wenn beim Ändern kein Feld angegeben wurde", async () => {
     const angelegt = await rufeWerkzeug(token, "create_recipe", {
       ...AUBERGINE,
@@ -900,6 +914,14 @@ describe("Einkaufsliste", () => {
 
     expect(gelesen.text).toMatch(/- MCP-Pfeffer(\n|$)/);
     expect(gelesen.text).not.toContain("MCP-Pfeffer (");
+  });
+
+  it("weist einen Namen nur aus Leerzeichen ab, ohne eine leere Zutat anzulegen (#382)", async () => {
+    const vorher = await prisma.shoppingItem.count({ where: { shoppingListId: listId } });
+    const { isError } = await rufeWerkzeug(token, "add_shopping_items", { items: [{ name: "   " }] });
+    expect(isError).toBe(true);
+    expect(await prisma.shoppingItem.count({ where: { shoppingListId: listId } })).toBe(vorher);
+    expect(await prisma.ingredient.count({ where: { name: "" } })).toBe(0);
   });
 
   it("setzt bei einer unbekannten Einheit gar nichts, auch nicht die gültigen Artikel", async () => {

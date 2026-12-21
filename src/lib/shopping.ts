@@ -141,9 +141,13 @@ async function buildListItemsWithMappings(
   };
 }
 
-async function appendItems(listId: string, items: GeneratedItem[]): Promise<void> {
+async function appendItems(
+  listId: string,
+  items: GeneratedItem[],
+  db: Pick<typeof prisma, "shoppingItem"> = prisma
+): Promise<void> {
   if (items.length === 0) return;
-  await prisma.shoppingItem.createMany({
+  await db.shoppingItem.createMany({
     data: items.map((item) => ({
       shoppingListId: listId,
       ingredientId: item.ingredientId,
@@ -207,22 +211,9 @@ async function regenerate(
   endDate: Date,
   language: string
 ): Promise<void> {
-  const oldItems = await prisma.shoppingItem.findMany({
-    where: { shoppingListId: listId, isManual: false },
-    include: { ingredient: { select: { name: true } } },
-  });
-  const oldItemIds = oldItems.map((i) => i.id);
-  const manualExtras = oldItems
-    .filter((i) => !i.checked && Number(i.manualAmount) > 0)
-    .map((i) => ({
-      ingredientId: i.ingredientId,
-      name: i.ingredient.name,
-      unit: i.unit as string,
-      amount: Number(i.manualAmount),
-    }));
-
-  // Offene Handzeilen. Abgehakte bleiben, wie sie sind.
-  const handRows = await prisma.shoppingItem.findMany({
+  // Erster Lesezugriff nur für die Namen, die das Modell bekommt. Offene
+  // Handzeilen; abgehakte bleiben, wie sie sind.
+  const handRowsBefore = await prisma.shoppingItem.findMany({
     where: { shoppingListId: listId, isManual: true, checked: false },
     include: { ingredient: { select: { name: true } } },
   });
@@ -231,16 +222,41 @@ async function regenerate(
   // Handzeilen mit einer Ziffer im Namen ("2 Kisten Sprudel classic calw") tragen die
   // Menge im Namen: nicht umbenennen, nicht ans Modell.
   const keepsName = (name: string) => /\d/.test(name);
-  const handNames = [...new Set(handRows.map((r) => r.ingredient.name).filter((n) => !keepsName(n)))];
+  const handNames = [...new Set(handRowsBefore.map((r) => r.ingredient.name).filter((n) => !keepsName(n)))];
   const { items, mappings } = await buildListItemsWithMappings(
     familyId, startDate, endDate, language, `Liste ${listId}`, handNames
   );
-  await appendItems(listId, items);
 
-  // Generation succeeded — delete the old items (new ones have different IDs)
-  if (oldItemIds.length > 0) {
-    await prisma.shoppingItem.deleteMany({ where: { id: { in: oldItemIds } } });
-  }
+  // Der Modellaufruf dauert Sekunden; in der Zeit können Telefon oder MCP
+  // etwas zu einer Zeile ergänzt haben (#382). Darum erst jetzt lesen, was
+  // ersetzt wird, und Lesen, Anhängen und Löschen in einer Transaktion.
+  // Gelöscht wird genau, was hier gelesen wurde. Handzeilen, die erst nach dem
+  // Modellaufruf dazukamen, haben keine Zuordnung und bleiben, wie sie sind.
+  const { handRows, manualExtras } = await prisma.$transaction(async (tx) => {
+    const oldItems = await tx.shoppingItem.findMany({
+      where: { shoppingListId: listId, isManual: false },
+      include: { ingredient: { select: { name: true } } },
+    });
+    const handRows = await tx.shoppingItem.findMany({
+      where: { shoppingListId: listId, isManual: true, checked: false },
+      include: { ingredient: { select: { name: true } } },
+    });
+    const manualExtras = oldItems
+      .filter((i) => !i.checked && Number(i.manualAmount) > 0)
+      .map((i) => ({
+        ingredientId: i.ingredientId,
+        name: i.ingredient.name,
+        unit: i.unit as string,
+        amount: Number(i.manualAmount),
+      }));
+
+    await appendItems(listId, items, tx);
+    // Generation succeeded — delete the old items (new ones have different IDs)
+    if (oldItems.length > 0) {
+      await tx.shoppingItem.deleteMany({ where: { id: { in: oldItems.map((i) => i.id) } } });
+    }
+    return { handRows, manualExtras };
+  });
 
   // Handzeilen und Handmengen unter ihren Einkaufsnamen, bevor zusammengeführt wird.
   const ingredientIdFor = async (name: string, category: string | null) =>
