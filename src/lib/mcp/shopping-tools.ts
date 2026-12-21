@@ -39,7 +39,7 @@ function neuesteListe(familyId: string) {
 }
 
 const artikelSchema = z.object({
-  name: z.string().min(1).max(200).describe("Was gekauft werden soll, z.B. 'Pfefferkörner'"),
+  name: z.string().trim().min(1).max(200).describe("Was gekauft werden soll, z.B. 'Pfefferkörner'"),
   amount: z.number().nonnegative().default(1).describe("Menge; 1 wenn ohne Angabe"),
   unit: z
     .string()

@@ -95,6 +95,16 @@ export function aggregateMapped(items: MappedIngredient[]): ListRow[] {
     kept.push({ name, amount: value, unit: rawUnit, category: mapping.category });
   }
 
+  const dropped = kept.filter((i) => noAmount.has(i.name));
+  if (dropped.length > 0) {
+    // Das Modell hat denselben Einkaufsnamen einmal als "ohne Menge" und einmal
+    // als normale Zeile eingestuft; die Mengen entfallen (#382).
+    console.warn(
+      `[shopping-names] ${dropped.length} Zeile(n) verworfen, weil derselbe Einkaufsname als noAmount gilt: ` +
+        [...new Set(dropped.map((i) => i.name))].join(", ")
+    );
+  }
+
   const rows = convertAndAggregate(foldSpoons(kept.filter((i) => !noAmount.has(i.name)))).map((r) =>
     r.unit === "stueck" && ceilNames.has(r.name)
       ? { ...r, amount: Math.ceil(r.amount - EPSILON) }

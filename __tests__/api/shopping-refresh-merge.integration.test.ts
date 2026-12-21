@@ -37,6 +37,7 @@ import { POST as APP_ADD } from "@/app/api/shopping/[id]/items/route";
 import { POST as AGENT_ADD } from "@/app/api/agent/shopping/items/route";
 import { requireFamily } from "@/lib/auth-helpers";
 import { requireAgentAuth } from "@/lib/agent-auth";
+import { assignShoppingNames } from "@/lib/ai";
 import {
   createTestPrisma,
   seedTestFamily,
@@ -130,6 +131,11 @@ describe("Zusammenführen über Wochenplan, App und Agent", () => {
     expect(eier).toEqual([{ name: EI, amount: 13, unit: "stueck", manualAmount: 3, isManual: false }]);
   });
 
+  it("ein Name nur aus Leerzeichen wird in der App abgewiesen (#382)", async () => {
+    expect((await appAdd({ ingredientName: "  ", amount: 1, unit: "stueck" })).status).toBe(400);
+    expect((await rows()).filter((r) => r.name === "")).toEqual([]);
+  });
+
   it("Aktualisieren behält Hinzugefügtes und zählt nichts doppelt", async () => {
     await agentAdd({ name: `${EI}er`, amount: 1 });
     await appAdd({ ingredientName: EI, amount: 2, unit: "stueck" });
@@ -207,5 +213,35 @@ describe("Zusammenführen über Wochenplan, App und Agent", () => {
 
     const eier = (await rows()).filter((r) => r.unit === "stueck");
     expect(eier).toEqual([{ name: EI, amount: 12, unit: "stueck", manualAmount: 2, isManual: false }]);
+  });
+});
+
+describe("Aktualisieren, während das Modell läuft (#382)", () => {
+  // Der Modellaufruf dauert Sekunden. Kommt in der Zeit etwas per Telefon oder
+  // MCP dazu, muss es danach noch da sein.
+  const mitZwischenschritt = (schritt: () => Promise<unknown>) =>
+    vi.mocked(assignShoppingNames).mockImplementationOnce(async () => {
+      await schritt();
+      return [];
+    });
+
+  it("eine Menge, die während des Modellaufrufs auf eine Wochenplan-Zeile kommt, bleibt", async () => {
+    mitZwischenschritt(() => agentAdd({ name: EI, amount: 5 }));
+
+    expect((await refresh()).status).toBe(200);
+
+    const eier = (await rows()).filter((r) => r.unit === "stueck");
+    expect(eier).toEqual([{ name: EI, amount: 15, unit: "stueck", manualAmount: 5, isManual: false }]);
+  });
+
+  it("eine Handzeile, die erst während des Modellaufrufs entsteht, bleibt unverändert", async () => {
+    mitZwischenschritt(() => agentAdd({ name: `${TOMATE}n`, amount: 3, unit: "stueck" }));
+
+    expect((await refresh()).status).toBe(200);
+
+    const all = await rows();
+    // Als Handzeile unter dem Namen der vorhandenen Zutat (Plural wird eingeordnet).
+    expect(all).toContainEqual({ name: TOMATE, amount: 3, unit: "stueck", manualAmount: 0, isManual: true });
+    expect(all).toContainEqual({ name: EI, amount: 10, unit: "stueck", manualAmount: 0, isManual: false });
   });
 });

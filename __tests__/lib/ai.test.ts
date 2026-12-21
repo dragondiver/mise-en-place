@@ -11,7 +11,7 @@ vi.mock("@anthropic-ai/sdk", () => {
   return { default: Anthropic };
 });
 
-import { validateGeneratedRecipe, stripMarkdownCodeBlock, extractShoppingItemsWithAI, scanRecipeFromImage, extractRecipesWithAI, translateRecipe, TranslationFailedError, categorizeIngredients, assignShoppingNames, estimateNutrition, assignStepIngredients, profileRecipe } from "@/lib/ai";
+import { validateGeneratedRecipe, stripMarkdownCodeBlock, extractShoppingItemsWithAI, scanRecipeFromImage, extractRecipesWithAI, EXTRACT_MAX_PAGE_CHARS, translateRecipe, TranslationFailedError, categorizeIngredients, assignShoppingNames, estimateNutrition, assignStepIngredients, profileRecipe } from "@/lib/ai";
 
 const validRecipe = {
   title: "Pasta Carbonara",
@@ -301,6 +301,33 @@ describe("extractRecipesWithAI prompt", () => {
     const call = mockCreate.mock.calls[0][0];
     const promptText = call.messages[0].content as string;
     expect(promptText).toMatch(/g\|kg\|ml/i);
+  });
+});
+
+describe("extractRecipesWithAI Textgrenze (#382)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockCreate.mockResolvedValue({ content: [{ type: "text", text: "[]" }] });
+  });
+  const prompt = () => mockCreate.mock.calls[0][0].messages[0].content as string;
+
+  it("reicht einen Text bis zur Grenze vollständig durch und warnt nicht", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await extractRecipesWithAI("a".repeat(EXTRACT_MAX_PAGE_CHARS - 4) + "ENDE");
+    expect(prompt()).toContain("ENDE");
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it("kürzt darüber und warnt mit beiden Längen, ohne Inhalt", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await extractRecipesWithAI("geheimerinhalt".repeat(5000)); // 70.000 Zeichen
+    const geloggt = JSON.stringify(warn.mock.calls);
+    expect(geloggt).toContain("70000");
+    expect(geloggt).toContain(String(EXTRACT_MAX_PAGE_CHARS));
+    expect(geloggt).not.toContain("geheimerinhalt");
+    expect(prompt().split("geheimerinhalt").length - 1).toBeLessThan(5000);
+    warn.mockRestore();
   });
 });
 

@@ -112,6 +112,29 @@ describe("PUT /api/agent/recipes/[id]", () => {
     );
   });
 
+  it("leert veraltete Komponenten, wenn Zutaten sich ändern; Unverändertes lässt sie stehen (#379)", async () => {
+    const id = await legeRezeptAn();
+    const komponenten = [{ name: "Couscous", ingredients: [{ name: "Couscous" }], instructions: ["Quellen"] }];
+    await prisma.recipe.update({ where: { id }, data: { components: komponenten } });
+    const lese = async () => (await prisma.recipe.findUniqueOrThrow({ where: { id } })).components;
+
+    // Nur Portionen und dieselben Zutaten noch einmal: nichts ist veraltet.
+    await PUT(
+      makeRequest("PUT", `/api/agent/recipes/${id}`, { servings: 6, ingredients: BASISREZEPT.ingredients }),
+      params(id),
+    );
+    expect(await lese()).toEqual(komponenten);
+
+    const res = await PUT(
+      makeRequest("PUT", `/api/agent/recipes/${id}`, {
+        ingredients: [{ name: "Couscous", amount: 500, unit: "g" }, BASISREZEPT.ingredients[1]],
+      }),
+      params(id),
+    );
+    expect(res.status).toBe(200);
+    expect(await lese()).toBeNull();
+  });
+
   it("lässt nicht angegebene Felder unangetastet", async () => {
     const id = await legeRezeptAn();
 

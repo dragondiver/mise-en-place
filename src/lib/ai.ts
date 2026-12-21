@@ -832,8 +832,21 @@ Antworte NUR mit JSON-Array (kein Markdown):
   return result;
 }
 
+/**
+ * Längster Seitentext, der an die Rezept-Extraktion geht. Liegt über den
+ * 20.000 Zeichen, die `/api/recipes/import/text` annimmt (#382). Was darüber
+ * hinausgeht, wird gekürzt und im Log vermerkt.
+ */
+export const EXTRACT_MAX_PAGE_CHARS = 40_000;
+
 export async function extractRecipesWithAI(html: string, targetLanguage: string = "de"): Promise<ScrapedRecipeResult[]> {
-  const pageText = stripHtml(html).slice(0, 12000);
+  const fullText = stripHtml(html);
+  if (fullText.length > EXTRACT_MAX_PAGE_CHARS) {
+    console.warn(
+      `[extractRecipesWithAI] Seitentext gekuerzt: ${fullText.length} Zeichen, Grenze ${EXTRACT_MAX_PAGE_CHARS}`
+    );
+  }
+  const pageText = fullText.slice(0, EXTRACT_MAX_PAGE_CHARS);
   const langName = targetLanguage === "en" ? "English" : "Deutsch";
 
   const text = await askClaude("extractRecipes", 16000, [
