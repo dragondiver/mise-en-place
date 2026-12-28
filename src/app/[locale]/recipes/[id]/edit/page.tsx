@@ -9,8 +9,8 @@ type RecipeFormData = {
   title: string;
   description: string;
   servings: number;
-  prepTime: number;
-  cookTime: number;
+  prepTime: number | null;
+  cookTime: number | null;
   instructions: string[];
   tags: string[];
   ingredients: { clientId: string; name: string; amount: number; unit: string; category: string }[];
@@ -35,8 +35,8 @@ export default function EditRecipePage() {
           title: data.title,
           description: data.description || "",
           servings: data.servings,
-          prepTime: data.prepTime || 0,
-          cookTime: data.cookTime || 0,
+          prepTime: data.prepTime ?? null,
+          cookTime: data.cookTime ?? null,
           instructions: data.instructions as string[],
           tags: data.tags.map((t: { tag: { name: string } }) => t.tag.name),
           ingredients: data.ingredients.map(

@@ -57,6 +57,39 @@ test.describe("Recipes", () => {
     }
   });
 
+  test("emptied description and times are really gone after saving (#403)", async ({ authedPage: page }) => {
+    const res = await page.request.post("/api/recipes", {
+      data: {
+        title: "Leeren Rezept",
+        description: "Alter Text",
+        servings: 2,
+        prepTime: 15,
+        cookTime: 30,
+        instructions: ["Kochen"],
+        ingredients: [{ name: "Salz", amount: 1, unit: "prise" }],
+      },
+    });
+    expect(res.ok()).toBeTruthy();
+    const { id } = await res.json() as { id: string };
+
+    try {
+      await page.goto(`/de/recipes/${id}/edit`);
+      const description = page.locator("form textarea").first();
+      await expect(description).toHaveValue("Alter Text");
+      await description.fill("");
+      const times = page.getByPlaceholder("Min.");
+      await times.nth(0).fill("");
+      await times.nth(1).fill("");
+      await page.getByRole("button", { name: "Speichern" }).click();
+      await page.waitForURL(`**/de/recipes/${id}`);
+
+      const stored = await (await page.request.get(`/api/recipes/${id}`)).json();
+      expect(stored).toMatchObject({ description: null, prepTime: null, cookTime: null });
+    } finally {
+      await page.request.delete(`/api/recipes/${id}`);
+    }
+  });
+
   test("recipe detail page loads", async ({ authedPage: page }) => {
     const res = await page.request.post("/api/recipes", {
       data: {

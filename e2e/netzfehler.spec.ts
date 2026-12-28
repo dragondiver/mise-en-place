@@ -132,9 +132,13 @@ test.describe("Einstellungen", () => {
     await expect(input).toBeEnabled();
     await input.press("Escape");
 
+    // The name only appears once /api/family has answered. Until then the first button and
+    // textbox of this section belong to the invite form (#415).
     const family = page.locator("h2", { hasText: "Familie" }).locator("xpath=..");
-    await family.getByRole("button").first().click();
-    const name = family.getByRole("textbox").first();
+    const oldName = `E2E Familie ${testEmail.split("@")[0]}`;
+    await family.getByRole("button", { name: oldName }).click();
+    const name = family.locator("input:not([type])");
+    await expect(name).toHaveValue(oldName);
     await name.fill("Neuer Name");
     await name.press("Enter");
     await expect(family.getByText("Fehler beim Speichern")).toBeVisible();
