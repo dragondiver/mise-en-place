@@ -194,6 +194,14 @@ describe("updateRecipe keeps the courses of an old menu import (#419)", () => {
     await update(id, { instructions: without });
     expect((await load(id)).instructions).toEqual(without);
   });
+
+  it("appends nothing when the later courses have no step of their own", async () => {
+    const flat = ["Suppe kochen.", "Servieren."];
+    const id = await create(flat, [course("Suppe", flat), course("Creme", ["Servieren."])]);
+    await update(id, { ingredients: changed });
+    await update(id, { ingredients });
+    expect((await load(id)).instructions).toEqual(flat);
+  });
 });
 
 describe("splitting again hides no step (#419)", () => {

@@ -316,7 +316,8 @@ function sameContent(a: ContentSnapshot, b: ContentSnapshot): boolean {
  * Old menu imports kept just the first course in the flat `instructions` (#419).
  * Returns the steps of the other courses if the stored recipe has exactly that
  * shape: several components, the flat list holds steps of the first one and none
- * of the others (steps the first course has as well do not count). Stale or
+ * of the others (steps the first course has as well do not count, and at least
+ * one step of the others has to be their own). Stale or
  * reworded components do not match, so nothing old comes back through them.
  * `flat` is the stored list, `sent` the new one: a step the caller has newly
  * added is not appended again.
@@ -329,7 +330,9 @@ function oldMenuSteps(components: Prisma.JsonValue, flat: string[], sent: string
   const stored = flat.map((s) => s.trim());
   const rest = others.flat();
   if (!first.some((s) => stored.includes(s))) return [];
-  if (rest.some((s) => !first.includes(s) && stored.includes(s))) return [];
+  // Without a step of their own, "none of the others" would hold for any list.
+  const own = rest.filter((s) => !first.includes(s));
+  if (own.length === 0 || own.some((s) => stored.includes(s))) return [];
 
   const added = sent.map((s) => s.trim());
   for (const step of stored) {
