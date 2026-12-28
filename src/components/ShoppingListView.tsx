@@ -54,6 +54,8 @@ function AddItemForm({ listId, standards, onAdded }: AddItemFormProps) {
   const tCommon = useTranslations("common");
   const tErr = useTranslations("apiErrors");
   const tUnits = useTranslations("units");
+  const tRecipe = useTranslations("recipe");
+  const tShopping = useTranslations("shopping");
   const [name, setName] = useState("");
   const [amount, setAmount] = useState("");
   const [unit, setUnit] = useState<Unit>("stueck");
@@ -103,8 +105,8 @@ function AddItemForm({ listId, standards, onAdded }: AddItemFormProps) {
           onChange={(e) => { setName(e.target.value); setShowSuggestions(true); }}
           onFocus={() => setShowSuggestions(true)}
           onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}
-          placeholder="Zutat"
-          aria-label="Zutat"
+          placeholder={tRecipe("ingredientName")}
+          aria-label={tRecipe("ingredientName")}
           className="w-full border rounded-lg px-3 py-2 text-sm"
           required
         />
@@ -128,8 +130,8 @@ function AddItemForm({ listId, standards, onAdded }: AddItemFormProps) {
         <input
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
-          placeholder="Menge"
-          aria-label="Menge"
+          placeholder={tRecipe("ingredientAmount")}
+          aria-label={tRecipe("ingredientAmount")}
           type="number"
           min="0"
           step="any"
@@ -138,7 +140,7 @@ function AddItemForm({ listId, standards, onAdded }: AddItemFormProps) {
         <select
           value={unit}
           onChange={(e) => setUnit(e.target.value as Unit)}
-          aria-label="Einheit"
+          aria-label={tShopping("scan.itemUnit")}
           className="w-full border rounded-lg px-3 py-2 text-sm"
         >
           {UNITS.map((u) => (

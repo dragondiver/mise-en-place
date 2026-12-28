@@ -36,6 +36,16 @@ const eslintConfig = defineConfig([
           ],
         },
       ],
+      // jsx-no-literals ignores props, but screen readers read aria-label aloud.
+      // Catches plain strings only, not template literals or ternaries.
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            "JSXAttribute[name.name='aria-label'] > Literal, JSXAttribute[name.name='aria-label'] > JSXExpressionContainer > Literal",
+          message: "aria-label is read aloud: take the text from messages/*.json.",
+        },
+      ],
     },
   },
   {
