@@ -25,7 +25,14 @@ vi.mock("@/lib/ai", () => ({
   assignStepIngredients: vi.fn().mockResolvedValue(null),
 }));
 
+vi.mock("@/lib/component-classification", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/component-classification")>();
+  return { ...actual, classifyRecipeComponents: vi.fn(actual.classifyRecipeComponents) };
+});
+
 import { classifyComponentsWithAI } from "@/lib/ai";
+import { classifyRecipeComponents } from "@/lib/component-classification";
+import { buildCookView, type CookRecipeInput } from "@/lib/cook-view";
 import { createRecipe, updateRecipe } from "@/lib/recipes";
 import { RECIPE_LIMITS } from "@/lib/validators";
 import {
@@ -95,7 +102,7 @@ afterAll(async () => {
 
 const ALL = ["Suppe kochen.", "Braten anbraten.", "Braten schmoren.", "Creme schlagen."];
 
-describe("updateRecipe keeps steps held only by components (#419)", () => {
+describe("updateRecipe keeps the courses of an old menu import (#419)", () => {
   it("appends them when an ingredient changes and the form resends the flat steps", async () => {
     const id = await create(["Suppe kochen."]);
     const result = await update(id, { ingredients: changed, instructions: ["Suppe kochen."] });
@@ -148,11 +155,78 @@ describe("updateRecipe keeps steps held only by components (#419)", () => {
 
   it("cuts nothing off over the step limit: the components stay", async () => {
     const many = Array.from({ length: RECIPE_LIMITS.instructionsMaxCount }, (_, n) => `Schritt ${n + 1}.`);
+    many[0] = "Suppe kochen.";
     const id = await create(many);
     await update(id, { ingredients: changed });
 
     const row = await load(id);
     expect(row.instructions).toEqual(many);
     expect(row.components).toEqual(COURSES);
+  });
+
+  it("leaves stale components alone", async () => {
+    const flat = ["Zwiebeln würfeln.", "Teig kneten."];
+    const id = await create(flat, [course("Belag", ["Zwiebel würfeln."]), course("Teig", ["Alt: flambieren."])]);
+    await update(id, { ingredients: changed });
+    expect((await load(id)).instructions).toEqual(flat);
+  });
+
+  it("doubles nothing for reworded components", async () => {
+    const flat = ["Zwiebeln würfeln.", "Teig kneten."];
+    const id = await create(flat, [
+      course("Belag", ["Die Zwiebeln in Würfel schneiden."]),
+      course("Teig", ["Den Teig gründlich kneten."]),
+    ]);
+    await update(id, { ingredients: changed });
+    expect((await load(id)).instructions).toEqual(flat);
+  });
+
+  it("keeps a step both courses have twice, and a later deletion sticks", async () => {
+    const id = await create(["Suppe kochen.", "Servieren."], [
+      course("Suppe", ["Suppe kochen.", "Servieren."]),
+      course("Creme", ["Creme schlagen.", "Servieren."]),
+    ]);
+    await update(id, { ingredients: changed });
+    const rescued = ["Suppe kochen.", "Servieren.", "Creme schlagen.", "Servieren."];
+    expect((await load(id)).instructions).toEqual(rescued);
+
+    const without = rescued.filter((s) => s !== "Creme schlagen.");
+    await update(id, { instructions: without });
+    expect((await load(id)).instructions).toEqual(without);
+  });
+});
+
+describe("splitting again hides no step (#419)", () => {
+  const STEPS = ["Ofen vorheizen.", "Suppe kochen.", "Tomatensuppe wärmen.", "Rinderbraten anbraten."];
+  const PARTS = [course("Alt", STEPS.slice(0, 2)), course("Neu", STEPS.slice(2))];
+
+  it("shows all steps in the cook view, those before the first name match included", async () => {
+    const id = await create(STEPS, PARTS, "Tomatensuppe");
+    vi.mocked(classifyComponentsWithAI).mockResolvedValue([
+      { name: "Tomatensuppe", ingredientIndices: [0, 1, 2, 3] },
+      { name: "Rinderbraten", ingredientIndices: [4, 5, 6] },
+    ]);
+    await update(id, { ingredients: changed });
+
+    const row = await prisma.recipe.findUniqueOrThrow({
+      where: { id },
+      include: { ingredients: { include: { ingredient: true } } },
+    });
+    const view = buildCookView(row as unknown as CookRecipeInput);
+    expect(view.showTabs).toBe(true);
+    expect(view.tabs.flatMap((t) => t.steps)).toEqual(STEPS);
+  });
+
+  it("stores no split that leaves a step out", async () => {
+    const id = await create(STEPS, PARTS, "Tomatensuppe");
+    vi.mocked(classifyRecipeComponents).mockResolvedValueOnce([
+      { name: "Tomatensuppe", ingredients: [], instructions: STEPS.slice(2, 3) },
+      { name: "Rinderbraten", ingredients: [], instructions: STEPS.slice(3) },
+    ]);
+    await update(id, { ingredients: changed });
+
+    const row = await load(id);
+    expect(row.components).toBeNull();
+    expect(row.instructions).toEqual(STEPS);
   });
 });

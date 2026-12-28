@@ -313,17 +313,35 @@ function sameContent(a: ContentSnapshot, b: ContentSnapshot): boolean {
 }
 
 /**
- * Steps that exist only in the stored components (#419): menu imports used to
- * keep just the first course in the flat `instructions`. `known` are the flat
- * steps, stored and sent, so that a step the user deleted or one the caller
- * already sent is not added again.
+ * Old menu imports kept just the first course in the flat `instructions` (#419).
+ * Returns the steps of the other courses if the stored recipe has exactly that
+ * shape: several components, the flat list holds steps of the first one and none
+ * of the others (steps the first course has as well do not count). Stale or
+ * reworded components do not match, so nothing old comes back through them.
+ * `flat` is the stored list, `sent` the new one: a step the caller has newly
+ * added is not appended again.
  */
-function componentOnlySteps(components: Prisma.JsonValue, known: string[]): string[] {
-  const seen = new Set(known.map((s) => s.trim()));
-  return ((components ?? []) as { instructions?: string[] }[])
-    .flatMap((c) => c.instructions ?? [])
-    .map((s) => s.trim())
-    .filter((s) => s && !seen.has(s));
+function oldMenuSteps(components: Prisma.JsonValue, flat: string[], sent: string[]): string[] {
+  if (!Array.isArray(components) || components.length < 2) return [];
+  const [first, ...others] = (components as { instructions?: string[] }[]).map((c) =>
+    (c.instructions ?? []).map((s) => s.trim()).filter(Boolean)
+  );
+  const stored = flat.map((s) => s.trim());
+  const rest = others.flat();
+  if (!first.some((s) => stored.includes(s))) return [];
+  if (rest.some((s) => !first.includes(s) && stored.includes(s))) return [];
+
+  const added = sent.map((s) => s.trim());
+  for (const step of stored) {
+    const at = added.indexOf(step);
+    if (at !== -1) added.splice(at, 1);
+  }
+  return rest.filter((step) => {
+    const at = added.indexOf(step);
+    if (at === -1) return true;
+    added.splice(at, 1);
+    return false;
+  });
 }
 
 /**
@@ -345,7 +363,11 @@ function scheduleComponents(
     after(async () => {
       try {
         const components = await classifyComponents(familyId, title, snapshot.ingredients, snapshot.instructions);
-        if (components && components.length > 0) {
+        // The cook view shows only the steps of the components once two of them
+        // have some, so a split that leaves a step out is not stored (#419).
+        const placed = new Set(components?.flatMap((c) => c.instructions));
+        const complete = placed.size === 0 || snapshot.instructions.every((s) => placed.has(s));
+        if (components && components.length > 0 && complete) {
           await prisma.$transaction(async (tx) => {
             const r = await tx.recipe.findUnique({
               where: { id: recipeId },
@@ -565,9 +587,9 @@ export async function updateRecipe(
     ingredients: ingredients ?? stored.ingredients,
   };
   const contentChanged = components === undefined && !sameContent(stored, sentContent);
-  // Clearing the components must not lose steps that only they hold (#419).
+  // Clearing the components of an old menu import must not lose its courses (#419).
   const rescued = contentChanged
-    ? componentOnlySteps(existing.components, [...stored.instructions, ...sentContent.instructions])
+    ? oldMenuSteps(existing.components, stored.instructions, sentContent.instructions)
     : [];
   const instructions = [...sentContent.instructions, ...rescued];
   // Over the limit nothing is cut off: the components stay and keep those steps.
