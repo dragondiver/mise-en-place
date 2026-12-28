@@ -4,7 +4,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireFamily, unauthorized } from "@/lib/auth-helpers";
 import { apiError, invalidInput } from "@/lib/api-errors";
-import { checkItemSchema, RECIPE_LIMITS, shoppingCategorySchema } from "@/lib/validators";
+import { checkItemSchema, RECIPE_LIMITS, ingredientCategorySchema } from "@/lib/validators";
 import { addOrMergeItem } from "@/lib/shopping-merge";
 import { UNITS } from "@/lib/units";
 
@@ -52,7 +52,7 @@ const addItemSchema = z.object({
   ingredientName: z.string().trim().min(1).max(RECIPE_LIMITS.ingredientNameMax),
   amount: z.number().nonnegative(),
   unit: z.enum(UNITS),
-  category: shoppingCategorySchema,
+  category: ingredientCategorySchema,
 });
 
 export async function POST(
