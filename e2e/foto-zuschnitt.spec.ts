@@ -60,6 +60,10 @@ test("Foto-Zuschnitt: Griff ziehen ändert Auswahl und Ergebnisbild", async ({ a
   const image = page.locator(".ReactCrop img");
   const selection = page.locator(".ReactCrop__crop-selection");
   await expect(selection).toBeVisible();
+  // Measuring before the image has loaded would give a wrong box.
+  await expect
+    .poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBeGreaterThan(0);
   await image.scrollIntoViewIfNeeded();
   const imageBox = (await image.boundingBox())!;
   const before = (await selection.boundingBox())!;
