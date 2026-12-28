@@ -7,6 +7,7 @@ import { NextRequest } from "next/server";
 
 vi.mock("@/lib/auth-helpers", () => ({
   requireAuth: vi.fn().mockResolvedValue({ id: "u1", familyId: "f1", locale: "de" }),
+  requireFamily: vi.fn().mockResolvedValue({ id: "u1", familyId: "f1", locale: "de" }),
   unauthorized: () => new Response("{}", { status: 401 }),
   badRequest: (m: string) => new Response(JSON.stringify({ error: m }), { status: 400 }),
 }));
@@ -24,6 +25,7 @@ vi.mock("@/lib/ai", () => ({
   classifyComponentsWithAI: vi.fn(),
 }));
 
+import { requireFamily } from "@/lib/auth-helpers";
 import { extractRecipesWithAI, classifyComponentsWithAI } from "@/lib/ai";
 import { POST as postPdf } from "@/app/api/recipes/import/pdf/route";
 import { POST as postText } from "@/app/api/recipes/import/text/route";
@@ -64,6 +66,19 @@ describe("Import-Routen ordnen Schritte den Komponenten zu", () => {
     );
     expect(res.status).toBe(200);
     expectAssigned((await res.json()) as Out);
+  });
+
+  it("Text-Route ohne Familie: 401, kein Modellaufruf (#401)", async () => {
+    vi.mocked(requireFamily).mockResolvedValueOnce(null);
+    vi.mocked(extractRecipesWithAI).mockClear();
+    const res = await postText(
+      new NextRequest("http://localhost/api/recipes/import/text", {
+        method: "POST",
+        body: JSON.stringify({ text: "Burger mit Pommes und Dip, ein Rezept" }),
+      })
+    );
+    expect(res.status).toBe(401);
+    expect(extractRecipesWithAI).not.toHaveBeenCalled();
   });
 
   it("PDF-Route", async () => {

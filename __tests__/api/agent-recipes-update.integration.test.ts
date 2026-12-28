@@ -119,10 +119,11 @@ describe("PUT /api/agent/recipes/[id]", () => {
     const lese = async () => (await prisma.recipe.findUniqueOrThrow({ where: { id } })).components;
 
     // Nur Portionen und dieselben Zutaten noch einmal: nichts ist veraltet.
-    await PUT(
+    const unveraendert = await PUT(
       makeRequest("PUT", `/api/agent/recipes/${id}`, { servings: 6, ingredients: BASISREZEPT.ingredients }),
       params(id),
     );
+    expect(unveraendert.status).toBe(200);
     expect(await lese()).toEqual(komponenten);
 
     const res = await PUT(

@@ -943,3 +943,60 @@ describe("profileRecipe mit Modellantwort (#157)", () => {
     expect(mockCreate).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("KI-Antworten werden geprüft (#401)", () => {
+  const antwort = (value: unknown) =>
+    mockCreate.mockResolvedValue({ content: [{ type: "text", text: JSON.stringify(value) }], stop_reason: "end_turn" });
+
+  it("lässt unbrauchbare Rezepte weg, loggt das und räumt kaputte Teile auf", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    antwort([
+      null,
+      { ingredients: [{ name: "Ei" }] },
+      { title: "Ohne Zutaten" },
+      { title: "Gut", ingredients: [{ name: "Ei" }, null, { amount: 2 }], components: "Sauce" },
+    ]);
+    await expect(extractRecipesWithAI("page")).resolves.toEqual([
+      { title: "Gut", ingredients: [{ name: "Ei" }], instructions: [], components: undefined },
+    ]);
+    expect(JSON.stringify(warn.mock.calls)).toContain("3 von 4");
+    warn.mockRestore();
+  });
+
+  it("wirft, wenn kein Element brauchbar ist", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    antwort([{ title: "Ohne Zutaten" }]);
+    await expect(extractRecipesWithAI("page")).rejects.toThrow("no usable recipe");
+    vi.restoreAllMocks();
+  });
+
+  const original = { title: "Soup", ingredients: [{ name: "Water" }], instructions: ["Boil"] };
+
+  it.each([
+    ["leere Zutaten", { title: "Suppe", ingredients: [], instructions: ["Kochen"] }],
+    ["fehlende Zutaten", { title: "Suppe", instructions: ["Kochen"] }],
+    ["leere Schritte", { title: "Suppe", ingredients: [{ name: "Wasser" }], instructions: [] }],
+    ["fehlende Schritte", { title: "Suppe", ingredients: [{ name: "Wasser" }] }],
+  ])("translateRecipe wirft bei %s", async (_name, value) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    antwort(value);
+    await expect(translateRecipe(original)).rejects.toBeInstanceOf(TranslationFailedError);
+    vi.restoreAllMocks();
+  });
+
+  it("translateRecipe nimmt leere Schritte hin, wenn das Original keine hatte", async () => {
+    antwort({ title: "Suppe", ingredients: [{ name: "Wasser" }], instructions: [] });
+    await expect(translateRecipe({ ...original, instructions: [] })).resolves.toMatchObject({ title: "Suppe" });
+  });
+
+  it("assignShoppingNames behält neu vergebene Namen trotz voller Liste", async () => {
+    mockCreate.mockReset();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    antwort([{ n: 1, name: "Neuware", category: "Sonstiges" }]);
+    const vorhanden = Array.from({ length: 400 }, (_, i) => `Alt ${i}`);
+    await assignShoppingNames(Array.from({ length: 41 }, (_, i) => `Roh ${i}`), vorhanden, "de");
+    const zweiterPrompt = mockCreate.mock.calls[1][0].messages[0].content as string;
+    expect(zweiterPrompt).toContain("- Neuware\n");
+    vi.restoreAllMocks();
+  });
+});

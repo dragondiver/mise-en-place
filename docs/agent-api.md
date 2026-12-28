@@ -210,11 +210,13 @@ keine Liste hat.
 `POST /api/agent/shopping/items`
 
 ```json
-{ "name": "Milch", "amount": 1, "unit": "l", "category": "Milchprodukte" }
+{ "name": "Milch", "amount": 1, "unit": "l", "category": "Milchprodukte & Eier" }
 ```
 
 Nur `name` ist Pflicht. Vorgaben: `amount` 1, `unit` `stueck`, `category` die
-Standardkategorie. Es gibt keinen Modellaufruf.
+Standardkategorie. Es gibt keinen Modellaufruf. `name` darf höchstens 300 Zeichen
+haben (wie Zutaten im Rezept), sonst 400. Eine unbekannte `category` wird zu
+"Sonstiges" und führt nicht zu einer Ablehnung.
 
 Der Name geht zuerst durch die gespeicherte Zuordnung der Familie (#370). Kennt
 die Familie `name` als Rohnamen aus einem Rezept, steht der Artikel unter dem

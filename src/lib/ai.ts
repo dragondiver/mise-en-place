@@ -545,11 +545,12 @@ export async function assignShoppingNames(
   language: string
 ): Promise<(ShoppingNameAssignment | null)[]> {
   const out: (ShoppingNameAssignment | null)[] = [];
-  const known = new Set(existingNames);
+  // Neu vergebene Namen stehen vorn, damit die Grenze im Prompt sie nicht abschneidet.
+  const assigned = new Set<string>();
   for (let i = 0; i < names.length; i += ASSIGN_CHUNK_SIZE) {
     const chunk = names.slice(i, i + ASSIGN_CHUNK_SIZE);
-    const result = await assignChunk(chunk, [...known], language);
-    for (const r of result) if (r) known.add(r.shoppingName);
+    const result = await assignChunk(chunk, [...new Set([...assigned, ...existingNames])], language);
+    for (const r of result) if (r) assigned.add(r.shoppingName);
     out.push(...result);
   }
   return out;
@@ -896,13 +897,55 @@ ${pageText}`,
     return [];
   }
 
+  let parsed: unknown;
   try {
-    const parsed: unknown = JSON.parse(stripMarkdownCodeBlock(text));
-    return Array.isArray(parsed) ? (parsed as ScrapedRecipeResult[]) : [];
+    parsed = JSON.parse(stripMarkdownCodeBlock(text));
   } catch (err) {
     console.error("[extractRecipesWithAI] JSON parse failed", { error: String(err), length: text.length });
     throw new Error("AI response was not readable JSON");
   }
+  if (!Array.isArray(parsed)) return [];
+
+  const recipes = parsed.map(toUsableRecipe).filter((r) => r !== null);
+  if (recipes.length < parsed.length) {
+    console.warn(
+      `[extractRecipesWithAI] ${parsed.length - recipes.length} von ${parsed.length} Rezepten ohne Titel oder Zutatenliste verworfen`
+    );
+  }
+  // Lieferte das Modell Einträge, aber keinen brauchbaren, ist das ein
+  // Fehlschlag und nicht "kein Rezept auf der Seite".
+  if (parsed.length > 0 && recipes.length === 0) {
+    throw new Error("AI response contained no usable recipe");
+  }
+  return recipes;
+}
+
+const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+const hasName = (v: unknown) => isObject(v) && typeof v.name === "string" && v.name.trim() !== "";
+const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((s): s is string => typeof s === "string") : []);
+
+/**
+ * Ein Element der Extraktion prüfen (#401). `null`, wenn Titel oder
+ * Zutatenliste fehlen. Kaputte Teile darin (Zutat ohne Namen, Schritte oder
+ * Komponenten in falscher Form) fallen weg, damit die Aufrufer nicht darüber
+ * stolpern.
+ */
+function toUsableRecipe(value: unknown): ScrapedRecipeResult | null {
+  if (!isObject(value)) return null;
+  if (typeof value.title !== "string" || !value.title.trim() || !Array.isArray(value.ingredients)) return null;
+  const components = Array.isArray(value.components)
+    ? value.components.filter(hasName).map((c: Record<string, unknown>) => ({
+        ...c,
+        ingredients: Array.isArray(c.ingredients) ? c.ingredients.filter(hasName) : [],
+        instructions: strings(c.instructions),
+      }))
+    : [];
+  return {
+    ...value,
+    ingredients: value.ingredients.filter(hasName),
+    instructions: strings(value.instructions),
+    components: components.length > 0 ? components : undefined,
+  } as ScrapedRecipeResult;
 }
 
 /** Die Übersetzung hat kein brauchbares Ergebnis geliefert (#204). Das Original gilt als nicht übersetzt. */
@@ -933,16 +976,26 @@ ${JSON.stringify(recipe)}`,
     console.error("[translateRecipe] no answer from model (refusal or no text block)");
     throw new TranslationFailedError("no answer from model");
   }
+  let parsed: unknown;
   try {
-    const parsed: unknown = JSON.parse(stripMarkdownCodeBlock(text));
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-      throw new Error("answer is not a recipe object");
-    }
-    return parsed as ScrapedRecipeResult;
+    parsed = JSON.parse(stripMarkdownCodeBlock(text));
+    if (!isObject(parsed)) throw new Error("answer is not a recipe object");
   } catch (err) {
     console.error("[translateRecipe] JSON parse failed", { error: String(err), length: text.length });
     throw new TranslationFailedError("answer not readable");
   }
+  // Die Vorschau ersetzt das Original: eine Übersetzung ohne Zutaten oder
+  // Schritte, die es vorher gab, darf nicht als Erfolg gelten (#401).
+  const translated = parsed as Record<string, unknown>;
+  for (const key of ["ingredients", "instructions"] as const) {
+    const before: unknown = recipe[key];
+    const after = translated[key];
+    if (Array.isArray(before) && before.length > 0 && !(Array.isArray(after) && after.length > 0)) {
+      console.error(`[translateRecipe] ${key} missing in answer`);
+      throw new TranslationFailedError(`${key} missing`);
+    }
+  }
+  return parsed as ScrapedRecipeResult;
 }
 
 /**

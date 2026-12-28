@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { apiError } from "@/lib/api-errors";
-import { requireAuth, unauthorized } from "@/lib/auth-helpers";
+import { requireFamily, unauthorized } from "@/lib/auth-helpers";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { z } from "zod";
 
 const schema = z.object({ text: z.string().min(20).max(20000) });
 
 export async function POST(req: NextRequest) {
-  const user = await requireAuth();
+  const user = await requireFamily();
   if (!user) return unauthorized();
 
   // max 5 requests per minute (opus extraction is expensive)

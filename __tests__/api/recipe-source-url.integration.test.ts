@@ -107,6 +107,7 @@ describe("POST /api/recipes — sourceUrl stored", () => {
       ingredients: [{ name: "Wasser", amount: 1, unit: "l", category: "Sonstiges" }],
     });
     const res = await POST(req);
+    expect(res.status).toBe(201);
     const body = await res.json() as { id: string; sourceUrl?: string | null };
     expect(body.sourceUrl ?? null).toBeNull();
   });

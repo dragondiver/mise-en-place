@@ -301,3 +301,21 @@ describe("Body ist kein JSON", () => {
     expect(await rows()).toHaveLength(0);
   });
 });
+
+describe("POST /api/agent/shopping/items: Grenzen (#397)", () => {
+  it("nimmt 300 Zeichen an und lehnt 301 ab", async () => {
+    const name = `Lang${suffix}`.padEnd(300, "x");
+    expect((await addItem({ name })).status).toBe(201);
+    expect((await addItem({ name: `${name}x` })).status).toBe(400);
+    await prisma.shoppingList.deleteMany({ where: { familyId: ctx.familyId } });
+    await prisma.ingredient.deleteMany({ where: { name } });
+  });
+
+  it.each([["Obst und so"], [null]])("macht aus der Warengruppe %s Sonstiges, ohne abzulehnen", async (category) => {
+    const name = `Kategorie${suffix}${String(category).length}`;
+    expect((await addItem({ name, category })).status).toBe(201);
+    expect((await prisma.ingredient.findUniqueOrThrow({ where: { name } })).category).toBe("Sonstiges");
+    await prisma.shoppingList.deleteMany({ where: { familyId: ctx.familyId } });
+    await prisma.ingredient.deleteMany({ where: { name } });
+  });
+});

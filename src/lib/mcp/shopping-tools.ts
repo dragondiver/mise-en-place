@@ -15,7 +15,8 @@ import { prisma } from "@/lib/prisma";
 import { addOrMergeItem } from "@/lib/shopping-merge";
 import { canWrite, type McpPrincipal } from "@/lib/mcp-auth";
 import { UNITS, toUnit } from "@/lib/units";
-import { DEFAULT_CATEGORY, INGREDIENT_CATEGORIES } from "@/lib/categories";
+import { INGREDIENT_CATEGORIES } from "@/lib/categories";
+import { RECIPE_LIMITS, shoppingCategorySchema } from "@/lib/validators";
 
 function text(inhalt: string) {
   return { content: [{ type: "text" as const, text: inhalt }] };
@@ -39,15 +40,13 @@ function neuesteListe(familyId: string) {
 }
 
 const artikelSchema = z.object({
-  name: z.string().trim().min(1).max(200).describe("Was gekauft werden soll, z.B. 'Pfefferkörner'"),
+  name: z.string().trim().min(1).max(RECIPE_LIMITS.ingredientNameMax).describe("Was gekauft werden soll, z.B. 'Pfefferkörner'"),
   amount: z.number().nonnegative().default(1).describe("Menge; 1 wenn ohne Angabe"),
   unit: z
     .string()
     .default("stueck")
     .describe(`Einheit — eine von: ${UNITS.join(", ")}. 'Stück', 'tbsp', 'Packung' werden erkannt.`),
-  category: z
-    .string()
-    .default(DEFAULT_CATEGORY)
+  category: shoppingCategorySchema
     .describe(`Warengruppe — eine von: ${INGREDIENT_CATEGORIES.join(", ")}`),
 });
 
