@@ -52,7 +52,7 @@ export function InstructionEditor({
               onClick={() => moveStep(i, -1)}
               disabled={i === 0}
               className="text-stone-400 hover:text-stone-600 text-xs disabled:opacity-30"
-              aria-label="Move step up"
+              aria-label={t("moveStepUp")}
             >
               ▲
             </button>
@@ -61,7 +61,7 @@ export function InstructionEditor({
               onClick={() => moveStep(i, 1)}
               disabled={i === steps.length - 1}
               className="text-stone-400 hover:text-stone-600 text-xs disabled:opacity-30"
-              aria-label="Move step down"
+              aria-label={t("moveStepDown")}
             >
               ▼
             </button>
@@ -69,7 +69,7 @@ export function InstructionEditor({
               type="button"
               onClick={() => removeStep(i)}
               className="text-red-400 hover:text-red-600 text-xs"
-              aria-label="Remove step"
+              aria-label={t("removeStep")}
             >
               ✕
             </button>

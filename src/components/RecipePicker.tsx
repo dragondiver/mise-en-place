@@ -20,6 +20,7 @@ export function RecipePicker({
 }) {
   const t = useTranslations("dashboard");
   const tCal = useTranslations("calendar");
+  const tCommon = useTranslations("common");
   const [recipes, setRecipes] = useState<RecipeOption[]>([]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(false);
@@ -60,7 +61,7 @@ export function RecipePicker({
       <div className="bg-white rounded-xl shadow-xl w-full max-w-md mx-4 max-h-[80vh] flex flex-col">
         <div className="p-4 border-b flex justify-between items-center">
           <h3 className="font-semibold">{tCal("pickRecipe")}</h3>
-          <button onClick={onClose} aria-label="Close" className="text-stone-400 hover:text-stone-600">✕</button>
+          <button onClick={onClose} aria-label={tCommon("close")} className="text-stone-400 hover:text-stone-600">✕</button>
         </div>
         <div className="p-4 border-b">
           <input

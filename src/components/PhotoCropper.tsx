@@ -139,7 +139,7 @@ export function PhotoCropper({ file, initialRegion, rotation = 0, onConfirm, onS
             ruleOfThirds
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={uprightUrl} alt="Recipe photo to crop" className="max-h-[60vh] w-auto" />
+            <img src={uprightUrl} alt={t("imageAlt")} className="max-h-[60vh] w-auto" />
           </ReactCrop>
         </div>
       ) : (

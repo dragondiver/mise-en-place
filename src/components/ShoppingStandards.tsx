@@ -112,7 +112,7 @@ export function ShoppingStandards({ initialStandards }: Props) {
               <button
                 onClick={() => handleRemove(s)}
                 className="text-stone-400 hover:text-red-500"
-                aria-label={`${s} entfernen`}
+                aria-label={tCommon("removeNamed", { name: s })}
               >
                 ✕
               </button>

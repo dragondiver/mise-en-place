@@ -229,7 +229,7 @@ export function RecipeForm({
                 type="button"
                 onClick={() => update("tags", data.tags.filter((t) => t !== tag))}
                 className="text-amber-400 hover:text-amber-600"
-                aria-label={`Remove tag ${tag}`}
+                aria-label={t("removeTag", { tag })}
               >
                 ✕
               </button>

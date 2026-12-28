@@ -245,7 +245,7 @@ export default function DashboardPage() {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder={t("search") ?? "Suchen…"}
+            placeholder={t("search")}
             className="flex-1 text-sm text-stone-900 placeholder:text-stone-400 outline-none bg-transparent min-w-0"
           />
         </div>

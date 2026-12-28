@@ -71,7 +71,7 @@ export function IngredientInput({
             type="button"
             onClick={() => removeRow(i)}
             className="text-red-400 hover:text-red-600 px-1 text-sm"
-            aria-label="Remove ingredient"
+            aria-label={t("removeIngredient")}
           >
             ✕
           </button>

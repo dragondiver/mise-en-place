@@ -87,7 +87,7 @@ export function RecipeRow({
         className={`text-lg flex-shrink-0 transition-colors ${
           isFavorite ? "text-amber-500" : "text-stone-300 hover:text-amber-400"
         }`}
-        aria-label={isFavorite ? "Remove from favorites" : "Add to favorites"}
+        aria-label={isFavorite ? t("removeFavorite") : t("addFavorite")}
       >
         <svg viewBox="0 0 24 24" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4"
           fill={isFavorite ? "currentColor" : "none"} stroke="currentColor">
