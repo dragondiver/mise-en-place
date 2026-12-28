@@ -211,10 +211,9 @@ test.describe("Importvorschau: Zutat ohne Name", () => {
       },
     ]);
     // The null entry is shown as an open row, not dropped in silence.
-    await expect(cardHint(page)).toHaveCount(0);
-    await importButton(page).click();
     await expect(cardHint(page)).toHaveText(hint);
     await page.getByRole("button", { name: "3. Zutat weglassen" }).click();
+    await expect(cardHint(page)).toHaveCount(0);
     await importButton(page).click();
     expect((await importedRecipe(page)).components).toEqual([["Mehl"], ["Salz"]]);
   });
