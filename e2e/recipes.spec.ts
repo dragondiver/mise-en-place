@@ -90,6 +90,43 @@ test.describe("Recipes", () => {
     }
   });
 
+  test("the source is in the edit form, can be changed and cleared; a time of 0 shows as 0 (#421)", async ({ authedPage: page }) => {
+    const res = await page.request.post("/api/recipes", {
+      data: {
+        title: "Quelle Rezept",
+        servings: 2,
+        prepTime: 0,
+        instructions: ["Kochen"],
+        ingredients: [{ name: "Salz", amount: 1, unit: "prise" }],
+        sourceUrl: "Omas Kochbuch, S. 12",
+      },
+    });
+    expect(res.ok()).toBeTruthy();
+    const { id } = await res.json() as { id: string };
+
+    try {
+      const source = page.getByPlaceholder("Ottolenghi Simple");
+      const save = async () => {
+        await page.getByRole("button", { name: "Speichern" }).click();
+        await page.waitForURL(`**/de/recipes/${id}`);
+        return (await page.request.get(`/api/recipes/${id}`)).json();
+      };
+
+      await page.goto(`/de/recipes/${id}/edit`);
+      await expect(source).toHaveValue("Omas Kochbuch, S. 12");
+      await expect(page.getByPlaceholder("Min.").nth(0)).toHaveValue("0");
+      await source.fill("https://example.com/neu");
+      expect(await save()).toMatchObject({ sourceUrl: "https://example.com/neu", prepTime: 0 });
+
+      await page.goto(`/de/recipes/${id}/edit`);
+      await expect(source).toHaveValue("https://example.com/neu");
+      await source.fill("");
+      expect(await save()).toMatchObject({ sourceUrl: null });
+    } finally {
+      await page.request.delete(`/api/recipes/${id}`);
+    }
+  });
+
   test("recipe detail page loads", async ({ authedPage: page }) => {
     const res = await page.request.post("/api/recipes", {
       data: {

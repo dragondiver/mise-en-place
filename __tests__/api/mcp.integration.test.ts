@@ -726,6 +726,21 @@ describe("MCP-Werkzeuge", () => {
     expect(nachher?.source).toBe("ai_generated");
   });
 
+  it("update_recipe does not change sourceUrl (#421)", async () => {
+    const angelegt = await rufeWerkzeug(token, "create_recipe", {
+      ...AUBERGINE,
+      title: "Source stays",
+      sourceUrl: "https://original.com",
+    });
+    const id = idAus(angelegt.text);
+
+    await rufeWerkzeug(token, "update_recipe", { id, servings: 3, sourceUrl: "https://other.example" });
+
+    const nachher = await prisma.recipe.findUnique({ where: { id } });
+    expect(nachher?.servings).toBe(3);
+    expect(nachher?.sourceUrl).toBe("https://original.com");
+  });
+
   it("leert veraltete Komponenten, wenn sich Schritte ändern; Unverändertes lässt sie stehen (#379)", async () => {
     const angelegt = await rufeWerkzeug(token, "create_recipe", { ...AUBERGINE, title: "Mit Komponenten" });
     const id = idAus(angelegt.text);

@@ -49,6 +49,13 @@ describe("RecipeForm: clearing optional fields (#403)", () => {
     expect(body).toMatchObject({ prepTime: 0, cookTime: 0 });
   });
 
+  it("creating: a time of 0 from an import leaves the field empty, as before", async () => {
+    const body = await save({ initial: { ...filled, prepTime: 0 } }, () =>
+      expect((times()[0] as HTMLInputElement).value).toBe("")
+    );
+    expect(body).not.toHaveProperty("prepTime");
+  });
+
   it("creates as before: empty times are left out, the description stays a string", async () => {
     const body = await save({ initial: filled }, emptyAll);
     expect(body.description).toBe("");
