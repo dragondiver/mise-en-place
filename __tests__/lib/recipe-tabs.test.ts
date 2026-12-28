@@ -36,6 +36,23 @@ describe("otherIngredients", () => {
     expect(otherIngredients(flat, [comp("A", ["Butter", 150, "g"])])).toEqual([]);
   });
 
+  it.each<[string, Array<[string, string]>, [number, string]]>([
+    ["kg und g", [["1", "kg"], ["200", "g"]], [1200, "g"]],
+    ["l und ml", [["1", "l"], ["250", "ml"]], [1.25, "l"]],
+    ["EL, TL und ml", [["1", "el"], ["2", "tl"]], [25, "ml"]],
+    // 1.005 * 1000 is 1004.9999999999999
+    ["Nachkommastellen", [["1005", "g"], ["0.2", "kg"]], [1.205, "kg"]],
+  ])("compares the total across %s (#411)", (_name, lines, [amount, unit]) => {
+    const flat = lines.map(([a, u]) => row("Mehl", a, u));
+    expect(otherIngredients(flat, [comp("A", ["Mehl", amount, unit])])).toEqual([]);
+  });
+
+  it("does not add up weight and volume, or too small an amount (#411)", () => {
+    const flat = [row("Mehl", "1", "kg"), row("Mehl", "200", "g")];
+    expect(otherIngredients(flat, [comp("A", ["Mehl", 1200, "ml"])])).toHaveLength(1);
+    expect(otherIngredients(flat, [comp("A", ["Mehl", 1100, "g"])])).toHaveLength(1);
+  });
+
   it("stört sich nicht an einer zusammengezählten Zeile, die in zwei Komponenten steht (Menü-Import)", () => {
     expect(otherIngredients([row("Salz", "2", "prise")], [comp("A", ["Salz", 1, "Prise"]), comp("B", ["Salz", 1, "Prise"])])).toEqual([]);
   });

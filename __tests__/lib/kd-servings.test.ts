@@ -36,6 +36,8 @@ describe("formatQuantity", () => {
     expect(formatQuantity(1.5, "en")).toBe("1.5");
     expect(formatQuantity(0.1 * 3, "de")).toBe("0,3");
     expect(formatQuantity(450, "de")).toBe("450");
+    expect(formatQuantity(1500, "de")).toBe("1500");
+    expect(formatQuantity(1500, "en")).toBe("1500");
   });
   it("gibt für keine Zahl einen leeren Text zurück", () => {
     expect(formatQuantity(null, "de")).toBe("");

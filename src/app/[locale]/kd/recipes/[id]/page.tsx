@@ -432,6 +432,14 @@ function KochAnsicht({ id }: { id: string }) {
         </div>
       );
     };
+    // A needed ingredient from the others moves up with the other needed ones (#411).
+    const tabZeilen = (wanted: boolean) =>
+      sorted.filter((x) => x.needed === wanted).map(({ index }) => zutatZeile(current.ingredients[index], index, wanted));
+    const otherZeilen = (wanted: boolean) =>
+      view.others.flatMap((ing, i) =>
+        neededOthers.includes(i) === wanted ? [zutatZeile(ing, `weitere-${i}`, wanted)] : []
+      );
+    const restOthers = otherZeilen(false);
     const meta = [
       t("servings", { count: servings }),
       recipe.prepTime || recipe.cookTime
@@ -455,9 +463,11 @@ function KochAnsicht({ id }: { id: string }) {
           <div className={styles.zutatenWrap}>
             <div className={styles.fadeOben} data-an={scrolledDown ? "true" : "false"} data-testid="kd-fade-oben" />
             <div className={styles.zutatenListe} ref={zutatenRef} data-testid="kd-zutaten">
-              {sorted.map(({ index, needed: isNeeded }) => zutatZeile(current.ingredients[index], index, isNeeded))}
-              {view.others.length > 0 && <div className={styles.marke}>{tRecipe("otherIngredients")}</div>}
-              {view.others.map((ing, i) => zutatZeile(ing, `weitere-${i}`, neededOthers.includes(i)))}
+              {tabZeilen(true)}
+              {otherZeilen(true)}
+              {tabZeilen(false)}
+              {restOthers.length > 0 && <div className={styles.marke}>{tRecipe("otherIngredients")}</div>}
+              {restOthers}
             </div>
           </div>
           <div className={styles.rest} data-more={hiddenBelow > 0 ? "true" : "false"} data-testid="kd-rest">

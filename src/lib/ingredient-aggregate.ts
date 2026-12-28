@@ -20,7 +20,8 @@ function getFamily(unit: Unit): UnitFamily {
   return "discrete";
 }
 
-function toBase(amount: number, unit: Unit): number {
+/** kg in g and l in ml; every other unit stays as it is. */
+export function toBase(amount: number, unit: Unit): number {
   if (unit === "kg") return amount * 1000;
   if (unit === "l") return amount * 1000;
   return amount;
