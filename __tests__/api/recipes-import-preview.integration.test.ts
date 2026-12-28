@@ -5,6 +5,7 @@ import { createTestPrisma } from "../helpers/integration";
 
 vi.mock("@/lib/auth-helpers", () => ({
   requireAuth: vi.fn().mockResolvedValue({ id: "u1", email: "t@t.com", familyId: "f1", name: "T", locale: "de", role: "user" }),
+  requireFamily: vi.fn().mockResolvedValue({ id: "u1", email: "t@t.com", familyId: "f1", name: "T", locale: "de", role: "user" }),
   unauthorized: () => new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401 }),
   badRequest: (msg: string) => new Response(JSON.stringify({ error: msg }), { status: 400 }),
 }));
@@ -72,8 +73,8 @@ describe("POST /api/recipes/import/preview", () => {
   });
 
   it("returns 401 for unauthenticated requests", async () => {
-    const { requireAuth } = await import("@/lib/auth-helpers");
-    vi.mocked(requireAuth).mockResolvedValueOnce(null);
+    const { requireFamily } = await import("@/lib/auth-helpers");
+    vi.mocked(requireFamily).mockResolvedValueOnce(null);
     const req = new NextRequest("http://localhost/api/recipes/import/preview", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

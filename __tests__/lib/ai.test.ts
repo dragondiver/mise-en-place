@@ -943,3 +943,92 @@ describe("profileRecipe mit Modellantwort (#157)", () => {
     expect(mockCreate).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("KI-Antworten werden geprüft (#401)", () => {
+  const antwort = (value: unknown) =>
+    mockCreate.mockResolvedValue({ content: [{ type: "text", text: JSON.stringify(value) }], stop_reason: "end_turn" });
+
+  it("lässt Rezepte ohne Titel oder Zutatenliste weg und loggt die Zahl", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    antwort([null, { ingredients: [{ name: "Ei" }] }, { title: "Ohne Zutaten" }, { title: "Gut", ingredients: [] }]);
+    await expect(extractRecipesWithAI("page")).resolves.toEqual([
+      { title: "Gut", ingredients: [], instructions: [], components: undefined },
+    ]);
+    expect(JSON.stringify(warn.mock.calls)).toContain("3 von 4");
+    warn.mockRestore();
+  });
+
+  it("verliert keine Zutat: Text wird Name, ohne brauchbaren Namen bleibt sie leer stehen", async () => {
+    antwort([
+      {
+        title: "Gut",
+        ingredients: ["2 Eier", null, { amount: 3, unit: "g" }, { name: "Mehl" }],
+        instructions: [{ text: "Rühren" }, "Backen"],
+        components: [{ name: "Teig", ingredients: ["Salz", {}], instructions: [{ text: "Kneten" }] }],
+      },
+    ]);
+    const [recipe] = await extractRecipesWithAI("page");
+    expect(recipe.ingredients).toEqual([
+      { name: "2 Eier" },
+      { name: "" },
+      { name: "", amount: 3, unit: "g" },
+      { name: "Mehl" },
+    ]);
+    expect(recipe.instructions).toEqual(["Rühren", "Backen"]);
+    expect(recipe.components).toEqual([
+      { name: "Teig", ingredients: [{ name: "Salz" }, { name: "" }], instructions: ["Kneten"] },
+    ]);
+  });
+
+  it("loggt die Zahl verworfener Schritte und Komponenten, ohne Inhalt", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    antwort([
+      {
+        title: "Gut",
+        ingredients: [],
+        instructions: ["Backen", 7, { geheim: "x" }],
+        components: [{ ingredients: ["geheim"] }, "geheim", { name: "K", instructions: [null] }],
+      },
+    ]);
+    await extractRecipesWithAI("page");
+    expect(warn.mock.calls).toEqual([["[extractRecipesWithAI] unlesbar und verworfen: 3 Schritte, 2 Komponenten"]]);
+    warn.mockRestore();
+  });
+
+  it("wirft, wenn kein Element brauchbar ist", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    antwort([{ title: "Ohne Zutaten" }]);
+    await expect(extractRecipesWithAI("page")).rejects.toThrow("no usable recipe");
+    vi.restoreAllMocks();
+  });
+
+  const original = { title: "Soup", ingredients: [{ name: "Water" }], instructions: ["Boil"] };
+
+  it.each([
+    ["leere Zutaten", { title: "Suppe", ingredients: [], instructions: ["Kochen"] }],
+    ["fehlende Zutaten", { title: "Suppe", instructions: ["Kochen"] }],
+    ["leere Schritte", { title: "Suppe", ingredients: [{ name: "Wasser" }], instructions: [] }],
+    ["fehlende Schritte", { title: "Suppe", ingredients: [{ name: "Wasser" }] }],
+  ])("translateRecipe wirft bei %s", async (_name, value) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    antwort(value);
+    await expect(translateRecipe(original)).rejects.toBeInstanceOf(TranslationFailedError);
+    vi.restoreAllMocks();
+  });
+
+  it("translateRecipe nimmt leere Schritte hin, wenn das Original keine hatte", async () => {
+    antwort({ title: "Suppe", ingredients: [{ name: "Wasser" }], instructions: [] });
+    await expect(translateRecipe({ ...original, instructions: [] })).resolves.toMatchObject({ title: "Suppe" });
+  });
+
+  it("assignShoppingNames behält neu vergebene Namen trotz voller Liste", async () => {
+    mockCreate.mockReset();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    antwort([{ n: 1, name: "Neuware", category: "Sonstiges" }]);
+    const vorhanden = Array.from({ length: 400 }, (_, i) => `Alt ${i}`);
+    await assignShoppingNames(Array.from({ length: 41 }, (_, i) => `Roh ${i}`), vorhanden, "de");
+    const zweiterPrompt = mockCreate.mock.calls[1][0].messages[0].content as string;
+    expect(zweiterPrompt).toContain("- Neuware\n");
+    vi.restoreAllMocks();
+  });
+});

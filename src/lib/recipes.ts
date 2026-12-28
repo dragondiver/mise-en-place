@@ -44,17 +44,36 @@ const RECIPE_INCLUDE = {
 
 export type RecipeWithRelations = Prisma.RecipeGetPayload<{ include: typeof RECIPE_INCLUDE }>;
 
-type NutritionIngredient = { name: string; amount: number; unit: string };
+/** Die Grundlage der Nährwerte, so wie sie in der Datenbank steht. */
+async function loadNutritionBasis(recipeId: string, db: Prisma.TransactionClient = prisma) {
+  const r = await db.recipe.findUnique({
+    where: { id: recipeId },
+    select: {
+      servings: true,
+      ingredients: {
+        select: { amount: true, unit: true, ingredient: { select: { name: true } } },
+        orderBy: INGREDIENT_ORDER,
+      },
+    },
+  });
+  if (!r) return null;
+  return {
+    servings: r.servings,
+    ingredients: r.ingredients.map((i) => ({ name: i.ingredient.name, amount: Number(i.amount), unit: i.unit as string })),
+  };
+}
 
-/** Nährwerte schätzen und ans Rezept schreiben. Gibt zurück, ob etwas geschrieben wurde. */
-async function writeNutrition(
-  recipeId: string,
-  familyId: string,
-  ingredients: NutritionIngredient[],
-  servings: number
-): Promise<boolean> {
+/**
+ * Nährwerte schätzen und ans Rezept schreiben. Gibt zurück, ob etwas
+ * geschrieben wurde. Ändern sich Zutaten oder Portionen während des
+ * Modellaufrufs, wird das Ergebnis verworfen: der Lauf der neueren Änderung
+ * schreibt.
+ */
+async function writeNutrition(recipeId: string, familyId: string): Promise<boolean> {
   if (!(await allowAiEnrichment(familyId, `Naehrwerte fuer ${recipeId}`))) return false;
-  const nutrition = await estimateNutrition(ingredients, servings);
+  const basis = await loadNutritionBasis(recipeId);
+  if (!basis) return false;
+  const nutrition = await estimateNutrition(basis.ingredients, basis.servings);
   if (!nutrition) {
     // estimateNutrition schluckt seine Fehler und gibt null zurueck. Ohne
     // diese Zeile bliebe am Rezept einfach der alte Wert stehen, und
@@ -62,7 +81,15 @@ async function writeNutrition(
     console.warn(`[recipes] Keine Naehrwert-Schaetzung fuer ${recipeId} — alter Wert bleibt stehen`);
     return false;
   }
-  await prisma.$transaction(async (tx) => {
+  return prisma.$transaction(async (tx) => {
+    const now = await loadNutritionBasis(recipeId, tx);
+    if (
+      !now ||
+      now.servings !== basis.servings ||
+      !sameContent({ ...basis, instructions: [] }, { ...now, instructions: [] })
+    ) {
+      return false;
+    }
     await tx.recipe.update({
       where: { id: recipeId },
       data: {
@@ -76,8 +103,8 @@ async function writeNutrition(
       },
     });
     await syncProteinreichTag(recipeId, nutrition.proteinPerServing, nutrition.caloriesPerServing, tx);
+    return true;
   });
-  return true;
 }
 
 /**
@@ -89,16 +116,11 @@ async function writeNutrition(
  * ununterscheidbar davon, dass gar nicht nachgerechnet werden musste. Jede
  * der drei Abbruchstellen meldet sich deshalb im Log.
  */
-function scheduleNutrition(
-  recipeId: string,
-  familyId: string,
-  ingredients: NutritionIngredient[],
-  servings: number
-): void {
+function scheduleNutrition(recipeId: string, familyId: string): void {
   try {
     after(async () => {
       try {
-        await writeNutrition(recipeId, familyId, ingredients, servings);
+        await writeNutrition(recipeId, familyId);
       } catch (err) {
         // Laeuft nach der Antwort: wer hier nicht protokolliert, verliert
         // den Fehler vollstaendig.
@@ -115,6 +137,22 @@ function scheduleNutrition(
   }
 }
 
+/** Hat das Rezept noch diese Zutaten (in dieser Reihenfolge) und, falls angegeben, diesen Titel? */
+async function isCurrent(recipeId: string, ingredientNames: string[], title?: string): Promise<boolean> {
+  const r = await prisma.recipe.findUnique({
+    where: { id: recipeId },
+    select: {
+      title: true,
+      ingredients: { select: { ingredient: { select: { name: true } } }, orderBy: INGREDIENT_ORDER },
+    },
+  });
+  if (!r || (title !== undefined && r.title !== title)) return false;
+  return (
+    r.ingredients.length === ingredientNames.length &&
+    r.ingredients.every((ri, i) => ri.ingredient.name === ingredientNames[i])
+  );
+}
+
 /**
  * Hauptzutaten, Küche, Diät und Saison fürs Kochbuch im Hintergrund beurteilen
  * (#169, #157). Wie die Nährwerte: Das Rezept steht auch ohne sie. Bei einem
@@ -124,6 +162,9 @@ function scheduleNutrition(
  * ihnen; jeder der beiden Modellaufrufe zählt gegen das Budget.
  * `judgeMain: false` (nur der Titel hat sich geändert) lässt die Hauptzutaten
  * stehen und beurteilt nur das Profil neu.
+ * Geschrieben wird nur, wenn das Rezept noch dem Stand entspricht, für den
+ * geurteilt wurde. Die Hauptzutaten prüfen dabei nur die Zutaten: Eine reine
+ * Titeländerung beurteilt sie nicht neu, ein Verwerfen ließe sie leer.
  */
 function scheduleMainIngredients(
   recipeId: string,
@@ -145,7 +186,7 @@ function scheduleMainIngredients(
           const names = await identifyMainIngredients(title, ingredientNames, known);
           if (!names) {
             console.warn(`[recipes] Keine Hauptzutaten fuer ${recipeId} — altes Urteil bleibt stehen`);
-          } else {
+          } else if (await isCurrent(recipeId, ingredientNames)) {
             await prisma.recipe.update({ where: { id: recipeId }, data: { mainIngredients: names } });
             mainIngredients = names;
           }
@@ -166,6 +207,7 @@ function scheduleMainIngredients(
           console.warn(`[recipes] Kein Profil fuer ${recipeId} — altes Urteil bleibt stehen`);
           return;
         }
+        if (!(await isCurrent(recipeId, ingredientNames, title))) return;
         // Nur, was das Modell brauchbar beantwortet hat: ein verworfenes Feld
         // überschreibt kein altes Urteil.
         await prisma.recipe.update({
@@ -436,12 +478,7 @@ export async function createRecipe(
     data: ingredientRecords.map((r) => ({ ...r, recipeId: recipe.id })),
   });
 
-  scheduleNutrition(
-    recipe.id,
-    actor.familyId,
-    ingredients.map((i) => ({ name: i.name, amount: Number(i.amount), unit: i.unit as string })),
-    recipe.servings
-  );
+  scheduleNutrition(recipe.id, actor.familyId);
   scheduleMainIngredients(
     recipe.id,
     actor.familyId,
@@ -500,7 +537,9 @@ export async function updateRecipe(
   const stored: ContentSnapshot = {
     instructions: existing.instructions as string[],
     ingredients: existing.ingredients.map((i) => ({
-      name: i.ingredient.name,
+      // Alte Zeilen können Leerraum am Rand haben, das Schema trimmt das
+      // Gesendete (#401): ohne trim gälte jedes Speichern als geändert.
+      name: i.ingredient.name.trim(),
       amount: Number(i.amount),
       unit: i.unit as string,
     })),
@@ -583,22 +622,20 @@ export async function updateRecipe(
 
   // Nur nachrechnen, wenn sich an der Grundlage etwas geändert hat.
   if (ingredients !== undefined || recipeData.servings !== undefined) {
-    const forNutrition = recipe.ingredients.map((ri) => ({
-      name: ri.ingredient.name,
-      amount: Number(ri.amount),
-      unit: ri.unit as string,
-    }));
-
     if (options.awaitNutrition) {
       // Der Browser zeigt die Nährwerte direkt nach dem Speichern an, also
       // müssen sie in dieser Antwort schon stehen. Am Telefon und über MCP
       // wartet dagegen jemand — dort laufen sie im Hintergrund.
-      const written = await writeNutrition(id, actor.familyId, forNutrition, recipe.servings);
-      if (written) {
-        return (await prisma.recipe.findUnique({ where: { id }, include: RECIPE_INCLUDE }))!;
+      try {
+        if (await writeNutrition(id, actor.familyId)) {
+          return (await prisma.recipe.findUnique({ where: { id }, include: RECIPE_INCLUDE }))!;
+        }
+      } catch (err) {
+        // Das Rezept ist schon gespeichert: ein Fehler hier darf das PUT nicht kippen.
+        console.error(`[recipes] Naehrwerte fuer ${id} fehlgeschlagen:`, err);
       }
     } else {
-      scheduleNutrition(id, actor.familyId, forNutrition, recipe.servings);
+      scheduleNutrition(id, actor.familyId);
     }
   }
 

@@ -574,6 +574,9 @@ describe("MCP-Werkzeuge", () => {
       "search_recipes",
       "update_recipe",
     ]);
+    // Die Warengruppe ist kein Pflichtfeld (#397), nur der Name.
+    const liste = body.result.tools.find((t: { name: string }) => t.name === "add_shopping_items");
+    expect(liste.inputSchema.properties.items.items.required).toEqual(["name"]);
   });
 
   it("legt ein Rezept an und markiert es als KI-erzeugt", async () => {
@@ -730,7 +733,8 @@ describe("MCP-Werkzeuge", () => {
     await prisma.recipe.update({ where: { id }, data: { components: komponenten } });
     const lese = async () => (await prisma.recipe.findUniqueOrThrow({ where: { id } })).components;
 
-    await rufeWerkzeug(token, "update_recipe", { id, servings: 3, steps: AUBERGINE.steps });
+    const unveraendert = await rufeWerkzeug(token, "update_recipe", { id, servings: 3, steps: AUBERGINE.steps });
+    expect(unveraendert.isError).toBe(false);
     expect(await lese()).toEqual(komponenten);
 
     await rufeWerkzeug(token, "update_recipe", { id, steps: ["Nur noch braten"] });
@@ -882,6 +886,18 @@ describe("Einkaufsliste", () => {
     // Zutaten sind familienübergreifend und fallen nicht mit der Familie weg.
     await prisma.shoppingItem.deleteMany({ where: { shoppingListId: listId } });
     await prisma.ingredient.deleteMany({ where: { name: { startsWith: "MCP-" } } });
+  });
+
+  it("Name bis 300 Zeichen, unbekannte Warengruppe wird Sonstiges (#397)", async () => {
+    const name = `MCP-${Math.random().toString(36).slice(2, 8)}`.padEnd(300, "x");
+    const { isError } = await rufeWerkzeug(token, "add_shopping_items", {
+      items: [{ name, category: "Obst und so" }],
+    });
+    expect(isError).toBe(false);
+    const zutat = await prisma.ingredient.findUniqueOrThrow({ where: { name } });
+    expect(zutat.category).toBe("Sonstiges");
+    await prisma.shoppingItem.deleteMany({ where: { ingredientId: zutat.id } });
+    await prisma.ingredient.delete({ where: { id: zutat.id } });
   });
 
   it("setzt einen Artikel auf die Liste und führt eine zweite Meldung zusammen", async () => {

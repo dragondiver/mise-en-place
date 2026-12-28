@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { UNITS, toUnit } from "./units";
-import { DEFAULT_CATEGORY } from "./categories";
+import { DEFAULT_CATEGORY, INGREDIENT_CATEGORIES } from "./categories";
 import { MEAL_TYPES } from "./meal-types";
 import { CUISINES } from "./cuisines";
 
@@ -40,8 +40,22 @@ export const RECIPE_LIMITS = {
 
 const unitEnum = z.enum(UNITS);
 
+/** Name einer Zutat, ohne Leerraum am Rand (`Ingredient.name` ist global eindeutig, #401). */
+const ingredientName = z.string().trim().min(1).max(RECIPE_LIMITS.ingredientNameMax);
+
+/**
+ * Warengruppe an den Einkaufs-Eingängen (#397): Unbekanntes oder Fehlendes wird
+ * zu `DEFAULT_CATEGORY`, nie zu einer Ablehnung.
+ */
+export const shoppingCategorySchema = z
+  .enum(INGREDIENT_CATEGORIES)
+  // `default` allein für das veröffentlichte Schema: ohne es meldet
+  // `tools/list` das Feld als Pflicht.
+  .default(DEFAULT_CATEGORY)
+  .catch(DEFAULT_CATEGORY);
+
 export const recipeIngredientSchema = z.object({
-  name: z.string().min(1).max(RECIPE_LIMITS.ingredientNameMax),
+  name: ingredientName,
   category: z.string().default(DEFAULT_CATEGORY),
   amount: z.number().nonnegative().default(1),
   unit: z.string().transform((v) => toUnit(v) ?? v.toLowerCase().trim()).pipe(unitEnum),
@@ -51,7 +65,7 @@ export const recipeComponentSchema = z.object({
   name: z.string().min(1).max(RECIPE_LIMITS.componentNameMax),
   emoji: z.string().optional(),
   ingredients: z.array(z.object({
-    name: z.string().min(1).max(RECIPE_LIMITS.ingredientNameMax),
+    name: ingredientName,
     amount: z.number().optional(),
     unit: z.string().optional(),
   })).max(RECIPE_LIMITS.ingredientsMaxCount),
@@ -70,7 +84,7 @@ export const createRecipeSchema = z.object({
     .array(z.string().min(1).max(RECIPE_LIMITS.instructionMaxLength))
     .max(RECIPE_LIMITS.instructionsMaxCount),
   tags: z
-    .array(z.string().min(1).max(RECIPE_LIMITS.tagMaxLength))
+    .array(z.string().trim().min(1).max(RECIPE_LIMITS.tagMaxLength))
     .max(RECIPE_LIMITS.tagsMaxCount)
     .default([]),
   ingredients: z

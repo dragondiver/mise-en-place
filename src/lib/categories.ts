@@ -1,6 +1,7 @@
 /**
  * Die Zutaten- und Einkaufskategorien — die eine Liste hinter den KI-Prompts,
- * dem Kategorien-Endpunkt, den Validatoren und den Formularen.
+ * dem Kategorien-Endpunkt, den Formularen und den Einkaufs-Eingängen
+ * (`shoppingCategorySchema`). Das Rezept-Schema prüft die Kategorie nicht.
  *
  * Client-safe: keine Server-Imports.
  */
