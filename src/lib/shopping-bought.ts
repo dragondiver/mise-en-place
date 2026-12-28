@@ -24,13 +24,19 @@ export type NeedRow = {
 
 export type BoughtRow = { name: string; amount: number; unit: string };
 
-/** Plan rows needed from `from` to `to`, both days included. */
-export type NeedIn = (from: Date, to: Date) => NeedRow[];
+/** Plan rows needed from `from` to `to`, both days included, by all recipes or only these. */
+export type NeedIn = (from: Date, to: Date, recipeIds?: ReadonlySet<string>) => NeedRow[];
 
 // In g, ml or whole units. Above what storing thirds of a tablespoon loses, far
 // below anything the list could show.
 const EPSILON = 1e-3;
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * How long after its list a moved meal still finds its ingredients bought.
+ * Later than that, the same recipe is more likely a new plan than a moved one.
+ */
+const MOVED_WITHIN_DAYS = 14;
 
 function unitKind(unit: string): string {
   if (unit === "g" || unit === "kg") return "weight";
@@ -79,23 +85,28 @@ export function subtractBought<T extends NeedRow>(needs: T[], bought: BoughtRow[
   });
 }
 
-/** `planned`: the part of the amount that came from the plan, not added by hand. */
-export type CarryRow = BoughtRow & { until: Date; planned: number };
+export type CarryRow = BoughtRow & {
+  /** Last day the row was bought for. */
+  until: Date;
+  /** The part of the amount that came from the plan, not added by hand. */
+  planned: number;
+  /** The recipes that part was for. Empty for rows added by hand. */
+  recipeIds: string[];
+};
 
 /**
  * The bought rows a new list starting at `newStart` takes over from the old one.
  * `until` is the last day a row was bought for. A row keeps the part that
  * recipes from `newStart` to `until` still need; without such a recipe it goes.
  *
- * If the plan needs less up to `until` than was bought for it, a meal was moved
- * or dropped. What is left over then covers meals after `until`, up to `planEnd`.
- * That holds for planned amounts only: milk added by hand was not for a recipe.
+ * If the plan by now needs less than was bought for it, a meal was moved or
+ * dropped. What is left over then covers the same recipes on a later day, and
+ * no others: a dropped meal is over, and milk added by hand was for no recipe.
  */
 export function carryBought<T extends CarryRow>(
   rows: T[],
   oldStart: Date,
   newStart: Date,
-  planEnd: Date,
   needIn: NeedIn
 ): T[] {
   const answers = new Map<string, NeedRow[]>();
@@ -109,12 +120,12 @@ export function carryBought<T extends CarryRow>(
   const spanStart = oldStart < newStart ? oldStart : newStart;
   const named = (needs: NeedRow[], row: BoughtRow) => needs.filter((n) => isSameIngredientName(n.name, row.name));
 
-  type Group = { name: string; kind: string; bought: number; carried: number; planned: number; last: T };
+  type Group = { name: string; kind: string; bought: number; carried: number; planned: number; recipeIds: Set<string>; last: T };
   const groups: Group[] = [];
   const groupOf = (row: T) => {
     const kind = unitKind(row.unit);
     let group = groups.find((g) => g.kind === kind && isSameIngredientName(g.name, row.name));
-    if (!group) groups.push((group = { name: row.name, kind, bought: 0, carried: 0, planned: 0, last: row }));
+    if (!group) groups.push((group = { name: row.name, kind, bought: 0, carried: 0, planned: 0, recipeIds: new Set(), last: row }));
     return group;
   };
   const kept: T[] = [];
@@ -126,6 +137,7 @@ export function carryBought<T extends CarryRow>(
     const group = groupOf(row);
     group.bought += inBase(row);
     group.planned += inBase({ amount: row.planned, unit: row.unit });
+    for (const id of row.recipeIds) group.recipeIds.add(id);
     group.last = row;
     if (row.until < newStart) continue;
 
@@ -150,19 +162,23 @@ export function carryBought<T extends CarryRow>(
     kept.push({ ...row, ...fromBase(part, row.unit) });
   }
 
-  for (const { kind, planned, last } of groups) {
-    const span = named(need(spanStart, last.until), last);
-    const from = addDays(last.until < newStart ? newStart : last.until, last.until < newStart ? 0 : 1);
-    const after = named(need(from, planEnd), last);
+  for (const { kind, planned, recipeIds, last } of groups) {
+    if (recipeIds.size === 0) continue;
+    // Meals between the end of the old list and today are cooked as well.
+    const from = last.until < newStart ? newStart : addDays(last.until, 1);
+    const end = addDays(last.until, MOVED_WITHIN_DAYS);
+    if (from > end) continue;
+    const span = named(need(spanStart, addDays(from, -1)), last);
+    const after = named(needIn(from, end, recipeIds), last);
     // Rows without an amount (salt): left over once nothing in the span needs them.
     const noAmount = last.amount <= 0 && span.length === 0 && after.length > 0;
     const leftOver = Math.min(planned - total(span, kind), total(after, kind));
     if (!noAmount && leftOver <= EPSILON) continue;
 
-    // Good up to the day by which later meals have used it.
+    // Good up to the day by which the moved meals have used it.
     let until = from;
-    while (until < planEnd) {
-      const covered = named(need(from, until), last);
+    while (until < end) {
+      const covered = named(needIn(from, until, recipeIds), last);
       if (noAmount ? covered.length > 0 : total(covered, kind) >= leftOver - EPSILON) break;
       until = addDays(until, 1);
     }

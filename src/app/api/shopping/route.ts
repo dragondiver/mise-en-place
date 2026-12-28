@@ -107,6 +107,7 @@ export async function POST(request: NextRequest) {
           select: {
             checked: true,
             boughtUntil: true,
+            recipeIds: true,
             ingredientId: true,
             ingredient: { select: { name: true } },
             amount: true,
@@ -127,11 +128,11 @@ export async function POST(request: NextRequest) {
             planned: item.isManual ? 0 : Number(item.amount) - Number(item.manualAmount),
             unit: item.unit as string,
             isManual: item.isManual,
+            recipeIds: item.recipeIds,
             until: item.boughtUntil ?? currentList.endDate,
           })),
           currentList.startDate,
           startDate,
-          planEnd,
           generated.needIn
         )
       : [];
@@ -159,10 +160,12 @@ export async function POST(request: NextRequest) {
       bought
     );
     const rows = [
-      ...bought.map(({ ingredientId, amount, unit, isManual, until }) => ({
-        ingredientId, amount, unit: unit as Unit, isManual, checked: true, boughtUntil: until,
+      ...bought.map(({ ingredientId, amount, unit, isManual, recipeIds, until }) => ({
+        ingredientId, amount, unit: unit as Unit, isManual, recipeIds, checked: true, boughtUntil: until,
       })),
-      ...openPlanRows.map(({ ingredientId, amount, unit }) => ({ ingredientId, amount, unit, isManual: false })),
+      ...openPlanRows.map(({ ingredientId, amount, unit, recipeIds }) => ({
+        ingredientId, amount, unit, recipeIds, isManual: false,
+      })),
       ...manualItemsToKeep.map(({ ingredientId, amount, unit }) => ({ ingredientId, amount, unit, isManual: true })),
     ];
     if (rows.length > 0) {

@@ -193,6 +193,28 @@ describe("bought items", () => {
     expect(await open()).toEqual(["ei 4 stueck", "tomate 900 g"]);
   });
 
+  it("a dropped meal does not hide the ingredients of another recipe", async () => {
+    const meal = await plan(recipe1, 8);
+    await newList(2, 8);
+    await buy();
+    await REMOVE_MEAL(makeRequest("DELETE", `/api/calendar?id=${meal}`));
+    await Promise.all(afterWork.splice(0));
+    await plan(recipe2, 12);
+    await newList(9, 15);
+    expect(await open()).toEqual(["tomate 500 g", "zwiebel 2 stueck"]);
+  });
+
+  it("milk ticked by hand without an amount does not hide a later recipe's", async () => {
+    await newList(2, 8);
+    const ingredient = await prisma.ingredient.findUniqueOrThrow({ where: { name: TOMATO } });
+    await prisma.shoppingItem.create({
+      data: { shoppingListId: listId, ingredientId: ingredient.id, amount: 0, unit: "stueck", isManual: true, checked: true },
+    });
+    await plan(recipe1, 12);
+    await newList(9, 15);
+    expect(await open()).toEqual(["ei 4 stueck", "tomate 900 g"]);
+  });
+
   it("a shorter list in between does not forget what was bought for later days", async () => {
     await plan(recipe1, 12);
     await newList(2, 15);

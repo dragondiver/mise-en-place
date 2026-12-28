@@ -334,6 +334,9 @@ model ShoppingItem {
   // Last day this ticked row was bought for, set when a new list takes it over.
   // null: up to the end of its own list.
   boughtUntil DateTime? @db.Date
+  // Recipes a plan row was built for. A ticked row stays bought when one of them
+  // is moved to a later day. No relation: a deleted recipe simply never matches.
+  recipeIds String[] @default([])
   createdAt DateTime @default(now())
 
   shoppingListId String

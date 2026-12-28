@@ -51,6 +51,7 @@ export type GeneratedItem = {
   name: string;
   amount: number;
   unit: Unit;
+  recipeIds: string[];
   /** Set for a bunch that only stands for sprigs or stems (#425). Not stored. */
   fromSprigs?: true;
 };
@@ -117,6 +118,7 @@ async function buildListItemsWithMappings(
       amount: Number(ri.amount) * (meal.servings / Math.max(meal.recipe.servings, 1)),
       unit: ri.unit as string,
       date: meal.date,
+      recipeId: meal.recipeId,
     }))
   );
 
@@ -133,10 +135,10 @@ async function buildListItemsWithMappings(
   );
 
   // Phase 2: deterministic conversion, aggregation and rounding
-  const needIn = (from: Date, to: Date): ListRow[] =>
+  const needIn = (from: Date, to: Date, recipeIds?: ReadonlySet<string>): ListRow[] =>
     aggregateMapped(
       rawIngredients
-        .filter((ri) => !(ri.date < from) && !(ri.date > to))
+        .filter((ri) => !(ri.date < from) && !(ri.date > to) && (!recipeIds || recipeIds.has(ri.recipeId)))
         .map((ri) => ({
           mapping: mappings.get(ri.name) ?? identityMapping(ri.name),
           amount: ri.amount,
@@ -144,6 +146,14 @@ async function buildListItemsWithMappings(
         }))
     );
   const aggregated = needIn(startDate, endDate);
+  const recipesFor = (shoppingName: string) => [
+    ...new Set(
+      rawIngredients
+        .filter((ri) => !(ri.date < startDate) && !(ri.date > endDate))
+        .filter((ri) => (mappings.get(ri.name)?.shoppingName ?? ri.name) === shoppingName)
+        .map((ri) => ri.recipeId)
+    ),
+  ];
 
   const ingredientIds = new Map<string, string>();
   for (const item of aggregated) {
@@ -164,6 +174,7 @@ async function buildListItemsWithMappings(
       name: item.name,
       amount: item.amount,
       unit: item.unit,
+      recipeIds: recipesFor(item.name),
       ...(item.fromSprigs && { fromSprigs: item.fromSprigs }),
     })),
     mappings,
@@ -184,6 +195,7 @@ async function appendItems(
       amount: item.amount,
       unit: item.unit,
       isManual: false,
+      recipeIds: item.recipeIds,
     })),
   });
 }

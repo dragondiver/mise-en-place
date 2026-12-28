@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { carryBought, subtractBought, type NeedRow } from "@/lib/shopping-bought";
+import { carryBought, subtractBought, type NeedIn, type NeedRow } from "@/lib/shopping-bought";
 
 const row = (name: string, amount: number, unit: string) => ({ name, amount, unit });
 const day = (d: string) => new Date(`2026-03-${d}`);
@@ -51,9 +51,12 @@ describe("subtractBought", () => {
 
 describe("carryBought", () => {
   // A plan: needs per day, summed up over the days asked for.
-  const planned = (meals: [string, string, number, string][], round = (n: number) => n) => (from: Date, to: Date) => {
+  // The recipe is "r" unless the meal names another one.
+  type Meal = [string, string, number, string, string?];
+  const planned = (meals: Meal[], round = (n: number) => n): NeedIn => (from, to, recipeIds) => {
     const sums = new Map<string, NeedRow>();
-    for (const [d, name, amount, unit] of meals) {
+    for (const [d, name, amount, unit, recipe = "r"] of meals) {
+      if (recipeIds && !recipeIds.has(recipe)) continue;
       if (day(d) < from || day(d) > to) continue;
       const known = sums.get(name);
       if (known) known.amount += amount;
@@ -62,10 +65,10 @@ describe("carryBought", () => {
     return [...sums.values()].map((n) => ({ ...n, amount: round(n.amount) }));
   };
   const bought = (name: string, amount: number, unit: string, until: string, planned = amount) => ({
-    ...row(name, amount, unit), until: day(until), planned,
+    ...row(name, amount, unit), until: day(until), planned, recipeIds: planned > 0 || name === "Salz" ? ["r"] : [],
   });
   const carry = (rows: ReturnType<typeof bought>[], from: string, need: ReturnType<typeof planned>) =>
-    carryBought(rows, day("02"), day(from), day("28"), need).map((r) => ({ ...row(r.name, r.amount, r.unit), until: r.until }));
+    carryBought(rows, day("02"), day(from), need).map((r) => ({ ...row(r.name, r.amount, r.unit), until: r.until }));
   const left = (name: string, amount: number, unit: string, until: string) => ({ ...row(name, amount, unit), until: day(until) });
 
   it("keeps what recipes ahead need, takes off what has been cooked", () => {
@@ -75,6 +78,7 @@ describe("carryBought", () => {
 
   it("drops it once every recipe is over, even if a later one needs the same", () => {
     const need = planned([["07", "Milch", 300, "ml"], ["10", "Milch", 300, "ml"]]);
+    expect(carry([{ ...bought("Milch", 0, "stueck", "08"), recipeIds: [] }], "09", need)).toEqual([]);
     expect(carry([bought("Milch", 300, "ml", "08")], "08", need)).toEqual([]);
     expect(carry([bought("Milch", 300, "ml", "08")], "09", need)).toEqual([]);
   });
@@ -114,6 +118,21 @@ describe("carryBought", () => {
   it("one meal cooked, one moved: only the moved part is left", () => {
     const need = planned([["03", "Tomate", 500, "g"], ["10", "Tomate", 900, "g"], ["12", "Tomate", 300, "g"]]);
     expect(carry([bought("Tomate", 1.4, "kg", "08")], "04", need)).toEqual([left("Tomate", 900, "g", "10")]);
+  });
+
+  it("a moved meal that has been cooked by now has used its purchase", () => {
+    const need = planned([["10", "Tomate", 900, "g"], ["14", "Tomate", 900, "g"]]);
+    expect(carry([bought("Tomate", 900, "g", "08")], "11", need)).toEqual([]);
+  });
+
+  it("a dropped meal is over: what is left does not count for another recipe", () => {
+    const need = planned([["10", "Tomate", 900, "g", "other"]]);
+    expect(carry([bought("Tomate", 900, "g", "08")], "09", need)).toEqual([]);
+  });
+
+  it("the same recipe weeks later is a new plan", () => {
+    const need = planned([["25", "Tomate", 900, "g"]]);
+    expect(carry([bought("Tomate", 900, "g", "08")], "09", need)).toEqual([]);
   });
 
   it("what was added by hand does not count for meals after the list", () => {
