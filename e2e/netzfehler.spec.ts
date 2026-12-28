@@ -1,5 +1,5 @@
 /**
- * Knöpfe bei Netzfehler oder kaputter Antwort (#401, #398): kein Spinner und
+ * Knöpfe bei Netzfehler oder kaputter Antwort (#401, #398, #410): kein Spinner und
  * keine Sperre bleibt stehen, Optimistisches wird zurückgenommen, es gibt eine
  * Meldung. Alle Fehler kommen aus page.route(), der Server sieht sie nicht.
  */
@@ -205,4 +205,188 @@ test("Rezeptauswahl zeigt einen Ladefehler als Fehler", async ({ authedPage: pag
   await page.getByRole("button", { name: /^Abendessen hinzufügen/ }).first().click();
   await expect(page.getByRole("alert").filter({ hasText: "Rezepte konnten nicht geladen werden." })).toBeVisible();
   await expect(page.getByText("Noch keine Rezepte")).toHaveCount(0);
+});
+
+/** A 200 that is not JSON, as a captive portal sends it. */
+const portal = (route: Route) => route.fulfill({ status: 200, contentType: "text/html", body: "<h1>Login</h1>" });
+
+const soup = { title: "Netzsuppe", instructions: ["Kochen."], ingredients: [{ name: "Wasser", amount: 1, unit: "l" }] };
+
+const pdf = { name: "rezept.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4") };
+
+test.describe("Import (#410)", () => {
+  const loadFailed = "Seite konnte nicht geladen werden.";
+
+  for (const [how, handler] of [["Netzfehler", (r: Route) => r.abort()], ["200 ohne JSON", portal]] as const) {
+    test(`URL-Vorschau, ${how}`, async ({ authedPage: page }) => {
+      await page.route("**/api/recipes/import/preview", handler);
+      await page.goto("/de/recipes/import");
+      const url = page.locator('input[type="url"]');
+      await url.fill("https://example.com/x");
+      await page.getByRole("button", { name: "Vorschau laden" }).click();
+      await expect(message(page, loadFailed)).toBeVisible();
+      await expect(page.getByRole("button", { name: "Vorschau laden" })).toBeEnabled();
+      await expect(url).toHaveValue("https://example.com/x");
+    });
+
+    test(`PDF, ${how}`, async ({ authedPage: page }) => {
+      await page.route("**/api/recipes/import/pdf", handler);
+      await page.goto("/de/recipes/import?tab=pdf");
+      await page.locator("input[type='file']").setInputFiles(pdf);
+      await expect(message(page, loadFailed)).toBeVisible();
+      await expect(page.getByText("PDF wird verarbeitet…")).toHaveCount(0);
+    });
+
+    test(`Text, ${how}`, async ({ authedPage: page }) => {
+      await page.route("**/api/recipes/import/text", handler);
+      await page.goto("/de/recipes/import?tab=text");
+      const text = "Zwei Eier und etwas Mehl verrühren und backen.";
+      await page.getByRole("textbox").fill(text);
+      await page.getByRole("button", { name: "Rezept erkennen" }).click();
+      await expect(message(page, loadFailed)).toBeVisible();
+      await expect(page.getByRole("button", { name: "Rezept erkennen" })).toBeEnabled();
+      await expect(page.getByRole("textbox")).toHaveValue(text);
+    });
+
+    test(`Importieren, Menü und Übersetzen, ${how}`, async ({ authedPage: page }) => {
+      await page.route("**/api/recipes/import/preview", (route) =>
+        route.fulfill({ json: { recipes: [soup, { ...soup, title: "Netzbrot" }] } })
+      );
+      await page.route("**/api/recipes/import/translate", handler);
+      await page.route("**/api/recipes", handler);
+      await page.goto("/de/recipes/import");
+      await page.locator('input[type="url"]').fill("https://example.com/x");
+      await page.getByRole("button", { name: "Vorschau laden" }).click();
+
+      const single = page.getByRole("button", { name: "Importieren", exact: true }).first();
+      await single.click();
+      await expect(message(page, "Importieren fehlgeschlagen.")).toBeVisible();
+      await expect(single).toBeEnabled();
+
+      const translate = page.getByRole("button", { name: "🌐 Übersetzen" }).first();
+      await translate.click();
+      await expect(message(page, "Übersetzung fehlgeschlagen")).toBeVisible();
+      await expect(translate).toBeEnabled();
+
+      const menu = page.getByRole("button", { name: "Zusammen importieren" });
+      await menu.click();
+      await expect(message(page, "Importieren fehlgeschlagen.")).toBeVisible();
+      await expect(menu).toBeEnabled();
+    });
+  }
+});
+
+test.describe("Kalender (#410)", () => {
+  test("Hinzufügen über die Auswahl und über den Link, Entfernen", async ({ authedPage: page }) => {
+    const id = await createRecipe(page);
+    const today = new Date().toLocaleDateString("sv-SE");
+    const meal = await page.request.post("/api/calendar", { data: { date: today, mealType: "lunch", recipeId: id } });
+    expect(meal.ok()).toBeTruthy();
+    await breakWrites(page, "**/api/calendar**");
+    const alert = (text: string) => page.getByRole("alert").filter({ hasText: text });
+
+    await page.goto("/de/calendar");
+    await page.getByRole("button", { name: "Fehlersuppe entfernen" }).first().click();
+    await expect(alert("Löschen fehlgeschlagen")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Fehlersuppe entfernen" }).first()).toBeVisible();
+
+    await page.getByRole("button", { name: /^Abendessen hinzufügen/ }).first().click();
+    const search = page.getByRole("textbox", { name: "Rezepte suchen" });
+    await search.fill("Fehler");
+    await page.getByRole("button", { name: "Fehlersuppe", exact: true }).click();
+    await expect(alert("Fehler beim Speichern")).toBeVisible();
+    await expect(search).toHaveValue("Fehler");
+
+    await page.goto(`/de/calendar?addRecipe=${id}`);
+    await expect(page.getByText("Tippe auf ein Feld", { exact: false })).toBeVisible();
+    await page.getByRole("button", { name: /^Abendessen hinzufügen/ }).first().click();
+    await expect(alert("Fehler beim Speichern")).toBeVisible();
+    await expect(page.getByText("Tippe auf ein Feld", { exact: false })).toBeVisible();
+  });
+});
+
+test.describe("Einstellungen und Startseite (#410)", () => {
+  test("Warengruppen: Reihenfolge geht zurück", async ({ authedPage: page }) => {
+    await page.route("**/api/categories", (route) => route.fulfill({ json: ["Obst", "Gemüse"] }));
+    await breakWrites(page, "**/api/family");
+    await page.goto("/de/settings");
+    const down = page.getByRole("button", { name: /nach unten/ }).first();
+    const list = down.locator("xpath=ancestor::ul");
+    await expect(list.getByRole("listitem")).toHaveText(["Obst", "Gemüse"]);
+    await down.click();
+    await expect(message(page, "Fehler beim Speichern")).toBeVisible();
+    await expect(list.getByRole("listitem")).toHaveText(["Obst", "Gemüse"]);
+    await expect(message(page, "Laden...")).toHaveCount(0);
+  });
+
+  for (const how of ["abort", "html"] as const) {
+    test(`Standard-Einkäufe behalten die Eingabe (${how})`, async ({ authedPage: page }) => {
+      const put = await page.request.put("/api/family", { data: { shoppingStandards: ["Brot"] } });
+      expect(put.ok()).toBeTruthy();
+      await breakWrites(page, "**/api/family", how);
+      await page.goto("/de/settings");
+      const input = page.getByPlaceholder("Hinzufügen");
+      await input.fill("Butter");
+      await input.press("Enter");
+      await expect(message(page, "Fehler beim Speichern")).toBeVisible();
+      await expect(input).toHaveValue("Butter");
+      await expect(input.locator("xpath=following-sibling::button")).toBeEnabled();
+
+      await page.getByRole("button", { name: "Brot", exact: true }).click();
+      const edit = page.locator("input:focus");
+      await edit.fill("Brötchen");
+      await edit.press("Enter");
+      await expect(message(page, "Fehler beim Speichern")).toBeVisible();
+      await expect(page.locator("input:focus")).toHaveValue("Brötchen");
+    });
+  }
+
+  for (const [how, handler] of [["Netzfehler", (r: Route) => r.abort()], ["200 ohne JSON", portal]] as const) {
+    test(`Admin-Listen laden nicht: ${how}`, async ({ authedPage: page, testEmail }) => {
+      await page.route("**/api/auth/session", (route) =>
+        route.fulfill({ json: { user: { id: "x", name: "Admin", email: testEmail, role: "admin" }, expires: "2099-01-01T00:00:00.000Z" } })
+      );
+      await page.route("**/api/admin/*", handler);
+      await page.goto("/de/settings");
+      await expect(page.getByRole("alert").filter({ hasText: "Fehler beim Laden" })).toBeVisible();
+    });
+  }
+
+  for (const how of ["abort", "html"] as const) {
+    test(`Favorit auf der Startseite (${how})`, async ({ authedPage: page }) => {
+      const id = await createRecipe(page);
+      await breakWrites(page, "**/api/recipes/*/favorite", how);
+      await page.goto("/de");
+      const star = page.getByRole("button", { name: "Zu Favoriten hinzufügen" }).first();
+      await star.click();
+      await expect(page.getByRole("alert").filter({ hasText: "Fehler beim Speichern" })).toBeVisible();
+      await expect(star).toBeVisible();
+      await page.request.delete(`/api/recipes/${id}`);
+    });
+  }
+});
+
+test.describe("Anmeldung (#410)", () => {
+  test("Code anfordern und erneut senden ohne Verbindung", async ({ page }) => {
+    await page.route("**/api/auth/send-code", (route) => route.abort());
+    await page.goto("/de/login");
+    const email = page.getByRole("textbox", { name: "Email" });
+    await email.fill("netz@test.example");
+    const send = page.getByRole("button", { name: "Code anfordern" });
+    await send.click();
+    await expect(message(page, "Code konnte nicht gesendet werden. Bitte erneut versuchen.")).toBeVisible();
+    await expect(send).toBeEnabled();
+    await expect(email).toHaveValue("netz@test.example");
+
+    await page.unroute("**/api/auth/send-code");
+    await page.route("**/api/auth/send-code", (route) => route.fulfill({ json: {} }));
+    await send.click();
+    const resend = page.getByRole("button", { name: "Code erneut senden" });
+    await expect(resend).toBeVisible();
+    await page.unroute("**/api/auth/send-code");
+    await page.route("**/api/auth/send-code", (route) => route.abort());
+    await resend.click();
+    await expect(message(page, "Code konnte nicht gesendet werden.")).toBeVisible();
+    await expect(resend).toBeEnabled();
+  });
 });

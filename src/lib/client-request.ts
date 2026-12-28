@@ -13,13 +13,16 @@ export type RequestResult<T> = {
 
 export async function request<T = unknown>(
   url: string,
-  method: "POST" | "PUT" | "PATCH" | "DELETE",
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
   body?: unknown
 ): Promise<RequestResult<T>> {
   try {
     const res = await fetch(url, {
       method,
-      ...(body !== undefined && { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+      // A FormData body (file upload) brings its own Content-Type.
+      ...(body instanceof FormData
+        ? { body }
+        : body !== undefined && { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
     });
     const data = await res.json().catch(() => undefined);
     return res.ok

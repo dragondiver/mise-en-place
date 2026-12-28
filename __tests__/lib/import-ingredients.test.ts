@@ -1,5 +1,13 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { importUnit, mergeImportIngredients } from "@/lib/import-ingredients";
+import {
+  importUnit,
+  mergeImportIngredients,
+  markUnnamed,
+  gapsOf,
+  patchGap,
+  withoutOmitted,
+  type PreviewIngredient,
+} from "@/lib/import-ingredients";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -46,5 +54,34 @@ describe("mergeImportIngredients", () => {
   });
   it("leere Eingabe gibt leere Liste", () => {
     expect(mergeImportIngredients([[], []])).toEqual([]);
+  });
+});
+
+describe("Zutaten ohne Name (#408)", () => {
+  const nameless = { amount: 2, unit: "el" } as PreviewIngredient;
+
+  it("mergeImportIngredients wirft bei fehlendem Namen nicht", () => {
+    expect(() => mergeImportIngredients([[nameless]])).not.toThrow();
+  });
+
+  const recipe = () =>
+    markUnnamed<{ ingredients: PreviewIngredient[]; components: Array<{ name: string; ingredients: PreviewIngredient[] }> }>({
+      ingredients: [nameless, { ...nameless }],
+      components: [
+        { name: "A", ingredients: [nameless] },
+        { name: "B", ingredients: [nameless, { name: "", amount: 7 }] },
+      ],
+    });
+
+  it("jede Komponentenzeile bekommt ihre eigene flache Zeile, Übriges bleibt einzeln", () => {
+    const r = recipe();
+    expect(r.components.map((c) => c.ingredients.map((i) => i.gap))).toEqual([[0], [1, 2]]);
+    expect(gapsOf(r).map((g) => g.componentName)).toEqual([undefined, undefined, "B"]);
+  });
+
+  it("Name und Weglassen gelten für Liste und Komponente", () => {
+    const sent = withoutOmitted(patchGap(patchGap(patchGap(recipe(), 0, { name: " Öl " }), 1, { omitted: true }), 2, { omitted: true }));
+    expect(sent.ingredients).toEqual([{ name: "Öl", amount: 2, unit: "el" }]);
+    expect(sent.components.map((c) => c.ingredients.map((i) => i.name))).toEqual([["Öl"], []]);
   });
 });

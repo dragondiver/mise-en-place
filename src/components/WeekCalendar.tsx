@@ -8,6 +8,7 @@ import { RecipePicker } from "./RecipePicker";
 import { Spinner } from "./Spinner";
 import { MEAL_TYPES, type MealType } from "@/lib/meal-types";
 import { MEAL_SERVINGS_MAX } from "@/lib/validators";
+import { request } from "@/lib/client-request";
 
 type Meal = {
   id: string;
@@ -42,6 +43,8 @@ export function WeekCalendar() {
   const [meals, setMeals] = useState<Meal[]>([]);
   const [picker, setPicker] = useState<{ date: string; mealType: MealType } | null>(null);
   const [error, setError] = useState(false);
+  // A failed add or remove; the list on screen stays as it is.
+  const [actionError, setActionError] = useState("");
   const [loadingMeals, setLoadingMeals] = useState(true);
   const [addRecipeTitle, setAddRecipeTitle] = useState<string | null>(null);
 
@@ -141,6 +144,7 @@ export function WeekCalendar() {
 
   function navigate(dir: number) {
     setError(false);
+    setActionError("");
     setLoadingMeals(true);
     setWindowStart((prev) => {
       const d = new Date(prev);
@@ -158,40 +162,45 @@ export function WeekCalendar() {
 
   const addMeal = useCallback(async (recipeId: string) => {
     if (!picker) return;
-    const res = await fetch("/api/calendar", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ date: picker.date, mealType: picker.mealType, recipeId }),
-    });
+    setActionError("");
+    const res = await request("/api/calendar", "POST", { date: picker.date, mealType: picker.mealType, recipeId });
     if (res.ok) {
       setPicker(null);
       setError(false);
       setLoadingMeals(true);
       fetchMeals();
+    } else {
+      // The picker stays open with the search text, so it shows the message.
+      setActionError(tCommon("saveFailed"));
     }
-  }, [picker, fetchMeals]);
+  }, [picker, fetchMeals, tCommon]);
 
   const addRecipeDirectly = useCallback(async (date: string, mealType: string) => {
     if (!addRecipeId) return;
-    const res = await fetch("/api/calendar", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ date, mealType, recipeId: addRecipeId }),
-    });
+    setActionError("");
+    const res = await request("/api/calendar", "POST", { date, mealType, recipeId: addRecipeId });
     if (res.ok) {
       router.replace("/calendar");
       setError(false);
       setLoadingMeals(true);
       fetchMeals();
+    } else {
+      setActionError(tCommon("saveFailed"));
     }
-  }, [addRecipeId, fetchMeals, router]);
+  }, [addRecipeId, fetchMeals, router, tCommon]);
 
   const removeMeal = useCallback(async (id: string) => {
-    await fetch(`/api/calendar?id=${id}`, { method: "DELETE" });
+    setActionError("");
+    const res = await request(`/api/calendar?id=${id}`, "DELETE");
+    if (!res.ok) {
+      // No reload: offline it would empty the calendar.
+      setActionError(tCommon("deleteFailed"));
+      return;
+    }
     setError(false);
     setLoadingMeals(true);
     fetchMeals();
-  }, [fetchMeals]);
+  }, [fetchMeals, tCommon]);
 
   // Optimistic: the number changes on tap and is saved once tapping pauses,
   // so three quick taps are one save and one list refresh. A failed save
@@ -265,6 +274,9 @@ export function WeekCalendar() {
 
       {error && (
         <p className="text-sm text-red-500 mb-2">{tCommon("loadFailed")}</p>
+      )}
+      {actionError && !picker && (
+        <p role="alert" className="text-sm text-red-500 mb-2">{actionError}</p>
       )}
 
       {loadingMeals ? (
@@ -363,7 +375,11 @@ export function WeekCalendar() {
       {picker && (
         <RecipePicker
           onSelect={addMeal}
-          onClose={() => setPicker(null)}
+          onClose={() => {
+            setPicker(null);
+            setActionError("");
+          }}
+          error={actionError}
         />
       )}
     </div>

@@ -8,6 +8,7 @@ import { IngredientInput, type IngredientRow } from "./IngredientInput";
 import { InstructionEditor } from "./InstructionEditor";
 import { ImageUpload } from "./ImageUpload";
 import { DEFAULT_CATEGORY } from "@/lib/categories";
+import { request } from "@/lib/client-request";
 import { CUISINES } from "@/lib/cuisines";
 
 type RecipeSource = "manual" | "ai_generated" | "scanned";
@@ -102,32 +103,26 @@ export function RecipeForm({
     const { cuisine, cuisineManual: _cuisineManual, ...rest } = data;
     const cuisineChanged = Boolean(recipeId) && (cuisine ?? null) !== initialCuisine;
 
-    const res = await fetch(url, {
-      method,
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        ...rest,
-        ...(cuisineChanged && { cuisine: cuisine ?? null }),
-        prepTime: data.prepTime || undefined,
-        cookTime: data.cookTime || undefined,
-      }),
+    const res = await request<{ id?: string }>(url, method, {
+      ...rest,
+      ...(cuisineChanged && { cuisine: cuisine ?? null }),
+      prepTime: data.prepTime || undefined,
+      cookTime: data.cookTime || undefined,
     });
 
     setLoading(false);
-    if (res.ok) {
-      const recipe = await res.json();
-      router.push(`/${locale}/recipes/${recipe.id}`);
+    if (res.ok && res.data?.id) {
+      router.push(`/${locale}/recipes/${res.data.id}`);
       router.refresh();
     } else {
-      const body = await res.json().catch(() => ({})) as { error?: unknown };
-      setError(translateApiError(tErr, body.error, t("saveFailed")));
+      setError(translateApiError(tErr, res.code, t("saveFailed")));
     }
   }
 
   return (
     <form onSubmit={handleSubmit} className="max-w-2xl space-y-6">
       {error && (
-        <p className="text-red-500 text-sm bg-red-50 border border-red-200 rounded-lg px-4 py-2">
+        <p role="alert" className="text-red-500 text-sm bg-red-50 border border-red-200 rounded-lg px-4 py-2">
           {error}
         </p>
       )}

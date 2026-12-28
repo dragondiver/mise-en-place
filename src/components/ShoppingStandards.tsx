@@ -2,6 +2,8 @@
 
 import { useState, useCallback, useRef } from "react";
 import { useTranslations } from "next-intl";
+import { translateApiError } from "@/lib/api-errors";
+import { request } from "@/lib/client-request";
 
 type Props = {
   initialStandards: string[] | null;
@@ -9,33 +11,36 @@ type Props = {
 
 export function ShoppingStandards({ initialStandards }: Props) {
   const tCommon = useTranslations("common");
+  const tErr = useTranslations("apiErrors");
   const [standards, setStandards] = useState<string[]>(initialStandards ?? []);
   const [input, setInput] = useState("");
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const inFlight = useRef(false);
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [editValue, setEditValue] = useState("");
   const editRef = useRef<HTMLInputElement>(null);
 
   const save = useCallback(async (updated: string[]) => {
     setSaving(true);
-    const res = await fetch("/api/family", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ shoppingStandards: updated }),
-    });
+    setError("");
+    const res = await request("/api/family", "PUT", { shoppingStandards: updated });
     setSaving(false);
     if (res.ok) {
       setStandards(updated);
+    } else {
+      setError(translateApiError(tErr, res.code, tCommon("saveFailed")));
     }
-  }, []);
+    return res.ok;
+  }, [tCommon, tErr]);
 
-  function handleAdd(e: React.FormEvent) {
+  async function handleAdd(e: React.FormEvent) {
     e.preventDefault();
     const trimmed = input.trim();
     if (!trimmed || standards.includes(trimmed)) return;
     const updated = [...standards, trimmed].sort((a, b) => a.localeCompare(b));
-    setInput("");
-    save(updated);
+    // Cleared only once saved, so a failed save keeps what was typed.
+    if (await save(updated)) setInput((current) => (current.trim() === trimmed ? "" : current));
   }
 
   function handleRemove(item: string) {
@@ -48,8 +53,8 @@ export function ShoppingStandards({ initialStandards }: Props) {
     setTimeout(() => editRef.current?.select(), 0);
   }
 
-  function commitEdit() {
-    if (editingIndex === null) return;
+  async function commitEdit() {
+    if (editingIndex === null || inFlight.current) return;
     const trimmed = editValue.trim();
     if (!trimmed || (trimmed !== standards[editingIndex] && standards.includes(trimmed))) {
       setEditingIndex(null);
@@ -58,7 +63,11 @@ export function ShoppingStandards({ initialStandards }: Props) {
     if (trimmed !== standards[editingIndex]) {
       const updated = standards.map((s, i) => (i === editingIndex ? trimmed : s))
         .sort((a, b) => a.localeCompare(b));
-      save(updated);
+      inFlight.current = true;
+      const ok = await save(updated);
+      inFlight.current = false;
+      // On failure the field stays open with the typed text.
+      if (!ok) return;
     }
     setEditingIndex(null);
   }
@@ -80,6 +89,7 @@ export function ShoppingStandards({ initialStandards }: Props) {
           +
         </button>
       </form>
+      {error && <p role="alert" className="text-xs text-red-500">{error}</p>}
       {standards.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {standards.map((s, i) => (

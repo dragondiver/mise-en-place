@@ -24,3 +24,15 @@ describe("request", () => {
     expect((await request("/x", "PUT", {})).data).toEqual({ id: "1" });
   });
 });
+
+describe("request: GET und FormData (#410)", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("schickt FormData unverändert, ohne eigenen Content-Type", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response("{}"));
+    vi.stubGlobal("fetch", fetchMock);
+    const form = new FormData();
+    await request("/x", "POST", form);
+    expect(fetchMock).toHaveBeenCalledWith("/x", { method: "POST", body: form });
+  });
+});
