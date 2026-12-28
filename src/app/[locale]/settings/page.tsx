@@ -239,8 +239,8 @@ function ProfileSection({
       setPendingEmail(null);
       setCode("");
     } else {
-      // Ohne Antwort oder bei einem Serverfehler ist über den Code nichts gesagt.
-      setError(res.status === 0 || res.status >= 500 ? tCommon("saveFailed") : t("emailCodeInvalid"));
+      // Nur eine Ablehnung (4xx) sagt etwas über den Code.
+      setError(res.status >= 400 && res.status < 500 ? t("emailCodeInvalid") : tCommon("saveFailed"));
       setCode("");
     }
   }

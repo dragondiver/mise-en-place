@@ -160,6 +160,11 @@ export function WeekCalendar() {
     return firstDay > today;
   }, [days, today]);
 
+  function openPicker(date: string, mealType: MealType) {
+    setActionError("");
+    setPicker({ date, mealType });
+  }
+
   const addMeal = useCallback(async (recipeId: string) => {
     if (!picker) return;
     setActionError("");
@@ -306,7 +311,7 @@ export function WeekCalendar() {
                           key={mt}
                           mealType={mt}
                           meals={slotMeals}
-                          onAdd={() => addRecipeId ? addRecipeDirectly(dateStr, mt) : setPicker({ date: dateStr, mealType: mt })}
+                          onAdd={() => addRecipeId ? addRecipeDirectly(dateStr, mt) : openPicker(dateStr, mt)}
                           onRemove={removeMeal}
                           onServingsChange={changeServings}
                         />
@@ -358,7 +363,7 @@ export function WeekCalendar() {
                           key={mt}
                           mealType={mt}
                           meals={slotMeals}
-                          onAdd={() => addRecipeId ? addRecipeDirectly(dateStr, mt) : setPicker({ date: dateStr, mealType: mt })}
+                          onAdd={() => addRecipeId ? addRecipeDirectly(dateStr, mt) : openPicker(dateStr, mt)}
                           onRemove={removeMeal}
                           onServingsChange={changeServings}
                         />

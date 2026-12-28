@@ -168,7 +168,12 @@ export default function RecipeDetailPage() {
       router.push(`/${locale}`);
     } else {
       // Status 0: keine Antwort, eine HTTP-Nummer gäbe es nicht zu nennen.
-      const fallback = res.status ? t("deleteFailed", { status: res.status }) : t("deleteNoConnection");
+      const fallback =
+        res.status >= 400
+          ? t("deleteFailed", { status: res.status })
+          : res.status
+            ? tCommon("deleteFailed")
+            : t("deleteNoConnection");
       setDeleteError(translateApiError(tErr, res.code, fallback));
       setDeleting(false);
       setConfirmDelete(false);

@@ -14,6 +14,7 @@ import {
   gapsOf,
   patchGap,
   withoutOmitted,
+  restoreOmitted,
   isOpen,
 } from "@/lib/import-ingredients";
 import { request } from "@/lib/client-request";
@@ -21,6 +22,20 @@ import { ImportIngredientList } from "@/components/ImportIngredientList";
 import { DEFAULT_CATEGORY } from "@/lib/categories";
 
 type Tab = "url" | "pdf" | "text";
+
+/** A failed import or translation, shown in the card it came from. */
+type ActionError = { tab: Tab; target: number | "meal"; message: string };
+
+// Module-level, so React calls it only when the message appears.
+const reveal = (el: HTMLElement | null) => el?.scrollIntoView?.({ block: "nearest" });
+
+function ErrorMessage({ children }: { children: string }) {
+  return (
+    <p ref={reveal} role="alert" className="scroll-mb-24 text-sm text-red-500">
+      {children}
+    </p>
+  );
+}
 
 // A shared file (e.g. "Drucken → PDF teilen") gets coerced to text by the
 // Shortcut and lands here as a filename or binary noise rather than a recipe.
@@ -46,6 +61,7 @@ function RecipeCards({
   onImportAsMeal,
   onTranslate,
   onPatchIngredient,
+  error,
   imageCandidates,
   onSelectImage,
   t,
@@ -58,6 +74,7 @@ function RecipeCards({
   onImportAsMeal: (recipes: ScrapedRecipe[]) => void;
   onTranslate: (index: number) => void;
   onPatchIngredient: (index: number, gap: number, patch: { name?: string; omitted?: boolean }) => void;
+  error: Omit<ActionError, "tab"> | null;
   // Bilder aus dem PDF; ab zwei Bildern bekommt jede Karte eine Auswahl.
   imageCandidates?: string[];
   onSelectImage?: (index: number, url: string) => void;
@@ -78,7 +95,7 @@ function RecipeCards({
 
       {recipes.length > 1 && (
         <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 flex items-center justify-between gap-4">
-          <div>
+          <div className="min-w-0">
             <p className="text-sm font-medium text-amber-900">{t("importAsMealTitle")}</p>
             <p className="text-xs text-amber-700 mt-0.5">
               {recipes.map((r) => `${guessComponentEmoji(r.title)} ${r.title}`).join(" · ")}
@@ -88,10 +105,11 @@ function RecipeCards({
                 {t("importNamesMissing", { count: openCount })}
               </p>
             )}
+            {error?.target === "meal" && <ErrorMessage>{error.message}</ErrorMessage>}
           </div>
           <button
             onClick={() => (openCount > 0 ? focusFirstGap(openGaps.findIndex((g) => g.length > 0)) : onImportAsMeal(recipes))}
-            disabled={importingMeal}
+            disabled={importingMeal || translatingIndex !== null}
             aria-describedby={openCount > 0 ? `${idPrefix}-meal-blocked` : undefined}
             className="bg-amber-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-amber-700 disabled:opacity-50 transition-colors flex-shrink-0"
           >
@@ -100,7 +118,11 @@ function RecipeCards({
         </div>
       )}
 
-      {recipes.map((recipe, i) => (
+      {recipes.map((recipe, i) => {
+        const named = (label: string) =>
+          recipes.length > 1 ? t("importForRecipe", { label, title: recipe.title }) : label;
+        const translating = translatingIndex === i;
+        return (
         <div key={i} className="bg-white rounded-xl border border-stone-200 p-5 space-y-4">
         <div className="flex items-start justify-between gap-4">
           <div className="flex-1 min-w-0">
@@ -129,6 +151,7 @@ function RecipeCards({
               onClick={() => (openGaps[i].length > 0 ? focusFirstGap(i) : onImport(recipe, i))}
               disabled={importingIndex === i || importingMeal || translatingIndex === i}
               aria-describedby={openGaps[i].length > 0 ? `${idPrefix}-${i}-blocked` : undefined}
+              aria-label={named(importingIndex === i ? t("importImporting") : t("importRecipeButton"))}
               className="bg-amber-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-amber-700 disabled:opacity-50 transition-colors"
             >
               {importingIndex === i ? t("importImporting") : t("importRecipeButton")}
@@ -136,14 +159,16 @@ function RecipeCards({
             <button
               onClick={() => onTranslate(i)}
               disabled={translatingIndex !== null || importingIndex !== null || importingMeal}
+              aria-label={named(translating ? t("importTranslating") : t("importTranslate"))}
               className="border border-stone-200 text-stone-600 px-4 py-1.5 rounded-lg text-xs font-medium hover:bg-stone-50 disabled:opacity-50 transition-colors"
             >
               {translatingIndex === i ? t("importTranslating") : t("importTranslate")}
             </button>
           </div>
         </div>
+        {error?.target === i && <ErrorMessage>{error.message}</ErrorMessage>}
         {openGaps[i].length > 0 && (
-          <p id={`${idPrefix}-${i}-blocked`} role="status" className="text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+          <p id={`${idPrefix}-${i}-blocked`} className="text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
             {t("importNamesMissing", { count: openGaps[i].length })}
           </p>
         )}
@@ -151,6 +176,8 @@ function RecipeCards({
           recipe={recipe}
           idPrefix={`${idPrefix}-${i}`}
           onPatch={(gap, patch) => onPatchIngredient(i, gap, patch)}
+          named={named}
+          disabled={translating}
         />
         {imageCandidates && imageCandidates.length > 1 && onSelectImage && (
           <div role="radiogroup" aria-label={t("importImagePick", { title: recipe.title })}>
@@ -166,6 +193,7 @@ function RecipeCards({
                     aria-checked={selected}
                     aria-label={t("importImageOption", { number: n + 1 })}
                     onClick={() => onSelectImage(i, url)}
+                    disabled={translating}
                     className={`relative flex-shrink-0 w-16 h-16 rounded-lg overflow-hidden border-2 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2 ${
                       selected ? "border-amber-500" : "border-stone-200 hover:border-stone-300"
                     }`}
@@ -186,7 +214,8 @@ function RecipeCards({
           </div>
         )}
         </div>
-      ))}
+        );
+      })}
     </div>
   );
 }
@@ -229,13 +258,17 @@ export default function ImportPage() {
   const [importingIndex, setImportingIndex] = useState<number | null>(null);
   const [importingMeal, setImportingMeal] = useState(false);
   const [translatingIndex, setTranslatingIndex] = useState<number | null>(null);
-  const [importError, setImportError] = useState("");
+  const [actionError, setActionError] = useState<ActionError | null>(null);
   const [pdfSourceUrl, setPdfSourceUrl] = useState<string | undefined>(undefined);
 
   const activeSetter = () => (tab === "url" ? setUrlRecipes : tab === "pdf" ? setPdfRecipes : setTextRecipes);
 
+  const cardError = actionError?.tab === tab ? actionError : null;
+  const activeRecipes = tab === "url" ? urlRecipes : tab === "pdf" ? pdfRecipes : textRecipes;
+  const openNames = activeRecipes.flatMap((r) => gapsOf(r).filter(isOpen)).length;
+
   function patchIngredient(index: number, gap: number, patch: { name?: string; omitted?: boolean }) {
-    setImportError("");
+    setActionError(null);
     activeSetter()((prev) => prev.map((r, i) => (i === index ? patchGap(r, gap, patch) : r)));
   }
 
@@ -245,18 +278,19 @@ export default function ImportPage() {
     const recipe = source[index];
     if (!recipe) return;
     setTranslatingIndex(index);
-    setImportError("");
+    setActionError(null);
     const res = await request<{ recipe?: ScrapedRecipe }>("/api/recipes/import/translate", "POST", {
       recipe: withoutOmitted(recipe),
     });
     setTranslatingIndex(null);
     const translated = res.data?.recipe;
     if (!res.ok || !translated?.ingredients) {
-      setImportError(t("importTranslateFailed"));
+      setActionError({ tab, target: index, message: t("importTranslateFailed") });
       return;
     }
+    // Only the recipe that was sent: a new preview may have replaced it meanwhile.
     setter((prev) =>
-      prev.map((r, i) => (i === index ? markUnnamed({ ...translated, imageUrl: r.imageUrl }) : r))
+      prev.map((r) => (r === recipe ? restoreOmitted(r, { ...translated, imageUrl: r.imageUrl }) : r))
     );
   }
 
@@ -426,19 +460,19 @@ export default function ImportPage() {
     setPdfRecipes((prev) => prev.map((r, i) => (i === index ? { ...r, imageUrl: url } : r)));
   }
 
-  async function saveImport(body: unknown) {
+  async function saveImport(body: unknown, target: ActionError["target"]) {
     const res = await request<{ id?: string }>("/api/recipes", "POST", body);
     if (res.ok && res.data?.id) {
       router.push(`/${locale}/recipes/${res.data.id}`);
     } else {
-      setImportError(translateApiError(tErr, res.code, t("importFailed")));
+      setActionError({ tab, target, message: translateApiError(tErr, res.code, t("importFailed")) });
     }
   }
 
   async function handleImport(preview: ScrapedRecipe, index: number) {
     const recipe = withoutOmitted(preview);
     setImportingIndex(index);
-    setImportError("");
+    setActionError(null);
 
     const cleanInstructions = recipe.instructions.filter((s) => s.trim().length > 0);
 
@@ -449,13 +483,16 @@ export default function ImportPage() {
 
     if (cleanInstructions.length === 0 || realIngredients.length === 0) {
       setImportingIndex(null);
-      setImportError(
-        cleanInstructions.length === 0 && realIngredients.length === 0
-          ? t("importErrorNothingToImport")
-          : realIngredients.length === 0
-            ? t("importErrorNoIngredients")
-            : t("importErrorNoSteps")
-      );
+      setActionError({
+        tab,
+        target: index,
+        message:
+          cleanInstructions.length === 0 && realIngredients.length === 0
+            ? t("importErrorNothingToImport")
+            : realIngredients.length === 0
+              ? t("importErrorNoIngredients")
+              : t("importErrorNoSteps"),
+      });
       return;
     }
 
@@ -488,14 +525,14 @@ export default function ImportPage() {
       sourceUrl: tab === "url" ? url : tab === "pdf" ? pdfSourceUrl : undefined,
     };
 
-    await saveImport(body);
+    await saveImport(body, index);
     setImportingIndex(null);
   }
 
   async function handleImportAsMeal(previews: ScrapedRecipe[]) {
     const recipes = previews.map(withoutOmitted);
     setImportingMeal(true);
-    setImportError("");
+    setActionError(null);
 
     const components = recipes.map((r) => ({
       name: r.title,
@@ -510,11 +547,11 @@ export default function ImportPage() {
 
     if (merged.length === 0 || firstInstructions.length === 0) {
       setImportingMeal(false);
-      setImportError(
-        merged.length === 0
-          ? t("importErrorMealNoIngredients")
-          : t("importErrorMealNoSteps")
-      );
+      setActionError({
+        tab,
+        target: "meal",
+        message: merged.length === 0 ? t("importErrorMealNoIngredients") : t("importErrorMealNoSteps"),
+      });
       return;
     }
 
@@ -533,7 +570,7 @@ export default function ImportPage() {
       sourceUrl: tab === "url" ? url : tab === "pdf" ? pdfSourceUrl : undefined,
     };
 
-    await saveImport(body);
+    await saveImport(body, "meal");
     setImportingMeal(false);
   }
 
@@ -638,7 +675,7 @@ export default function ImportPage() {
             </div>
           )}
           {urlRecipes.length > 0 && (
-            <RecipeCards recipes={urlRecipes} importingIndex={importingIndex} importingMeal={importingMeal} translatingIndex={translatingIndex} onImport={handleImport} onImportAsMeal={handleImportAsMeal} onTranslate={doTranslate} onPatchIngredient={patchIngredient} t={t} />
+            <RecipeCards recipes={urlRecipes} importingIndex={importingIndex} importingMeal={importingMeal} translatingIndex={translatingIndex} onImport={handleImport} onImportAsMeal={handleImportAsMeal} onTranslate={doTranslate} onPatchIngredient={patchIngredient} error={cardError} t={t} />
           )}
         </div>
       )}
@@ -699,7 +736,7 @@ export default function ImportPage() {
             <p className="text-stone-400 text-sm">{t("importNoRecipes")}</p>
           )}
           {pdfRecipes.length > 0 && (
-            <RecipeCards recipes={pdfRecipes} importingIndex={importingIndex} importingMeal={importingMeal} translatingIndex={translatingIndex} onImport={handleImport} onImportAsMeal={handleImportAsMeal} onTranslate={doTranslate} onPatchIngredient={patchIngredient} imageCandidates={pdfImageCandidates} onSelectImage={selectPdfImage} t={t} />
+            <RecipeCards recipes={pdfRecipes} importingIndex={importingIndex} importingMeal={importingMeal} translatingIndex={translatingIndex} onImport={handleImport} onImportAsMeal={handleImportAsMeal} onTranslate={doTranslate} onPatchIngredient={patchIngredient} error={cardError} imageCandidates={pdfImageCandidates} onSelectImage={selectPdfImage} t={t} />
           )}
         </div>
       )}
@@ -746,12 +783,15 @@ export default function ImportPage() {
             <p className="text-stone-400 text-sm">{t("importNoRecipes")}</p>
           )}
           {textRecipes.length > 0 && (
-            <RecipeCards recipes={textRecipes} importingIndex={importingIndex} importingMeal={importingMeal} translatingIndex={translatingIndex} onImport={handleImport} onImportAsMeal={handleImportAsMeal} onTranslate={doTranslate} onPatchIngredient={patchIngredient} t={t} />
+            <RecipeCards recipes={textRecipes} importingIndex={importingIndex} importingMeal={importingMeal} translatingIndex={translatingIndex} onImport={handleImport} onImportAsMeal={handleImportAsMeal} onTranslate={doTranslate} onPatchIngredient={patchIngredient} error={cardError} t={t} />
           )}
         </div>
       )}
 
-      {importError && <p role="alert" className="text-red-500 text-sm">{importError}</p>}
+      {/* In the DOM before its text, so that screen readers announce it. */}
+      <p role="status" className="sr-only">
+        {openNames > 0 ? t("importNamesMissing", { count: openNames }) : ""}
+      </p>
     </div>
   );
 }

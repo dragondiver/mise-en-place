@@ -14,7 +14,12 @@ describe("request", () => {
     answer(async () => new Response("<html>502</html>", { status: 502 }));
     expect(await request("/x", "POST", {})).toEqual({ ok: false, status: 502, code: undefined });
     answer(async () => new Response("<html>", { status: 200 }));
-    expect(await request("/x", "POST", {})).toEqual({ ok: true, status: 200, data: undefined });
+    expect(await request("/x", "POST", {})).toEqual({ ok: false, status: 200, code: undefined });
+  });
+
+  it("204 ohne Inhalt ist ein Erfolg (Einladung löschen)", async () => {
+    answer(async () => new Response(null, { status: 204 }));
+    expect(await request("/x", "DELETE")).toEqual({ ok: true, status: 204, data: undefined });
   });
 
   it("reicht Daten und Fehlercode durch", async () => {

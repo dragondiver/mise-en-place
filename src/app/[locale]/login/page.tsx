@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { signIn } from "next-auth/react";
+import { signIn, getProviders } from "next-auth/react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -52,12 +52,22 @@ export default function LoginPage() {
   async function submitCode(value: string) {
     setLoading(true);
     setError("");
-    const result = await signIn("email-otp", {
-      email: email.trim().toLowerCase(),
-      code: value,
-      redirect: false,
-      callbackUrl,
-    });
+    let result;
+    try {
+      // Without a connection signIn() does not throw at its first request, it
+      // leaves for the error page. Asking first keeps the typed code on screen.
+      if (!(await getProviders())) throw new Error("auth_unreachable");
+      result = await signIn("email-otp", {
+        email: email.trim().toLowerCase(),
+        code: value,
+        redirect: false,
+        callbackUrl,
+      });
+    } catch {
+      setError(t("signInFailed"));
+      setLoading(false);
+      return;
+    }
     setLoading(false);
     if (result?.error) {
       setError(

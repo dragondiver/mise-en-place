@@ -17,7 +17,8 @@ export function ShoppingStandards({ initialStandards }: Props) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const inFlight = useRef(false);
-  const [editingIndex, setEditingIndex] = useState<number | null>(null);
+  // By name, not by position: a save that finishes late re-sorts the list.
+  const [editing, setEditing] = useState<string | null>(null);
   const [editValue, setEditValue] = useState("");
   const editRef = useRef<HTMLInputElement>(null);
 
@@ -43,25 +44,31 @@ export function ShoppingStandards({ initialStandards }: Props) {
     if (await save(updated)) setInput((current) => (current.trim() === trimmed ? "" : current));
   }
 
+  function cancelEdit() {
+    setEditing(null);
+    setError("");
+  }
+
   function handleRemove(item: string) {
     save(standards.filter((s) => s !== item));
   }
 
-  function startEdit(index: number) {
-    setEditingIndex(index);
-    setEditValue(standards[index]);
+  function startEdit(item: string) {
+    setEditing(item);
+    setEditValue(item);
     setTimeout(() => editRef.current?.select(), 0);
   }
 
   async function commitEdit() {
-    if (editingIndex === null || inFlight.current) return;
+    const original = editing;
+    if (original === null || inFlight.current) return;
     const trimmed = editValue.trim();
-    if (!trimmed || (trimmed !== standards[editingIndex] && standards.includes(trimmed))) {
-      setEditingIndex(null);
+    if (!trimmed || (trimmed !== original && standards.includes(trimmed))) {
+      setEditing(null);
       return;
     }
-    if (trimmed !== standards[editingIndex]) {
-      const updated = standards.map((s, i) => (i === editingIndex ? trimmed : s))
+    if (trimmed !== original) {
+      const updated = standards.map((s) => (s === original ? trimmed : s))
         .sort((a, b) => a.localeCompare(b));
       inFlight.current = true;
       const ok = await save(updated);
@@ -69,7 +76,8 @@ export function ShoppingStandards({ initialStandards }: Props) {
       // On failure the field stays open with the typed text.
       if (!ok) return;
     }
-    setEditingIndex(null);
+    // Another field may have been opened while this one was saving.
+    setEditing((current) => (current === original ? null : current));
   }
 
   return (
@@ -92,12 +100,12 @@ export function ShoppingStandards({ initialStandards }: Props) {
       {error && <p role="alert" className="text-xs text-red-500">{error}</p>}
       {standards.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
-          {standards.map((s, i) => (
+          {standards.map((s) => (
             <span
               key={s}
               className="inline-flex items-center gap-1 px-2 py-0.5 bg-stone-100 text-stone-700 text-sm rounded-full"
             >
-              {editingIndex === i ? (
+              {editing === s ? (
                 <input
                   ref={editRef}
                   value={editValue}
@@ -105,7 +113,7 @@ export function ShoppingStandards({ initialStandards }: Props) {
                   onBlur={commitEdit}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") { e.preventDefault(); commitEdit(); }
-                    if (e.key === "Escape") setEditingIndex(null);
+                    if (e.key === "Escape") cancelEdit();
                   }}
                   className="bg-white border rounded px-1 py-0 text-sm w-24"
                   autoFocus
@@ -113,19 +121,31 @@ export function ShoppingStandards({ initialStandards }: Props) {
               ) : (
                 <button
                   type="button"
-                  onClick={() => startEdit(i)}
+                  onClick={() => startEdit(s)}
                   className="hover:text-stone-900 cursor-text"
                 >
                   {s}
                 </button>
               )}
-              <button
-                onClick={() => handleRemove(s)}
-                className="text-stone-400 hover:text-red-500"
-                aria-label={tCommon("removeNamed", { name: s })}
-              >
-                ✕
-              </button>
+              {editing === s ? (
+                <button
+                  type="button"
+                  // Keeps the focus in the field: leaving it would save.
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={cancelEdit}
+                  className="min-h-11 px-1 text-xs font-medium text-stone-600 hover:text-stone-900"
+                >
+                  {tCommon("cancel")}
+                </button>
+              ) : (
+                <button
+                  onClick={() => handleRemove(s)}
+                  className="text-stone-400 hover:text-red-500"
+                  aria-label={tCommon("removeNamed", { name: s })}
+                >
+                  ✕
+                </button>
+              )}
             </span>
           ))}
         </div>

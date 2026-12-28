@@ -50,11 +50,13 @@ async function importedRecipe(page: Page) {
   await page.request.delete(`/api/recipes/${id}`);
   return {
     flat: recipe.ingredients.map((i) => i.ingredient.name),
-    components: recipe.components.map((c) => c.ingredients.map((i) => i.name)),
+    components: (recipe.components ?? []).map((c) => c.ingredients.map((i) => i.name)),
   };
 }
 
 const hint = "1 Zutat hat keinen Namen. Trag ihn ein oder lass die Zutat weg.";
+/** The visible hint of a card; the announced copy is for screen readers only. */
+const cardHint = (page: Page) => page.locator('p[id$="-blocked"]');
 const importButton = (page: Page) => page.getByRole("button", { name: "Importieren", exact: true });
 const nameField = (page: Page) => page.getByRole("textbox", { name: "Name der 2. Zutat" });
 
@@ -72,7 +74,8 @@ test.describe("Importvorschau: Zutat ohne Name", () => {
 
     await importButton(page).click();
     await expect(nameField(page)).toBeFocused();
-    await expect(page.getByText(hint)).toBeVisible();
+    await expect(cardHint(page)).toHaveText(hint);
+    await expect(page.getByRole("status").filter({ hasText: hint })).toHaveCount(1);
     expect(sent).toHaveLength(0);
   });
 
@@ -80,6 +83,7 @@ test.describe("Importvorschau: Zutat ohne Name", () => {
     await preview(page, [withComponents()]);
     await nameField(page).fill("Zucker");
     await expect(page.getByText(hint)).toHaveCount(0);
+    await expect(cardHint(page)).toHaveCount(0);
     await importButton(page).click();
     const recipe = await importedRecipe(page);
     expect(recipe.flat).toEqual(["Mehl", "Zucker", "Milch"]);
@@ -92,7 +96,7 @@ test.describe("Importvorschau: Zutat ohne Name", () => {
     await omit.click();
     // Reversible until the import.
     await page.getByRole("button", { name: "2. Zutat doch übernehmen" }).click();
-    await expect(page.getByText(hint)).toBeVisible();
+    await expect(cardHint(page)).toBeVisible();
     await omit.press("Enter");
     await expect(page.getByText(hint)).toHaveCount(0);
 
@@ -110,8 +114,10 @@ test.describe("Importvorschau: Zutat ohne Name", () => {
     ]);
     const menu = page.getByRole("button", { name: "Zusammen importieren" });
     await expect(menu).toHaveAccessibleDescription(hint);
+    // Announced through a region that was on the page before the preview.
+    await expect(page.getByRole("status").filter({ hasText: hint })).toHaveCount(1);
     await menu.click();
-    const field = page.getByRole("textbox", { name: "Name der 1. Zutat" });
+    const field = page.getByRole("textbox", { name: "Name der 1. Zutat (Soße)" });
     await expect(field).toBeFocused();
     expect(sent).toHaveLength(0);
 
@@ -129,5 +135,70 @@ test.describe("Importvorschau: Zutat ohne Name", () => {
     await preview(page, [{ title: "Kuchen", instructions: steps, ingredients: [{ name: "Ei", amount: 2 }] }]);
     await page.getByRole("button", { name: "🌐 Übersetzen" }).click();
     await expect(page.getByRole("textbox", { name: "Name der 1. Zutat" })).toHaveAttribute("aria-invalid", "true");
+  });
+
+  test("während der Übersetzung gesperrt, Weggelassenes bleibt zurückholbar", async ({ authedPage: page }) => {
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    let sent: { ingredients: unknown[]; components: Array<{ ingredients: unknown[] }> } | undefined;
+    await page.route("**/api/recipes/import/translate", async (route) => {
+      sent = route.request().postDataJSON().recipe;
+      await held;
+      await route.fulfill({ json: { recipe: sent } });
+    });
+    await preview(page, [withComponents()]);
+    await page.getByRole("button", { name: "2. Zutat weglassen" }).click();
+    await page.getByRole("button", { name: "🌐 Übersetzen" }).click();
+
+    await expect(page.getByRole("button", { name: "2. Zutat doch übernehmen" })).toBeDisabled();
+    await expect(importButton(page)).toBeDisabled();
+    release();
+    await expect(page.getByRole("button", { name: "2. Zutat doch übernehmen" })).toBeEnabled();
+    // Left-out entries are not sent to the translation.
+    expect(sent!.ingredients).toHaveLength(2);
+    expect(sent!.components[0].ingredients).toHaveLength(1);
+
+    await page.getByRole("button", { name: "2. Zutat doch übernehmen" }).click();
+    await nameField(page).fill("Zucker");
+    await importButton(page).click();
+    const recipe = await importedRecipe(page);
+    expect(recipe.flat).toEqual(["Mehl", "Zucker", "Milch"]);
+    expect(recipe.components).toEqual([["Mehl", "Zucker"], ["Milch"]]);
+  });
+
+  test("Zutat nur in einer Komponente kommt mit, auch im Menü und bei einer Komponente", async ({ authedPage: page }) => {
+    const soup = (title: string) => ({
+      title,
+      instructions: steps,
+      ingredients: [{ name: "Wasser", amount: 1, unit: "l" }],
+      components: [{ name: "Einlage", ingredients: [{ amount: null, unit: null }], instructions: steps }],
+    });
+    await preview(page, [soup("Brühe")]);
+    await page.getByRole("textbox", { name: "Name der 2. Zutat" }).fill("Nudeln");
+    await importButton(page).click();
+    expect((await importedRecipe(page)).flat).toEqual(["Wasser", "Nudeln"]);
+
+    await preview(page, [soup("Brühe"), { title: "Brot", instructions: steps, ingredients: [{ name: "Mehl", amount: "2" }] }]);
+    await page.getByRole("textbox", { name: "Name der 2. Zutat (Brühe)" }).fill("Reis");
+    await page.getByRole("button", { name: "Zusammen importieren" }).click();
+    expect((await importedRecipe(page)).flat).toEqual(["Wasser", "Reis", "Mehl"]);
+  });
+
+  test("Komponenten mit null und Mengen als Text werden importiert", async ({ authedPage: page }) => {
+    const flour = { name: "Mehl", amount: "1,5", unit: null };
+    const salt = { name: "Salz", amount: null, unit: null };
+    await preview(page, [
+      {
+        title: "Fladen",
+        instructions: steps,
+        ingredients: [flour, salt],
+        components: [
+          { name: "A", ingredients: [flour, null], instructions: steps },
+          { name: "B", ingredients: [salt], instructions: steps },
+        ],
+      },
+    ]);
+    await importButton(page).click();
+    expect((await importedRecipe(page)).components).toEqual([["Mehl"], ["Salz"]]);
   });
 });

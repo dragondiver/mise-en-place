@@ -1,7 +1,8 @@
 /**
  * `fetch` für die Knöpfe der Weboberfläche (#401): wirft nie. Bei Netzfehler ist
- * `status` 0, bei einer Antwort, die kein JSON ist, fehlt `data`. So kann kein
- * Aufrufer mit Spinner oder Sperre hängen bleiben.
+ * `status` 0. So kann kein Aufrufer mit Spinner oder Sperre hängen bleiben.
+ * Eine 2xx-Antwort ohne JSON (Anmeldeseite eines WLANs) ist ein Fehler (#410),
+ * nur 204 hat zu Recht keinen Inhalt.
  */
 export type RequestResult<T> = {
   ok: boolean;
@@ -25,7 +26,7 @@ export async function request<T = unknown>(
         : body !== undefined && { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
     });
     const data = await res.json().catch(() => undefined);
-    return res.ok
+    return res.ok && (data !== undefined || res.status === 204)
       ? { ok: true, status: res.status, data: data as T | undefined }
       : { ok: false, status: res.status, code: (data as { error?: unknown } | undefined)?.error };
   } catch {
