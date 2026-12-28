@@ -30,14 +30,19 @@ function AdminSection() {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState("");
   const [revokeError, setRevokeError] = useState("");
+  const [loadFailed, setLoadFailed] = useState(false);
 
   const loadData = useCallback(() => {
-    Promise.all([fetch("/api/admin/users"), fetch("/api/admin/invitations")]).then(
-      ([usersRes, invitesRes]) => {
-        if (usersRes.ok) usersRes.json().then((data: SiteUser[]) => setUsers(data));
-        if (invitesRes.ok) invitesRes.json().then((data: SiteInvite[]) => setInvites(data));
-      }
-    );
+    Promise.all([
+      request<SiteUser[]>("/api/admin/users", "GET"),
+      request<SiteInvite[]>("/api/admin/invitations", "GET"),
+    ]).then(([usersRes, invitesRes]) => {
+      const users = usersRes.ok && Array.isArray(usersRes.data) ? usersRes.data : null;
+      const invites = invitesRes.ok && Array.isArray(invitesRes.data) ? invitesRes.data : null;
+      if (users) setUsers(users);
+      if (invites) setInvites(invites);
+      setLoadFailed(!users || !invites);
+    });
   }, []);
 
   useEffect(() => { loadData(); }, [loadData]);
@@ -84,6 +89,7 @@ function AdminSection() {
   return (
     <div className="bg-white rounded-xl border border-amber-200 p-6 space-y-5">
       <h2 className="font-semibold text-stone-900">{t("adminTitle")}</h2>
+      {loadFailed && <p role="alert" className="text-xs text-red-600">{tCommon("loadFailed")}</p>}
 
       {/* Users */}
       <div className="space-y-2">
@@ -233,8 +239,8 @@ function ProfileSection({
       setPendingEmail(null);
       setCode("");
     } else {
-      // Ohne Antwort oder bei einem Serverfehler ist über den Code nichts gesagt.
-      setError(res.status === 0 || res.status >= 500 ? tCommon("saveFailed") : t("emailCodeInvalid"));
+      // Nur eine Ablehnung (4xx) sagt etwas über den Code.
+      setError(res.status >= 400 && res.status < 500 ? t("emailCodeInvalid") : tCommon("saveFailed"));
       setCode("");
     }
   }

@@ -144,7 +144,7 @@ test.describe("Import page", () => {
     await page.goto("/de/recipes/import");
     await page.locator('input[type="url"]').fill("https://example.com/oktopus");
     await page.getByRole("button", { name: /vorschau laden/i }).click();
-    await expect(page.getByText("Oktopus")).toBeVisible({ timeout: 5_000 });
+    await expect(page.getByRole("heading", { name: "Oktopus" })).toBeVisible({ timeout: 5_000 });
 
     await page.getByRole("button", { name: /importieren/i }).click();
     await expect(page).toHaveURL(/\/de\/recipes\//, { timeout: 8_000 });

@@ -75,4 +75,15 @@ describe("RecipeForm: Fehler der API", () => {
     await submit();
     await waitFor(() => expect(screen.getByText(de.recipe.saveFailed)).toBeTruthy());
   });
+
+  it.each([
+    ["Netzfehler", () => Promise.reject(new TypeError("Failed to fetch"))],
+    ["200 ohne JSON", () => Promise.resolve(new Response("<h1>Login</h1>", { status: 200 }))],
+  ])("%s: Meldung, Knopf frei, Eingabe steht noch da (#410)", async (_name, answer) => {
+    vi.stubGlobal("fetch", vi.fn((url: string) => (url === "/api/tags" ? Promise.resolve(new Response("[]")) : answer())));
+    await submit();
+    expect(await screen.findByText(de.recipe.saveFailed)).toBeTruthy();
+    expect((screen.getByRole("button", { name: de.recipe.save }) as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.getByDisplayValue("Suppe")).toBeTruthy();
+  });
 });

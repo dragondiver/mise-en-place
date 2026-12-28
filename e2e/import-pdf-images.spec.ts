@@ -123,7 +123,7 @@ test.describe("PDF-Import: Bildauswahl auf der Vorschaukarte", () => {
     await expect(two.nth(1)).toHaveAttribute("aria-checked", "true");
 
     // Einzelimport von Rezept zwei speichert dessen eigene Wahl.
-    await page.getByRole("button", { name: "Importieren", exact: true }).nth(1).click();
+    await page.getByRole("button", { name: "Importieren (Rezept Zwei)" }).click();
     await expect.poll(() => bodies.length).toBe(1);
     expect(bodies[0].imageUrl).toBe(CANDIDATES[1]);
   });

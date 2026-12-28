@@ -14,9 +14,12 @@ type RecipeOption = {
 export function RecipePicker({
   onSelect,
   onClose,
+  error,
 }: {
   onSelect: (recipeId: string) => void;
   onClose: () => void;
+  /** Adding the chosen recipe failed; shown inside the dialog. */
+  error?: string;
 }) {
   const t = useTranslations("dashboard");
   const tCal = useTranslations("calendar");
@@ -74,6 +77,9 @@ export function RecipePicker({
             autoFocus
           />
         </div>
+        {error && (
+          <p role="alert" className="px-4 pt-3 text-sm text-red-500">{error}</p>
+        )}
         <div className="overflow-y-auto flex-1 p-2">
           {loading ? (
             <p className="text-center text-sm text-stone-400 py-4">...</p>

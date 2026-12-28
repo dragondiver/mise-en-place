@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { signIn } from "next-auth/react";
+import { signIn, getProviders } from "next-auth/react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { request } from "@/lib/client-request";
 
 function GoogleIcon() {
   return (
@@ -35,11 +36,7 @@ export default function LoginPage() {
     if (!email.trim()) return;
     setLoading(true);
     setError("");
-    const res = await fetch("/api/auth/send-code", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: email.trim() }),
-    });
+    const res = await request("/api/auth/send-code", "POST", { email: email.trim() });
     setLoading(false);
     if (res.status === 429) {
       setError(t("tooManyRequests"));
@@ -55,13 +52,29 @@ export default function LoginPage() {
   async function submitCode(value: string) {
     setLoading(true);
     setError("");
-    const result = await signIn("email-otp", {
-      email: email.trim().toLowerCase(),
-      code: value,
-      redirect: false,
-      callbackUrl,
-    });
+    let result;
+    try {
+      // Without a connection signIn() does not throw at its first request, it
+      // leaves for the error page. Asking first keeps the typed code on screen.
+      if (!(await getProviders())) throw new Error("auth_unreachable");
+      result = await signIn("email-otp", {
+        email: email.trim().toLowerCase(),
+        code: value,
+        redirect: false,
+        callbackUrl,
+      });
+    } catch {
+      setError(t("signInFailed"));
+      setLoading(false);
+      return;
+    }
     setLoading(false);
+    // Anything but a refused code (no CSRF token, server trouble) says nothing
+    // about it: keep what was typed.
+    if (result?.error === "MissingCSRF" || result?.error === "Configuration") {
+      setError(t("signInFailed"));
+      return;
+    }
     if (result?.error) {
       setError(
         result.code === "NotInvited"
@@ -92,11 +105,7 @@ export default function LoginPage() {
   async function handleResend() {
     setLoading(true);
     setError("");
-    const res = await fetch("/api/auth/send-code", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: email.trim() }),
-    });
+    const res = await request("/api/auth/send-code", "POST", { email: email.trim() });
     setLoading(false);
     if (res.status === 429) {
       setError(t("tooManyRequests"));
@@ -126,7 +135,7 @@ export default function LoginPage() {
 
         <div className="bg-white rounded-2xl shadow-sm border border-stone-200 p-8 space-y-4">
           {(isNotInvited || error) && (
-            <div className="bg-amber-50 border border-amber-200 text-amber-800 text-sm rounded-xl px-4 py-3 text-center">
+            <div role="alert" className="bg-amber-50 border border-amber-200 text-amber-800 text-sm rounded-xl px-4 py-3 text-center">
               {error || t("notInvited")}
             </div>
           )}

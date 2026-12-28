@@ -7,6 +7,7 @@ import { RecipeCard } from "@/components/RecipeCard";
 import { TagFilter } from "@/components/TagFilter";
 import { Spinner } from "@/components/Spinner";
 import { PageHelp } from "@/components/PageHelp";
+import { request } from "@/lib/client-request";
 
 type Recipe = {
   id: string;
@@ -93,6 +94,8 @@ function MobileFab({ t, tRecipe }: { t: ReturnType<typeof useTranslations>; tRec
 export default function DashboardPage() {
   const t = useTranslations("dashboard");
   const tRecipe = useTranslations("recipe");
+  const tCommon = useTranslations("common");
+  const [favoriteFailed, setFavoriteFailed] = useState(false);
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [search, setSearch] = useState("");
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
@@ -158,9 +161,12 @@ export default function DashboardPage() {
   }, [fetchRecipes]);
 
   const toggleFavorite = useCallback(async (recipeId: string, isFav: boolean) => {
-    await fetch(`/api/recipes/${recipeId}/favorite`, {
-      method: isFav ? "DELETE" : "POST",
-    });
+    setFavoriteFailed(false);
+    const res = await request(`/api/recipes/${recipeId}/favorite`, isFav ? "DELETE" : "POST");
+    if (!res.ok) {
+      setFavoriteFailed(true);
+      return;
+    }
     setLoadingRecipes(true);
     fetchRecipes();
   }, [fetchRecipes]);
@@ -309,6 +315,10 @@ export default function DashboardPage() {
             <TagFilter tags={allTags} selected={selectedTag} onSelect={setSelectedTag} />
           )}
         </div>
+      )}
+
+      {favoriteFailed && (
+        <p role="alert" className="text-sm text-red-700">{tCommon("saveFailed")}</p>
       )}
 
       {/* Recipe list */}

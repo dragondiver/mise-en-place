@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { useTranslations } from "next-intl";
 import { useCategoryLabel } from "@/lib/use-category-label";
 import { translateApiError } from "@/lib/api-errors";
+import { request } from "@/lib/client-request";
 
 type Props = {
   initialOrder: string[] | null;
@@ -20,6 +21,9 @@ export function CategorySortOrder({ initialOrder }: Props) {
   const [error, setError] = useState<string | null>(null);
   const dragItem = useRef<number | null>(null);
   const dragOverItem = useRef<number | null>(null);
+  // For the rollback: the order the server last confirmed, and the newest save.
+  const confirmed = useRef<string[] | null>(null);
+  const latestSave = useRef(0);
 
   // Fetch all known categories from ingredients table
   useEffect(() => {
@@ -38,22 +42,25 @@ export function CategorySortOrder({ initialOrder }: Props) {
       .catch(() => {});
   }, []);
 
-  const saveOrder = useCallback(async (order: string[]) => {
+  const saveOrder = useCallback(async (order: string[], before: string[]) => {
+    confirmed.current ??= before;
+    const save = ++latestSave.current;
     setSaving(true);
     setSaved(false);
     setError(null);
-    const res = await fetch("/api/family", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ categorySortOrder: order }),
-    });
+    const res = await request("/api/family", "PUT", { categorySortOrder: order });
+    if (res.ok) confirmed.current = order;
+    // A newer move is on its way: its answer decides what is shown.
+    if (save !== latestSave.current) return;
     setSaving(false);
     if (res.ok) {
       setSaved(true);
       setTimeout(() => setSaved(false), 2000);
     } else {
-      const data = await res.json().catch(() => ({})) as { error?: unknown };
-      setError(translateApiError(tErr, data.error, tCommon("saveFailed")));
+      const back = confirmed.current ?? before;
+      // Categories that arrived in the meantime stay at the end.
+      setCategories((shown) => [...back, ...shown.filter((c) => !back.includes(c))]);
+      setError(translateApiError(tErr, res.code, tCommon("saveFailed")));
     }
   }, [tCommon, tErr]);
 
@@ -79,7 +86,7 @@ export function CategorySortOrder({ initialOrder }: Props) {
       updated.splice(dragOverItem.current!, 0, removed);
       dragItem.current = null;
       dragOverItem.current = null;
-      saveOrder(updated);
+      saveOrder(updated, prev);
       return updated;
     });
   }, [saveOrder]);
@@ -89,7 +96,7 @@ export function CategorySortOrder({ initialOrder }: Props) {
       const updated = [...prev];
       const [removed] = updated.splice(from, 1);
       updated.splice(to, 0, removed);
-      saveOrder(updated);
+      saveOrder(updated, prev);
       return updated;
     });
   }, [saveOrder]);
@@ -149,7 +156,7 @@ export function CategorySortOrder({ initialOrder }: Props) {
       </ul>
       {saving && <p className="text-xs text-stone-400 mt-1">{tCommon("loading")}</p>}
       {saved && <p className="text-xs text-green-600 mt-1">{t("categoryOrderSaved")}</p>}
-      {error && <p className="text-xs text-red-500 mt-1">{error}</p>}
+      {error && <p role="alert" className="text-xs text-red-500 mt-1">{error}</p>}
     </div>
   );
 }
