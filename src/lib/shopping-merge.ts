@@ -4,6 +4,7 @@ import { isSameIngredientName } from "./ingredient-match";
 import { combinedSpoonUnit, convertSpoon, isSpoonUnit, sameUnitClass, type SpoonUnit } from "./spoon-units";
 import { applyStoredMapping } from "./ingredient-mapping";
 import { DEFAULT_CATEGORY } from "./categories";
+import { isSprigUnit } from "./units";
 
 // Führt offene Zeilen einer Liste zusammen, die dieselbe Zutat (auch in
 // Singular/Plural) in derselben Einheit meinen. EL, TL und ml zählen als eine
@@ -180,6 +181,8 @@ export async function mergeListItems(listId: string, extras: ManualExtra[] = [])
 // der Liste, wird die Menge addiert (EL, TL und ml zählen als eine Einheit);
 // sonst entsteht eine neue Zeile, bei vorhandener Zutat unter deren Namen.
 // Abgehakte Zeilen bleiben außen vor.
+// Zweige und Stiele werden ein Bund; steht schon eins offen da, bleibt die
+// Liste unverändert und diese Zeile kommt zurück (#425).
 export async function addOrMergeItem(
   listId: string,
   input: { name: string; amount: number; unit: Unit; category: string }
@@ -191,6 +194,8 @@ export async function addOrMergeItem(
   const mapped = list
     ? await applyStoredMapping(list.familyId, input)
     : { name: input.name, amount: input.amount, unit: input.unit as string, category: null };
+  const sprigs = isSprigUnit(mapped.unit);
+  if (sprigs) Object.assign(mapped, { amount: 1, unit: "bund" });
   const unitIn = mapped.unit as Unit;
   const name = mapped.name;
   const category = mapped.category && input.category === DEFAULT_CATEGORY ? mapped.category : input.category;
@@ -214,6 +219,9 @@ export async function addOrMergeItem(
   let matches: Awaited<ReturnType<typeof readMatches>> = [];
   for (let attempt = 0; attempt < MAX_TRIES; attempt++) {
     matches = await readMatches();
+
+    const bunch = sprigs && matches.find((i) => i.unit === "bund" && Number(i.amount) > 0);
+    if (bunch) return bunch;
 
     // Gleiche Einheit (EL/TL/ml: umgerechnet): Menge addieren. Andere Einheit: eigene Zeile.
     // Ausnahme Menge 0 (#373): ein Eintrag mit Menge 0 geht in der ersten Zeile

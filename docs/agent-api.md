@@ -248,6 +248,15 @@ getrennte Zeilen. Findet sich keine passende Zeile, entsteht eine neue
 (`addOrMergeItem` in `src/lib/shopping-merge.ts`). Felder und Statuscodes
 ändern sich nicht.
 
+Zweige und Stiele (`zweig`, `stiel`) werden ein Bund (#425). Die Menge spielt
+keine Rolle. Die Antwort nennt die Zeile, wie sie auf der Liste steht: `name`,
+`"amount": "1"` und `"unit": "bund"`. Steht die Zutat schon offen als Bund da,
+bleibt die Liste unverändert, und die Antwort nennt diese Zeile mit ihrer Menge.
+Auch dann ist der Status `201`. An der abweichenden `unit` erkennt der Aufrufer
+die Umrechnung. Bei jeder anderen Einheit bleibt die Einheit, wie sie ankommt:
+Ein Name wie "Thymianzweige" mit `stueck` wird nicht zerlegt. Das macht nur der
+Rezept-Import.
+
 Menge 0 ist die Ausnahme (#373): Ein Eintrag mit Menge 0 geht in einer offenen
 Zeile derselben Zutat auf, egal in welcher Einheit. Eine Zeile mit Menge 0
 nimmt Einheit und Menge eines neuen Eintrags an. Eine Zeile derselben

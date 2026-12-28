@@ -1,6 +1,7 @@
 import { convertAndAggregate, type RawItem } from "./ingredient-aggregate";
 import { combinedSpoonUnit, convertSpoon, isSpoonUnit } from "./spoon-units";
-import { toUnitOrFallback, type Unit } from "./units";
+import { isSameIngredientName } from "./ingredient-match";
+import { isSprigUnit, toUnitOrFallback, type Unit } from "./units";
 
 // Rein deterministischer Teil der Einkaufsliste (#370): Was das Modell über
 // einen Rohnamen urteilt, steht in einer gespeicherten Zuordnung. Alles
@@ -64,7 +65,14 @@ export function applyMapping(
 
 export type MappedIngredient = { mapping: Mapping; amount: number; unit: string };
 
-export type ListRow = { name: string; amount: number; unit: Unit; category: string | null };
+export type ListRow = {
+  name: string;
+  amount: number;
+  unit: Unit;
+  category: string | null;
+  /** Das Bund steht nur für Zweige/Stiele (#425); wird nicht gespeichert. */
+  fromSprigs?: true;
+};
 
 /**
  * Baut aus den zugeordneten Rezeptzutaten die Zeilen der Wochenplan-Liste.
@@ -105,11 +113,21 @@ export function aggregateMapped(items: MappedIngredient[]): ListRow[] {
     );
   }
 
-  const rows = convertAndAggregate(foldSpoons(kept.filter((i) => !noAmount.has(i.name)))).map((r) =>
+  const counted = kept.filter((i) => !noAmount.has(i.name));
+  const isSprig = (i: RawItem) => isSprigUnit(toUnitOrFallback(i.unit, "aggregateMapped"));
+  const rows: ListRow[] = convertAndAggregate(foldSpoons(counted.filter((i) => !isSprig(i)))).map((r) =>
     r.unit === "stueck" && ceilNames.has(r.name)
       ? { ...r, amount: Math.ceil(r.amount - EPSILON) }
       : r
   );
+
+  // Zweige und Stiele werden ein Bund, egal wie viele und aus wie vielen
+  // Rezepten. Braucht ein Rezept ohnehin ein Bund, kommt nichts dazu (#425).
+  for (const { name, category } of counted.filter(isSprig)) {
+    const bund = rows.find((r) => r.unit === "bund" && r.amount > 0 && isSameIngredientName(r.name, name));
+    if (bund) bund.category ??= category;
+    else rows.push({ name, amount: 1, unit: "bund", category, fromSprigs: true });
+  }
 
   for (const [name, category] of noAmount) {
     rows.push({ name, amount: 0, unit: "prise", category });
