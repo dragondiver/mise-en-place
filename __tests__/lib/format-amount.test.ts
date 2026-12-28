@@ -12,6 +12,15 @@ describe("formatAmount", () => {
   });
 });
 
+describe("formatAmount from 1000 up (#411)", () => {
+  it("has no thousands separator, so the amount field reads it back", () => {
+    expect(formatAmount(1000, "de")).toBe("1000");
+    expect(formatAmount(1000, "en")).toBe("1000");
+    expect(formatAmount(12345.5, "de")).toBe("12345,5");
+    expect(formatAmount(12345.5, "en")).toBe("12345.5");
+  });
+});
+
 describe("isHttpUrl", () => {
   it("nur http und https", () => {
     expect(isHttpUrl("https://example.com/r")).toBe(true);

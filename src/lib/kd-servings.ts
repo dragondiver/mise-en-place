@@ -6,6 +6,8 @@
  * wie sie sind, und ein unbrauchbarer Faktor ändert nichts.
  */
 
+import { formatAmount } from "@/lib/format-amount";
+
 export const KD_SERVINGS_MIN = 1;
 export const KD_SERVINGS_MAX = 12;
 
@@ -55,8 +57,8 @@ export function scaleAmount(
   return (amount * servings) / recipeServings;
 }
 
-/** Menge als Text; leer, wenn es keine gibt. Zwei Nachkommastellen, wie in cook-view. */
+/** Menge als Text; leer, wenn es keine gibt. Format wie in cook-view. */
 export function formatQuantity(value: number | null | undefined, locale: string): string {
   if (value == null || !Number.isFinite(value)) return "";
-  return value.toLocaleString(locale, { maximumFractionDigits: 2 });
+  return formatAmount(value, locale);
 }

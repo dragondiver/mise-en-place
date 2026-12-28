@@ -868,7 +868,7 @@ Für das Feld "instructions" gilt:
 
 WICHTIG zu Mahlzeiten aus mehreren Komponenten:
 Wenn das Rezept aus mehreren benannten Komponenten besteht (z.B. "Hähnchen-Spieße + Quinoa-Taboulé + Raita", oder Abschnitte wie "Für die Marinade", "Für die Sauce"), gib zusätzlich ein Feld "components" zurück mit je Komponente einem Eintrag {name, ingredients, instructions}.
-- "ingredients" pro Komponente: nur die zur Komponente gehörenden Zutaten
+- "ingredients" pro Komponente: nur die zur Komponente gehörenden Zutaten; "name" ist exakt derselbe Name wie im Top-Level "ingredients"
 - "instructions" pro Komponente: die Schritte die zur Komponente gehören
 - Der Top-Level "ingredients" enthält trotzdem alle Zutaten flach (für die Einkaufsliste)
 - Der Top-Level "instructions" enthält trotzdem alle Schritte in Reihenfolge
@@ -996,7 +996,7 @@ export async function translateRecipe(
   const text = await askClaude("translateRecipe", 16000, [
       {
         role: "user",
-        content: `Übersetze dieses Rezept-JSON nach ${langName}. Eigennamen ("Pad Thai", "Tarte Tatin", Eigennamen von Gerichten/Marken/Personen) bleiben unverändert. Mengen, Einheiten, Zahlen unverändert. Struktur (Schlüssel-Namen, Reihenfolge, Anzahl der Einträge) identisch lassen. Falls bereits in ${langName}: unverändert zurückgeben.
+        content: `Übersetze dieses Rezept-JSON nach ${langName}. Eigennamen ("Pad Thai", "Tarte Tatin", Eigennamen von Gerichten/Marken/Personen) bleiben unverändert. Mengen, Einheiten, Zahlen unverändert. Struktur (Schlüssel-Namen, Reihenfolge, Anzahl der Einträge) identisch lassen. Zutatennamen, die mehrfach vorkommen (Liste und Komponenten), überall gleich übersetzen. Falls bereits in ${langName}: unverändert zurückgeben.
 
 Antworte AUSSCHLIESSLICH mit dem JSON-Objekt — kein Vorwort, kein Markdown:
 
