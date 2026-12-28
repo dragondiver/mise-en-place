@@ -1,5 +1,6 @@
 import { isPublicUrl } from "@/lib/url-safety";
 import { toUnit } from "./units";
+import { readAmount } from "./read-amount";
 import { assignInstructionsToComponents, classifyComponentsForRecipes } from "@/lib/component-classification";
 
 /** Fehler mit sprachneutralem Code für die Import-Seite; message bleibt für Logs. */
@@ -13,6 +14,13 @@ export class ScrapeError extends Error {
     this.name = "ScrapeError";
   }
 }
+
+/**
+ * As read from a page: `amount` is a text where it has no single meaning (#417).
+ * The recipe types below say number, which holds once the preview's
+ * `markUnnamed` has read them; it turns a text into a row to fill in.
+ */
+export type ScrapedIngredient = { name: string; amount?: number | string; unit?: string };
 
 export type ScrapedComponent = {
   name: string;
@@ -62,20 +70,35 @@ export function parseDuration(iso?: string): number | undefined {
   return total > 0 ? total : undefined;
 }
 
-export function parseIngredient(text: string): { name: string; amount?: number; unit?: string } {
+// One amount as recipe sites write it. What it means is decided by readAmount.
+const FRACTION_SIGN = "[½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞]";
+const ONE_AMOUNT = [
+  String.raw`\d+\s+\d+\s*/\s*\d+`, // 1 1/2
+  String.raw`\d+\s*/\s*\d+`, // 1/2
+  String.raw`(?:\d+\s*)?${FRACTION_SIGN}`, // ½, 1½
+  String.raw`\d+(?:[.,]\d+)*`, // 200, 0,5, 1.000
+].join("|");
+// "ca.", amount, upper end of a range, unit word, name
+const INGREDIENT = new RegExp(
+  String.raw`^((?:(?:ca\.?|circa|etwa|ungefähr)\s*)?)(${ONE_AMOUNT})(\s*[-–—]\s*(?:${ONE_AMOUNT}))?` +
+    String.raw`\s*([a-zA-ZäöüÄÖÜ]+\.?)?\s+(.+)$`,
+  "i"
+);
+
+export function parseIngredient(text: string): ScrapedIngredient {
   const cleaned = decodeHtmlEntities(text.trim().replace(/\s+/g, " "));
-  // Match: optional amount (single number or range like 5-6), optional unit, name
-  const m = cleaned.match(/^(\d+(?:[,.]\d+)?(?:-\d+(?:[,.]\d+)?)?)\s*([a-zA-ZäöüÄÖÜ]+\.?)?\s+(.+)$/);
+  const m = cleaned.match(INGREDIENT);
   if (m) {
-    // For ranges like "5-6", take the lower bound
-    const amountStr = m[1].split("-")[0].replace(",", ".");
-    const amount = parseFloat(amountStr);
-    const unit = m[2] ? toUnit(m[2]) : undefined;
+    const [, about, low, high = "", word, tail] = m;
+    // For ranges like "5-6", take the lower bound. Where the number is a guess
+    // ("ca. 200") or can be read two ways ("1.000"), the text goes on as it is
+    // and the preview asks.
+    const amount = (about ? undefined : readAmount(low)) ?? `${about}${low}${high}`;
+    const unit = word ? toUnit(word) : undefined;
     // A word we have no unit for ("Glas", "Scheibe") stays in the name
     // instead of being dropped: "1 Glas Kapern" → 1 × "Glas Kapern".
-    const rest = m[2] && !unit ? `${m[2]} ${m[3]}` : m[3];
-    const name = decodeHtmlEntities(rest.trim());
-    if (!isNaN(amount) && name) return { name, amount, unit };
+    const name = decodeHtmlEntities((word && !unit ? `${word} ${tail}` : tail).trim());
+    if (name) return { name, amount, unit };
   }
   return { name: cleaned };
 }
@@ -112,7 +135,7 @@ function mapRecipe(r: Record<string, any>): ScrapedRecipe {
     if (!imageUrl.startsWith("http://") && !imageUrl.startsWith("https://")) imageUrl = undefined;
   }
 
-  const ingredients = (r.recipeIngredient ?? []).map((s: string) => parseIngredient(s));
+  const ingredients = (r.recipeIngredient ?? []).map((s: string) => parseIngredient(s)) as ScrapedRecipe["ingredients"];
   const components = detectComponentsInIngredients(ingredients);
   if (components) {
     assignInstructionsToComponents(instructions, components);

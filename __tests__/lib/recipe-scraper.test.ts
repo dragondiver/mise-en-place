@@ -46,6 +46,33 @@ describe("parseIngredient", () => {
     expect(parseIngredient("1 Glas Kapern")).toEqual({ name: "Glas Kapern", amount: 1, unit: undefined });
     expect(parseIngredient("3 große Eier")).toEqual({ name: "große Eier", amount: 3, unit: undefined });
   });
+  // Die Tabelle aus #417 und die Festlegungen dazu.
+  it.each([
+    ["1/2 TL Salz", 0.5, "tl", "Salz"],
+    ["½ TL Salz", 0.5, "tl", "Salz"],
+    ["½TL Salz", 0.5, "tl", "Salz"],
+    ["1 1/2 EL Öl", 1.5, "el", "Öl"],
+    ["1½ EL Öl", 1.5, "el", "Öl"],
+    ["1 ½ EL Öl", 1.5, "el", "Öl"],
+    ["1,5 EL Öl", 1.5, "el", "Öl"],
+    ["2 - 3 Eier", 2, undefined, "Eier"],
+    ["2–3 Eier", 2, undefined, "Eier"],
+    ["½-1 TL Zimt", 0.5, "tl", "Zimt"],
+    ["1 - 1 1/2 l Milch", 1, "l", "Milch"],
+    ["1.000 g Mehl", "1.000", "g", "Mehl"],
+    ["ca. 200 g Mehl", "ca. 200", "g", "Mehl"],
+    ["ca.200g Mehl", "ca.200", "g", "Mehl"],
+    ["Ca. 2-3 Eier", "Ca. 2-3", undefined, "Eier"],
+    ["1.000,5 g Mehl", "1.000,5", "g", "Mehl"],
+    ["1/2 Bund Petersilie", 0.5, "bund", "Petersilie"],
+  ])("liest %j (#417)", (text, amount, unit, name) => {
+    expect(parseIngredient(text)).toEqual({ name, amount, unit });
+  });
+
+  it.each(["3-Korn Brot", "etwas Salz", "ca. eine Prise Salz", "Für 2-3 Personen:"])("lässt %j im Namen", (text) => {
+    expect(parseIngredient(text)).toEqual({ name: text });
+  });
+
   it("decodes HTML entities in ingredient names", () => {
     expect(parseIngredient("Salz &amp; frischer Pfeffer")).toMatchObject({ name: "Salz & frischer Pfeffer" });
   });
@@ -222,3 +249,18 @@ describe("scrapeRecipesFromUrl — KI-Fehler (#204)", () => {
   });
 });
 
+
+describe("Komponenten mit unklarer Menge (#417)", () => {
+  it("erkennt die Abschnitte wie bisher und gibt den Mengentext mit", () => {
+    const [recipe] = extractRecipesFromHtml(`<script type="application/ld+json">${JSON.stringify({
+      "@type": "Recipe",
+      name: "Kuchen",
+      recipeIngredient: ["Für den Teig:", "1.000 g Mehl", "½ TL Salz", "Für den Guss:", "ca. 100 ml Milch"],
+      recipeInstructions: ["Backen."],
+    })}</script>`);
+    expect(recipe.components?.map((c) => [c.name, c.ingredients.map((i) => [i.name, i.amount])])).toEqual([
+      ["Teig", [["Mehl", "1.000"], ["Salz", 0.5]]],
+      ["Guss", [["Milch", "ca. 100"]]],
+    ]);
+  });
+});

@@ -4,6 +4,7 @@
  */
 import { test, expect } from "./fixtures";
 import type { Page } from "@playwright/test";
+import { extractRecipesFromHtml } from "../src/lib/recipe-scraper";
 
 const steps = ["Alles verrühren."];
 
@@ -293,4 +294,43 @@ test.describe("Importvorschau: unklare Menge und doppelte Zutat", () => {
       expect(saved.ingredients.filter((i) => i.ingredient.name === "Öl").map((i) => Number(i.amount))).toEqual([4]);
     });
   }
+});
+
+test.describe("Link-Import: Mengen aus dem Zutatentext (#417)", () => {
+  test("„1/2 TL Salz“ wird umgerechnet, „1.000 g Mehl“ fragt nach der Zahl", async ({ authedPage: page }) => {
+    // The server only fetches public URLs, so the page is parsed here by the
+    // same code and handed to the preview.
+    const ld = {
+      "@type": "Recipe",
+      name: "Brot",
+      recipeIngredient: ["1/2 TL Salz", "1.000 g Mehl"],
+      recipeInstructions: ["Kneten."],
+    };
+    const [recipe] = extractRecipesFromHtml(`<script type="application/ld+json">${JSON.stringify(ld)}</script>`);
+    // An AI can send the unit inside the amount; it must not show twice.
+    recipe.ingredients.push({ name: "Reis", amount: "200 g" as unknown as number, unit: "g" });
+    await preview(page, [recipe]);
+
+    const rows = page.getByRole("list", { name: "Zutaten" }).getByRole("listitem");
+    await expect(rows.nth(0)).toHaveText(/0,5 TL\s*Salz/);
+    await expect(rows.nth(1)).toContainText("1.000 g");
+    await expect(rows.nth(1)).toContainText("Mehl");
+    await expect(rows.nth(2).locator("span").first()).toHaveText("200 g");
+    await page.getByRole("button", { name: "3. Zutat weglassen" }).click();
+    const field = page.getByRole("textbox", { name: "Menge der 2. Zutat" });
+    await expect(field).toHaveAccessibleDescription("1.000 g Menge unklar, bitte als Zahl");
+    await field.fill("1000");
+    await importButton(page).click();
+
+    await expect(page).toHaveURL(/\/de\/recipes\/(?!import)[\w-]+$/, { timeout: 8_000 });
+    const id = page.url().split("/recipes/")[1];
+    const saved = (await (await page.request.get(`/api/recipes/${id}`)).json()) as {
+      ingredients: Array<{ amount: number; unit: string; ingredient: { name: string } }>;
+    };
+    await page.request.delete(`/api/recipes/${id}`);
+    expect(saved.ingredients.map((i) => [i.ingredient.name, Number(i.amount), i.unit])).toEqual([
+      ["Salz", 0.5, "tl"],
+      ["Mehl", 1000, "g"],
+    ]);
+  });
 });
