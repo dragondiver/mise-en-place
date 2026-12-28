@@ -24,14 +24,16 @@ export function shouldClassifyComponents(title: string, ingredientCount: number)
 /**
  * Jeden Schritt der Komponente zuordnen, deren Name (ein Wort > 3 Zeichen)
  * darin vorkommt. Schritte ohne Treffer gehören zur zuletzt erkannten
- * Komponente; vor dem ersten Treffer bleiben sie ohne Zuordnung (der Aufrufer
- * zeigt die flache Schrittliste weiterhin als Rückfall).
+ * Komponente, Schritte vor dem ersten Treffer zu dessen Komponente: Die
+ * Koch-Ansicht zeigt nur, was in einer Komponente steht (#419). Ohne jeden
+ * Treffer bleibt alles ohne Zuordnung.
  */
 export function assignInstructionsToComponents(
   instructions: string[],
   components: ScrapedComponent[]
 ): void {
   let currentIdx = -1;
+  const leading: string[] = [];
   for (const step of instructions) {
     const lower = step.toLowerCase();
     const matchedIdx = components.findIndex((c) =>
@@ -41,7 +43,8 @@ export function assignInstructionsToComponents(
         .some((word) => word.length > 3 && lower.includes(word))
     );
     if (matchedIdx !== -1) currentIdx = matchedIdx;
-    if (currentIdx !== -1) components[currentIdx].instructions.push(step);
+    if (currentIdx === -1) leading.push(step);
+    else components[currentIdx].instructions.push(...leading.splice(0), step);
   }
 }
 

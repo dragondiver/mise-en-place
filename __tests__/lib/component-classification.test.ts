@@ -41,6 +41,12 @@ describe("shouldClassifyComponents", () => {
 });
 
 describe("assignInstructionsToComponents", () => {
+  it("leaves everything unassigned without any match", () => {
+    const components = [{ name: "Hähnchen", ingredients: [], instructions: [] as string[] }];
+    assignInstructionsToComponents(["Vorheizen.", "Warten."], components);
+    expect(components[0].instructions).toEqual([]);
+  });
+
   it("ordnet per Namenswort zu, unbenannte Schritte folgen der letzten Komponente", () => {
     const components = [
       { name: "Hähnchen-Spieße", ingredients: [], instructions: [] as string[] },
@@ -50,7 +56,7 @@ describe("assignInstructionsToComponents", () => {
       ["Vorab alles bereitstellen.", "Die Hähnchen marinieren.", "Grillen.", "Quinoa kochen."],
       components
     );
-    expect(components[0].instructions).toEqual(["Die Hähnchen marinieren.", "Grillen."]);
+    expect(components[0].instructions).toEqual(["Vorab alles bereitstellen.", "Die Hähnchen marinieren.", "Grillen."]);
     expect(components[1].instructions).toEqual(["Quinoa kochen."]);
   });
 });

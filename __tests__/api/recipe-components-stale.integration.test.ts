@@ -68,7 +68,7 @@ const zerlegung = (namen: string[]) =>
     { name: namen[1], ingredientIndices: [3, 4, 5, 6] },
   ]);
 
-async function anlegen(title: string) {
+async function anlegen(title: string, parts: typeof ALT | null = ALT) {
   const r = await createRecipe(
     {
       title,
@@ -76,7 +76,7 @@ async function anlegen(title: string) {
       instructions: SCHRITTE,
       tags: [],
       ingredients: ZUTATEN,
-      components: ALT,
+      components: parts ?? undefined,
       source: "manual",
       language: "de",
     },
@@ -201,6 +201,27 @@ describe("updateRecipe und components (#379)", () => {
     await hintergrundAbwarten();
     expect(await components(id)).toBeNull();
     expect(vi.mocked(classifyComponentsWithAI)).not.toHaveBeenCalled();
+  });
+
+  it("splits a recipe with tabs again although its title is plain (#419)", async () => {
+    const id = await anlegen("Lasagne", [...ALT, { name: "Dip", ingredients: [{ name: ZUTATEN[5].name }], instructions: ["Dip rühren."] }]);
+    zerlegung(["Soße", "Teig"]);
+    await updateRecipe(id, { ingredients: ZUTATEN.slice(0, 5) } as never, ["ingredients"], actor());
+    await hintergrundAbwarten();
+
+    // Five ingredients: below the threshold the heuristic would have asked for.
+    expect(vi.mocked(classifyComponentsWithAI)).toHaveBeenCalledTimes(1);
+    expect((await components(id))?.map((c) => c.name)).toEqual(["Soße", "Teig"]);
+  });
+
+  it("does not split a recipe without tabs and with a plain title (#419)", async () => {
+    const id = await anlegen("Lasagne", null);
+    zerlegung(["Soße", "Teig"]);
+    await updateRecipe(id, { ingredients: ZUTATEN.slice(0, 5) } as never, ["ingredients"], actor());
+    await hintergrundAbwarten();
+
+    expect(vi.mocked(classifyComponentsWithAI)).not.toHaveBeenCalled();
+    expect(await components(id)).toBeNull();
   });
 
   it("verwirft ein Ergebnis, wenn sich das Rezept während des Modellaufrufs geändert hat", async () => {
