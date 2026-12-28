@@ -325,8 +325,8 @@ function componentOnlySteps(components: Prisma.JsonValue, known: string[]): stri
 /**
  * Komponenten nach einer Änderung von Zutaten oder Schritten im Hintergrund
  * neu zerlegen (#379). `updateRecipe` hat `components` schon auf NULL gesetzt;
- * die Seite zeigt bis dahin die flache Liste. Gleiche Regeln wie beim Anlegen
- * (`classifyComponents`: Heuristik, Budget). Geschrieben wird nur, wenn
+ * die Seite zeigt bis dahin die flache Liste. Das Budget gilt wie beim Anlegen,
+ * die Heuristik prüft der Aufrufer. Geschrieben wird nur, wenn
  * Zutaten und Schritte noch dem Stand entsprechen, für den berechnet wurde,
  * und niemand inzwischen Komponenten gesetzt hat. Die Schritt-Zutaten hängen
  * an den Komponenten und laufen deshalb erst danach.
@@ -414,8 +414,8 @@ async function upsertIngredients(ingredients: IngredientInput) {
 
 /**
  * Mehrteilige Gerichte automatisch in Komponenten zerlegen — nur wenn der
- * Aufrufer keine mitgeschickt hat und Titel plus Zutatenzahl darauf
- * hindeuten. Kostet einen KI-Aufruf, deshalb opt-in.
+ * Aufrufer keine mitgeschickt hat. Ob es sich lohnt, prüft er vorher
+ * (`shouldClassifyComponents`). Kostet einen KI-Aufruf, deshalb opt-in.
  */
 async function classifyComponents(
   familyId: string,
@@ -423,7 +423,6 @@ async function classifyComponents(
   ingredients: { name: string; amount?: number; unit?: string }[],
   instructions: string[]
 ): Promise<CreateRecipeInput["components"]> {
-  if (!shouldClassifyComponents(title, ingredients.length)) return undefined;
   if (!(await allowAiEnrichment(familyId, `Komponenten fuer "${title}"`))) return undefined;
 
   const classified = await classifyRecipeComponents({
@@ -465,14 +464,12 @@ export async function createRecipe(
 ): Promise<RecipeWithRelations> {
   const { tags, ingredients, components: clientComponents, ...recipeData } = input;
 
-  const components = options.autoClassifyComponents
-    ? (clientComponents ??
-      (await classifyComponents(
-        actor.familyId,
-        recipeData.title,
-        ingredients,
-        recipeData.instructions as string[]
-      )))
+  const classify =
+    options.autoClassifyComponents &&
+    clientComponents === undefined &&
+    shouldClassifyComponents(recipeData.title, ingredients.length);
+  const components = classify
+    ? await classifyComponents(actor.familyId, recipeData.title, ingredients, recipeData.instructions as string[])
     : clientComponents;
 
   const tagRecords = await upsertTags(tags);
@@ -624,7 +621,10 @@ export async function updateRecipe(
 
   // Die Koch-Ansicht hängt an Schritten, Zutaten und Komponenten. Soll neu
   // zerlegt werden, laufen die Schritt-Zutaten erst nach den Komponenten.
-  const reclassify = staleComponents && shouldClassifyComponents(recipe.title, recipe.ingredients.length);
+  // A recipe that had tabs is split again whatever its title says (#419).
+  const hadTabs = Array.isArray(existing.components) && existing.components.length > 1;
+  const reclassify =
+    staleComponents && (hadTabs || shouldClassifyComponents(recipe.title, recipe.ingredients.length));
   if (reclassify) {
     // Vergleichsstand ist, was nach dem Update in der Datenbank steht (Decimal,
     // Namen, Reihenfolge), nicht, was gesendet wurde.
