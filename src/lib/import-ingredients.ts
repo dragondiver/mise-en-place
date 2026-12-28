@@ -1,6 +1,7 @@
 import { convertAndAggregate } from "./ingredient-aggregate";
 import { toUnit, toUnitOrFallback, type Unit } from "./units";
 import { DEFAULT_CATEGORY } from "./categories";
+import { readAmount } from "./read-amount";
 
 type ImportIngredient = { name?: string | null; amount?: number | null; unit?: string | null };
 
@@ -50,6 +51,8 @@ export type PreviewIngredient = {
   askName?: boolean;
   /** The name was taken from a component. */
   adopted?: boolean;
+  /** Which one. That component's entry keeps its own name whatever happens here. */
+  adoptedFrom?: number;
   /** An amount without exactly one meaning, as it arrived. */
   amountText?: string;
   /** What has been typed for it; `amount` is set once this can be read. */
@@ -76,40 +79,9 @@ const unitKey = (unit: string | undefined) => (unit ? (toUnit(unit) ?? unit.trim
 const quantityKey = (i: PreviewIngredient) => `${i.amountText ?? i.amount ?? ""}|${unitKey(i.unit)}`;
 const nameKey = (name: string) => name.normalize("NFC").trim().replace(/\s+/g, " ").toLocaleLowerCase("de");
 
-const FRACTIONS: Record<string, number> = {
-  "½": 1 / 2, "⅓": 1 / 3, "⅔": 2 / 3, "¼": 1 / 4, "¾": 3 / 4,
-  "⅕": 1 / 5, "⅖": 2 / 5, "⅗": 3 / 5, "⅘": 4 / 5, "⅙": 1 / 6, "⅚": 5 / 6,
-  "⅛": 1 / 8, "⅜": 3 / 8, "⅝": 5 / 8, "⅞": 7 / 8,
-};
-
-/**
- * The number an amount stands for, only where it has exactly one meaning: plain
- * numbers, a decimal comma or point, fractions. "2-3", "ca. 200", "200 g" or
- * "1.000" (a thousand or one?) give undefined, and the preview asks.
- */
-export function readAmount(value: unknown): number | undefined {
-  if (typeof value === "number") return Number.isFinite(value) && value >= 0 ? value : undefined;
-  if (typeof value !== "string") return undefined;
-  const text = value.trim();
-  if (/^\d+$/.test(text)) return Number(text);
-
-  const decimal = /^(\d*)[.,](\d+)$/.exec(text);
-  if (decimal) {
-    const [, whole, part] = decimal;
-    if (part.length === 3 && /^[1-9]\d{0,2}$/.test(whole)) return undefined;
-    return Number(`${whole || 0}.${part}`);
-  }
-
-  const fraction = /^(?:(\d+)\s+)?(\d+)\s*\/\s*(\d+)$/.exec(text);
-  if (fraction) {
-    const [, whole, top, bottom] = fraction;
-    if (!Number(bottom) || (whole && Number(top) >= Number(bottom))) return undefined;
-    return Number(whole ?? 0) + Number(top) / Number(bottom);
-  }
-
-  const sign = /^(\d*)\s*([½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞])$/.exec(text);
-  return sign ? Number(sign[1]) + FRACTIONS[sign[2]] : undefined;
-}
+/** True if the amount text already names the unit ("200 g"), so it is not said twice. */
+export const textHasUnit = (text: string, unit: string) =>
+  text.split(/[^\p{L}]+/u).some((word) => word !== "" && unitKey(word) === unitKey(unit));
 
 /**
  * What an AI or scraper sent, as the recipe API accepts it. An entry that is no
@@ -142,7 +114,8 @@ export const isOpen = (i: PreviewIngredient) => !i.omitted && (!i.name.trim() ||
 /**
  * Cleans the ingredients and numbers the ones to ask about. A component entry
  * gets the number of the flat entry with the same name, amount and unit, so that
- * filling in or leaving out one changes both.
+ * filling in or leaving out one changes both. A name taken over from a component
+ * is a guess and changes the flat entry only.
  */
 export function markUnnamed<T extends PreviewRecipe>(recipe: T): T {
   const flat = cleanList(recipe.ingredients);
@@ -157,9 +130,8 @@ export function markUnnamed<T extends PreviewRecipe>(recipe: T): T {
       ingredients: cleanList(c.ingredients),
       ...("instructions" in c && { instructions: c.instructions ?? [] }),
     }));
-  const entries = (parts ?? []).flatMap((c) => c.ingredients);
+  const entries = (parts ?? []).flatMap((c, at) => c.ingredients.map((i) => ({ ...i, at })));
   const listed = new Set(flat.filter((i) => i.name.trim()).map((i) => nameKey(i.name)));
-  const gapOf = new Map<PreviewIngredient, number>();
 
   let next = 0;
   const ingredients = flat.map((i) => {
@@ -177,21 +149,17 @@ export function markUnnamed<T extends PreviewRecipe>(recipe: T): T {
       other.name.trim() &&
       !listed.has(nameKey(other.name))
     ) {
-      const gap = next++;
-      gapOf.set(other, gap);
-      return { ...i, name: other.name, gap, askName: true, adopted: true };
+      return { ...i, name: other.name, gap: next++, askName: true, adopted: true, adoptedFrom: other.at };
     }
     return { ...i, gap: next++, askName: true };
   });
 
-  const flatGaps = ingredients.filter((i) => i.gap !== undefined);
+  const flatGaps = ingredients.filter((i) => i.gap !== undefined && !i.adopted);
   // Across all components: a flat entry has one copy at most.
-  const taken = new Set<number>(gapOf.values());
+  const taken = new Set<number>();
   const components = parts?.map((c) => ({
     ...c,
     ingredients: c.ingredients.map((i) => {
-      const adopted = gapOf.get(i);
-      if (adopted !== undefined) return { ...i, gap: adopted, askName: true, adopted: true };
       const askName = !i.name.trim();
       if (!askName && i.amountText === undefined) return i;
       const partner = flatGaps.find(
@@ -209,7 +177,9 @@ export function markUnnamed<T extends PreviewRecipe>(recipe: T): T {
 export function gapsOf(recipe: PreviewRecipe): Gap[] {
   const gaps = new Map<number, Gap>();
   for (const i of recipe.ingredients) {
-    if (i.gap !== undefined) gaps.set(i.gap, { ...i, gap: i.gap, componentOnly: false, ambiguous: false });
+    if (i.gap === undefined) continue;
+    const componentName = i.adoptedFrom === undefined ? undefined : recipe.components?.[i.adoptedFrom]?.name;
+    gaps.set(i.gap, { ...i, gap: i.gap, componentName, componentOnly: false, ambiguous: false });
   }
   for (const c of recipe.components ?? []) {
     for (const i of c.ingredients) {
@@ -247,20 +217,30 @@ export function patchGap<T extends PreviewRecipe>(
 /**
  * The recipe as it is sent on: without left-out entries and preview markers. An
  * ingredient only a component had, filled in in the preview, joins the flat list
- * unless that already has the name, so that it reaches the shopping list once.
+ * unless that already covers it: the same name with at least as much, in the same
+ * unit, as all components together need.
  */
 export function withoutOmitted<T extends PreviewRecipe>(recipe: T): T {
+  const kept = (list: PreviewIngredient[]) => list.filter((i) => !i.omitted);
   const apply = (list: PreviewIngredient[]) =>
-    list
-      .filter((i) => !i.omitted)
-      .map(({ name, amount, unit }) => ({ name: name.trim(), amount, unit }));
-  const inFlat = new Set(recipe.ingredients.filter((i) => !i.omitted).map((i) => nameKey(i.name)));
-  const fromComponents = gapsOf(recipe).filter(
-    (g) => g.componentOnly && !g.omitted && !isOpen(g) && !inFlat.has(nameKey(g.name))
-  );
+    kept(list).map(({ name, amount, unit }) => ({ name: name.trim(), amount, unit }));
+
+  const flat = kept(recipe.ingredients);
+  const parts = (recipe.components ?? []).flatMap((c) => kept(c.ingredients));
+  const key = (i: PreviewIngredient) => `${nameKey(i.name)}|${unitKey(i.unit) || "stueck"}`;
+  // A missing amount is saved as 1.
+  const total = (list: PreviewIngredient[], of: string) =>
+    list.filter((i) => key(i) === of).reduce((sum, i) => sum + (i.amount ?? 1), 0);
+  const added: PreviewIngredient[] = [];
+  for (const g of gapsOf(recipe)) {
+    if (!g.componentOnly || g.omitted || isOpen(g)) continue;
+    // What was added before counts too, so that nothing is added beyond the need.
+    if (total([...flat, ...added], key(g)) < total(parts, key(g)) - 1e-9) added.push(g);
+  }
+
   return {
     ...recipe,
-    ingredients: apply([...recipe.ingredients, ...fromComponents]),
+    ingredients: apply([...recipe.ingredients, ...added]),
     ...(recipe.components && {
       components: recipe.components.map((c) => ({ ...c, ingredients: apply(c.ingredients) })),
     }),
@@ -287,7 +267,7 @@ export function restoreOmitted<T extends PreviewRecipe>(before: PreviewRecipe, t
           delete entry.amount;
           Object.assign(entry, { amountText: i.amountText, amountInput: i.amountInput });
         }
-        if (i.adopted) Object.assign(entry, { askName: true, adopted: true });
+        if (i.adopted) Object.assign(entry, { askName: true, adopted: true, adoptedFrom: i.adoptedFrom });
         else if (!entry.name.trim()) entry.askName = true;
         list[at] = entry;
       });
