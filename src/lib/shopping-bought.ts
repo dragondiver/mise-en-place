@@ -27,7 +27,9 @@ export type BoughtRow = { name: string; amount: number; unit: string };
 /** Plan rows needed from `from` to `to`, both days included. */
 export type NeedIn = (from: Date, to: Date) => NeedRow[];
 
-const EPSILON = 1e-6;
+// In g, ml or whole units. Above what storing thirds of a tablespoon loses, far
+// below anything the list could show.
+const EPSILON = 1e-3;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function unitKind(unit: string): string {
@@ -77,15 +79,23 @@ export function subtractBought<T extends NeedRow>(needs: T[], bought: BoughtRow[
   });
 }
 
+/** `planned`: the part of the amount that came from the plan, not added by hand. */
+export type CarryRow = BoughtRow & { until: Date; planned: number };
+
 /**
  * The bought rows a new list starting at `newStart` takes over from the old one.
  * `until` is the last day a row was bought for. A row keeps the part that
  * recipes from `newStart` to `until` still need; without such a recipe it goes.
+ *
+ * If the plan needs less up to `until` than was bought for it, a meal was moved
+ * or dropped. What is left over then covers meals after `until`, up to `planEnd`.
+ * That holds for planned amounts only: milk added by hand was not for a recipe.
  */
-export function carryBought<T extends BoughtRow & { until: Date }>(
+export function carryBought<T extends CarryRow>(
   rows: T[],
   oldStart: Date,
   newStart: Date,
+  planEnd: Date,
   needIn: NeedIn
 ): T[] {
   const answers = new Map<string, NeedRow[]>();
@@ -95,14 +105,16 @@ export function carryBought<T extends BoughtRow & { until: Date }>(
     answers.set(key, answer);
     return answer;
   };
-  const cooked = need(oldStart, new Date(newStart.getTime() - DAY_MS));
+  const cooked = need(oldStart, addDays(newStart, -1));
   const spanStart = oldStart < newStart ? oldStart : newStart;
+  const named = (needs: NeedRow[], row: BoughtRow) => needs.filter((n) => isSameIngredientName(n.name, row.name));
 
-  const groups: { name: string; kind: string; bought: number; carried: number }[] = [];
-  const groupOf = (row: BoughtRow) => {
+  type Group = { name: string; kind: string; bought: number; carried: number; planned: number; last: T };
+  const groups: Group[] = [];
+  const groupOf = (row: T) => {
     const kind = unitKind(row.unit);
     let group = groups.find((g) => g.kind === kind && isSameIngredientName(g.name, row.name));
-    if (!group) groups.push((group = { name: row.name, kind, bought: 0, carried: 0 }));
+    if (!group) groups.push((group = { name: row.name, kind, bought: 0, carried: 0, planned: 0, last: row }));
     return group;
   };
   const kept: T[] = [];
@@ -113,33 +125,56 @@ export function carryBought<T extends BoughtRow & { until: Date }>(
     // ones, and those must not use up what was bought for later days.
     const group = groupOf(row);
     group.bought += inBase(row);
+    group.planned += inBase({ amount: row.planned, unit: row.unit });
+    group.last = row;
     if (row.until < newStart) continue;
 
-    const ahead = need(newStart, row.until).filter((n) => isSameIngredientName(n.name, row.name));
+    const ahead = named(need(newStart, row.until), row);
     if (ahead.length === 0) continue;
     if (row.amount <= 0 || ahead.some((n) => n.amount <= 0)) {
       kept.push(row);
       continue;
     }
 
-    const sum = (needs: NeedRow[]) =>
-      needs
-        .filter((n) => isSameIngredientName(n.name, row.name) && unitKind(n.unit) === group.kind)
-        .reduce((total, n) => total + inBase(n), 0);
-
     // Enough for the whole span means enough for the rest of it. Asking that
     // first keeps rounding out: one garlic bulb for two recipes is not used up
     // by the first of them.
-    const needAhead = sum(ahead);
-    const enough = group.bought >= sum(need(spanStart, row.until)) - EPSILON;
-    const left = enough
-      ? needAhead
-      : Math.min(needAhead, Math.max(0, group.bought - sum(cooked.filter((n) => !n.fromSprigs))));
+    const needAhead = total(ahead, group.kind);
+    const enough = group.bought >= total(named(need(spanStart, row.until), row), group.kind) - EPSILON;
+    const usedUp = total(named(cooked, row).filter((n) => !n.fromSprigs), group.kind);
+    const left = enough ? needAhead : Math.min(needAhead, Math.max(0, group.bought - usedUp));
 
     const part = left - group.carried;
     if (part <= EPSILON) continue;
     group.carried = left;
     kept.push({ ...row, ...fromBase(part, row.unit) });
   }
+
+  for (const { kind, planned, last } of groups) {
+    const span = named(need(spanStart, last.until), last);
+    const from = addDays(last.until < newStart ? newStart : last.until, last.until < newStart ? 0 : 1);
+    const after = named(need(from, planEnd), last);
+    // Rows without an amount (salt): left over once nothing in the span needs them.
+    const noAmount = last.amount <= 0 && span.length === 0 && after.length > 0;
+    const leftOver = Math.min(planned - total(span, kind), total(after, kind));
+    if (!noAmount && leftOver <= EPSILON) continue;
+
+    // Good up to the day by which later meals have used it.
+    let until = from;
+    while (until < planEnd) {
+      const covered = named(need(from, until), last);
+      if (noAmount ? covered.length > 0 : total(covered, kind) >= leftOver - EPSILON) break;
+      until = addDays(until, 1);
+    }
+    kept.push({ ...last, ...(noAmount ? {} : fromBase(leftOver, last.unit)), until });
+  }
   return kept;
+}
+
+function addDays(date: Date, days: number): Date {
+  return new Date(date.getTime() + days * DAY_MS);
+}
+
+function total(needs: NeedRow[], kind: string): number {
+  return needs.filter((n) => unitKind(n.unit) === kind).reduce((sum, n) => sum + inBase(n), 0);
 }

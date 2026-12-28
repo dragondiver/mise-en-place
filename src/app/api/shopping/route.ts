@@ -51,9 +51,6 @@ export async function GET() {
   return NextResponse.json(result);
 }
 
-const minDate = (...dates: Date[]) => new Date(Math.min(...dates.map(Number)));
-const maxDate = (...dates: Date[]) => new Date(Math.max(...dates.map(Number)));
-
 export async function POST(request: NextRequest) {
   const user = await requireFamily();
   if (!user) return unauthorized();
@@ -70,26 +67,26 @@ export async function POST(request: NextRequest) {
   const endDate = new Date(parsed.data.endDate);
 
   // What is ticked off on the old list still covers recipes that lie ahead. To
-  // tell what is used up by now, the plan is also read for the old list's days.
-  const previous = await prisma.shoppingList.findFirst({
-    where: { familyId: user.familyId, items: { some: { checked: true } } },
-    select: {
-      startDate: true,
-      endDate: true,
-      items: { where: { boughtUntil: { not: null } }, select: { boughtUntil: true } },
-    },
-  });
-  const planSpan = previous && {
-    from: minDate(startDate, previous.startDate),
-    to: maxDate(endDate, previous.endDate, ...previous.items.map((i) => i.boughtUntil!)),
-  };
+  // tell which, the plan is also read from the old list's start to the last meal.
+  const [previous, lastMeal] = await Promise.all([
+    prisma.shoppingList.findFirst({ where: { familyId: user.familyId }, select: { startDate: true } }),
+    prisma.mealPlan.findFirst({
+      where: { familyId: user.familyId },
+      orderBy: { date: "desc" },
+      select: { date: true },
+    }),
+  ]);
+  const planEnd = lastMeal && lastMeal.date > endDate ? lastMeal.date : endDate;
+  const planSpan = previous
+    ? { from: previous.startDate < startDate ? previous.startDate : startDate, to: planEnd }
+    : undefined;
 
   // Build the new rows first. If that fails (AI, database), the old list and
   // everything added by hand stay as they are (#194), like regenerateListItems.
   let generated;
   try {
     generated = await buildListItems(
-      user.familyId, startDate, endDate, body.language || "de", "neue Liste", planSpan ?? undefined
+      user.familyId, startDate, endDate, body.language || "de", "neue Liste", planSpan
     );
   } catch (e) {
     console.error("[shopping] create AI failed:", e);
@@ -127,12 +124,14 @@ export async function POST(request: NextRequest) {
             ingredientId: item.ingredientId,
             name: item.ingredient.name,
             amount: Number(item.amount),
+            planned: item.isManual ? 0 : Number(item.amount) - Number(item.manualAmount),
             unit: item.unit as string,
             isManual: item.isManual,
             until: item.boughtUntil ?? currentList.endDate,
           })),
           currentList.startDate,
           startDate,
+          planEnd,
           generated.needIn
         )
       : [];

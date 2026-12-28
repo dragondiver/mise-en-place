@@ -61,41 +61,71 @@ describe("carryBought", () => {
     }
     return [...sums.values()].map((n) => ({ ...n, amount: round(n.amount) }));
   };
-  const bought = (name: string, amount: number, unit: string, until: string) => ({ ...row(name, amount, unit), until: day(until) });
+  const bought = (name: string, amount: number, unit: string, until: string, planned = amount) => ({
+    ...row(name, amount, unit), until: day(until), planned,
+  });
+  const carry = (rows: ReturnType<typeof bought>[], from: string, need: ReturnType<typeof planned>) =>
+    carryBought(rows, day("02"), day(from), day("28"), need).map((r) => ({ ...row(r.name, r.amount, r.unit), until: r.until }));
+  const left = (name: string, amount: number, unit: string, until: string) => ({ ...row(name, amount, unit), until: day(until) });
 
   it("keeps what recipes ahead need, takes off what has been cooked", () => {
     const need = planned([["02", "Milch", 500, "ml"], ["07", "Milch", 300, "ml"]]);
-    expect(carryBought([bought("Milch", 800, "ml", "08")], day("02"), day("04"), need)).toEqual([
-      bought("Milch", 300, "ml", "08"),
-    ]);
+    expect(carry([bought("Milch", 800, "ml", "08")], "04", need)).toEqual([left("Milch", 300, "ml", "08")]);
   });
 
   it("drops it once every recipe is over, even if a later one needs the same", () => {
     const need = planned([["07", "Milch", 300, "ml"], ["10", "Milch", 300, "ml"]]);
-    expect(carryBought([bought("Milch", 300, "ml", "08")], day("02"), day("08"), need)).toEqual([]);
-    expect(carryBought([bought("Milch", 300, "ml", "08")], day("02"), day("09"), need)).toEqual([]);
+    expect(carry([bought("Milch", 300, "ml", "08")], "08", need)).toEqual([]);
+    expect(carry([bought("Milch", 300, "ml", "08")], "09", need)).toEqual([]);
   });
 
   it("rounding: one garlic bulb for two recipes is not used up by the first", () => {
     const need = planned([["02", "Knoblauch", 0.4, "stueck"], ["07", "Knoblauch", 0.3, "stueck"]], Math.ceil);
-    expect(carryBought([bought("Knoblauch", 1, "stueck", "08")], day("02"), day("04"), need)).toHaveLength(1);
+    expect(carry([bought("Knoblauch", 1, "stueck", "08")], "04", need)).toHaveLength(1);
   });
 
   it("two purchases for different days: the nearer one is used up first", () => {
     const need = planned([["03", "Ei", 4, "stueck"], ["10", "Ei", 6, "stueck"]]);
     const rows = [bought("Ei", 6, "stueck", "12"), bought("Ei", 4, "stueck", "05")];
-    expect(carryBought(rows, day("02"), day("06"), need)).toEqual([bought("Ei", 6, "stueck", "12")]);
-    expect(carryBought(rows, day("02"), day("04"), need)).toEqual([bought("Ei", 6, "stueck", "12")]);
+    expect(carry(rows, "06", need)).toEqual([left("Ei", 6, "stueck", "12")]);
+    expect(carry(rows, "04", need)).toEqual([left("Ei", 6, "stueck", "12")]);
   });
 
   it("without a recipe ahead nothing stays, whatever was added by hand", () => {
-    expect(carryBought([bought("Kaffee", 1, "packung", "08")], day("02"), day("02"), planned([]))).toEqual([]);
+    expect(carry([bought("Kaffee", 1, "packung", "08")], "02", planned([]))).toEqual([]);
   });
 
   it("rows without an amount stay as long as a recipe needs the ingredient", () => {
     const need = planned([["05", "Salz", 0, "prise"]]);
     const salt = bought("Salz", 0, "prise", "08");
-    expect(carryBought([salt], day("02"), day("05"), need)).toEqual([salt]);
-    expect(carryBought([salt], day("02"), day("06"), need)).toEqual([]);
+    expect(carry([salt], "05", need)).toEqual([left("Salz", 0, "prise", "08")]);
+    expect(carry([salt], "06", need)).toEqual([]);
+  });
+
+  it("a meal moved past the end of the old list keeps its purchase, up to its new day", () => {
+    const need = planned([["20", "Tomate", 900, "g"]]);
+    expect(carry([bought("Tomate", 900, "g", "08")], "04", need)).toEqual([left("Tomate", 900, "g", "20")]);
+    expect(carry([bought("Tomate", 900, "g", "08")], "09", need)).toEqual([left("Tomate", 900, "g", "20")]);
+    expect(carry([bought("Salz", 0, "prise", "08")], "04", planned([["20", "Salz", 0, "prise"]]))).toEqual([
+      left("Salz", 0, "prise", "20"),
+    ]);
+  });
+
+  it("one meal cooked, one moved: only the moved part is left", () => {
+    const need = planned([["03", "Tomate", 500, "g"], ["10", "Tomate", 900, "g"], ["12", "Tomate", 300, "g"]]);
+    expect(carry([bought("Tomate", 1.4, "kg", "08")], "04", need)).toEqual([left("Tomate", 900, "g", "10")]);
+  });
+
+  it("what was added by hand does not count for meals after the list", () => {
+    const need = planned([["07", "Milch", 500, "ml"], ["12", "Milch", 500, "ml"]]);
+    expect(carry([bought("Milch", 2.5, "l", "08", 0.5)], "09", need)).toEqual([]);
+    expect(carry([bought("Milch", 2, "l", "08", 0)], "04", need)).toEqual([left("Milch", 500, "ml", "08")]);
+  });
+
+  it("thirds of a tablespoon leave no row with 0 ml", () => {
+    const need = planned([["02", "Öl", 30, "ml"], ["07", "Öl", 20, "ml"]]);
+    const rest = carry([bought("Öl", 4, "el", "08")], "04", need);
+    expect(rest).toHaveLength(1);
+    expect(subtractBought([row("Öl", 20, "ml")], rest)).toEqual([]);
   });
 });

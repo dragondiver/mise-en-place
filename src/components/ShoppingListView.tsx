@@ -190,6 +190,7 @@ export function ShoppingListView() {
   // Ticked rows leave the list and wait in the collapsed "bought" section.
   const [showBought, setShowBought] = useState(false);
   const [leaving, setLeaving] = useState<ReadonlySet<string>>(new Set());
+  const leavingTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
 
   // Delete safety state
   const [pendingDeletes, setPendingDeletes] = useState<PendingDelete[]>([]);
@@ -351,21 +352,25 @@ export function ShoppingListView() {
               : { ...list, items: list.items.map((item) => (item.id === itemId ? { ...item, checked: value } : item)) }
           )
         );
-      const setIsLeaving = (value: boolean) =>
+      const setIsLeaving = (value: boolean) => {
+        clearTimeout(leavingTimers.current.get(itemId));
+        leavingTimers.current.delete(itemId);
+        if (value) leavingTimers.current.set(itemId, setTimeout(() => setIsLeaving(false), HIDE_BOUGHT_AFTER_MS));
         setLeaving((prev) => {
           const next = new Set(prev);
           if (value) next.add(itemId);
           else next.delete(itemId);
           return next;
         });
+      };
       setActionError(null);
       setChecked(!checked); // Optimistic update
       setIsLeaving(!checked);
-      if (!checked) setTimeout(() => setIsLeaving(false), HIDE_BOUGHT_AFTER_MS);
       const res = await request(`/api/shopping/${listId}/items`, "PATCH", { itemId, checked: !checked });
       if (!res.ok) {
         // Erst selbst zurücksetzen: offline schlägt auch das Neuladen fehl.
         setChecked(checked);
+        setIsLeaving(false);
         setActionError(translateApiError(tErr, res.code, tCommon("saveFailed")));
         fetchLists();
       }
@@ -794,7 +799,6 @@ export function ShoppingListView() {
               <div className="border-t border-stone-100">
                 <button
                   onClick={() => setShowBought((v) => !v)}
-                  aria-expanded={showBought}
                   aria-controls={`bought-${list.id}`}
                   className="w-full flex items-center gap-2 px-4 py-3 text-sm text-stone-500 hover:text-stone-700 hover:bg-stone-50 transition-colors"
                 >

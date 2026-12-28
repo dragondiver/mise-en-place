@@ -176,6 +176,23 @@ describe("bought items", () => {
     expect(await open()).toEqual([]);
   });
 
+  it("a meal moved past the end of the list stays bought", async () => {
+    const meal = await plan(recipe1, 8);
+    await newList(2, 8);
+    await buy();
+    await REMOVE_MEAL(makeRequest("DELETE", `/api/calendar?id=${meal}`));
+    await Promise.all(afterWork.splice(0));
+    await plan(recipe1, 12);
+    await newList(4, 10);
+    expect(await open()).toEqual([]);
+    await newList(6, 12);
+    expect(await open()).toEqual([]);
+    // Cooked on the 12th. The same recipe a week later has to be bought again.
+    await plan(recipe1, 19);
+    await newList(13, 19);
+    expect(await open()).toEqual(["ei 4 stueck", "tomate 900 g"]);
+  });
+
   it("a shorter list in between does not forget what was bought for later days", async () => {
     await plan(recipe1, 12);
     await newList(2, 15);

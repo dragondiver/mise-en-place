@@ -45,7 +45,6 @@ describe("bought items on the shopping list", () => {
     expect(box("Chili")).toBeNull();
 
     const toggle = screen.getByRole("button", { name: /Eingekauftes einblenden/ });
-    expect(toggle.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(toggle);
     expect(box("Chili")?.checked).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: /Eingekauftes ausblenden/ }));

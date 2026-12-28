@@ -215,8 +215,9 @@ Die neueste Einkaufsliste der Familie:
 ```
 
 `checked: true` heißt eingekauft. Diese Zeilen bleiben in der Antwort, auch wenn
-die App sie ausblendet. Baut die App die Liste neu, bleiben sie stehen, solange
-ihre Rezepte noch bevorstehen, und eine offene Zeile nennt nur den Rest.
+die App sie ausblendet, und eine offene Zeile nennt nur, was noch fehlt. Beim
+Aktualisieren bleiben sie alle stehen. Eine neue Liste übernimmt davon nur, was
+kommende Gerichte noch brauchen.
 
 `amount` ist ein String. `404 {"error": "No active list"}`, wenn die Familie
 keine Liste hat.
