@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import ReactCrop, { type Crop, type PercentCrop } from "react-image-crop";
+import { ReactCrop, type Crop, type PercentCrop } from "react-image-crop";
 import "react-image-crop/dist/ReactCrop.css";
 
 type Region = { x: number; y: number; w: number; h: number };
