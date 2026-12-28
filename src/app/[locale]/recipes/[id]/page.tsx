@@ -309,8 +309,8 @@ export default function RecipeDetailPage() {
             <button
               onClick={toggleWakeLock}
               className={`transition-colors ${wakeLockOn ? "text-amber-500" : "text-stone-300 hover:text-amber-400"}`}
-              aria-label={wakeLockOn ? "Bildschirm darf wieder ausgehen" : "Bildschirm beim Kochen offen halten"}
-              title={wakeLockOn ? "Bildschirm bleibt an" : "Bildschirm offen halten"}
+              aria-label={wakeLockOn ? t("wakeLockDisable") : t("wakeLockEnable")}
+              title={wakeLockOn ? t("wakeLockOn") : t("wakeLockOff")}
             >
               {wakeLockOn ? (
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="w-6 h-6">
@@ -328,7 +328,7 @@ export default function RecipeDetailPage() {
           <button
             onClick={toggleFav}
             className={`transition-colors ${isFav ? "text-amber-500" : "text-stone-300 hover:text-amber-400"}`}
-            aria-label={isFav ? "Remove from favorites" : "Add to favorites"}
+            aria-label={isFav ? t("removeFavorite") : t("addFavorite")}
           >
             <svg viewBox="0 0 24 24" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="w-6 h-6"
               fill={isFav ? "currentColor" : "none"} stroke="currentColor">

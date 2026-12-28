@@ -36,15 +36,21 @@ const eslintConfig = defineConfig([
           ],
         },
       ],
-      // jsx-no-literals ignores props, but screen readers read aria-label aloud.
-      // Catches plain strings only, not template literals or ternaries.
+      // jsx-no-literals ignores props, but screen readers and tooltips show
+      // these. Looks at the value itself and at ternaries and ||/??/&& in it,
+      // not at arguments of calls such as t("key").
       "no-restricted-syntax": [
         "error",
-        {
-          selector:
-            "JSXAttribute[name.name='aria-label'] > Literal, JSXAttribute[name.name='aria-label'] > JSXExpressionContainer > Literal",
-          message: "aria-label is read aloud: take the text from messages/*.json.",
-        },
+        ...[
+          "> Literal[value=LETTER]",
+          "> JSXExpressionContainer > Literal[value=LETTER]",
+          "> JSXExpressionContainer > TemplateLiteral > TemplateElement[value.raw=LETTER]",
+          "> JSXExpressionContainer > :matches(ConditionalExpression, LogicalExpression) > Literal[value=LETTER]",
+          "> JSXExpressionContainer > :matches(ConditionalExpression, LogicalExpression) > TemplateLiteral > TemplateElement[value.raw=LETTER]",
+        ].map((path) => ({
+          selector: `JSXAttribute[name.name=/^(aria-label|title|alt|placeholder)$/] ${path.replace("LETTER", "/[a-zäöü]/i")}`,
+          message: "This text is shown or read aloud: take it from messages/*.json.",
+        })),
       ],
     },
   },
