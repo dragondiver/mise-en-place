@@ -16,6 +16,14 @@ updates:
       # Lift this together with the runtime, not before.
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+      # Prisma 8 is a rewrite of the query API and migrations, and
+      # @auth/prisma-adapter does not support it yet. Prisma 7 gets security
+      # fixes until 2028-06-22 — see #392. Lift this when @auth/prisma-adapter
+      # supports Prisma 8, January 2028 at the latest.
+      - dependency-name: "prisma"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@prisma/*"
+        update-types: ["version-update:semver-major"]
     groups:
       # One pull request for all minor and patch bumps — CI verifies them as a
       # batch. Major bumps stay individual, since those are the ones that need
