@@ -21,6 +21,7 @@ export function ShoppingStandards({ initialStandards }: Props) {
   const [editing, setEditing] = useState<string | null>(null);
   const [editValue, setEditValue] = useState("");
   const editRef = useRef<HTMLInputElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
 
   const save = useCallback(async (updated: string[]) => {
     setSaving(true);
@@ -110,7 +111,11 @@ export function ShoppingStandards({ initialStandards }: Props) {
                   ref={editRef}
                   value={editValue}
                   onChange={(e) => setEditValue(e.target.value)}
-                  onBlur={commitEdit}
+                  onBlur={(e) => {
+                    // Tabbing to "cancel" must not save first.
+                    if (cancelRef.current && e.relatedTarget === cancelRef.current) return;
+                    commitEdit();
+                  }}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") { e.preventDefault(); commitEdit(); }
                     if (e.key === "Escape") cancelEdit();
@@ -129,6 +134,7 @@ export function ShoppingStandards({ initialStandards }: Props) {
               )}
               {editing === s ? (
                 <button
+                  ref={cancelRef}
                   type="button"
                   // Keeps the focus in the field: leaving it would save.
                   onMouseDown={(e) => e.preventDefault()}

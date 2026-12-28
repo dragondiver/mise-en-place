@@ -16,12 +16,16 @@ import {
   withoutOmitted,
   restoreOmitted,
   isOpen,
+  needsAmount,
+  type Gap,
 } from "@/lib/import-ingredients";
 import { request } from "@/lib/client-request";
 import { ImportIngredientList } from "@/components/ImportIngredientList";
 import { DEFAULT_CATEGORY } from "@/lib/categories";
 
 type Tab = "url" | "pdf" | "text";
+
+type IngredientPatch = { name?: string; amountInput?: string; omitted?: boolean };
 
 /** A failed import or translation, shown in the card it came from. */
 type ActionError = { tab: Tab; target: number | "meal"; message: string };
@@ -52,6 +56,20 @@ function looksLikeFileNotRecipe(text: string): boolean {
   return t.length >= 20 && letters / t.length < 0.5;
 }
 
+type Translate = ReturnType<typeof useTranslations>;
+
+/** What still has to be filled in before an import, as one text. */
+function missingText(t: Translate, open: Gap[]) {
+  const names = open.filter((g) => !g.name.trim()).length;
+  const amounts = open.filter(needsAmount).length;
+  return [
+    names > 0 && t("importNamesMissing", { count: names }),
+    amounts > 0 && t("importAmountsUnclear", { count: amounts }),
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
 function RecipeCards({
   recipes,
   importingIndex,
@@ -73,7 +91,7 @@ function RecipeCards({
   onImport: (recipe: ScrapedRecipe, index: number) => void;
   onImportAsMeal: (recipes: ScrapedRecipe[]) => void;
   onTranslate: (index: number) => void;
-  onPatchIngredient: (index: number, gap: number, patch: { name?: string; omitted?: boolean }) => void;
+  onPatchIngredient: (index: number, gap: number, patch: IngredientPatch) => void;
   error: Omit<ActionError, "tab"> | null;
   // Bilder aus dem PDF; ab zwei Bildern bekommt jede Karte eine Auswahl.
   imageCandidates?: string[];
@@ -86,7 +104,9 @@ function RecipeCards({
 
   /** Jumps to the first open name field instead of sending a request that fails (#408). */
   function focusFirstGap(index: number) {
-    document.getElementById(`${idPrefix}-${index}-gap-${openGaps[index][0].gap}`)?.focus();
+    const first = openGaps[index][0];
+    const kind = first.name.trim() ? "amount" : "gap";
+    document.getElementById(`${idPrefix}-${index}-${kind}-${first.gap}`)?.focus();
   }
 
   return (
@@ -102,7 +122,7 @@ function RecipeCards({
             </p>
             {openCount > 0 && (
               <p id={`${idPrefix}-meal-blocked`} className="text-xs font-medium text-amber-900 mt-1">
-                {t("importNamesMissing", { count: openCount })}
+                {missingText(t, openGaps.flat())}
               </p>
             )}
             {error?.target === "meal" && <ErrorMessage>{error.message}</ErrorMessage>}
@@ -169,7 +189,7 @@ function RecipeCards({
         {error?.target === i && <ErrorMessage>{error.message}</ErrorMessage>}
         {openGaps[i].length > 0 && (
           <p id={`${idPrefix}-${i}-blocked`} className="text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-            {t("importNamesMissing", { count: openGaps[i].length })}
+            {missingText(t, openGaps[i])}
           </p>
         )}
         <ImportIngredientList
@@ -265,9 +285,9 @@ export default function ImportPage() {
 
   const cardError = actionError?.tab === tab ? actionError : null;
   const activeRecipes = tab === "url" ? urlRecipes : tab === "pdf" ? pdfRecipes : textRecipes;
-  const openNames = activeRecipes.flatMap((r) => gapsOf(r).filter(isOpen)).length;
+  const open = activeRecipes.flatMap((r) => gapsOf(r).filter(isOpen));
 
-  function patchIngredient(index: number, gap: number, patch: { name?: string; omitted?: boolean }) {
+  function patchIngredient(index: number, gap: number, patch: IngredientPatch) {
     setActionError(null);
     activeSetter()((prev) => prev.map((r, i) => (i === index ? patchGap(r, gap, patch) : r)));
   }
@@ -284,7 +304,12 @@ export default function ImportPage() {
     });
     setTranslatingIndex(null);
     const translated = res.data?.recipe;
-    if (!res.ok || !translated?.ingredients) {
+    const readable =
+      Array.isArray(translated?.ingredients) &&
+      (translated.components == null ||
+        (Array.isArray(translated.components) &&
+          translated.components.every((c) => c?.ingredients == null || Array.isArray(c.ingredients))));
+    if (!res.ok || !translated || !readable) {
       setActionError({ tab, target: index, message: t("importTranslateFailed") });
       return;
     }
@@ -790,7 +815,7 @@ export default function ImportPage() {
 
       {/* In the DOM before its text, so that screen readers announce it. */}
       <p role="status" className="sr-only">
-        {openNames > 0 ? t("importNamesMissing", { count: openNames }) : ""}
+        {missingText(t, open)}
       </p>
     </div>
   );

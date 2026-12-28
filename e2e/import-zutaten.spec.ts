@@ -137,6 +137,18 @@ test.describe("Importvorschau: Zutat ohne Name", () => {
     await expect(page.getByRole("textbox", { name: "Name der 1. Zutat" })).toHaveAttribute("aria-invalid", "true");
   });
 
+  for (const broken of [{ ingredients: {} }, { ingredients: [], components: {} }]) {
+    test(`Übersetzung mit {} statt einer Liste lässt das Original stehen (${Object.keys(broken).join(", ")})`, async ({ authedPage: page }) => {
+      await page.route("**/api/recipes/import/translate", (route) =>
+        route.fulfill({ json: { recipe: { title: "Cake", instructions: steps, ...broken } } })
+      );
+      await preview(page, [{ title: "Kuchen", instructions: steps, ingredients: [{ name: "Ei", amount: 2 }] }]);
+      await page.getByRole("button", { name: "🌐 Übersetzen" }).click();
+      await expect(page.getByText("Übersetzung fehlgeschlagen")).toBeVisible();
+      await expect(page.getByRole("list", { name: "Zutaten" })).toContainText("Ei");
+    });
+  }
+
   test("während der Übersetzung gesperrt, Weggelassenes bleibt zurückholbar", async ({ authedPage: page }) => {
     let release!: () => void;
     const held = new Promise<void>((r) => (release = r));
@@ -198,7 +210,87 @@ test.describe("Importvorschau: Zutat ohne Name", () => {
         ],
       },
     ]);
+    // The null entry is shown as an open row, not dropped in silence.
+    await expect(cardHint(page)).toHaveCount(0);
+    await importButton(page).click();
+    await expect(cardHint(page)).toHaveText(hint);
+    await page.getByRole("button", { name: "3. Zutat weglassen" }).click();
     await importButton(page).click();
     expect((await importedRecipe(page)).components).toEqual([["Mehl"], ["Salz"]]);
   });
+});
+
+test.describe("Importvorschau: unklare Menge und doppelte Zutat", () => {
+  const amountHint = "Bei 1 Zutat ist die Menge unklar. Trag eine Zahl ein oder lass die Zutat weg.";
+
+  test("eine Menge wie „ca. 200“ bleibt offen, bis eine Zahl dasteht", async ({ authedPage: page }) => {
+    const sent = countCreates(page);
+    const flour = { name: "Mehl", amount: "ca. 200", unit: "g" };
+    const milk = { name: "Milch", amount: "1/2", unit: "l" };
+    await preview(page, [
+      {
+        title: "Ungefährkuchen",
+        instructions: steps,
+        ingredients: [flour, milk],
+        components: [
+          { name: "Teig", ingredients: [flour], instructions: steps },
+          { name: "Guss", ingredients: [milk], instructions: steps },
+        ],
+      },
+    ]);
+    const list = page.getByRole("list", { name: "Zutaten" });
+    await expect(list.getByRole("listitem").first()).toContainText("ca. 200 g");
+    const field = page.getByRole("textbox", { name: "Menge der 1. Zutat" });
+    await expect(field).toHaveAttribute("aria-invalid", "true");
+    await expect(field).toHaveAccessibleDescription("ca. 200 g Menge unklar, bitte als Zahl");
+    await expect(importButton(page)).toHaveAccessibleDescription(amountHint);
+    await importButton(page).click();
+    await expect(field).toBeFocused();
+    await field.fill("1.000");
+    await expect(field).toHaveAttribute("aria-invalid", "true");
+    expect(sent).toHaveLength(0);
+
+    await field.fill("250");
+    await expect(cardHint(page)).toHaveCount(0);
+    await importButton(page).click();
+    await expect(page).toHaveURL(/\/de\/recipes\/(?!import)[\w-]+$/, { timeout: 8_000 });
+    const id = page.url().split("/recipes/")[1];
+    const saved = (await (await page.request.get(`/api/recipes/${id}`)).json()) as {
+      ingredients: Array<{ amount: number; ingredient: { name: string } }>;
+      components: Array<{ ingredients: Array<{ name: string; amount: number }> }>;
+    };
+    await page.request.delete(`/api/recipes/${id}`);
+    expect(saved.ingredients.map((i) => [i.ingredient.name, Number(i.amount)])).toEqual([["Mehl", 250], ["Milch", 0.5]]);
+    expect(saved.components.map((c) => Number(c.ingredients[0].amount))).toEqual([250, 0.5]);
+  });
+
+  for (const how of ["Importieren", "Zusammen importieren"]) {
+    test(`${how}: eine Zutat der flachen Liste kommt nicht doppelt an`, async ({ authedPage: page }) => {
+      const oil = { name: "Öl", amount: 4, unit: "el" };
+      const half = { name: "", amount: 2, unit: "el" };
+      const cake = {
+        title: "Doppelt",
+        instructions: steps,
+        ingredients: [oil],
+        components: [
+          { name: "Teig", ingredients: [half], instructions: steps },
+          { name: "Guss", ingredients: [half], instructions: steps },
+        ],
+      };
+      const side = { title: "Salat", instructions: steps, ingredients: [{ name: "Gurke", amount: 1 }] };
+      const single = how === "Importieren";
+      await preview(page, single ? [cake] : [cake, side]);
+      const fields = page.getByRole("textbox", { name: /^Name der/ });
+      await expect(fields).toHaveCount(2);
+      for (const field of await fields.all()) await field.fill("Öl");
+      await page.getByRole("button", { name: how, exact: true }).first().click();
+      await expect(page).toHaveURL(/\/de\/recipes\/(?!import)[\w-]+$/, { timeout: 8_000 });
+      const id = page.url().split("/recipes/")[1];
+      const saved = (await (await page.request.get(`/api/recipes/${id}`)).json()) as {
+        ingredients: Array<{ amount: number; ingredient: { name: string } }>;
+      };
+      await page.request.delete(`/api/recipes/${id}`);
+      expect(saved.ingredients.filter((i) => i.ingredient.name === "Öl").map((i) => Number(i.amount))).toEqual([4]);
+    });
+  }
 });

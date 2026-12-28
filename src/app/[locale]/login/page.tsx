@@ -69,6 +69,12 @@ export default function LoginPage() {
       return;
     }
     setLoading(false);
+    // Anything but a refused code (no CSRF token, server trouble) says nothing
+    // about it: keep what was typed.
+    if (result?.error === "MissingCSRF" || result?.error === "Configuration") {
+      setError(t("signInFailed"));
+      return;
+    }
     if (result?.error) {
       setError(
         result.code === "NotInvited"

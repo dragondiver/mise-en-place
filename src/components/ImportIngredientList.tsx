@@ -3,12 +3,12 @@
 import { useLocale, useTranslations } from "next-intl";
 import { formatAmount } from "@/lib/format-amount";
 import { toUnit } from "@/lib/units";
-import { gapsOf, type PreviewIngredient } from "@/lib/import-ingredients";
+import { gapsOf, needsAmount, type PreviewIngredient } from "@/lib/import-ingredients";
 import type { ScrapedRecipe } from "@/lib/recipe-scraper";
 
 /**
- * The ingredients of an imported recipe (#408). One without a name can be
- * named here or left out.
+ * The ingredients of an imported recipe (#408). One without a name, or with an
+ * amount that can be read in more than one way, is filled in here or left out.
  */
 export function ImportIngredientList({
   recipe,
@@ -19,7 +19,7 @@ export function ImportIngredientList({
 }: {
   recipe: ScrapedRecipe;
   idPrefix: string;
-  onPatch: (gap: number, patch: { name?: string; omitted?: boolean }) => void;
+  onPatch: (gap: number, patch: { name?: string; amountInput?: string; omitted?: boolean }) => void;
   /** Adds the recipe title to a control's name when several recipes are shown. */
   named: (label: string) => string;
   /** While the recipe is being translated. */
@@ -31,14 +31,15 @@ export function ImportIngredientList({
 
   const quantity = (i: PreviewIngredient) => {
     const unit = i.unit ? toUnit(i.unit) : undefined;
-    const amount = typeof i.amount === "number" ? formatAmount(i.amount, locale) : "";
+    // An unclear amount is shown as it arrived.
+    const amount = i.amountText ?? (i.amount === undefined ? "" : formatAmount(i.amount, locale));
     return [amount, unit ? tUnits(unit) : (i.unit ?? "")].filter(Boolean).join(" ");
   };
 
   const gaps = gapsOf(recipe);
   // The component is named where the flat list cannot say which entry is meant.
   const componentOf = new Map(
-    gaps.filter((g) => g.componentOnly || g.ambiguous).map((g) => [g.gap, g.componentName])
+    gaps.filter((g) => g.componentOnly || g.ambiguous || g.adopted).map((g) => [g.gap, g.componentName])
   );
   const rows: PreviewIngredient[] = [...recipe.ingredients, ...gaps.filter((g) => g.componentOnly)];
 
@@ -48,10 +49,18 @@ export function ImportIngredientList({
         const gap = i.gap;
         const componentName = gap === undefined ? undefined : componentOf.get(gap);
         const inputId = `${idPrefix}-gap-${gap}`;
+        const amountId = `${idPrefix}-amount-${gap}`;
+        const quantityId = `${idPrefix}-quantity-${n}`;
         const missing = gap !== undefined && !i.omitted && !i.name.trim();
+        const unclear = gap !== undefined && !i.omitted && needsAmount(i);
+        const unit = i.unit ? toUnit(i.unit) : undefined;
+        const field = (open: boolean) =>
+          `min-h-11 scroll-mb-24 rounded-lg border px-3 py-2 text-sm text-stone-900 focus:outline-none focus:ring-2 focus:ring-amber-500 disabled:opacity-50 ${
+            open ? "border-amber-500 bg-amber-50" : "border-stone-200"
+          }`;
         return (
           <li key={n} className="flex items-baseline gap-3 py-1.5">
-            <span id={`${idPrefix}-quantity-${n}`} className="w-20 flex-shrink-0 text-right tabular-nums text-stone-500">
+            <span id={quantityId} className="w-20 flex-shrink-0 break-words text-right tabular-nums text-stone-500">
               {quantity(i)}
             </span>
             {gap === undefined ? (
@@ -77,26 +86,56 @@ export function ImportIngredientList({
             ) : (
               <>
                 <span className="flex-1 min-w-0">
-                  <input
-                    id={inputId}
-                    value={i.name}
-                    onChange={(e) => onPatch(gap, { name: e.target.value })}
-                    disabled={disabled}
-                    aria-label={named(t("importIngredientNameLabel", { number: n + 1 }))}
-                    aria-invalid={missing}
-                    aria-describedby={`${idPrefix}-quantity-${n}${missing ? ` ${inputId}-hint` : ""}`}
-                    placeholder={t("ingredientName")}
-                    maxLength={300}
-                    className={`w-full min-h-11 scroll-mb-24 rounded-lg border disabled:opacity-50 px-3 py-2 text-sm text-stone-900 focus:outline-none focus:ring-2 focus:ring-amber-500 ${
-                      missing ? "border-amber-500 bg-amber-50" : "border-stone-200"
-                    }`}
-                  />
+                  {i.askName ? (
+                    <input
+                      id={inputId}
+                      value={i.name}
+                      onChange={(e) => onPatch(gap, { name: e.target.value })}
+                      disabled={disabled}
+                      aria-label={named(t("importIngredientNameLabel", { number: n + 1 }))}
+                      aria-invalid={missing}
+                      aria-describedby={`${quantityId}${missing ? ` ${inputId}-hint` : ""}${i.adopted ? ` ${inputId}-from` : ""}`}
+                      placeholder={t("ingredientName")}
+                      maxLength={300}
+                      className={`w-full ${field(missing)}`}
+                    />
+                  ) : (
+                    <span className="block break-words text-stone-800">{i.name}</span>
+                  )}
                   {missing && (
                     <span id={`${inputId}-hint`} className="block mt-1 text-xs text-amber-800">
                       {t("importIngredientNameMissing")}
                     </span>
                   )}
-                  {componentName && (
+                  {i.adopted && componentName && (
+                    <span id={`${inputId}-from`} className="block mt-1 text-xs text-stone-500">
+                      {t("importIngredientAdopted", { name: componentName })}
+                    </span>
+                  )}
+                  {i.amountText !== undefined && (
+                    <span className="mt-1 flex items-center gap-2">
+                      {/* A text field: type="number" would read "1.000" as 1. */}
+                      <input
+                        id={amountId}
+                        inputMode="decimal"
+                        value={i.amountInput ?? ""}
+                        onChange={(e) => onPatch(gap, { amountInput: e.target.value })}
+                        disabled={disabled}
+                        aria-label={named(t("importIngredientAmountLabel", { number: n + 1 }))}
+                        aria-invalid={unclear}
+                        aria-describedby={`${quantityId}${unclear ? ` ${amountId}-hint` : ""}`}
+                        placeholder={t("ingredientAmount")}
+                        className={`w-24 ${field(unclear)}`}
+                      />
+                      <span className="text-stone-500">{unit ? tUnits(unit) : i.unit}</span>
+                    </span>
+                  )}
+                  {unclear && (
+                    <span id={`${amountId}-hint`} className="block mt-1 text-xs text-amber-800">
+                      {t("importIngredientAmountUnclear")}
+                    </span>
+                  )}
+                  {componentName && !i.adopted && (
                     <span className="block mt-1 text-xs text-stone-500">{t("importIngredientInComponent", { name: componentName })}</span>
                   )}
                 </span>

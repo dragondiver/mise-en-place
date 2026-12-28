@@ -7,6 +7,8 @@ import {
   patchGap,
   withoutOmitted,
   restoreOmitted,
+  readAmount,
+  isOpen,
   type PreviewIngredient,
 } from "@/lib/import-ingredients";
 
@@ -116,15 +118,22 @@ describe("Vorschau: Zuordnung und Aufräumen (#408)", () => {
         null,
       ],
     });
-    expect(r.ingredients).toStrictEqual([{ name: "Mehl", amount: 1.5 }]);
-    expect(r.components.map((c) => c.ingredients)).toStrictEqual([[{ name: "Mehl" }, { name: "Ei", amount: 2 }], []]);
+    // null is no ingredient, but it must not vanish: it is a row to fill in.
+    expect(r.ingredients).toStrictEqual([{ name: "Mehl", amount: 1.5 }, { name: "", gap: 0, askName: true }]);
+    expect(r.components.map((c) => c.ingredients)).toStrictEqual([
+      [{ name: "Mehl" }, { name: "", gap: 0, askName: true }, { name: "Ei", amount: 2 }],
+      [],
+    ]);
   });
 
   it("übernimmt den Namen aus der Komponente, wenn genau einer passt", () => {
     const flat = [{ amount: 2, unit: "el" }];
     const one = mark({ ingredients: flat, components: [part("A", { name: "Öl", amount: 2, unit: "EL" })] });
-    expect(one.ingredients[0]).toMatchObject({ name: "Öl" });
-    expect(gapsOf(one)).toEqual([]);
+    expect(one.ingredients[0]).toMatchObject({ name: "Öl", adopted: true, askName: true });
+    expect(gapsOf(one).filter(isOpen)).toEqual([]);
+    expect(one.components[0].ingredients[0].gap).toBe(one.ingredients[0].gap);
+    const renamed = patchGap(one, one.ingredients[0].gap!, { name: "Butter" });
+    expect(renamed.components[0].ingredients[0].name).toBe("Butter");
 
     const two = mark({
       ingredients: flat,
@@ -139,10 +148,102 @@ describe("Vorschau: Zuordnung und Aufräumen (#408)", () => {
     expect(gapsOf(listed)).toHaveLength(1);
   });
 
+  it("rät keinen Namen ohne Menge oder bei zwei Einträgen auf einer Seite", () => {
+    const noAmount = mark({ ingredients: [{ unit: "el" }], components: [part("A", { name: "Öl", unit: "el" })] });
+    expect(noAmount.ingredients[0].name).toBe("");
+
+    const flour = mark({
+      ingredients: [{ name: "Mehl", amount: 200, unit: "g" }, { amount: 200, unit: "g" }],
+      components: [part("A", { name: "Weizenmehl", amount: 200, unit: "g" })],
+    });
+    expect(flour.ingredients[1]).toMatchObject({ name: "", askName: true });
+  });
+
   it("eine nur in der Komponente benannte Zutat kommt in die flache Liste", () => {
     const r = mark({ ingredients: [{ name: "Mehl" }], components: [part("A", { amount: 3 })] });
     expect(withoutOmitted(r).ingredients).toHaveLength(1);
     expect(withoutOmitted(patchGap(r, 0, { name: "Ei" })).ingredients.map((i) => i.name)).toEqual(["Mehl", "Ei"]);
+  });
+
+  const duplicates: Array<[string, unknown, Array<[string, number]>]> = [
+    [
+      "Mehl",
+      {
+        ingredients: [{ name: "Mehl", amount: 200, unit: "g" }],
+        components: [part("A", { amount: 200, unit: "g" }), part("B")],
+      },
+      [["Mehl", 200]],
+    ],
+    [
+      "Öl",
+      {
+        ingredients: [{ name: "Öl", amount: 4, unit: "el" }],
+        components: [part("A", { amount: 2, unit: "el" }), part("B", { amount: 2, unit: "el" })],
+      },
+      [["Öl", 4]],
+    ],
+  ];
+  it.each(duplicates)("%s steht schon in der Liste und kommt kein zweites Mal dazu", (name, recipe, expected) => {
+    let r = mark(recipe);
+    for (const g of gapsOf(r)) r = patchGap(r, g.gap, { name: ` ${name.toUpperCase()} ` });
+    const sent = withoutOmitted(r).ingredients;
+    // Single import sends the list as it is, the menu import merges it.
+    expect(sent).toHaveLength(1);
+    expect(
+      mergeImportIngredients([sent as Array<{ name: string }>]).map((i) => [i.name, i.amount])
+    ).toEqual(expected);
+  });
+
+  it.each([
+    [3, 3], ["2", 2], ["1,5", 1.5], ["1.5", 1.5], ["0,125", 0.125], ["1/2", 0.5], ["½", 0.5],
+    ["1 1/2", 1.5], ["1½", 1.5], ["¾", 0.75],
+    ["2-3", undefined], ["ca. 200", undefined], ["200 g", undefined], ["1.000", undefined],
+    ["1,000", undefined], ["1.000,5", undefined], ["1/0", undefined], ["1 3/2", undefined],
+    ["", undefined], [-1, undefined],
+  ])("liest %j als %s", (text, amount) => {
+    expect(readAmount(text)).toBe(amount);
+  });
+
+  it.each(["2-3", "ca. 200", "200 g", "1.000", "1.000,5", "etwas"])("fragt nach der Menge bei %j", (text) => {
+    const r = mark({
+      ingredients: [{ name: "Mehl", amount: text, unit: "g" }],
+      components: [part("A", { name: "Mehl", amount: text, unit: "g" })],
+    });
+    expect(gapsOf(r).filter(isOpen)).toHaveLength(1);
+    expect(r.ingredients[0]).toMatchObject({ amountText: text });
+    expect(r.ingredients[0].amount).toBeUndefined();
+
+    const gap = r.ingredients[0].gap!;
+    expect(gapsOf(patchGap(r, gap, { amountInput: "2-" })).filter(isOpen)).toHaveLength(1);
+    const filled = patchGap(r, gap, { amountInput: "250" });
+    expect(gapsOf(filled).filter(isOpen)).toEqual([]);
+    expect(withoutOmitted(filled).ingredients).toStrictEqual([{ name: "Mehl", amount: 250, unit: "g" }]);
+    expect(withoutOmitted(filled).components[0].ingredients).toStrictEqual([{ name: "Mehl", amount: 250, unit: "g" }]);
+    expect(withoutOmitted(patchGap(r, gap, { omitted: true })).ingredients).toEqual([]);
+  });
+
+  it("eine fehlende Menge bleibt, wie sie war", () => {
+    const r = mark({ ingredients: [{ name: "Salz" }, { name: "Ei", amount: null }] });
+    expect(r.ingredients).toStrictEqual([{ name: "Salz" }, { name: "Ei" }]);
+  });
+
+  it("offene Menge und übernommener Name überstehen das Übersetzen", () => {
+    const before = mark({
+      ingredients: [{ name: "Mehl", amount: "2-3" }, { amount: 2, unit: "el" }],
+      components: [part("A", { name: "Mehl", amount: "2-3" }, { name: "Öl", amount: 2, unit: "el" })],
+    });
+    const after = restoreOmitted(
+      before,
+      mark({ ingredients: [{ name: "Flour" }, { name: "Oil", amount: 2, unit: "el" }], components: [part("A", { name: "Flour" }, { name: "Oil", amount: 2, unit: "el" })] })
+    );
+    expect(after.ingredients[0]).toMatchObject({ name: "Flour", amountText: "2-3" });
+    expect(after.ingredients[1]).toMatchObject({ name: "Oil", adopted: true, askName: true });
+    const filled = patchGap(after, after.ingredients[0].gap!, { amountInput: "3" });
+    expect(filled.components[0].ingredients[0].amount).toBe(3);
+  });
+
+  it("verträgt {} an Stelle einer Liste", () => {
+    expect(mark({ ingredients: {}, components: {} }).ingredients).toEqual([]);
   });
 
   it("nach dem Übersetzen steht Weggelassenes wieder an seinem Platz", () => {

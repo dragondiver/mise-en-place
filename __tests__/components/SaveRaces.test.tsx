@@ -68,6 +68,18 @@ describe("ShoppingStandards: Feld während des Speicherns (#410)", () => {
     expect(answers).toHaveLength(1);
   });
 
+  it("der Wechsel zu Abbrechen speichert nicht", () => {
+    const answers = holdWrites();
+    render(<ShoppingStandards initialStandards={["Brot"]} />);
+    edit("Brot", "Brötchen");
+    const cancel = screen.getByRole("button", { name: de.common.cancel });
+    fireEvent.blur(screen.getByDisplayValue("Brötchen"), { relatedTarget: cancel });
+    expect(answers).toHaveLength(0);
+    fireEvent.click(cancel);
+    expect(screen.getByRole("button", { name: "Brot" })).toBeTruthy();
+    expect(answers).toHaveLength(0);
+  });
+
   it("ein später Erfolg schließt kein inzwischen geöffnetes Feld", async () => {
     const answers = holdWrites();
     render(<ShoppingStandards initialStandards={["Brot", "Milch"]} />);

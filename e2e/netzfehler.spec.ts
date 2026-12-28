@@ -417,7 +417,7 @@ test.describe("Anmeldung (#410)", () => {
     });
   }
 
-  for (const broken of ["**/api/auth/providers", "**/api/auth/callback/email-otp**"]) {
+  for (const broken of ["**/api/auth/providers", "**/api/auth/csrf", "**/api/auth/callback/email-otp**"]) {
     test(`Code prüfen ohne Verbindung (${broken})`, async ({ page }) => {
       await page.route("**/api/auth/send-code", (route) => route.fulfill({ json: {} }));
       await page.goto("/de/login");
