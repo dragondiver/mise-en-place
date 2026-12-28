@@ -60,6 +60,24 @@ describe("link import", () => {
     expect(parseIngredient(text)).toMatchObject({ name, unit: undefined });
   });
 
+  it.each(["1 stem ginger", "stem ginger"])("keeps the product in %s", (text) => {
+    const parsed = parseIngredient(text);
+    expect(parsed.name).toBe("stem ginger");
+    expect(parsed.unit).toBeUndefined();
+  });
+
+  it("still reads other stems", () => {
+    expect(parseIngredient("2 stems parsley")).toEqual({ amount: 2, unit: "stiel", name: "parsley" });
+    expect(parseIngredient("1 stem thyme")).toEqual({ amount: 1, unit: "stiel", name: "thyme" });
+  });
+
+  it.each(["Rosmarinzweige, Thymian", "Rosmarinzweige, Thymianzweige", "Rosmarin (Zweige), Petersilie"])(
+    "does not split %s, a second herb follows",
+    (name) => {
+      expect(parseIngredient(`2 ${name}`)).toEqual({ amount: 2, unit: undefined, name });
+    }
+  );
+
   it("keeps a unit that is already there", () => {
     expect(parseIngredient("1 Bund Thymianzweige")).toEqual({ amount: 1, unit: "bund", name: "Thymianzweige" });
   });

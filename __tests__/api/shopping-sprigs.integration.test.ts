@@ -232,3 +232,66 @@ describe("hand entries", () => {
     expect(await rows(DILL)).toEqual(["2 bund plan"]);
   });
 });
+
+// A hand entry of sprigs that meets a plan row leaves a hand part behind, so
+// that it survives the dish leaving the plan.
+describe("hand-added sprigs on a plan row", () => {
+  async function hand(name: string) {
+    const rows = await prisma.shoppingItem.findMany({
+      where: { shoppingListId: listId, ingredient: { name } },
+    });
+    return rows.map((i) => `${Number(i.amount)} ${i.unit} ${i.isManual ? "hand" : "plan"} +${Number(i.manualAmount)}`);
+  }
+  const removeDish = () => prisma.mealPlan.deleteMany({ where: { familyId: ctx.familyId } });
+  const ways = [
+    ["refresh", refresh],
+    ["new list", newList],
+  ] as const;
+
+  it("answers with the stored line and does not add up repeated sprigs", async () => {
+    await plan([[THYMIAN, 8, "zweig"]]);
+    await newList();
+    for (let i = 0; i < 2; i++) {
+      expect(await agentAdd({ name: THYMIAN, amount: 4, unit: "zweig" })).toEqual({
+        status: 201, name: THYMIAN, amount: "1", unit: "bund",
+      });
+      expect(await hand(THYMIAN)).toEqual(["1 bund plan +1"]);
+    }
+  });
+
+  it.each(ways)("keeps the entry next to the week's sprigs through %s", async (_, rebuild) => {
+    await plan([[THYMIAN, 8, "zweig"]]);
+    await newList();
+    await appAdd(THYMIAN, 4, "zweig");
+    for (let i = 0; i < 2; i++) {
+      await rebuild();
+      expect(await rows(THYMIAN)).toEqual(["1 bund hand"]);
+    }
+    await removeDish();
+    await rebuild();
+    expect(await rows(THYMIAN)).toEqual(["1 bund hand"]);
+  });
+
+  it.each(ways)("keeps the entry when the dish goes before the first %s", async (_, rebuild) => {
+    await plan([[THYMIAN, 8, "zweig"]]);
+    await newList();
+    await appAdd(THYMIAN, 4, "zweig");
+    await removeDish();
+    await rebuild();
+    expect(await rows(THYMIAN)).toEqual(["1 bund hand"]);
+  });
+
+  it.each(ways)("counts one too many beside a recipe's bunch after %s, never none", async (_, rebuild) => {
+    await plan([[DILL, 1, "bund"]]);
+    await newList();
+    await appAdd(DILL, 4, "zweig");
+    expect(await hand(DILL)).toEqual(["1 bund plan +1"]);
+    for (let i = 0; i < 2; i++) {
+      await rebuild();
+      expect(await rows(DILL)).toEqual(["2 bund plan"]);
+    }
+    await removeDish();
+    await rebuild();
+    expect(await rows(DILL)).toEqual(["1 bund hand"]);
+  });
+});

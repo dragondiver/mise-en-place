@@ -182,9 +182,12 @@ export async function mergeListItems(listId: string, extras: ManualExtra[] = [])
 // sonst entsteht eine neue Zeile, bei vorhandener Zutat unter deren Namen.
 // Abgehakte Zeilen bleiben außen vor.
 // Zweige und Stiele werden ein Bund; steht schon eins offen da, bleibt die
-// Liste unverändert und diese Zeile kommt zurück (#425).
-// Grenze: Die Zeile merkt sich nicht, dass ihr Bund nur für Zweige steht. Ein
-// später verlangtes Bund zählt darum dazu (2), wie bei Handeinträgen üblich.
+// Menge und Einheit bleiben, und diese Zeile kommt zurück (#425). Eine
+// Wochenplan-Zeile merkt sich den Handeintrag als manualAmount von einem Bund,
+// sonst verschwände er mit dem Gericht.
+// Grenze: Es kann ein Bund zu viel auf der Liste stehen, ein Handeintrag geht
+// dabei nicht verloren. Die Zeile hält nicht fest, ob ihr Bund nur für Zweige
+// steht. Kommt zu den Zweigen noch ein Bund derselben Zutat, zählt es dazu.
 export async function addOrMergeItem(
   listId: string,
   input: { name: string; amount: number; unit: Unit; category: string }
@@ -222,8 +225,19 @@ export async function addOrMergeItem(
   for (let attempt = 0; attempt < MAX_TRIES; attempt++) {
     matches = await readMatches();
 
-    const bunch = sprigs && matches.find((i) => i.unit === "bund" && Number(i.amount) > 0);
-    if (bunch) return bunch;
+    const bunches = sprigs ? matches.filter((i) => i.unit === "bund" && Number(i.amount) > 0) : [];
+    if (bunches.length > 0) {
+      // Trägt eine Zeile schon etwas von Hand, ist nichts zu merken.
+      const kept = bunches.find((i) => i.isManual || Number(i.manualAmount) >= 1);
+      if (kept) return kept;
+      const plan = bunches[0];
+      const { count } = await prisma.shoppingItem.updateMany({
+        where: { id: plan.id, checked: false, unit: "bund", amount: plan.amount, manualAmount: plan.manualAmount },
+        data: { manualAmount: 1 },
+      });
+      if (count === 0) continue;
+      return prisma.shoppingItem.findUniqueOrThrow({ where: { id: plan.id }, include: { ingredient: true } });
+    }
 
     // Gleiche Einheit (EL/TL/ml: umgerechnet): Menge addieren. Andere Einheit: eigene Zeile.
     // Ausnahme Menge 0 (#373): ein Eintrag mit Menge 0 geht in der ersten Zeile

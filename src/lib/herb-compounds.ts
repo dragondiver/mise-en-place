@@ -41,12 +41,16 @@ const BRACKET = new RegExp(`^(${PREFIX})\\s*\\(\\s*(${PART})\\s*\\)`, "i");
 // "Rosmarinzweige und Thymian" is two things; splitting it would guess.
 const SECOND_ITEM = /^\s*(?:(?:und|oder|bzw\.?|sowie)(?!\p{L})|[&+/])/iu;
 
+// Nor is "Rosmarinzweige, Thymian" split: the comma starts a second herb here,
+// not a note like ", gehackt".
+const SECOND_HERB = new RegExp(`^\\s*,\\s*(?:${PREFIX})(?:${PART})?(?!\\p{L})`, "iu");
+
 /** Name and unit of a listed herb given as sprigs or stems, else undefined. */
 export function splitHerbCompound(name: string): { name: string; unit: Unit } | undefined {
   const match = COMPOUND.exec(name) ?? BRACKET.exec(name);
   if (!match) return undefined;
   const rest = name.slice(match[0].length);
-  if (SECOND_ITEM.test(rest)) return undefined;
+  if (SECOND_ITEM.test(rest) || SECOND_HERB.test(rest)) return undefined;
   const herb = BY_PREFIX.get(match[1].toLowerCase());
   const unit = toUnit(match[2]);
   if (!herb || !unit || !isSprigUnit(unit)) return undefined;
