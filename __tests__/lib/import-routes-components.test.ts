@@ -12,6 +12,8 @@ vi.mock("@/lib/auth-helpers", () => ({
   badRequest: (m: string) => new Response(JSON.stringify({ error: m }), { status: 400 }),
 }));
 vi.mock("@/lib/rate-limit", () => ({ checkRateLimit: vi.fn().mockResolvedValue(true) }));
+vi.mock("@/lib/url-safety", () => ({ isPublicUrl: vi.fn().mockResolvedValue(true) }));
+vi.mock("@/lib/recipe-scraper", () => ({ scrapeRecipesFromUrl: vi.fn().mockResolvedValue({ recipes: [] }), ScrapeError: Error }));
 vi.mock("unpdf", () => ({
   getDocumentProxy: vi.fn().mockResolvedValue({}),
   extractText: vi.fn().mockResolvedValue({ text: "x".repeat(80) }),
@@ -29,6 +31,7 @@ import { requireFamily } from "@/lib/auth-helpers";
 import { extractRecipesWithAI, classifyComponentsWithAI } from "@/lib/ai";
 import { POST as postPdf } from "@/app/api/recipes/import/pdf/route";
 import { POST as postText } from "@/app/api/recipes/import/text/route";
+import { POST as postPreview } from "@/app/api/recipes/import/preview/route";
 
 type Out = {
   recipes: Array<{ components?: Array<{ name: string; ingredients: unknown[]; instructions: string[] }> }>;
@@ -68,16 +71,18 @@ describe("Import-Routen ordnen Schritte den Komponenten zu", () => {
     expectAssigned((await res.json()) as Out);
   });
 
-  it("Text-Route ohne Familie: 401, kein Modellaufruf (#401)", async () => {
+  it.each([
+    ["Text", () => postText(new NextRequest("http://localhost/api/recipes/import/text", { method: "POST", body: JSON.stringify({ text: "Burger mit Pommes und Dip, ein Rezept" }) }))],
+    ["PDF", () => {
+      const body = new FormData();
+      body.append("file", new Blob(["pdf"], { type: "application/pdf" }), "r.pdf");
+      return postPdf(new NextRequest("http://localhost/api/recipes/import/pdf", { method: "POST", body }));
+    }],
+    ["URL", () => postPreview(new NextRequest("http://localhost/api/recipes/import/preview", { method: "POST", body: JSON.stringify({ url: "https://example.com/r" }) }))],
+  ])("%s-Import ohne Familie: 401, kein Modellaufruf (#401)", async (_name, call) => {
     vi.mocked(requireFamily).mockResolvedValueOnce(null);
     vi.mocked(extractRecipesWithAI).mockClear();
-    const res = await postText(
-      new NextRequest("http://localhost/api/recipes/import/text", {
-        method: "POST",
-        body: JSON.stringify({ text: "Burger mit Pommes und Dip, ein Rezept" }),
-      })
-    );
-    expect(res.status).toBe(401);
+    expect((await call()).status).toBe(401);
     expect(extractRecipesWithAI).not.toHaveBeenCalled();
   });
 

@@ -27,6 +27,9 @@ describe("assertTestDatabase", () => {
     expect(() => assertTestDatabase("postgresql://p:p@db.example.com:5432/mise_test")).toThrow(/db\.example\.com/);
     expect(() => assertTestDatabase("postgresql://p:p@localhost.example.com/mise_test")).toThrow();
     expect(() => assertTestDatabase("postgresql://p:p@localhost/mise_test?host=db.example.com")).toThrow(/db\.example\.com/);
+    expect(() =>
+      assertTestDatabase("postgresql://p:p@localhost/mise_test?host=localhost&host=db.example.com")
+    ).toThrow(/db\.example\.com/);
   });
 
   it("bricht ab, wenn mise_test nur im Host oder Benutzer steht", () => {

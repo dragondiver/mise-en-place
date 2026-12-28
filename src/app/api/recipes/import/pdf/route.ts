@@ -1,12 +1,12 @@
 import { randomUUID } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { apiError } from "@/lib/api-errors";
-import { requireAuth, unauthorized } from "@/lib/auth-helpers";
+import { requireFamily, unauthorized } from "@/lib/auth-helpers";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { getUploadUrl } from "@/lib/r2";
 
 export async function POST(req: NextRequest) {
-  const user = await requireAuth();
+  const user = await requireFamily();
   if (!user) return unauthorized();
 
   // max 5 requests per minute (opus extraction + PDF parsing is expensive)

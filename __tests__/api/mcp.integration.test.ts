@@ -574,6 +574,9 @@ describe("MCP-Werkzeuge", () => {
       "search_recipes",
       "update_recipe",
     ]);
+    // Die Warengruppe ist kein Pflichtfeld (#397), nur der Name.
+    const liste = body.result.tools.find((t: { name: string }) => t.name === "add_shopping_items");
+    expect(liste.inputSchema.properties.items.items.required).toEqual(["name"]);
   });
 
   it("legt ein Rezept an und markiert es als KI-erzeugt", async () => {

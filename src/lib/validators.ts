@@ -47,7 +47,12 @@ const ingredientName = z.string().trim().min(1).max(RECIPE_LIMITS.ingredientName
  * Warengruppe an den Einkaufs-Eingängen (#397): Unbekanntes oder Fehlendes wird
  * zu `DEFAULT_CATEGORY`, nie zu einer Ablehnung.
  */
-export const shoppingCategorySchema = z.enum(INGREDIENT_CATEGORIES).catch(DEFAULT_CATEGORY);
+export const shoppingCategorySchema = z
+  .enum(INGREDIENT_CATEGORIES)
+  // `default` allein für das veröffentlichte Schema: ohne es meldet
+  // `tools/list` das Feld als Pflicht.
+  .default(DEFAULT_CATEGORY)
+  .catch(DEFAULT_CATEGORY);
 
 export const recipeIngredientSchema = z.object({
   name: ingredientName,

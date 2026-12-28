@@ -215,8 +215,8 @@ keine Liste hat.
 
 Nur `name` ist Pflicht. Vorgaben: `amount` 1, `unit` `stueck`, `category` die
 Standardkategorie. Es gibt keinen Modellaufruf. `name` darf höchstens 300 Zeichen
-haben (wie Zutaten im Rezept), sonst 400. Eine unbekannte `category` wird zu
-"Sonstiges" und führt nicht zu einer Ablehnung.
+haben, wie Zutaten im Rezept. Bei einem längeren Namen antwortet die Route mit 400.
+Eine unbekannte `category` speichert die Route als "Sonstiges".
 
 Der Name geht zuerst durch die gespeicherte Zuordnung der Familie (#370). Kennt
 die Familie `name` als Rohnamen aus einem Rezept, steht der Artikel unter dem

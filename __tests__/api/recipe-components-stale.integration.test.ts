@@ -30,6 +30,7 @@ vi.mock("@/lib/ai", () => ({
 
 import { classifyComponentsWithAI, assignStepIngredients } from "@/lib/ai";
 import { createRecipe, updateRecipe } from "@/lib/recipes";
+import { updateRecipeSchema } from "@/lib/validators";
 import {
   createTestPrisma,
   seedTestFamily,
@@ -222,5 +223,46 @@ describe("updateRecipe und components (#379)", () => {
     await hintergrundAbwarten();
 
     expect(await components(id)).toBeNull();
+  });
+});
+
+describe("Alte Zutatennamen mit Leerraum (#401)", () => {
+  it("eine reine Titeländerung aus dem Formular lässt die Komponenten stehen", async () => {
+    const zweiTeile = [
+      { name: "Salat", ingredients: [{ name: `Tomate ${suffix} ` }], instructions: ["Schneiden."] },
+      { name: "Dressing", ingredients: [{ name: `Öl ${suffix}` }], instructions: ["Rühren."] },
+    ];
+    const id = (
+      await createRecipe(
+        {
+          title: "Alt",
+          servings: 2,
+          instructions: SCHRITTE,
+          tags: [],
+          ingredients: [zutat("Tomate"), zutat("Öl")],
+          components: zweiTeile,
+          source: "manual",
+          language: "de",
+        },
+        actor()
+      )
+    ).id;
+    await hintergrundAbwarten();
+    // Am Schema vorbei, wie vor dem Trimmen gespeichert.
+    const row = await prisma.recipeIngredient.findFirstOrThrow({ where: { recipeId: id, position: 0 } });
+    await prisma.ingredient.update({ where: { id: row.ingredientId }, data: { name: `Tomate ${suffix} ` } });
+
+    // Das Formular schickt alle Felder, die Namen so, wie sie geladen wurden;
+    // das Schema der Route trimmt sie.
+    const patch = updateRecipeSchema.parse({
+      title: "Neuer Titel",
+      servings: 2,
+      instructions: SCHRITTE,
+      ingredients: [{ ...zutat("Tomate"), name: `Tomate ${suffix} ` }, zutat("Öl")],
+    });
+    await updateRecipe(id, patch, ["title", "servings", "instructions", "ingredients"], actor());
+    await hintergrundAbwarten();
+
+    expect(await components(id)).toEqual(zweiTeile);
   });
 });

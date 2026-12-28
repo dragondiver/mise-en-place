@@ -921,29 +921,61 @@ ${pageText}`,
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
-const hasName = (v: unknown) => isObject(v) && typeof v.name === "string" && v.name.trim() !== "";
-const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((s): s is string => typeof s === "string") : []);
+
+/**
+ * Eine Zutat geht nie still verloren (#401): Ein Text wird zum Namen. Ohne
+ * brauchbaren Namen bleibt sie mit leerem Namen stehen. Sie zählt in der
+ * Vorschau mit, und das Speichern lehnt das Rezept sichtbar ab.
+ */
+function toIngredient(value: unknown): ScrapedRecipeResult["ingredients"][number] {
+  if (typeof value === "string") return { name: value };
+  const fields = isObject(value) ? value : {};
+  return { ...fields, name: typeof fields.name === "string" ? fields.name : "" };
+}
+
+const toIngredients = (value: unknown) => (Array.isArray(value) ? value.map(toIngredient) : []);
+
+/** Schritte als Texte; `{text}` wird zu seinem Text. `dropped` zählt, was sich nicht lesen lässt. */
+function toSteps(value: unknown): { steps: string[]; dropped: number } {
+  if (value === undefined || value === null) return { steps: [], dropped: 0 };
+  const list = Array.isArray(value) ? value : [value];
+  const steps = list
+    .map((s) => (isObject(s) ? s.text : s))
+    .filter((s): s is string => typeof s === "string");
+  return { steps, dropped: list.length - steps.length };
+}
 
 /**
  * Ein Element der Extraktion prüfen (#401). `null`, wenn Titel oder
- * Zutatenliste fehlen. Kaputte Teile darin (Zutat ohne Namen, Schritte oder
- * Komponenten in falscher Form) fallen weg, damit die Aufrufer nicht darüber
- * stolpern.
+ * Zutatenliste fehlen. Komponenten ohne Namen und unlesbare Schritte fallen
+ * weg und werden gezählt ins Log geschrieben, ohne Inhalt.
  */
 function toUsableRecipe(value: unknown): ScrapedRecipeResult | null {
   if (!isObject(value)) return null;
   if (typeof value.title !== "string" || !value.title.trim() || !Array.isArray(value.ingredients)) return null;
-  const components = Array.isArray(value.components)
-    ? value.components.filter(hasName).map((c: Record<string, unknown>) => ({
-        ...c,
-        ingredients: Array.isArray(c.ingredients) ? c.ingredients.filter(hasName) : [],
-        instructions: strings(c.instructions),
-      }))
-    : [];
+
+  const { steps, dropped } = toSteps(value.instructions);
+  let droppedSteps = dropped;
+  const rawComponents = value.components ?? [];
+  const list: unknown[] = Array.isArray(rawComponents) ? rawComponents : [rawComponents];
+  const components = list
+    .filter((c): c is Record<string, unknown> => isObject(c) && typeof c.name === "string" && c.name.trim() !== "")
+    .map((c) => {
+      const own = toSteps(c.instructions);
+      droppedSteps += own.dropped;
+      return { ...c, name: c.name as string, ingredients: toIngredients(c.ingredients), instructions: own.steps };
+    });
+  const droppedComponents = list.length - components.length;
+  if (droppedSteps > 0 || droppedComponents > 0) {
+    console.warn(
+      `[extractRecipesWithAI] unlesbar und verworfen: ${droppedSteps} Schritte, ${droppedComponents} Komponenten`
+    );
+  }
+
   return {
     ...value,
-    ingredients: value.ingredients.filter(hasName),
-    instructions: strings(value.instructions),
+    ingredients: toIngredients(value.ingredients),
+    instructions: steps,
     components: components.length > 0 ? components : undefined,
   } as ScrapedRecipeResult;
 }

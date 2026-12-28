@@ -948,18 +948,50 @@ describe("KI-Antworten werden geprüft (#401)", () => {
   const antwort = (value: unknown) =>
     mockCreate.mockResolvedValue({ content: [{ type: "text", text: JSON.stringify(value) }], stop_reason: "end_turn" });
 
-  it("lässt unbrauchbare Rezepte weg, loggt das und räumt kaputte Teile auf", async () => {
+  it("lässt Rezepte ohne Titel oder Zutatenliste weg und loggt die Zahl", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    antwort([
-      null,
-      { ingredients: [{ name: "Ei" }] },
-      { title: "Ohne Zutaten" },
-      { title: "Gut", ingredients: [{ name: "Ei" }, null, { amount: 2 }], components: "Sauce" },
-    ]);
+    antwort([null, { ingredients: [{ name: "Ei" }] }, { title: "Ohne Zutaten" }, { title: "Gut", ingredients: [] }]);
     await expect(extractRecipesWithAI("page")).resolves.toEqual([
-      { title: "Gut", ingredients: [{ name: "Ei" }], instructions: [], components: undefined },
+      { title: "Gut", ingredients: [], instructions: [], components: undefined },
     ]);
     expect(JSON.stringify(warn.mock.calls)).toContain("3 von 4");
+    warn.mockRestore();
+  });
+
+  it("verliert keine Zutat: Text wird Name, ohne brauchbaren Namen bleibt sie leer stehen", async () => {
+    antwort([
+      {
+        title: "Gut",
+        ingredients: ["2 Eier", null, { amount: 3, unit: "g" }, { name: "Mehl" }],
+        instructions: [{ text: "Rühren" }, "Backen"],
+        components: [{ name: "Teig", ingredients: ["Salz", {}], instructions: [{ text: "Kneten" }] }],
+      },
+    ]);
+    const [recipe] = await extractRecipesWithAI("page");
+    expect(recipe.ingredients).toEqual([
+      { name: "2 Eier" },
+      { name: "" },
+      { name: "", amount: 3, unit: "g" },
+      { name: "Mehl" },
+    ]);
+    expect(recipe.instructions).toEqual(["Rühren", "Backen"]);
+    expect(recipe.components).toEqual([
+      { name: "Teig", ingredients: [{ name: "Salz" }, { name: "" }], instructions: ["Kneten"] },
+    ]);
+  });
+
+  it("loggt die Zahl verworfener Schritte und Komponenten, ohne Inhalt", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    antwort([
+      {
+        title: "Gut",
+        ingredients: [],
+        instructions: ["Backen", 7, { geheim: "x" }],
+        components: [{ ingredients: ["geheim"] }, "geheim", { name: "K", instructions: [null] }],
+      },
+    ]);
+    await extractRecipesWithAI("page");
+    expect(warn.mock.calls).toEqual([["[extractRecipesWithAI] unlesbar und verworfen: 3 Schritte, 2 Komponenten"]]);
     warn.mockRestore();
   });
 

@@ -537,7 +537,9 @@ export async function updateRecipe(
   const stored: ContentSnapshot = {
     instructions: existing.instructions as string[],
     ingredients: existing.ingredients.map((i) => ({
-      name: i.ingredient.name,
+      // Alte Zeilen können Leerraum am Rand haben, das Schema trimmt das
+      // Gesendete (#401): ohne trim gälte jedes Speichern als geändert.
+      name: i.ingredient.name.trim(),
       amount: Number(i.amount),
       unit: i.unit as string,
     })),
