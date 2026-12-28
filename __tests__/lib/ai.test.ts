@@ -757,6 +757,7 @@ describe.each([
       await expect(call()).resolves.toEqual([]);
     }
     expect(JSON.stringify(err.mock.calls)).toContain("refused");
+    expect(err.mock.calls).toContainEqual([expect.stringContaining("refused"), { category: "cyber" }]);
     err.mockRestore();
   });
 });
