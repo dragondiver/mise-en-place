@@ -3,7 +3,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import { formatAmount } from "@/lib/format-amount";
 import { toUnit } from "@/lib/units";
-import { gapsOf, needsAmount, type PreviewIngredient } from "@/lib/import-ingredients";
+import { gapsOf, needsAmount, textHasUnit, type PreviewIngredient } from "@/lib/import-ingredients";
 import type { ScrapedRecipe } from "@/lib/recipe-scraper";
 
 /**
@@ -33,7 +33,8 @@ export function ImportIngredientList({
     const unit = i.unit ? toUnit(i.unit) : undefined;
     // An unclear amount is shown as it arrived.
     const amount = i.amountText ?? (i.amount === undefined ? "" : formatAmount(i.amount, locale));
-    return [amount, unit ? tUnits(unit) : (i.unit ?? "")].filter(Boolean).join(" ");
+    const said = i.amountText !== undefined && i.unit !== undefined && textHasUnit(i.amountText, i.unit);
+    return [amount, said ? "" : unit ? tUnits(unit) : (i.unit ?? "")].filter(Boolean).join(" ");
   };
 
   const gaps = gapsOf(recipe);

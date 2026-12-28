@@ -74,6 +74,9 @@ export function RecipeForm({
     setData((d) => ({ ...d, [key]: value }));
   }
 
+  // Editing shows a stored 0; a new recipe (also one prefilled by an import) leaves it empty.
+  const timeValue = (minutes: number | null) => (recipeId ? (minutes ?? "") : minutes || "");
+
   function addTag() {
     const tag = tagInput.trim().toLowerCase();
     if (tag && !data.tags.includes(tag)) {
@@ -110,7 +113,7 @@ export function RecipeForm({
       // Editing: an emptied field goes as null, which clears it. Left out it would keep
       // the old value (#403). Creating leaves empty times out.
       ...(recipeId
-        ? { description: data.description || null }
+        ? { description: data.description || null, sourceUrl: data.sourceUrl || null }
         : { prepTime: data.prepTime || undefined, cookTime: data.cookTime || undefined }),
     });
 
@@ -174,7 +177,7 @@ export function RecipeForm({
           <label className="block text-xs font-medium mb-1 truncate">{t("prepTime")}</label>
           <input
             type="number"
-            value={data.prepTime || ""}
+            value={timeValue(data.prepTime)}
             onChange={(e) => update("prepTime", e.target.value === "" ? null : Number(e.target.value))}
             min={0}
             placeholder={t("minutes")}
@@ -185,7 +188,7 @@ export function RecipeForm({
           <label className="block text-xs font-medium mb-1 truncate">{t("cookTime")}</label>
           <input
             type="number"
-            value={data.cookTime || ""}
+            value={timeValue(data.cookTime)}
             onChange={(e) => update("cookTime", e.target.value === "" ? null : Number(e.target.value))}
             min={0}
             placeholder={t("minutes")}

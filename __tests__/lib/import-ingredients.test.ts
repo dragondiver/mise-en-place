@@ -7,10 +7,11 @@ import {
   patchGap,
   withoutOmitted,
   restoreOmitted,
-  readAmount,
   isOpen,
+  textHasUnit,
   type PreviewIngredient,
 } from "@/lib/import-ingredients";
+import { readAmount } from "@/lib/read-amount";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -131,9 +132,8 @@ describe("Vorschau: Zuordnung und Aufräumen (#408)", () => {
     const one = mark({ ingredients: flat, components: [part("A", { name: "Öl", amount: 2, unit: "EL" })] });
     expect(one.ingredients[0]).toMatchObject({ name: "Öl", adopted: true, askName: true });
     expect(gapsOf(one).filter(isOpen)).toEqual([]);
-    expect(one.components[0].ingredients[0].gap).toBe(one.ingredients[0].gap);
-    const renamed = patchGap(one, one.ingredients[0].gap!, { name: "Butter" });
-    expect(renamed.components[0].ingredients[0].name).toBe("Butter");
+    expect(one.components[0].ingredients[0].gap).toBeUndefined();
+    expect(gapsOf(one)[0].componentName).toBe("A");
 
     const two = mark({
       ingredients: flat,
@@ -220,6 +220,41 @@ describe("Vorschau: Zuordnung und Aufräumen (#408)", () => {
     expect(withoutOmitted(filled).ingredients).toStrictEqual([{ name: "Mehl", amount: 250, unit: "g" }]);
     expect(withoutOmitted(filled).components[0].ingredients).toStrictEqual([{ name: "Mehl", amount: 250, unit: "g" }]);
     expect(withoutOmitted(patchGap(r, gap, { omitted: true })).ingredients).toEqual([]);
+  });
+
+  // #417: flat list and components say different things about one name.
+  const el = (name: string, amount?: number) => ({ name, amount, unit: "g" });
+  it.each([
+    ["mit anderer Menge", [el("Mehl", 200)], [[el("Mehl", 200), el("", 50)]], [200, 50]],
+    ["schon gedeckt", [el("Mehl", 200)], [[el("", 200)]], [200]],
+    ["gedeckt über zwei Komponenten", [el("Mehl", 400)], [[el("", 200)], [el("", 200)]], [400]],
+    ["nur so weit wie nötig", [el("Mehl", 400)], [[el("", 200)], [el("", 200)], [el("", 200)]], [400, 200]],
+  ])("Zutat aus der Komponente, %s", (_, flat, comps, expected) => {
+    let r = mark({ ingredients: flat, components: comps.map((c, n) => part(`K${n}`, ...c)) });
+    for (const g of gapsOf(r)) r = patchGap(r, g.gap, { name: "Mehl" });
+    expect(withoutOmitted(r).ingredients.map((i) => i.amount)).toEqual(expected);
+  });
+
+  it("eine andere Einheit deckt nicht", () => {
+    let r = mark({ ingredients: [el("Milch", 500)], components: [part("A", { amount: 1, unit: "l" })] });
+    r = patchGap(r, gapsOf(r)[0].gap, { name: "Milch" });
+    expect(withoutOmitted(r).ingredients.map((i) => i.unit)).toEqual(["g", "l"]);
+  });
+
+  it.each([{ name: "Butter" }, { omitted: true }])("ein falsch geratener Name lässt die Komponente in Ruhe (%j)", (patch) => {
+    const r = mark({
+      ingredients: [{ amount: 200, unit: "g" }],
+      components: [part("Teig", { name: "Weizenmehl", amount: 200, unit: "g" })],
+    });
+    const sent = withoutOmitted(patchGap(r, r.ingredients[0].gap!, patch));
+    expect(sent.components[0].ingredients).toEqual([{ name: "Weizenmehl", amount: 200, unit: "g" }]);
+    expect(sent.ingredients.map((i) => i.name)).toEqual("name" in patch ? ["Butter"] : []);
+  });
+
+  it.each([
+    ["200 g", "g", true], ["200g", "g", true], ["2 Tbsp", "el", true], ["ca. 200", "g", false], ["2-3", "stueck", false],
+  ])("nennt %j die Einheit %s schon: %s", (text, unit, said) => {
+    expect(textHasUnit(text, unit)).toBe(said);
   });
 
   it("eine fehlende Menge bleibt, wie sie war", () => {

@@ -155,6 +155,17 @@ describe("PUT /api/agent/recipes/[id]", () => {
     expect(gespeichert?.tags).toHaveLength(2);
   });
 
+  it("does not change or clear sourceUrl (#421)", async () => {
+    const id = await legeRezeptAn();
+    await prisma.recipe.update({ where: { id }, data: { sourceUrl: "https://original.com" } });
+
+    for (const sourceUrl of ["https://other.example", null]) {
+      const res = await PUT(makeRequest("PUT", `/api/agent/recipes/${id}`, { sourceUrl }), params(id));
+      expect(res.status).toBe(200);
+      expect((await prisma.recipe.findUnique({ where: { id } }))?.sourceUrl).toBe("https://original.com");
+    }
+  });
+
   it("ersetzt Tags vollständig, statt sie anzuhäufen", async () => {
     const id = await legeRezeptAn();
 

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { createRecipeSchema, updateRecipeSchema, RECIPE_LIMITS } from "@/lib/validators";
+import { createRecipeSchema, updateRecipeSchema, webUpdateRecipeSchema, RECIPE_LIMITS } from "@/lib/validators";
 
 // Obergrenzen fuer Freitext-Felder und Listen (#92). Jede Grenze wird genau
 // an der Grenze (gueltig) und eins darueber (ungueltig) geprueft — fuer das
@@ -169,5 +169,12 @@ describe("RECIPE_LIMITS — updateRecipeSchema erbt die Grenzen", () => {
     const result = updateRecipeSchema.safeParse({ sourceUrl: str(L.sourceUrlMax + 1) });
     expect(result.success).toBe(true);
     expect(result.data).not.toHaveProperty("sourceUrl");
+  });
+
+  it("the web update accepts sourceUrl up to the create limit, and null (#421)", () => {
+    expect(webUpdateRecipeSchema.parse({ sourceUrl: str(L.sourceUrlMax) }).sourceUrl).toHaveLength(L.sourceUrlMax);
+    expect(webUpdateRecipeSchema.parse({ sourceUrl: null })).toEqual(expect.objectContaining({ sourceUrl: null }));
+    const tooLong = webUpdateRecipeSchema.safeParse({ sourceUrl: str(L.sourceUrlMax + 1) });
+    expect(tooLong.error?.issues.map((i) => i.path)).toContainEqual(["sourceUrl"]);
   });
 });

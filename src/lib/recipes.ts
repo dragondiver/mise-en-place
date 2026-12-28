@@ -34,7 +34,11 @@ export type CreateRecipeInput = z.infer<typeof createRecipeSchema>;
  * `cuisine` kommt nur über die Weboberfläche (`webUpdateRecipeSchema`): `null`
  * heißt "keine Küche". Wer es schickt, setzt die Küche von Hand (#157).
  */
-export type UpdateRecipeInput = z.infer<typeof updateRecipeSchema> & { cuisine?: Cuisine | null };
+export type UpdateRecipeInput = z.infer<typeof updateRecipeSchema> & {
+  cuisine?: Cuisine | null;
+  /** Web UI only, see `webUpdateRecipeSchema` (#421). */
+  sourceUrl?: string | null;
+};
 
 /** Include-Shape, den alle Leser teilen — sonst driften die Antworten auseinander. */
 const RECIPE_INCLUDE = {

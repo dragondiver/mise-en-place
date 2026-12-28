@@ -112,7 +112,7 @@ describe("POST /api/recipes — sourceUrl stored", () => {
     expect(body.sourceUrl ?? null).toBeNull();
   });
 
-  it("sourceUrl cannot be overwritten via PUT", async () => {
+  it("PUT changes sourceUrl, keeps it when omitted and clears it with null (#421)", async () => {
     const { PUT } = await import("@/app/api/recipes/[id]/route");
     const { POST } = await import("@/app/api/recipes/route");
     const createRes = await POST(makeRequest("POST", "/api/recipes", {
@@ -123,14 +123,15 @@ describe("POST /api/recipes — sourceUrl stored", () => {
       sourceUrl: "https://original.com",
     }));
     const { id } = await createRes.json() as { id: string };
+    const put = async (body: Record<string, unknown>) => {
+      const res = await PUT(makeRequest("PUT", `/api/recipes/${id}`, body), { params: Promise.resolve({ id }) });
+      expect(res.status).toBe(200);
+      return (await testPrisma.recipe.findUnique({ where: { id } }))?.sourceUrl;
+    };
 
-    const putRes = await PUT(makeRequest("PUT", `/api/recipes/${id}`, {
-      sourceUrl: "https://hacked.com",
-    }), { params: Promise.resolve({ id }) });
-    expect(putRes.status).toBe(200);
-
-    const recipe = await testPrisma.recipe.findUnique({ where: { id } });
-    expect(recipe?.sourceUrl).toBe("https://original.com");
+    expect(await put({ sourceUrl: "Omas Kochbuch, S. 12" })).toBe("Omas Kochbuch, S. 12");
+    expect(await put({ title: "Neuer Titel" })).toBe("Omas Kochbuch, S. 12");
+    expect(await put({ sourceUrl: null })).toBeNull();
   });
 });
 
