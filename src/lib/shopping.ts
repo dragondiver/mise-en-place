@@ -1,7 +1,8 @@
 import { prisma } from "./prisma";
 import { allowAiEnrichment } from "./ai-budget";
 import { mergeListItems } from "./shopping-merge";
-import { aggregateMapped, applyMapping, identityMapping, type Mapping } from "./shopping-names";
+import { aggregateMapped, applyMapping, identityMapping, type ListRow, type Mapping } from "./shopping-names";
+import { subtractBought, type NeedIn } from "./shopping-bought";
 import { resolveMappings } from "./ingredient-mapping";
 export { convertAndAggregate, type RawItem } from "./ingredient-aggregate";
 import { type Unit } from "./units";
@@ -47,10 +48,11 @@ export async function recategorizeListItems(
 
 export type GeneratedItem = {
   ingredientId: string;
+  name: string;
   amount: number;
   unit: Unit;
   /** Set for a bunch that only stands for sprigs or stems (#425). Not stored. */
-  sprigsOf?: string;
+  fromSprigs?: true;
 };
 
 /**
@@ -62,22 +64,26 @@ export function withoutCoveredSprigs(
   handEntries: { name: string; amount: number; unit: string }[]
 ): GeneratedItem[] {
   const bunches = handEntries.filter((e) => e.unit === "bund" && e.amount > 0);
-  return items.filter((i) => !i.sprigsOf || !bunches.some((b) => isSameIngredientName(b.name, i.sprigsOf!)));
+  return items.filter((i) => !i.fromSprigs || !bunches.some((b) => isSameIngredientName(b.name, i.name)));
 }
 
 /**
  * Builds the Wochenplan rows for a date range without writing them to a list.
  * Creates missing ingredients on the way. Throws when the AI call or the
  * database fails; no list has been touched by then (#194).
+ *
+ * `planSpan` widens the days read from the plan beyond the list itself, so that
+ * `needIn` can also answer for days before and after it (bought items).
  */
 export async function buildListItems(
   familyId: string,
   startDate: Date,
   endDate: Date,
   language: string,
-  listLabel: string
-): Promise<GeneratedItem[]> {
-  return (await buildListItemsWithMappings(familyId, startDate, endDate, language, listLabel)).items;
+  listLabel: string,
+  planSpan?: { from: Date; to: Date }
+): Promise<{ items: GeneratedItem[]; needIn: NeedIn }> {
+  return buildListItemsWithMappings(familyId, startDate, endDate, language, listLabel, [], planSpan);
 }
 
 /**
@@ -91,14 +97,15 @@ async function buildListItemsWithMappings(
   endDate: Date,
   language: string,
   listLabel: string,
-  handNames: string[] = []
-): Promise<{ items: GeneratedItem[]; mappings: Map<string, Mapping> }> {
-  const none = { items: [], mappings: new Map<string, Mapping>() };
-  const endOfDay = new Date(endDate);
+  handNames: string[] = [],
+  planSpan: { from: Date; to: Date } = { from: startDate, to: endDate }
+): Promise<{ items: GeneratedItem[]; mappings: Map<string, Mapping>; needIn: NeedIn }> {
+  const none = { items: [], mappings: new Map<string, Mapping>(), needIn: () => [] };
+  const endOfDay = new Date(planSpan.to);
   endOfDay.setUTCHours(23, 59, 59, 999);
 
   const meals = await prisma.mealPlan.findMany({
-    where: { familyId, date: { gte: startDate, lte: endOfDay } },
+    where: { familyId, date: { gte: planSpan.from, lte: endOfDay } },
     include: {
       recipe: { include: { ingredients: { include: { ingredient: true }, orderBy: INGREDIENT_ORDER } } },
     },
@@ -109,6 +116,7 @@ async function buildListItemsWithMappings(
       name: ri.ingredient.name,
       amount: Number(ri.amount) * (meal.servings / Math.max(meal.recipe.servings, 1)),
       unit: ri.unit as string,
+      date: meal.date,
     }))
   );
 
@@ -125,13 +133,17 @@ async function buildListItemsWithMappings(
   );
 
   // Phase 2: deterministic conversion, aggregation and rounding
-  const aggregated = aggregateMapped(
-    rawIngredients.map((ri) => ({
-      mapping: mappings.get(ri.name) ?? identityMapping(ri.name),
-      amount: ri.amount,
-      unit: ri.unit,
-    }))
-  );
+  const needIn = (from: Date, to: Date): ListRow[] =>
+    aggregateMapped(
+      rawIngredients
+        .filter((ri) => !(ri.date < from) && !(ri.date > to))
+        .map((ri) => ({
+          mapping: mappings.get(ri.name) ?? identityMapping(ri.name),
+          amount: ri.amount,
+          unit: ri.unit,
+        }))
+    );
+  const aggregated = needIn(startDate, endDate);
 
   const ingredientIds = new Map<string, string>();
   for (const item of aggregated) {
@@ -149,11 +161,13 @@ async function buildListItemsWithMappings(
   return {
     items: aggregated.map((item) => ({
       ingredientId: ingredientIds.get(item.name)!,
+      name: item.name,
       amount: item.amount,
       unit: item.unit,
-      ...(item.fromSprigs && { sprigsOf: item.name }),
+      ...(item.fromSprigs && { fromSprigs: item.fromSprigs }),
     })),
     mappings,
+    needIn,
   };
 }
 
@@ -182,7 +196,7 @@ export async function generateItemsForList(
   endDate: Date,
   language: string
 ): Promise<void> {
-  const items = await buildListItems(familyId, startDate, endDate, language, `Liste ${listId}`);
+  const { items } = await buildListItems(familyId, startDate, endDate, language, `Liste ${listId}`);
   await appendItems(listId, items);
 }
 
@@ -206,6 +220,8 @@ function oneAtATime<T>(listId: string, work: () => Promise<T>): Promise<T> {
  * Brings an existing list up to date with the meal plan: regenerates the
  * Wochenplan rows, then drops the old ones. Hand-added items stay, and what
  * was added by hand onto a generated row (manualAmount) is carried over.
+ * Ticked rows stay as well: they are bought, and only what the plan needs
+ * beyond them is listed again.
  * Used by the list's refresh (↻) and the calendar's auto-refresh (#152) —
  * generateItemsForList alone only appends and would double every row.
  * Throws when generation fails; the old rows are then left untouched.
@@ -250,15 +266,19 @@ async function regenerate(
   // Modellaufruf dazukamen, haben keine Zuordnung und bleiben, wie sie sind.
   const { handRows, manualExtras } = await prisma.$transaction(async (tx) => {
     const oldItems = await tx.shoppingItem.findMany({
-      where: { shoppingListId: listId, isManual: false },
+      where: { shoppingListId: listId, isManual: false, checked: false },
       include: { ingredient: { select: { name: true } } },
     });
     const handRows = await tx.shoppingItem.findMany({
       where: { shoppingListId: listId, isManual: true, checked: false },
       include: { ingredient: { select: { name: true } } },
     });
+    const boughtRows = await tx.shoppingItem.findMany({
+      where: { shoppingListId: listId, checked: true },
+      include: { ingredient: { select: { name: true } } },
+    });
     const manualExtras = oldItems
-      .filter((i) => !i.checked && Number(i.manualAmount) > 0)
+      .filter((i) => Number(i.manualAmount) > 0)
       .map((i) => ({
         ingredientId: i.ingredientId,
         name: i.ingredient.name,
@@ -275,10 +295,15 @@ async function regenerate(
       })),
       ...manualExtras,
     ];
-    await appendItems(listId, withoutCoveredSprigs(items, byHand), tx);
-    // Generation succeeded — delete the old items (new ones have different IDs)
+    const stillToBuy = subtractBought(
+      withoutCoveredSprigs(items, byHand),
+      boughtRows.map((r) => ({ name: r.ingredient.name, amount: Number(r.amount), unit: r.unit }))
+    );
+    await appendItems(listId, stillToBuy, tx);
+    // Generation succeeded — delete the old items (new ones have different IDs).
+    // Not one that was ticked off since it was read: it has been bought.
     if (oldItems.length > 0) {
-      await tx.shoppingItem.deleteMany({ where: { id: { in: oldItems.map((i) => i.id) } } });
+      await tx.shoppingItem.deleteMany({ where: { id: { in: oldItems.map((i) => i.id) }, checked: false } });
     }
     return { handRows, manualExtras };
   });

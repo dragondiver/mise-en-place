@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import type { Unit } from "@prisma/client";
 import { readWebJsonBody } from "@/lib/json-body";
 import { prisma } from "@/lib/prisma";
 import { requireFamily, unauthorized } from "@/lib/auth-helpers";
@@ -11,6 +12,7 @@ import {
   withoutCoveredSprigs,
 } from "@/lib/shopping";
 import { mergeListItems } from "@/lib/shopping-merge";
+import { carryBought, subtractBought } from "@/lib/shopping-bought";
 
 export async function GET() {
   const user = await requireFamily();
@@ -49,6 +51,9 @@ export async function GET() {
   return NextResponse.json(result);
 }
 
+const minDate = (...dates: Date[]) => new Date(Math.min(...dates.map(Number)));
+const maxDate = (...dates: Date[]) => new Date(Math.max(...dates.map(Number)));
+
 export async function POST(request: NextRequest) {
   const user = await requireFamily();
   if (!user) return unauthorized();
@@ -64,12 +69,27 @@ export async function POST(request: NextRequest) {
   const startDate = new Date(parsed.data.startDate);
   const endDate = new Date(parsed.data.endDate);
 
+  // What is ticked off on the old list still covers recipes that lie ahead. To
+  // tell what is used up by now, the plan is also read for the old list's days.
+  const previous = await prisma.shoppingList.findFirst({
+    where: { familyId: user.familyId, items: { some: { checked: true } } },
+    select: {
+      startDate: true,
+      endDate: true,
+      items: { where: { boughtUntil: { not: null } }, select: { boughtUntil: true } },
+    },
+  });
+  const planSpan = previous && {
+    from: minDate(startDate, previous.startDate),
+    to: maxDate(endDate, previous.endDate, ...previous.items.map((i) => i.boughtUntil!)),
+  };
+
   // Build the new rows first. If that fails (AI, database), the old list and
   // everything added by hand stay as they are (#194), like regenerateListItems.
   let generated;
   try {
     generated = await buildListItems(
-      user.familyId, startDate, endDate, body.language || "de", "neue Liste"
+      user.familyId, startDate, endDate, body.language || "de", "neue Liste", planSpan ?? undefined
     );
   } catch (e) {
     console.error("[shopping] create AI failed:", e);
@@ -80,14 +100,16 @@ export async function POST(request: NextRequest) {
   // (items of the old lists cascade). Carried-over manual items go along;
   // they are read here so nothing added during generation gets lost.
   const list = await prisma.$transaction(async (tx) => {
-    // Unchecked manual items from the current list (if any) plus what was
-    // added by hand onto Wochenplan rows (manualAmount)
+    // From the current list (if any): ticked rows, unchecked manual items, and
+    // what was added by hand onto Wochenplan rows (manualAmount)
     const currentList = await tx.shoppingList.findFirst({
       where: { familyId: user.familyId },
       include: {
         items: {
-          where: { checked: false, OR: [{ isManual: true }, { manualAmount: { gt: 0 } }] },
+          where: { OR: [{ checked: true }, { isManual: true }, { manualAmount: { gt: 0 } }] },
           select: {
+            checked: true,
+            boughtUntil: true,
             ingredientId: true,
             ingredient: { select: { name: true } },
             amount: true,
@@ -98,7 +120,23 @@ export async function POST(request: NextRequest) {
         },
       },
     });
-    const manualItemsToKeep = (currentList?.items ?? []).map((item) => ({
+    const oldRows = currentList?.items ?? [];
+    const bought = currentList
+      ? carryBought(
+          oldRows.filter((item) => item.checked).map((item) => ({
+            ingredientId: item.ingredientId,
+            name: item.ingredient.name,
+            amount: Number(item.amount),
+            unit: item.unit as string,
+            isManual: item.isManual,
+            until: item.boughtUntil ?? currentList.endDate,
+          })),
+          currentList.startDate,
+          startDate,
+          generated.needIn
+        )
+      : [];
+    const manualItemsToKeep = oldRows.filter((item) => !item.checked).map((item) => ({
       ingredientId: item.ingredientId,
       name: item.ingredient.name,
       amount: item.isManual ? item.amount : item.manualAmount,
@@ -114,11 +152,18 @@ export async function POST(request: NextRequest) {
         familyId: user.familyId,
       },
     });
-    const rows = [
-      ...withoutCoveredSprigs(
-        generated,
+    const openPlanRows = subtractBought(
+      withoutCoveredSprigs(
+        generated.items,
         manualItemsToKeep.map((item) => ({ name: item.name, amount: Number(item.amount), unit: item.unit }))
-      ).map(({ ingredientId, amount, unit }) => ({ ingredientId, amount, unit, isManual: false })),
+      ),
+      bought
+    );
+    const rows = [
+      ...bought.map(({ ingredientId, amount, unit, isManual, until }) => ({
+        ingredientId, amount, unit: unit as Unit, isManual, checked: true, boughtUntil: until,
+      })),
+      ...openPlanRows.map(({ ingredientId, amount, unit }) => ({ ingredientId, amount, unit, isManual: false })),
       ...manualItemsToKeep.map(({ ingredientId, amount, unit }) => ({ ingredientId, amount, unit, isManual: true })),
     ];
     if (rows.length > 0) {

@@ -34,6 +34,9 @@ type ShoppingList = {
   items: ShoppingItem[];
 };
 
+/** How long a ticked row stays in place, so a wrong tap can be taken back. */
+const HIDE_BOUGHT_AFTER_MS = 600;
+
 type PendingDelete = {
   listId: string;
   itemId: string;
@@ -183,6 +186,10 @@ export function ShoppingListView() {
   const generatingRef = useRef(false);
   const [categorySortOrder, setCategorySortOrder] = useState<string[] | null>(null);
   const [standards, setStandards] = useState<string[]>([]);
+
+  // Ticked rows leave the list and wait in the collapsed "bought" section.
+  const [showBought, setShowBought] = useState(false);
+  const [leaving, setLeaving] = useState<ReadonlySet<string>>(new Set());
 
   // Delete safety state
   const [pendingDeletes, setPendingDeletes] = useState<PendingDelete[]>([]);
@@ -344,8 +351,17 @@ export function ShoppingListView() {
               : { ...list, items: list.items.map((item) => (item.id === itemId ? { ...item, checked: value } : item)) }
           )
         );
+      const setIsLeaving = (value: boolean) =>
+        setLeaving((prev) => {
+          const next = new Set(prev);
+          if (value) next.add(itemId);
+          else next.delete(itemId);
+          return next;
+        });
       setActionError(null);
       setChecked(!checked); // Optimistic update
+      setIsLeaving(!checked);
+      if (!checked) setTimeout(() => setIsLeaving(false), HIDE_BOUGHT_AFTER_MS);
       const res = await request(`/api/shopping/${listId}/items`, "PATCH", { itemId, checked: !checked });
       if (!res.ok) {
         // Erst selbst zurücksetzen: offline schlägt auch das Neuladen fehl.
@@ -543,6 +559,49 @@ export function ShoppingListView() {
     return `${s.toLocaleDateString(locale, { day: "numeric", month: "short" })} – ${e.toLocaleDateString(locale, { day: "numeric", month: "short" })}`;
   }
 
+  const renderItem = (listId: string, item: ShoppingItem) => (
+    <div
+      key={item.id}
+      className={`flex items-center gap-3 px-4 py-2.5 min-h-[44px] ${
+        leaving.has(item.id) ? "opacity-40 motion-safe:transition-opacity motion-safe:duration-500" : ""
+      }`}
+    >
+      <label className="flex items-center gap-3 flex-1 min-w-0 cursor-pointer">
+        <input
+          type="checkbox"
+          checked={item.checked}
+          onChange={() => toggleCheck(listId, item.id, item.checked)}
+          className="w-[18px] h-[18px] rounded accent-amber-500 flex-shrink-0 cursor-pointer"
+        />
+        <span className={`min-w-0 break-words text-sm leading-snug ${item.checked ? "line-through text-stone-400" : "text-stone-800"}`}>
+          {(() => {
+            const amount = Number(item.amount);
+            if (amount <= 0) return null;
+            // Bei "1 Stück <nicht zählbar>" Menge ganz weglassen (Salz, Pfeffer, Olivenöl)
+            const uncountableCategories = ["Gewürze & Kräuter", "Öle & Essig"];
+            const isUncountable = item.unit === "stueck" && amount === 1 &&
+              uncountableCategories.includes(item.ingredient.category);
+            if (isUncountable) return null;
+            return (
+              <span className="font-medium">
+                {formatAmount(amount, locale)}{" "}
+                {item.unit === "stueck" ? "" : unitLabel(item.unit, amount) + " "}
+              </span>
+            );
+          })()}
+          {item.ingredient.name}
+        </span>
+      </label>
+      <button
+        onClick={() => deleteItem(listId, item)}
+        aria-label={tCommon("delete")}
+        className="w-8 h-8 flex items-center justify-center rounded-lg text-stone-300 hover:text-red-500 hover:bg-red-50 flex-shrink-0 transition-colors"
+      >
+        ✕
+      </button>
+    </div>
+  );
+
   return (
     <div className="space-y-6">
       {/* Generation controls: full form when no list, quiet link row when list exists */}
@@ -622,7 +681,9 @@ export function ShoppingListView() {
       ) : null}
 
       {lists.map((list) => {
+        const boughtItems = list.items.filter((i) => i.checked && !leaving.has(i.id));
         const grouped = list.items.reduce<Record<string, ShoppingItem[]>>((acc, item) => {
+          if (item.checked && !leaving.has(item.id)) return acc;
           const cat = item.ingredient.category;
           (acc[cat] ??= []).push(item);
           return acc;
@@ -723,46 +784,35 @@ export function ShoppingListView() {
                   <p className="px-4 pt-3 pb-1 text-[11px] font-semibold text-stone-400 uppercase tracking-wider">
                     {categoryName(category)}
                   </p>
-                  {[...catItems].sort((a, b) => Number(a.checked) - Number(b.checked)).map((item) => (
-                    <div key={item.id} className="flex items-center gap-3 px-4 py-2.5 min-h-[44px]">
-                      <label className="flex items-center gap-3 flex-1 min-w-0 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={item.checked}
-                          onChange={() => toggleCheck(list.id, item.id, item.checked)}
-                          className="w-[18px] h-[18px] rounded accent-amber-500 flex-shrink-0 cursor-pointer"
-                        />
-                        <span className={`min-w-0 break-words text-sm leading-snug ${item.checked ? "line-through text-stone-400" : "text-stone-800"}`}>
-                          {(() => {
-                            const amount = Number(item.amount);
-                            if (amount <= 0) return null;
-                            // Bei "1 Stück <nicht zählbar>" Menge ganz weglassen (Salz, Pfeffer, Olivenöl)
-                            const uncountableCategories = ["Gewürze & Kräuter", "Öle & Essig"];
-                            const isUncountable = item.unit === "stueck" && amount === 1 &&
-                              uncountableCategories.includes(item.ingredient.category);
-                            if (isUncountable) return null;
-                            return (
-                              <span className="font-medium">
-                                {formatAmount(amount, locale)}{" "}
-                                {item.unit === "stueck" ? "" : unitLabel(item.unit, amount) + " "}
-                              </span>
-                            );
-                          })()}
-                          {item.ingredient.name}
-                        </span>
-                      </label>
-                      <button
-                        onClick={() => deleteItem(list.id, item)}
-                        aria-label={tCommon("delete")}
-                        className="w-8 h-8 flex items-center justify-center rounded-lg text-stone-300 hover:text-red-500 hover:bg-red-50 flex-shrink-0 transition-colors"
-                      >
-                        ✕
-                      </button>
-                    </div>
-                  ))}
+                  {catItems.map((item) => renderItem(list.id, item))}
                 </div>
               ))}
             </div>
+
+            {/* Bought items — out of the way, one tap brings them back into view */}
+            {boughtItems.length > 0 && (
+              <div className="border-t border-stone-100">
+                <button
+                  onClick={() => setShowBought((v) => !v)}
+                  aria-expanded={showBought}
+                  aria-controls={`bought-${list.id}`}
+                  className="w-full flex items-center gap-2 px-4 py-3 text-sm text-stone-500 hover:text-stone-700 hover:bg-stone-50 transition-colors"
+                >
+                  <svg
+                    className={`w-4 h-4 motion-safe:transition-transform ${showBought ? "rotate-90" : ""}`}
+                    viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M8 5l5 5-5 5" />
+                  </svg>
+                  {showBought ? t("hideBought") : t("showBought")}
+                  <span className="ml-auto tabular-nums">{boughtItems.length}</span>
+                </button>
+                <div id={`bought-${list.id}`} hidden={!showBought}>
+                  {showBought && boughtItems.map((item) => renderItem(list.id, item))}
+                </div>
+              </div>
+            )}
 
             {/* Deleted items — stay visible with strikethrough for cart verification */}
             {(pendingDeletes.filter((p) => p.listId === list.id).length > 0 ||
