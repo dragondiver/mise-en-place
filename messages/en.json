@@ -122,7 +122,7 @@
     "importErrorNoIngredients": "The recipe has no ingredients and was not imported.",
     "importErrorNoSteps": "The recipe has no steps and was not imported.",
     "importErrorMealNoIngredients": "The recipes have no ingredients and were not imported.",
-    "importErrorMealNoSteps": "The first recipe has no steps and was not imported.",
+    "importErrorMealNoSteps": "The recipes have no steps and were not imported.",
     "importFailed": "Import failed.",
     "importNamesMissing": "{count, plural, one {# ingredient has no name. Enter it or leave the ingredient out.} other {# ingredients have no name. Enter them or leave the ingredients out.}}",
     "importIngredientNameMissing": "Name missing",

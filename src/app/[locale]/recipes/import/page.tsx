@@ -568,9 +568,11 @@ export default function ImportPage() {
 
     const merged = mergeImportIngredients(recipes.map((r) => r.ingredients));
     const first = recipes[0];
-    const firstInstructions = first.instructions.filter((s) => s.trim().length > 0);
+    // The flat list holds every course's steps: it is what the edit form, the
+    // phone and MCP see, and what is left once the components are cleared (#419).
+    const instructions = components.flatMap((c) => c.instructions);
 
-    if (merged.length === 0 || firstInstructions.length === 0) {
+    if (merged.length === 0 || instructions.length === 0) {
       setImportingMeal(false);
       setActionError({
         tab,
@@ -586,7 +588,7 @@ export default function ImportPage() {
       servings: first.servings ?? 4,
       prepTime: recipes.reduce((s, r) => s + (r.prepTime ?? 0), 0) || undefined,
       cookTime: recipes.reduce((s, r) => s + (r.cookTime ?? 0), 0) || undefined,
-      instructions: firstInstructions,
+      instructions,
       ingredients: merged,
       components,
       imageUrl: recipes.find((r) => r.imageUrl)?.imageUrl || undefined,

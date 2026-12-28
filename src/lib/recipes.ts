@@ -23,7 +23,7 @@ import { assignTabOf, hasCurrentAssignment, tabFingerprint } from "@/lib/step-in
 import { classifyRecipeComponents, shouldClassifyComponents } from "@/lib/component-classification";
 import { INGREDIENT_ORDER } from "@/lib/ingredient-order";
 import { PROTEINREICH_TAG, syncProteinreichTag } from "@/lib/nutrition-helpers";
-import type { createRecipeSchema, updateRecipeSchema } from "@/lib/validators";
+import { RECIPE_LIMITS, type createRecipeSchema, type updateRecipeSchema } from "@/lib/validators";
 import type { Cuisine } from "@/lib/cuisines";
 import type { z } from "zod";
 
@@ -309,6 +309,20 @@ function sameContent(a: ContentSnapshot, b: ContentSnapshot): boolean {
 }
 
 /**
+ * Steps that exist only in the stored components (#419): menu imports used to
+ * keep just the first course in the flat `instructions`. `known` are the flat
+ * steps, stored and sent, so that a step the user deleted or one the caller
+ * already sent is not added again.
+ */
+function componentOnlySteps(components: Prisma.JsonValue, known: string[]): string[] {
+  const seen = new Set(known.map((s) => s.trim()));
+  return ((components ?? []) as { instructions?: string[] }[])
+    .flatMap((c) => c.instructions ?? [])
+    .map((s) => s.trim())
+    .filter((s) => s && !seen.has(s));
+}
+
+/**
  * Komponenten nach einer Änderung von Zutaten oder Schritten im Hintergrund
  * neu zerlegen (#379). `updateRecipe` hat `components` schon auf NULL gesetzt;
  * die Seite zeigt bis dahin die flache Liste. Gleiche Regeln wie beim Anlegen
@@ -515,6 +529,7 @@ export async function updateRecipe(
       id: true,
       title: true,
       instructions: true,
+      components: true,
       ingredients: {
         select: { amount: true, unit: true, ingredient: { select: { name: true } } },
         orderBy: INGREDIENT_ORDER,
@@ -548,7 +563,15 @@ export async function updateRecipe(
     instructions: (recipeData.instructions as string[] | undefined) ?? stored.instructions,
     ingredients: ingredients ?? stored.ingredients,
   };
-  const staleComponents = components === undefined && !sameContent(stored, sentContent);
+  const contentChanged = components === undefined && !sameContent(stored, sentContent);
+  // Clearing the components must not lose steps that only they hold (#419).
+  const rescued = contentChanged
+    ? componentOnlySteps(existing.components, [...stored.instructions, ...sentContent.instructions])
+    : [];
+  const instructions = [...sentContent.instructions, ...rescued];
+  // Over the limit nothing is cut off: the components stay and keep those steps.
+  const staleComponents =
+    contentChanged && (rescued.length === 0 || instructions.length <= RECIPE_LIMITS.instructionsMaxCount);
 
   // Lookup-Tabellen ausserhalb der Transaktion füllen — sonst läuft die
   // Transaktion gegen die entfernte DB in den Timeout.
@@ -570,6 +593,7 @@ export async function updateRecipe(
         ...(recipeData.instructions && { instructions: recipeData.instructions as string[] }),
         ...(components !== undefined && { components: components ?? undefined }),
         ...(staleComponents && { components: Prisma.DbNull }),
+        ...(staleComponents && rescued.length > 0 && { instructions }),
         ...(newTagRecords && { tags: { create: newTagRecords } }),
         ...(newIngredientRecords && { ingredients: { create: newIngredientRecords } }),
       },
