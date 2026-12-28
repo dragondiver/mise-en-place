@@ -10,7 +10,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Testing Workflow for Agents
 
-Before claiming a feature is complete, agents MUST run the full regression suite:
+Before you call a feature complete, run the full regression suite:
 
 ```bash
 npm run test:regression
