@@ -70,8 +70,8 @@
 </li>
 <li>
 <div class="gericht"><strong><span lang="de">Wochenplan</span><span lang="en">Weekly plan</span></strong><span class="punkte"></span><span class="ort mono">/calendar</span></div>
-<p lang="de">Je Tag Frühstück, Mittagessen, Abendessen und Snack, mit eigener Portionszahl je Eintrag.</p>
-<p lang="en">Breakfast, lunch, dinner and snack for each day, with its own number of servings per entry.</p>
+<p lang="de">Je Tag Frühstück, Mittagessen, Abendessen und Snack, auch mit mehreren Rezepten je Mahlzeit. Jeder Eintrag hat eine eigene Portionszahl.</p>
+<p lang="en">Breakfast, lunch, dinner and snack for each day, also with more than one recipe per meal. Each entry has its own number of servings.</p>
 </li>
 <li>
 <div class="gericht"><strong><span lang="de">Einkaufsliste</span><span lang="en">Shopping list</span></strong><span class="punkte"></span><span class="ort mono">/shopping</span></div>
@@ -93,8 +93,8 @@
 <article class="zeile">
 <div class="text">
 <h3><span lang="de">Rezeptseite</span><span lang="en">Recipe page</span></h3>
-<p lang="de">Zutaten, Schritte und Notizen stehen auf einer Seite. Die Portionen lassen sich umstellen, die Mengen rechnen mit. Ein Rezept kann Teile haben, etwa Teig und Füllung, die Claude beim Speichern in Komponenten gliedert.</p>
-<p lang="en">Ingredients, steps and notes are on one page. The servings can be changed and the amounts follow. A recipe can have parts, such as dough and filling, which Claude splits into components when the recipe is saved.</p>
+<p lang="de">Zutaten, Schritte und Notizen stehen auf einer Seite. Die Portionen lassen sich umstellen, die Mengen rechnen mit. Ein Rezept kann Teile haben, etwa Teig und Füllung. Nennt der Titel mehrere Teile und hat das Rezept mindestens sechs Zutaten, gliedert Claude es in Komponenten. Das passiert beim Import, beim Anlegen im Browser und nach einer Änderung der Zutaten oder Schritte.</p>
+<p lang="en">Ingredients, steps and notes are on one page. The servings can be changed and the amounts follow. A recipe can have parts, such as dough and filling. With six or more ingredients and a title that names more than one part, Claude splits the recipe into components. This happens during an import, when you create a recipe in the browser, and after a change of ingredients or steps.</p>
 </div>
 <div class="doppel web-hoch">
 <figure class="rahmen web">
@@ -109,8 +109,10 @@
 <article class="zeile">
 <div class="text">
 <h3><span lang="de">Import</span><span lang="en">Import</span></h3>
-<p lang="de">Bei einer Webadresse liest die Vorschau zuerst die strukturierten Daten der Seite (JSON-LD). Fehlen sie, holt Jina Reader den Text, und Claude löst die Rezepte heraus. Adressen, die auf interne Netze zeigen, weist eine Prüfung gegen SSRF ab. Auf dem iPhone reicht ein Apple-Kurzbefehl, um Rezepte aus dem Teilen-Menü in den Import zu schicken.</p>
-<p lang="en">For a web address, the preview first reads the structured data of the page (JSON-LD). If there is none, Jina Reader fetches the text and Claude finds the recipes in it. Addresses that point to internal networks are rejected by an SSRF check. On the iPhone, an Apple Shortcut sends recipes from the share menu to the import.</p>
+<p lang="de">Bei einer Webadresse liest die App zuerst die strukturierten Daten der Seite (JSON-LD). Fehlen die Daten oder die Schritte, löst Claude die Rezepte aus dem HTML. Antwortet die Seite mit einem Fehler, holt die App den Text auch über Jina Reader. Adressen, die auf interne Netze zeigen, weist eine Prüfung gegen SSRF ab.</p>
+<p lang="en">For a web address, the app first reads the structured data of the page (JSON-LD). If the data or the steps are missing, Claude finds the recipes in the HTML. If the page answers with an error, the app also tries to get the text through Jina Reader. An SSRF check rejects addresses that point to internal networks.</p>
+<p lang="de">Fehlt ein Name oder ist eine Zahl wie „ca. 200“ oder „1.000“ nicht eindeutig, verlangt die Vorschau vor dem Speichern eine Eingabe. Enthält die Quelle mehrere Rezepte, kann die App sie als ein gemeinsames Rezept speichern, mit einem Reiter je Gang. Auf dem iPhone reicht ein Apple-Kurzbefehl, um Rezepte aus dem Teilen-Menü in den Import zu schicken.</p>
+<p lang="en">If a name is missing or a number such as “ca. 200” or “1.000” is not clear, the preview asks for your input before you save. If the source has more than one recipe, the app can save them as one combined recipe, with one tab for each course. On the iPhone, an Apple Shortcut sends recipes from the share menu to the import.</p>
 </div>
 <div class="doppel">
 <figure class="rahmen web">
@@ -122,8 +124,8 @@
 <article class="zeile um">
 <div class="text">
 <h3><span lang="de">Wochenplan</span><span lang="en">Weekly plan</span></h3>
-<p lang="de">Je Tag und Mahlzeit gibt es genau einen Platz. Die Datenbank erzwingt das mit einem eindeutigen Schlüssel über Familie, Datum und Mahlzeit. Das Küchen-Display zeigt die Mahlzeiten von heute aus dem Wochenplan.</p>
-<p lang="en">There is exactly one slot for each day and meal. The database enforces this with a unique key over family, date and meal type. The kitchen display shows today’s meals from the weekly plan.</p>
+<p lang="de">Eine Mahlzeit kann mehrere Rezepte haben, zum Beispiel Vorspeise, Hauptgang und Nachtisch. Das Küchen-Display zeigt die Mahlzeiten von heute aus dem Wochenplan.</p>
+<p lang="en">A meal can have more than one recipe, for example starter, main course and dessert. The kitchen display shows today’s meals from the weekly plan.</p>
 </div>
 <div class="doppel">
 <figure class="rahmen web">
@@ -135,8 +137,10 @@
 <article class="zeile">
 <div class="text">
 <h3><span lang="de">Einkaufsliste</span><span lang="en">Shopping list</span></h3>
-<p lang="de">Zutaten mit gleichem Namen in gleicher Einheit werden zu einer Zeile, auch bei Singular und Plural. Andere Einheiten bleiben getrennt, abgehakte Zeilen bleiben unberührt. Die App speichert, was von Hand dazukommt, als eigene Menge, damit „Aktualisieren“ sie weder verliert noch doppelt zählt. Die Warengruppen ordnet Claude Haiku zu.</p>
-<p lang="en">Ingredients with the same name and unit become one row, singular and plural included. Other units stay separate and ticked rows are left alone. The app stores what is added by hand as a separate amount, so “refresh” neither loses it nor counts it twice. Claude Haiku assigns the product groups.</p>
+<p lang="de">Beim Bauen der Liste aus dem Wochenplan ordnet die App jedem Zutatennamen einen Einkaufsnamen zu, etwa „Tomate“ für „Tomaten“. Claude Haiku macht das einmal je Name, und die App speichert die Zuordnung für die Familie. Ändert ein Mitglied der Familie den Einkaufsnamen in den Einstellungen, überschreibt das Modell ihn nicht mehr. Knoblauchzehen rundet der Code zu ganzen Knollen auf, 10 Zehen je Knolle. Salz und Pfeffer stehen einmal ohne Menge auf der Liste, Kochwasser aus Rezepten fehlt.</p>
+<p lang="en">When it builds the list from the weekly plan, the app gives each ingredient name a shopping name, such as “Tomate” for “Tomaten”. Claude Haiku does this one time for each name, and the app stores the result for the family. If a family member changes a shopping name in the settings, the model does not overwrite it. The code rounds garlic cloves up to whole bulbs, with 10 cloves for each bulb. Salt and pepper are on the list one time without an amount, and cooking water from recipes is not on the list.</p>
+<p lang="de">Gleiche Zutaten in gleicher Einheit werden zu einer Zeile, auch bei Singular und Plural. EL, TL und ml rechnet der Code zusammen (1 EL = 15 ml, 1 TL = 5 ml). Beim Bauen aus dem Wochenplan gilt das auch für g und kg sowie ml und l. Andere Einheiten bleiben getrennt, abgehakte Zeilen bleiben unberührt. Die App speichert, was von Hand dazukommt, als eigene Menge, damit „Aktualisieren“ sie weder verliert noch doppelt zählt. Die Warengruppen ordnet Claude Haiku zu.</p>
+<p lang="en">The same ingredient in the same unit becomes one row, singular and plural included. The code adds tbsp, tsp and ml together (1 tbsp = 15 ml, 1 tsp = 5 ml). When it builds the list from the weekly plan, it also adds g and kg together, and ml and l. Other units stay separate, and ticked rows do not change. The app stores what you add by hand as a separate amount, so “refresh” keeps it and counts it one time. Claude Haiku assigns the product groups.</p>
 </div>
 <div class="doppel web-hoch">
 <figure class="rahmen web">
@@ -243,6 +247,8 @@
 <p lang="de">Unter jeder fertigen Suche steht die Zeile „Neues Rezept mit Claude“ mit dem gesuchten Satz (der Mikrofon-Knopf schickt den ganzen Satz); sie führt auf <span class="mono">/kd/recipes/neu</span>, wo Claude ein Rezept vorschlägt, das erst bei „Behalten“ oder „Los“ im Kochbuch landet. In der Übersicht startet Pfeil rechts das Kochen, immer bei Schritt 1; nur „Weiterkochen“ macht beim gemerkten Schritt weiter, und ein × auf dieser Kachel löscht den gemerkten Schritt. Beim Kochen springt Pfeil rechts zum nächsten Schritt, Pfeil links zum vorigen. Im letzten Schritt steht neben der Schrittnummer „Fertig gekocht“. Der Knopf löscht den gemerkten Schritt und führt zur Auswahl. Elektra auf dem Gerät in der Küche löst diese Tasten aus.</p>
 <p lang="en">Four views for a landscape screen, with large type and little text. The view remembers in the browser which recipe is open with how many servings and at which step, and keeps the screen awake. The selection has three lists: favourites, newest (the 20 recipes created last) and the cookbook, all recipes alphabetically. Above the cookbook are the filters “Vegetarian”, “Vegan” and “In season now” and the cuisines that have recipes. The filters work together, and a second tap deselects a cuisine. The up and down arrow keys scroll the list. In the search, the German words “ohne” and “kein” exclude: “ohne Sahne” leaves out recipes with cream.</p>
 <p lang="en">Below every finished search is the row “New recipe from Claude” with the searched sentence (the microphone button sends the whole sentence); it leads to <span class="mono">/kd/recipes/neu</span>, where Claude proposes a recipe that only lands in the cookbook on “Keep” or “Go”. In the overview, the right arrow key starts cooking, always at step 1; only “Keep cooking” continues at the remembered step. A × on that tile deletes the remembered step. During cooking, the right arrow key goes to the next step and the left arrow key to the previous step. In the last step, “Done cooking” appears next to the step number. The button deletes the remembered step and leads to the selection. Elektra on the kitchen device triggers these keys.</p>
+<p lang="de">Nennt ein Schritt eine Zeit auf Deutsch, zeigt das Gerät in der Küche dazu einen Knopf für einen Timer. Die Zeit erkennt der Code, ohne Modell. Er benennt den Timer nach einer Zutat aus dem Satz oder nach dem Rezept.</p>
+<p lang="en">If a step gives a time in German, the kitchen device shows a button for a timer. The code finds the time without a model. It names the timer after an ingredient in the sentence or after the recipe.</p>
 </div>
 </div>
 
@@ -374,7 +380,7 @@
 <tbody>
 <tr><td>Opus 5.5</td><td><span lang="de">Foto lesen, Import aus Webseite, Text oder PDF, Übersetzen</span><span lang="en">Reading a photo, import from web page, text or PDF, translating</span></td></tr>
 <tr><td>Sonnet 5.5</td><td><span lang="de">Rezept erzeugen, Nährwerte schätzen, Komponenten gliedern, Einkaufszettel lesen</span><span lang="en">Generating a recipe, estimating nutrition, splitting components, reading shopping notes</span></td></tr>
-<tr><td>Haiku 5.5</td><td><span lang="de">Zutatennamen vereinheitlichen, Warengruppen, Hauptzutaten, Küche, Ernährungsform und Saison, Zutaten je Schritt</span><span lang="en">Normalising ingredient names, product groups, main ingredients, cuisine, diet and season, ingredients per step</span></td></tr>
+<tr><td>Haiku 5.5</td><td><span lang="de">Einkaufsnamen zuordnen, Warengruppen, Hauptzutaten, Küche, Ernährungsform und Saison, Zutaten je Schritt</span><span lang="en">Assigning shopping names, product groups, main ingredients, cuisine, diet and season, ingredients per step</span></td></tr>
 </tbody>
 </table>
 </div>
@@ -382,8 +388,8 @@
 <div>
 <h3><span lang="de">Schutz und Grenzen</span><span lang="en">Protection and limits</span></h3>
 <ul class="punkte-liste" style="max-width:none;padding-left:1.1rem;margin:0">
-<li lang="de">Claude-Aufrufe, die beim Speichern eines Rezepts oder beim Erzeugen einer Einkaufsliste mitlaufen, sind auf 100 pro Familie und Stunde begrenzt. Sie schätzen Nährwerte, gliedern Komponenten, bestimmen Hauptzutaten, Küche, Ernährungsform und Saison sowie Zutaten je Schritt, vereinheitlichen Zutatennamen und ordnen Warengruppen zu. Über dem Limit überspringt die App nur den jeweiligen Aufruf. Das Rezept wird trotzdem gespeichert.</li>
-<li lang="en">Claude calls that run when a recipe is saved or a shopping list is generated are limited to 100 per family and hour. They estimate nutrition values, classify components, determine main ingredients, cuisine, diet and season, and ingredients per step, normalise ingredient names and assign product groups. Over the limit, the app skips only the call in question. The recipe is still saved.</li>
+<li lang="de">Claude-Aufrufe, die beim Speichern eines Rezepts oder beim Erzeugen einer Einkaufsliste mitlaufen, sind auf 100 pro Familie und Stunde begrenzt. Sie schätzen Nährwerte, gliedern Komponenten, bestimmen Hauptzutaten, Küche, Ernährungsform und Saison sowie Zutaten je Schritt, ordnen Einkaufsnamen und Warengruppen zu. Über dem Limit überspringt die App nur den jeweiligen Aufruf. Das Rezept wird trotzdem gespeichert.</li>
+<li lang="en">Claude calls that run when a recipe is saved or a shopping list is generated are limited to 100 per family and hour. They estimate nutrition values, classify components, determine main ingredients, cuisine, diet and season, and ingredients per step, assign shopping names and product groups. Over the limit, the app skips only the call in question. The recipe is still saved.</li>
 <li lang="de">Rate Limits für die Routen mit teuren Claude-Aufrufen stehen in der Datenbank und gelten damit über Instanzen und Neustarts hinweg.</li>
 <li lang="en">Rate limits for the routes with expensive Claude calls are stored in the database, so they hold across instances and restarts.</li>
 <li lang="de">Security Headers: Einbetten in fremde Seiten ist gesperrt, Formulare senden nur an die eigene Herkunft, der Browser rät keine Content-Types. Nur die Zustimmungsseite des OAuth-Connectors darf zu den Adressen der Clients weiterleiten.</li>
@@ -403,9 +409,9 @@
 <table>
 <thead><tr><th><span lang="de">Stufe</span><span lang="en">Level</span></th><th><span lang="de">Umfang</span><span lang="en">Scope</span></th><th><span lang="de">Läuft gegen</span><span lang="en">Runs against</span></th></tr></thead>
 <tbody>
-<tr><td>Unit</td><td><span lang="de">43 Dateien, Vitest</span><span lang="en">43 files, Vitest</span></td><td><span lang="de">Funktionen und Komponenten, ohne Datenbank</span><span lang="en">functions and components, no database</span></td></tr>
-<tr><td><span lang="de">Integration</span><span lang="en">Integration</span></td><td><span lang="de">30 Dateien, Vitest</span><span lang="en">30 files, Vitest</span></td><td><span lang="de">API-Routen mit echter PostgreSQL-Datenbank (postgres:16 als Service-Container)</span><span lang="en">API routes with a real PostgreSQL database (postgres:16 as a service container)</span></td></tr>
-<tr><td>E2E</td><td><span lang="de">14 Specs, Playwright mit Chromium</span><span lang="en">14 specs, Playwright with Chromium</span></td><td><span lang="de">Produktions-Build, gestartet mit <span class="mono">npm start</span></span><span lang="en">production build, started with <span class="mono">npm start</span></span></td></tr>
+<tr><td>Unit</td><td><span lang="de">Vitest</span><span lang="en">Vitest</span></td><td><span lang="de">Funktionen und Komponenten, ohne Datenbank</span><span lang="en">functions and components, no database</span></td></tr>
+<tr><td><span lang="de">Integration</span><span lang="en">Integration</span></td><td><span lang="de">Vitest</span><span lang="en">Vitest</span></td><td><span lang="de">API-Routen mit echter PostgreSQL-Datenbank (postgres:16 als Service-Container)</span><span lang="en">API routes with a real PostgreSQL database (postgres:16 as a service container)</span></td></tr>
+<tr><td>E2E</td><td><span lang="de">Playwright mit Chromium</span><span lang="en">Playwright with Chromium</span></td><td><span lang="de">Produktions-Build, gestartet mit <span class="mono">npm start</span></span><span lang="en">production build, started with <span class="mono">npm start</span></span></td></tr>
 </tbody>
 </table>
 </div>
