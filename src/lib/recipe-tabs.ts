@@ -4,6 +4,8 @@
  * Zutaten aus. Hier wird beim Anzeigen nachgerechnet, was in keinem Reiter
  * steht; so hilft es auch bei gespeicherten Rezepten. Kein React, keine Datenbank.
  */
+import { toBase } from "@/lib/ingredient-aggregate";
+import { convertSpoon, isSpoonUnit } from "@/lib/spoon-units";
 import { toUnit } from "@/lib/units";
 
 export type FlatIngredient = { amount: string; unit: string; ingredient: { name: string } };
@@ -63,12 +65,26 @@ export function otherIngredients<T extends FlatIngredient>(flat: T[], components
   return flat.filter((row) => !covered.has(row));
 }
 
+/** An amount in the unit its total is compared in: g for weight, ml for volume and spoons (#411). */
+function comparable(amount: number, unit: string | undefined): { unit: string; amount: number } {
+  const known = unit ? toUnit(unit) : undefined;
+  if (!known) return { unit: unitKey(unit), amount };
+  if (known === "g" || known === "kg") return { unit: "g", amount: toBase(amount, known) };
+  const base = toBase(amount, known);
+  if (known === "l") return { unit: "ml", amount: base };
+  if (isSpoonUnit(known)) return { unit: "ml", amount: convertSpoon(base, known, "ml") };
+  return { unit: known, amount: base };
+}
+
 function sameTotal(rows: FlatIngredient[], entries: TabIngredient[]): boolean {
-  const unit = unitKey(rows[0].unit);
-  if (rows.some((r) => unitKey(r.unit) !== unit)) return false;
-  if (entries.some((e) => unitKey(e.unit) !== unit || e.amount == null)) return false;
-  const total = rows.reduce((sum, r) => sum + Number(r.amount), 0);
-  return entries.reduce((sum, e) => sum + (e.amount ?? 0), 0) >= total - 1e-9;
+  if (entries.some((e) => e.amount == null)) return false;
+  const inRows = rows.map((r) => comparable(Number(r.amount), r.unit));
+  const inEntries = entries.map((e) => comparable(e.amount ?? 0, e.unit));
+  const { unit } = inRows[0];
+  if ([...inRows, ...inEntries].some((x) => x.unit !== unit)) return false;
+  const sum = (list: Array<{ amount: number }>) => list.reduce((total, x) => total + x.amount, 0);
+  // The tolerance absorbs float errors such as 1.005 kg = 1004.9999999999999 g.
+  return sum(inEntries) >= sum(inRows) - 1e-9;
 }
 
 /**

@@ -49,6 +49,10 @@ export default defineConfig({
       // ingredient normalisation) fail with 401 instead of billing a real key
       // from .env.local. Those paths are best effort; page.route() cannot see them.
       ANTHROPIC_API_KEY: "e2e-no-ai",
+      // A shell can carry its own ANTHROPIC_BASE_URL (a Claude session does).
+      // This dead local address keeps the calls from leaving the machine; fetch
+      // refuses port 9 without opening a connection (#409).
+      ANTHROPIC_BASE_URL: "http://127.0.0.1:9",
       ...(testDbUrl ? { DATABASE_URL: testDbUrl } : {}),
     },
   },

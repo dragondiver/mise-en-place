@@ -1032,3 +1032,22 @@ describe("KI-Antworten werden geprüft (#401)", () => {
     vi.restoreAllMocks();
   });
 });
+
+describe("component ingredients keep the names of the flat list (#411)", () => {
+  beforeEach(() => {
+    mockCreate.mockReset();
+    mockCreate.mockResolvedValue({ content: [{ type: "text", text: '[{"title":"x","ingredients":[]}]' }] });
+  });
+  const prompt = () => JSON.stringify(mockCreate.mock.calls[0][0].messages);
+
+  it("says so in the extraction prompt", async () => {
+    await extractRecipesWithAI("page");
+    expect(prompt()).toContain("exakt derselbe Name wie im Top-Level");
+  });
+
+  it("says so in the translation prompt", async () => {
+    mockCreate.mockResolvedValue({ content: [{ type: "text", text: '{"title":"y","ingredients":[]}' }] });
+    await translateRecipe({ title: "x", ingredients: [], instructions: [] } as never);
+    expect(prompt()).toContain("überall gleich übersetzen");
+  });
+});

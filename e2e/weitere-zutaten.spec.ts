@@ -49,6 +49,21 @@ test.describe("Zutaten ohne Komponente (#401)", () => {
     await expect(page.getByTestId("kd-zutaten")).toContainText("Limette");
   });
 
+  test("cook view: a needed ingredient from the others moves to the top (#411)", async ({ authedPage: page }) => {
+    const [reis, raita] = RECIPE.components;
+    const id = await createRecipe(page, {
+      ...RECIPE,
+      components: [{ ...reis, instructions: ["Basmatireis mit Limette garen."] }, raita],
+    });
+    await page.goto(`/de/kd/recipes/${id}`);
+    await expect(page.getByTestId("kd-zutaten").locator(":scope > div > span, :scope > div:not(:has(span))")).toHaveText([
+      "Basmatireis",
+      "Limette",
+      "Weitere Zutaten",
+      "Kurkuma",
+    ]);
+  });
+
   test("Quelle ohne http(s) ist Text, kein Link", async ({ authedPage: page }) => {
     const text = await createRecipe(page, { ...RECIPE, sourceUrl: "Ottolenghi Simple S. 42" });
     await page.goto(`/de/recipes/${text}`);
