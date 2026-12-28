@@ -113,9 +113,12 @@ export const updateRecipeSchema = createRecipeSchema.omit({ sourceUrl: true }).p
  * (#157). `updateRecipeSchema` selbst bleibt unverändert, denn es gilt auch
  * für `/api/agent/*` und MCP; dort verwirft Zod das Feld und die KI-Urteile
  * bleiben allein beim Modell.
+ * The same applies to `sourceUrl`: only the web UI may change it, `null`
+ * clears it (#421).
  */
 export const webUpdateRecipeSchema = updateRecipeSchema.extend({
   cuisine: z.enum(CUISINES).nullable().optional(),
+  sourceUrl: createRecipeSchema.shape.sourceUrl.nullable(),
 });
 
 /** Obergrenze der Portionen im Kalender (Rezepte selbst erlauben bis 100). */

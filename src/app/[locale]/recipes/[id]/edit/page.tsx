@@ -15,6 +15,7 @@ type RecipeFormData = {
   tags: string[];
   ingredients: { clientId: string; name: string; amount: number; unit: string; category: string }[];
   imageUrl?: string;
+  sourceUrl?: string;
   cuisine: string | null;
   cuisineManual: boolean;
 };
@@ -49,6 +50,7 @@ export default function EditRecipePage() {
             })
           ),
           imageUrl: data.imageUrl || undefined,
+          sourceUrl: data.sourceUrl || undefined,
           cuisine: data.cuisine ?? null,
           cuisineManual: Boolean(data.cuisineManual),
         });
