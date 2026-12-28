@@ -116,7 +116,8 @@ async function askClaude(
   });
   if (response.stop_reason === "refusal") {
     console.error(`[${caller}] model refused the request`, {
-      category: response.stop_details?.category ?? null,
+      category:
+        response.stop_details?.type === "refusal" ? (response.stop_details.category ?? null) : null,
     });
     return null;
   }
