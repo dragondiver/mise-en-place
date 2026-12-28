@@ -188,6 +188,8 @@ freiwillig, dazu `rating` (1 bis 5 oder `null`). Geschrieben wird nur, was im
 Body steht. Gedacht für "mach das nochmal, aber mit Hähnchen", damit keine
 zweite, fast gleiche Fassung entsteht.
 
+`sourceUrl` lässt sich beim Ändern nicht setzen: Die Route ignoriert das Feld.
+
 `description`, `prepTime` und `cookTime` nehmen auch `null` an: Damit wird das
 Feld geleert. Weggelassen bleibt es, wie es ist. Für `category` in `ingredients`
 gilt dasselbe wie beim Anlegen.

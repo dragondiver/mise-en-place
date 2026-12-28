@@ -282,6 +282,11 @@ export default function RecipeDetailPage() {
       ? buildRecipeTabs(recipe.ingredients, recipe.components, t("otherIngredients"))
       : null;
   const amountText = (value: number) => formatAmount(value, locale);
+  // Steps the open tab shows itself; empty on "all" and without tabs.
+  const openSteps =
+    componentTabs && activeComponent !== "alle"
+      ? componentTabs[activeComponent].instructions.filter((step) => step.trim())
+      : [];
 
   return (
     <div className="max-w-3xl space-y-6">
@@ -553,11 +558,11 @@ export default function RecipeDetailPage() {
                     </ul>
                   </div>
                 )}
-                {comp.instructions.filter(Boolean).length > 0 && (
+                {openSteps.length > 0 && (
                   <div>
                     <h2 className="text-base font-semibold text-stone-500 uppercase tracking-wide text-xs mb-2">{t("instructions")}</h2>
                     <ol className="space-y-3">
-                      {comp.instructions.filter(Boolean).map((step, j) => (
+                      {openSteps.map((step, j) => (
                         <li key={j} className="flex gap-3">
                           <span className="flex-shrink-0 w-7 h-7 bg-amber-100 text-amber-800 rounded-full flex items-center justify-center text-sm font-medium">
                             {j + 1}
@@ -623,11 +628,10 @@ export default function RecipeDetailPage() {
         </>
       )}
 
-      {/* Top-level instructions — rendered for both flat recipes and component-based
-          recipes (where the auto-classifier leaves per-component instructions empty
-          and the original steps live here). Per-component instructions, when present,
-          render inside the component view above. */}
-      {recipe.instructions.length > 0 && (
+      {/* Top-level instructions: recipes without tabs, the "all" tab, and tabs of
+          components without steps of their own. A tab with its own steps shows
+          those above instead, so they do not appear twice (#426). */}
+      {openSteps.length === 0 && recipe.instructions.length > 0 && (
         <div>
           <h2 className="text-xl font-semibold mb-3">{t("instructions")}</h2>
           <ol className="space-y-3">
