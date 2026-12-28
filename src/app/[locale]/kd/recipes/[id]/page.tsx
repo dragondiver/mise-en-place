@@ -59,6 +59,7 @@ function KochAnsicht({ id }: { id: string }) {
   const tKd = useTranslations("kd");
   const tCommon = useTranslations("common");
   const tUnits = useTranslations("units");
+  const tRecipe = useTranslations("recipe");
 
   const [recipe, setRecipe] = useState<ApiRecipe | null>(null);
   const [error, setError] = useState(false);
@@ -73,7 +74,8 @@ function KochAnsicht({ id }: { id: string }) {
   const { ref: zutatenRef, resetScroll: zutatenNachOben } = useScrollList<HTMLDivElement>((el) => {
     let n = 0;
     for (const row of Array.from(el.children) as HTMLElement[]) {
-      if (row.offsetTop + row.offsetHeight > el.scrollTop + el.clientHeight + 1) n += 1;
+      // Nur Zutaten zählen, nicht die Überschrift "Weitere Zutaten".
+      if (row.dataset.needed && row.offsetTop + row.offsetHeight > el.scrollTop + el.clientHeight + 1) n += 1;
     }
     setHiddenBelow(n);
     setScrolledDown(el.scrollTop > 1);
@@ -419,6 +421,17 @@ function KochAnsicht({ id }: { id: string }) {
     const stored = storedStepsForTab(recipe.stepIngredients, tab, current);
     const needed = neededIngredients(step, current.ingredients, stored?.[stepIndex]);
     const sorted = sortIngredientsForStep(current.ingredients.length, needed);
+    // Zutaten ohne Komponente (#401) haben keine gespeicherte Zuordnung: Namensvergleich.
+    const neededOthers = neededIngredients(step, view.others);
+    const zutatZeile = (ing: (typeof view.others)[number], key: React.Key, isNeeded: boolean) => {
+      const unit = ing.unit && tUnits.has(ing.unit as never) ? tUnits(ing.unit as never) : ing.unit;
+      return (
+        <div key={key} className={`${styles.zutat} ${isNeeded ? styles.jetzt : ""}`} data-needed={isNeeded ? "true" : "false"}>
+          <b>{[ing.amount, unit].filter(Boolean).join(" ")}</b>
+          <span>{ing.name}</span>
+        </div>
+      );
+    };
     const meta = [
       t("servings", { count: servings }),
       recipe.prepTime || recipe.cookTime
@@ -442,20 +455,9 @@ function KochAnsicht({ id }: { id: string }) {
           <div className={styles.zutatenWrap}>
             <div className={styles.fadeOben} data-an={scrolledDown ? "true" : "false"} data-testid="kd-fade-oben" />
             <div className={styles.zutatenListe} ref={zutatenRef} data-testid="kd-zutaten">
-              {sorted.map(({ index, needed: isNeeded }) => {
-                const ing = current.ingredients[index];
-                const unit = ing.unit && tUnits.has(ing.unit as never) ? tUnits(ing.unit as never) : ing.unit;
-                return (
-                  <div
-                    key={index}
-                    className={`${styles.zutat} ${isNeeded ? styles.jetzt : ""}`}
-                    data-needed={isNeeded ? "true" : "false"}
-                  >
-                    <b>{[ing.amount, unit].filter(Boolean).join(" ")}</b>
-                    <span>{ing.name}</span>
-                  </div>
-                );
-              })}
+              {sorted.map(({ index, needed: isNeeded }) => zutatZeile(current.ingredients[index], index, isNeeded))}
+              {view.others.length > 0 && <div className={styles.marke}>{tRecipe("otherIngredients")}</div>}
+              {view.others.map((ing, i) => zutatZeile(ing, `weitere-${i}`, neededOthers.includes(i)))}
             </div>
           </div>
           <div className={styles.rest} data-more={hiddenBelow > 0 ? "true" : "false"} data-testid="kd-rest">

@@ -171,6 +171,10 @@
 .kochLinks .rest {
   position: relative;
 }
+/* Überschrift "Weitere Zutaten" mitten in der Liste (mise-en-place#401). */
+.zutatenListe .marke {
+  margin-top: 16px;
+}
 /* Kurzer Verlauf zur Hintergrundfarbe über dem Hinweis: keine angeschnittene Schrift direkt darüber.
    Die Liste rollt unverändert, der Verlauf liegt nur darüber und fängt keine Tipps ab. */
 .kochLinks .rest[data-more="true"]::before {

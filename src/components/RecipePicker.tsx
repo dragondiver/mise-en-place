@@ -24,15 +24,16 @@ export function RecipePicker({
   const [recipes, setRecipes] = useState<RecipeOption[]>([]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   const fetchRecipes = useCallback((query: string, signal: AbortSignal) => {
     setLoading(true);
     fetch(`/api/recipes?search=${encodeURIComponent(query)}`, { signal })
-      .then((r) => (r.ok ? r.json() : []))
-      .then((data) => { setRecipes(data); setLoading(false); })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+      .then((data) => { setRecipes(data); setFailed(false); setLoading(false); })
       .catch((err) => {
         if ((err as Error).name !== "AbortError") {
-          setRecipes([]);
+          setFailed(true);
           setLoading(false);
         }
       });
@@ -76,6 +77,8 @@ export function RecipePicker({
         <div className="overflow-y-auto flex-1 p-2">
           {loading ? (
             <p className="text-center text-sm text-stone-400 py-4">...</p>
+          ) : failed ? (
+            <p role="alert" className="text-center text-sm text-red-500 py-4">{t("loadError")}</p>
           ) : recipes.length === 0 ? (
             <p className="text-center text-sm text-stone-400 py-4">{t("noRecipes")}</p>
           ) : (

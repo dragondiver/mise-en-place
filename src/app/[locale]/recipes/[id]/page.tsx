@@ -9,6 +9,10 @@ import Image from "next/image";
 import { ServingsAdjuster } from "@/components/ServingsAdjuster";
 import { useWakeLock } from "@/hooks/useWakeLock";
 import type { SimilarRecipe } from "@/lib/kochbuch";
+import { request } from "@/lib/client-request";
+import { formatAmount } from "@/lib/format-amount";
+import { isHttpUrl } from "@/lib/is-http-url";
+import { buildRecipeTabs } from "@/lib/recipe-tabs";
 import { monthRanges } from "@/lib/cuisines";
 
 type RecipeComponent = {
@@ -103,7 +107,12 @@ export default function RecipeDetailPage() {
   const [addingNote, setAddingNote] = useState(false);
   const [activeComponent, setActiveComponent] = useState<number | "alle">("alle");
   const [deletingNoteId, setDeletingNoteId] = useState<string | null>(null);
+  const [favError, setFavError] = useState("");
+  const [ratingError, setRatingError] = useState("");
+  const [noteError, setNoteError] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // Letzte vom Server bestätigte Bewertung: dahin wird nach einem Fehler zurückgesetzt.
+  const savedRating = useRef<number | null>(null);
 
   useEffect(() => {
     fetch(`/api/recipes/${id}`)
@@ -115,6 +124,7 @@ export default function RecipeDetailPage() {
         if (data) {
           setRecipe(data);
           setRating(data.rating);
+          savedRating.current = data.rating;
           setNotes(data.notes ?? []);
         }
       })
@@ -140,21 +150,26 @@ export default function RecipeDetailPage() {
   const isFav = recipe.favorites.length > 0;
 
   async function toggleFav() {
-    await fetch(`/api/recipes/${id}/favorite`, {
-      method: isFav ? "DELETE" : "POST",
-    });
+    setFavError("");
+    const res = await request(`/api/recipes/${id}/favorite`, isFav ? "DELETE" : "POST");
+    if (!res.ok) {
+      setFavError(translateApiError(tErr, res.code, tCommon("saveFailed")));
+      return;
+    }
     const updated = await fetch(`/api/recipes/${id}`).then((r) => r.json()).catch(() => null);
     if (updated && !updated.error) setRecipe(updated);
   }
 
   async function handleDelete() {
     setDeleting(true);
-    const res = await fetch(`/api/recipes/${id}`, { method: "DELETE" });
+    setDeleteError("");
+    const res = await request(`/api/recipes/${id}`, "DELETE");
     if (res.ok) {
       router.push(`/${locale}`);
     } else {
-      const data = await res.json().catch(() => ({})) as { error?: string };
-      setDeleteError(translateApiError(tErr, data.error, t("deleteFailed", { status: res.status })));
+      // Status 0: keine Antwort, eine HTTP-Nummer gäbe es nicht zu nennen.
+      const fallback = res.status ? t("deleteFailed", { status: res.status }) : t("deleteNoConnection");
+      setDeleteError(translateApiError(tErr, res.code, fallback));
       setDeleting(false);
       setConfirmDelete(false);
     }
@@ -221,35 +236,47 @@ export default function RecipeDetailPage() {
 
   async function handleRating(value: number) {
     setRating(value);
-    await fetch(`/api/recipes/${id}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ rating: value }),
-    });
+    setRatingError("");
+    const res = await request(`/api/recipes/${id}`, "PUT", { rating: value });
+    if (res.ok) {
+      savedRating.current = value;
+    } else {
+      setRating(savedRating.current);
+      setRatingError(translateApiError(tErr, res.code, tCommon("saveFailed")));
+    }
   }
 
   async function handleAddNote() {
     if (!noteText.trim()) return;
     setAddingNote(true);
-    const res = await fetch(`/api/recipes/${id}/notes`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text: noteText.trim() }),
+    setNoteError("");
+    const res = await request<RecipeDetail["notes"][number]>(`/api/recipes/${id}/notes`, "POST", {
+      text: noteText.trim(),
     });
-    if (res.ok) {
-      const newNote = await res.json() as RecipeDetail["notes"][number];
+    const newNote = res.data;
+    if (newNote) {
       setNotes((prev) => [newNote, ...prev]);
       setNoteText("");
+    } else {
+      setNoteError(translateApiError(tErr, res.code, tCommon("saveFailed")));
     }
     setAddingNote(false);
   }
 
   async function handleDeleteNote(noteId: string) {
     setDeletingNoteId(noteId);
-    const res = await fetch(`/api/recipes/${id}/notes/${noteId}`, { method: "DELETE" });
+    setNoteError("");
+    const res = await request(`/api/recipes/${id}/notes/${noteId}`, "DELETE");
     if (res.ok) setNotes((prev) => prev.filter((n) => n.id !== noteId));
+    else setNoteError(translateApiError(tErr, res.code, tCommon("saveFailed")));
     setDeletingNoteId(null);
   }
+
+  const componentTabs =
+    recipe.components && recipe.components.length > 1
+      ? buildRecipeTabs(recipe.ingredients, recipe.components, t("otherIngredients"))
+      : null;
+  const amountText = (value: number) => formatAmount(value, locale);
 
   return (
     <div className="max-w-3xl space-y-6">
@@ -338,6 +365,8 @@ export default function RecipeDetailPage() {
         </div>
       </div>
 
+      {favError && <p role="alert" className="text-red-500 text-sm">{favError}</p>}
+
       {recipe.description && (
         <p className="text-stone-600">{recipe.description}</p>
       )}
@@ -368,6 +397,7 @@ export default function RecipeDetailPage() {
             </button>
           ))}
         </div>
+        {ratingError && <p role="alert" className="text-red-500 text-sm">{ratingError}</p>}
       </div>
 
       <div className="flex flex-wrap gap-4 text-sm text-stone-400">
@@ -381,7 +411,12 @@ export default function RecipeDetailPage() {
             {t("cookTime")}: {recipe.cookTime} {t("minutes")}
           </span>
         )}
-        {recipe.sourceUrl && (
+        {recipe.sourceUrl && !isHttpUrl(recipe.sourceUrl) && (
+          <span className="break-all">
+            {t("sourceUrlLabel")}: {recipe.sourceUrl}
+          </span>
+        )}
+        {recipe.sourceUrl && isHttpUrl(recipe.sourceUrl) && (
           <a
             href={recipe.sourceUrl}
             target="_blank"
@@ -460,11 +495,11 @@ export default function RecipeDetailPage() {
         onChange={setMultiplier}
       />
 
-      {recipe.components && recipe.components.length > 1 ? (
+      {componentTabs ? (
         <div>
           {/* Pill-Tab-Navigation */}
           <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1 scrollbar-none">
-            {recipe.components.map((comp, i) => (
+            {componentTabs.map((comp, i) => (
               <button
                 key={i}
                 onClick={() => setActiveComponent(i)}
@@ -492,7 +527,7 @@ export default function RecipeDetailPage() {
 
           {/* Tab-Inhalt: einzelne Komponente */}
           {activeComponent !== "alle" && (() => {
-            const comp = recipe.components![activeComponent];
+            const comp = componentTabs[activeComponent];
             return (
               <div className="mt-4 space-y-5">
                 {comp.ingredients.length > 0 && (
@@ -501,7 +536,7 @@ export default function RecipeDetailPage() {
                     <ul className="space-y-1">
                       {comp.ingredients.map((ing, j) => {
                         const scaled = (ing.amount ?? 1) * multiplier;
-                        const display = scaled % 1 === 0 ? scaled.toFixed(0) : scaled.toFixed(1);
+                        const display = amountText(scaled);
                         return (
                           <li key={j} className="flex gap-2">
                             <span className="font-medium w-12 text-right">{ing.amount != null ? display : ""}</span>
@@ -535,7 +570,7 @@ export default function RecipeDetailPage() {
           {/* Tab-Inhalt: Alle Komponenten */}
           {activeComponent === "alle" && (
             <div className="mt-4 space-y-6">
-              {recipe.components.map((comp, i) => (
+              {componentTabs.map((comp, i) => (
                 <div key={i}>
                   <h3 className="font-semibold text-stone-800 flex items-center gap-1.5 mb-3">
                     {comp.emoji && <span>{comp.emoji}</span>}
@@ -545,7 +580,7 @@ export default function RecipeDetailPage() {
                     <ul className="space-y-1 mb-4">
                       {comp.ingredients.map((ing, j) => {
                         const scaled = (ing.amount ?? 1) * multiplier;
-                        const display = scaled % 1 === 0 ? scaled.toFixed(0) : scaled.toFixed(1);
+                        const display = amountText(scaled);
                         return (
                           <li key={j} className="flex gap-2 text-sm">
                             <span className="font-medium w-12 text-right">{ing.amount != null ? display : ""}</span>
@@ -568,8 +603,7 @@ export default function RecipeDetailPage() {
             <ul className="space-y-1">
               {recipe.ingredients.map((ri) => {
                 const scaled = Number(ri.amount) * multiplier;
-                const display =
-                  scaled % 1 === 0 ? scaled.toFixed(0) : scaled.toFixed(1);
+                const display = amountText(scaled);
                 return (
                   <li key={ri.id} className="flex gap-2">
                     <span className="font-medium w-12 text-right">{display}</span>
@@ -659,6 +693,7 @@ export default function RecipeDetailPage() {
             {t("addNote")}
           </button>
         </div>
+        {noteError && <p role="alert" className="text-red-500 text-sm">{noteError}</p>}
       </div>
 
       <div className="flex flex-wrap gap-3 pt-4 border-t">
