@@ -4,6 +4,7 @@ import { useSession, signOut } from "next-auth/react";
 import { useState, useEffect, useCallback } from "react";
 import { useTranslations } from "next-intl";
 import { translateApiError } from "@/lib/api-errors";
+import { request } from "@/lib/client-request";
 import type { Session } from "next-auth";
 import Link from "next/link";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
@@ -18,6 +19,7 @@ type SiteInvite = { id: string; email: string; createdAt: string; usedAt: string
 
 function AdminSection() {
   const t = useTranslations("settings");
+  const tCommon = useTranslations("common");
   const tErr = useTranslations("apiErrors");
   const { data: session } = useSession();
   const [users, setUsers] = useState<SiteUser[]>([]);
@@ -27,6 +29,7 @@ function AdminSection() {
   const [inviteError, setInviteError] = useState("");
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState("");
+  const [revokeError, setRevokeError] = useState("");
 
   const loadData = useCallback(() => {
     Promise.all([fetch("/api/admin/users"), fetch("/api/admin/invitations")]).then(
@@ -43,25 +46,22 @@ function AdminSection() {
     e.preventDefault();
     setInviteStatus("loading");
     setInviteError("");
-    const res = await fetch("/api/admin/invitations", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: inviteEmail }),
-    });
+    const res = await request("/api/admin/invitations", "POST", { email: inviteEmail });
     if (res.ok) {
       setInviteStatus("done");
       setInviteEmail("");
       loadData();
     } else {
-      const data = await res.json() as { error?: string };
-      setInviteError(translateApiError(tErr, data.error, t("adminError")));
+      setInviteError(translateApiError(tErr, res.code, t("adminError")));
       setInviteStatus("error");
     }
   }
 
   async function revokeInvite(id: string) {
-    await fetch(`/api/admin/invitations/${id}`, { method: "DELETE" });
-    setInvites((prev) => prev.filter((i) => i.id !== id));
+    setRevokeError("");
+    const res = await request(`/api/admin/invitations/${id}`, "DELETE");
+    if (res.ok) setInvites((prev) => prev.filter((i) => i.id !== id));
+    else setRevokeError(translateApiError(tErr, res.code, tCommon("deleteFailed")));
   }
 
   async function deleteUser(id: string) {
@@ -154,6 +154,7 @@ function AdminSection() {
             ))}
           </ul>
         )}
+        {revokeError && <p role="alert" className="text-red-500 text-xs">{revokeError}</p>}
       </div>
     </div>
   );
@@ -198,36 +199,26 @@ function ProfileSection({
     setError(null);
 
     if (editingField === "email") {
-      const res = await fetch("/api/user/email-change", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: trimmed }),
-      });
+      const res = await request("/api/user/email-change", "POST", { email: trimmed });
       setSaving(false);
       if (res.ok) {
         setPendingEmail(trimmed);
         setCode("");
         setEditingField(null);
       } else {
-        const data = await res.json().catch(() => ({})) as { error?: string };
-        setError(translateApiError(tErr, data.error, t("emailCodeSendFailed")));
+        setError(translateApiError(tErr, res.code, t("emailCodeSendFailed")));
       }
       return;
     }
 
-    const res = await fetch("/api/user", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ [editingField]: trimmed }),
-    });
+    const res = await request("/api/user", "PUT", { [editingField]: trimmed });
     setSaving(false);
 
     if (res.ok) {
       await update(); // refresh NextAuth session
       setEditingField(null);
     } else {
-      const data = await res.json().catch(() => ({})) as { error?: string };
-      setError(translateApiError(tErr, data.error, tCommon("saveFailed")));
+      setError(translateApiError(tErr, res.code, tCommon("saveFailed")));
     }
   }
 
@@ -235,18 +226,15 @@ function ProfileSection({
     if (!pendingEmail || value.length !== 6) return;
     setSaving(true);
     setError(null);
-    const res = await fetch("/api/user", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: pendingEmail, code: value }),
-    });
+    const res = await request("/api/user", "PUT", { email: pendingEmail, code: value });
     setSaving(false);
     if (res.ok) {
       await update(); // refresh NextAuth session
       setPendingEmail(null);
       setCode("");
     } else {
-      setError(t("emailCodeInvalid"));
+      // Ohne Antwort oder bei einem Serverfehler ist über den Code nichts gesagt.
+      setError(res.status === 0 || res.status >= 500 ? tCommon("saveFailed") : t("emailCodeInvalid"));
       setCode("");
     }
   }
@@ -374,18 +362,13 @@ function EditableFamilyName({
     if (!trimmed || trimmed === name) { setEditing(false); setValue(name); return; }
     setSaving(true);
     setError(null);
-    const res = await fetch("/api/family", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: trimmed }),
-    });
+    const res = await request("/api/family", "PUT", { name: trimmed });
     setSaving(false);
     if (res.ok) {
       onSaved(trimmed);
       setEditing(false);
     } else {
-      const data = await res.json().catch(() => ({})) as { error?: unknown };
-      setError(translateApiError(tErr, data.error, tCommon("saveFailed")));
+      setError(translateApiError(tErr, res.code, tCommon("saveFailed")));
     }
   }
 
@@ -462,6 +445,8 @@ export default function SettingsPage() {
   const [removeMemberError, setRemoveMemberError] = useState("");
   const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
   const [confirmCancelId, setConfirmCancelId] = useState<string | null>(null);
+  const [invitationError, setInvitationError] = useState("");
+  const [cancelError, setCancelError] = useState("");
 
   const fetchFamily = useCallback(() => {
     return fetch("/api/family")
@@ -491,11 +476,8 @@ export default function SettingsPage() {
 
   const respondToInvitation = useCallback(async (invitationId: string, action: "accept" | "decline") => {
     setRespondingId(invitationId);
-    const res = await fetch("/api/family/invite/respond", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ invitationId, action }),
-    });
+    setInvitationError("");
+    const res = await request("/api/family/invite/respond", "POST", { invitationId, action });
     setRespondingId(null);
     if (res.ok) {
       setPendingInvitations((prev) => prev.filter((i) => i.id !== invitationId));
@@ -503,17 +485,22 @@ export default function SettingsPage() {
         await fetchFamily();
         updateSession();
       }
+    } else {
+      setInvitationError(translateApiError(tErr, res.code, tCommon("saveFailed")));
     }
-  }, [fetchFamily, updateSession]);
+  }, [fetchFamily, updateSession, tCommon, tErr]);
 
   const cancelInvitation = useCallback(async (id: string) => {
     setCancelingId(id);
-    const res = await fetch(`/api/family/invite/${id}`, { method: "DELETE" });
+    setCancelError("");
+    const res = await request(`/api/family/invite/${id}`, "DELETE");
     setCancelingId(null);
     if (res.ok) {
       setSentInvitations((prev) => prev.filter((i) => i.id !== id));
+    } else {
+      setCancelError(translateApiError(tErr, res.code, tCommon("saveFailed")));
     }
-  }, []);
+  }, [tCommon, tErr]);
 
   const removeMember = useCallback(async (id: string) => {
     setConfirmRemoveId(null);
@@ -615,6 +602,7 @@ export default function SettingsPage() {
             ))}
           </div>
         )}
+        {invitationError && <p role="alert" className="text-red-500 text-xs">{invitationError}</p>}
 
         <div>
           <h3 className="text-sm font-medium text-stone-500 mb-2">{t("members")}</h3>
@@ -729,6 +717,7 @@ export default function SettingsPage() {
                 </li>
               ))}
             </ul>
+            {cancelError && <p role="alert" className="text-red-500 text-xs">{cancelError}</p>}
           </div>
         )}
       </div>

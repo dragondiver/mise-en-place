@@ -153,7 +153,9 @@
     "sourceUrlPlaceholder": "https://... or e.g. \"Ottolenghi Simple\" p. 42",
     "sourceUrlLabel": "Original source",
     "deleteFailed": "Delete failed (HTTP {status})",
-    "componentAll": "All"
+    "componentAll": "All",
+    "otherIngredients": "More ingredients",
+    "deleteNoConnection": "Delete failed: no connection to the server."
   },
   "apiErrors": {
     "rate_limited": "Too many requests. Please wait a moment and try again.",
@@ -398,7 +400,8 @@
     "saveFailed": "Failed to save",
     "yes": "Yes",
     "no": "No",
-    "add": "Add"
+    "add": "Add",
+    "deleteFailed": "Delete failed"
   },
   "help": {
     "button": "Help",
@@ -618,6 +621,8 @@
     "imageAlt": "Recipe photo to crop",
     "hint": "Drag the corners so only the dish is inside the frame.",
     "loading": "Loading photo…",
-    "skip": "Save without photo"
+    "skip": "Save without photo",
+    "saving": "Saving…",
+    "confirm": "Use photo"
   }
 }

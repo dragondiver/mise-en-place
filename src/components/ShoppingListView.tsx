@@ -6,6 +6,8 @@ import { Spinner } from "./Spinner";
 import { UNITS, isUnit, type Unit } from "@/lib/units";
 import { useCategoryLabel } from "@/lib/use-category-label";
 import { translateApiError } from "@/lib/api-errors";
+import { request } from "@/lib/client-request";
+import { formatAmount } from "@/lib/format-amount";
 
 function fmtIso(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -72,14 +74,10 @@ function AddItemForm({ listId, standards, onAdded }: AddItemFormProps) {
     if (!name.trim()) return;
     setAdding(true);
     setError(null);
-    const res = await fetch(`/api/shopping/${listId}/items`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        ingredientName: name.trim(),
-        amount: amount ? Number(amount) : 0,
-        unit,
-      }),
+    const res = await request(`/api/shopping/${listId}/items`, "POST", {
+      ingredientName: name.trim(),
+      amount: amount ? Number(amount) : 0,
+      unit,
     });
     setAdding(false);
     if (res.ok) {
@@ -87,8 +85,7 @@ function AddItemForm({ listId, standards, onAdded }: AddItemFormProps) {
       setAmount("");
       onAdded();
     } else {
-      const data = await res.json().catch(() => ({})) as { error?: unknown };
-      setError(translateApiError(tErr, data.error, tCommon("saveFailed")));
+      setError(translateApiError(tErr, res.code, tCommon("saveFailed")));
     }
   }
 
@@ -179,6 +176,8 @@ export function ShoppingListView() {
   const [refreshingId, setRefreshingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [generateError, setGenerateError] = useState<string | null>(null);
+  // Fehlgeschlagene Haken und Löschungen. Eigener Zustand: fetchLists leert `error`.
+  const [actionError, setActionError] = useState<string | null>(null);
   const generatingRef = useRef(false);
   const [categorySortOrder, setCategorySortOrder] = useState<string[] | null>(null);
   const [standards, setStandards] = useState<string[]>([]);
@@ -293,23 +292,18 @@ export function ShoppingListView() {
     const endDay = new Date(today);
     endDay.setDate(today.getDate() + (days - 1));
     const endDate = fmtIso(endDay);
-    const res = await fetch("/api/shopping", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        startDate,
-        endDate,
-        name: `${t("title")} ${startDate}`,
-        language: locale,
-      }),
+    const res = await request("/api/shopping", "POST", {
+      startDate,
+      endDate,
+      name: `${t("title")} ${startDate}`,
+      language: locale,
     });
     generatingRef.current = false;
     setGenerating(false);
     if (res.ok) {
       fetchLists();
     } else {
-      const data = await res.json().catch(() => ({})) as { error?: unknown };
-      setGenerateError(translateApiError(tErr, data.error, tCommon("saveFailed")));
+      setGenerateError(translateApiError(tErr, res.code, tCommon("saveFailed")));
     }
   }
 
@@ -340,29 +334,25 @@ export function ShoppingListView() {
 
   const toggleCheck = useCallback(
     async (listId: string, itemId: string, checked: boolean) => {
-      // Optimistic update
-      setLists((prev) =>
-        prev.map((list) =>
-          list.id !== listId
-            ? list
-            : {
-                ...list,
-                items: list.items.map((item) =>
-                  item.id === itemId ? { ...item, checked: !checked } : item
-                ),
-              }
-        )
-      );
-      const res = await fetch(`/api/shopping/${listId}/items`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ itemId, checked: !checked }),
-      });
+      const setChecked = (value: boolean) =>
+        setLists((prev) =>
+          prev.map((list) =>
+            list.id !== listId
+              ? list
+              : { ...list, items: list.items.map((item) => (item.id === itemId ? { ...item, checked: value } : item)) }
+          )
+        );
+      setActionError(null);
+      setChecked(!checked); // Optimistic update
+      const res = await request(`/api/shopping/${listId}/items`, "PATCH", { itemId, checked: !checked });
       if (!res.ok) {
+        // Erst selbst zurücksetzen: offline schlägt auch das Neuladen fehl.
+        setChecked(checked);
+        setActionError(translateApiError(tErr, res.code, tCommon("saveFailed")));
         fetchLists();
       }
     },
-    [fetchLists]
+    [fetchLists, tCommon, tErr]
   );
 
   // Shows inline confirm; actual deletion happens in doDeleteList
@@ -372,14 +362,37 @@ export function ShoppingListView() {
 
   const doDeleteList = useCallback(
     async (listId: string) => {
+      const index = lists.findIndex((l) => l.id === listId);
+      const removed = lists[index];
+      setActionError(null);
       setLists((prev) => prev.filter((l) => l.id !== listId));
-      const res = await fetch(`/api/shopping?id=${listId}`, { method: "DELETE" });
+      const res = await request(`/api/shopping?id=${listId}`, "DELETE");
       if (!res.ok) {
+        setLists((prev) => {
+          if (!removed || prev.some((l) => l.id === listId)) return prev;
+          const next = [...prev];
+          next.splice(index, 0, removed);
+          return next;
+        });
+        setActionError(translateApiError(tErr, res.code, tCommon("deleteFailed")));
         fetchLists();
       }
     },
-    [fetchLists]
+    [fetchLists, lists, tCommon, tErr]
   );
+
+  // Genau einmal und an der alten Stelle: Ein Neuladen hat den Eintrag nicht zurückgebracht,
+  // und falls er doch in der Liste steht, bleibt er einfach.
+  const restoreItem = useCallback(({ listId, item, index }: Pick<PendingDelete, "listId" | "item" | "index">) => {
+    setLists((prev) =>
+      prev.map((list) => {
+        if (list.id !== listId || list.items.some((i) => i.id === item.id)) return list;
+        const items = [...list.items];
+        items.splice(Math.min(Math.max(index, 0), items.length), 0, item);
+        return { ...list, items };
+      })
+    );
+  }, []);
 
   // Optimistic removal with 5-second undo window
   const deleteItem = useCallback(
@@ -400,6 +413,7 @@ export function ShoppingListView() {
         setPendingDeletes(pendingDeletesRef.current);
         setRemovedItems((prev) => [...prev, { listId, itemId: item.id, item, index }]);
         inFlightDeletesRef.current.add(item.id);
+        setActionError(null);
         let ok = false;
         try {
           ok = (await deleteItemRequest(listId, item.id)).ok;
@@ -408,6 +422,10 @@ export function ShoppingListView() {
         }
         inFlightDeletesRef.current.delete(item.id);
         if (!ok) {
+          // Der Eintrag ist nicht weg: raus aus "entfernt", zurück in die Liste (#401).
+          setRemovedItems((prev) => prev.filter((p) => p.itemId !== item.id));
+          restoreItem({ listId, item, index });
+          setActionError(tCommon("deleteFailed"));
           fetchLists();
         }
       }, 5000);
@@ -415,7 +433,7 @@ export function ShoppingListView() {
       pendingDeletesRef.current = [...pendingDeletesRef.current, { listId, itemId: item.id, item, index, timeoutId }];
       setPendingDeletes(pendingDeletesRef.current);
     },
-    [fetchLists, lists]
+    [fetchLists, lists, restoreItem, tCommon]
   );
 
   const undoItemDelete = useCallback((itemId: string) => {
@@ -424,17 +442,8 @@ export function ShoppingListView() {
     clearTimeout(pending.timeoutId);
     pendingDeletesRef.current = pendingDeletesRef.current.filter((p) => p.itemId !== itemId);
     setPendingDeletes(pendingDeletesRef.current);
-    // Genau einmal und an der alten Stelle: Ein Neuladen hat den Eintrag nicht zurückgebracht,
-    // und falls er doch in der Liste steht, bleibt er einfach.
-    setLists((prev) =>
-      prev.map((list) => {
-        if (list.id !== pending.listId || list.items.some((i) => i.id === pending.item.id)) return list;
-        const items = [...list.items];
-        items.splice(Math.min(Math.max(pending.index, 0), items.length), 0, pending.item);
-        return { ...list, items };
-      })
-    );
-  }, []);
+    restoreItem(pending);
+  }, [restoreItem]);
 
   async function handleScan(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -599,6 +608,7 @@ export function ShoppingListView() {
 
       {generateError && <p className="text-red-500 text-sm">{generateError}</p>}
       {error && <p className="text-red-500 text-sm">{error}</p>}
+      {actionError && <p role="alert" className="text-red-500 text-sm">{actionError}</p>}
 
       {initialLoading ? (
         <Spinner label={tCommon("loading")} />
@@ -731,7 +741,7 @@ export function ShoppingListView() {
                             if (isUncountable) return null;
                             return (
                               <span className="font-medium">
-                                {amount % 1 === 0 ? amount : amount.toFixed(1)}{" "}
+                                {formatAmount(amount, locale)}{" "}
                                 {item.unit === "stueck" ? "" : (isUnit(item.unit) ? tUnits(item.unit) : item.unit) + " "}
                               </span>
                             );

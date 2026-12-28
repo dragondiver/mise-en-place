@@ -1,4 +1,6 @@
+import { formatAmount } from "@/lib/format-amount";
 import { scaleAmount } from "@/lib/kd-servings";
+import { otherIngredients } from "@/lib/recipe-tabs";
 
 /**
  * Reine Logik der Koch-Ansicht (/kd/recipes/[id]): welche Schritte und Zutaten
@@ -26,6 +28,12 @@ export type CookView = {
   tabs: CookTab[];
   /** Reiterzeile zeigen? Nur bei mehr als einer Komponente mit eigenen Schritten. */
   showTabs: boolean;
+  /**
+   * Zutaten, die in keinem Reiter stehen (#401); leer ohne Reiterzeile. Bewusst
+   * neben den Reitern: deren Zutaten bestimmen den Fingerabdruck der
+   * gespeicherten Schritt-Zuordnung.
+   */
+  others: CookIngredient[];
 };
 
 export type CookRecipeInput = {
@@ -41,9 +49,9 @@ export type CookRecipeInput = {
   ingredients: Array<{ amount: string; unit: string; ingredient: { name: string } }>;
 };
 
-function formatAmount(value: number | undefined | null, locale: string): string {
+function amountText(value: number | undefined | null, locale: string): string {
   if (value == null || !Number.isFinite(value)) return "";
-  return value.toLocaleString(locale, { maximumFractionDigits: 2 });
+  return formatAmount(value, locale);
 }
 
 function cleanSteps(steps: string[] | null | undefined): string[] {
@@ -61,14 +69,21 @@ function cleanSteps(steps: string[] | null | undefined): string[] {
 export function buildCookView(recipe: CookRecipeInput, locale = "de", servings?: number): CookView {
   // Mengen auf `servings` umrechnen (kd-servings); ohne Angabe bleiben sie, wie sie sind.
   const amount = (value: number | undefined | null, unit: string | undefined) =>
-    formatAmount(
+    amountText(
       servings != null && recipe.servings != null ? scaleAmount(value, unit, recipe.servings, servings) : value,
       locale
     );
   const withSteps = (recipe.components ?? []).filter((c) => cleanSteps(c.instructions).length > 0);
 
+  const flatIngredient = (ri: CookRecipeInput["ingredients"][number]): CookIngredient => ({
+    name: ri.ingredient.name,
+    amount: amount(Number(ri.amount), ri.unit),
+    unit: ri.unit,
+  });
+
   if (withSteps.length > 1) {
     return {
+      others: otherIngredients(recipe.ingredients, withSteps).map(flatIngredient),
       showTabs: true,
       tabs: withSteps.map((c) => ({
         name: c.name,
@@ -86,15 +101,12 @@ export function buildCookView(recipe: CookRecipeInput, locale = "de", servings?:
   const flatSteps = cleanSteps(recipe.instructions);
   return {
     showTabs: false,
+    others: [],
     tabs: [
       {
         name: "",
         steps: flatSteps.length > 0 ? flatSteps : cleanSteps(withSteps[0]?.instructions),
-        ingredients: recipe.ingredients.map((ri) => ({
-          name: ri.ingredient.name,
-          amount: amount(Number(ri.amount), ri.unit),
-          unit: ri.unit,
-        })),
+        ingredients: recipe.ingredients.map(flatIngredient),
       },
     ],
   };
