@@ -161,7 +161,7 @@ export function PhotoCropper({ file, initialRegion, rotation = 0, onConfirm, onS
           disabled={busy || !uprightFile || !crop || (crop.width ?? 0) === 0}
           className="flex-1 bg-amber-600 text-white rounded-xl px-4 py-3 text-sm font-medium hover:bg-amber-700 disabled:opacity-50"
         >
-          {busy ? "Speichere…" : "Foto übernehmen"}
+          {busy ? t("saving") : t("confirm")}
         </button>
       </div>
     </div>

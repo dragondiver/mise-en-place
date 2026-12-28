@@ -62,7 +62,7 @@ describe("cleanSentence und claudeHref", () => {
 describe("Vorschlag in Übersicht und Speicher-Body", () => {
   it("die Übersicht rechnet die Mengen auf andere Portionen um", () => {
     const input = proposalToOverviewInput(recipe);
-    const parts = buildOverviewParts(input, 4, "de");
+    const parts = buildOverviewParts(input, 4, "de", "Weitere Zutaten");
     expect(parts).toHaveLength(1);
     expect(parts[0].ingredients.map((i) => [i.name, i.amount, i.unit])).toEqual([
       ["Lachsfilet", "600", "g"],

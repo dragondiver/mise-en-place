@@ -153,7 +153,9 @@
     "sourceUrlPlaceholder": "https://... oder z.B. \"Ottolenghi Simple\" S. 42",
     "sourceUrlLabel": "Originalquelle",
     "deleteFailed": "Löschen fehlgeschlagen (HTTP {status})",
-    "componentAll": "Alle"
+    "componentAll": "Alle",
+    "otherIngredients": "Weitere Zutaten",
+    "deleteNoConnection": "Löschen fehlgeschlagen: keine Verbindung zum Server."
   },
   "apiErrors": {
     "rate_limited": "Zu viele Anfragen. Bitte warte kurz und versuche es noch einmal.",
@@ -398,7 +400,8 @@
     "saveFailed": "Fehler beim Speichern",
     "yes": "Ja",
     "no": "Nein",
-    "add": "Hinzufügen"
+    "add": "Hinzufügen",
+    "deleteFailed": "Löschen fehlgeschlagen"
   },
   "help": {
     "button": "Hilfe",
@@ -618,6 +621,8 @@
     "imageAlt": "Rezeptfoto zum Zuschneiden",
     "hint": "Zieh die Ecken so dass nur das Gericht im Rahmen ist.",
     "loading": "Lade Foto…",
-    "skip": "Ohne Foto speichern"
+    "skip": "Ohne Foto speichern",
+    "saving": "Speichere…",
+    "confirm": "Foto übernehmen"
   }
 }

@@ -31,6 +31,7 @@ function Inner({ sentence, onRetry }: { sentence: string; onRetry: () => void })
   const t = useTranslations("kd");
   const tCook = useTranslations("cook");
   const tUnits = useTranslations("units");
+  const tRecipe = useTranslations("recipe");
   const { stageRef, transform } = useFit();
   const router = useRouter();
   const { ref: listRef, bar } = useScrollList<HTMLDivElement>(undefined, (el) => alignAmounts(Array.from(el.children), UEBERSICHT_AMOUNT_MIN));
@@ -60,8 +61,8 @@ function Inner({ sentence, onRetry }: { sentence: string; onRetry: () => void })
   const servingsMax = maxServings(startValue);
   const overviewInput = useMemo(() => (recipe ? proposalToOverviewInput(recipe) : null), [recipe]);
   const columns = useMemo(
-    () => (overviewInput ? layoutOverview(buildOverviewParts(overviewInput, servings, locale)) : null),
-    [overviewInput, servings, locale]
+    () => (overviewInput ? layoutOverview(buildOverviewParts(overviewInput, servings, locale, tRecipe("otherIngredients"))) : null),
+    [overviewInput, servings, locale, tRecipe]
   );
   const summary = useMemo(() => (overviewInput ? stepSummary(overviewInput, locale) : null), [overviewInput, locale]);
 

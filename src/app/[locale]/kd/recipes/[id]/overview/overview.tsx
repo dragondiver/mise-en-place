@@ -60,8 +60,8 @@ export function Overview({ id, plan, servings: servingsParam }: { id: string; pl
   // Der Plus-Knopf reicht bis 12 oder, bei einem größeren Startwert, bis dorthin.
   const servingsMax = maxServings(startValue);
   const columns = useMemo(
-    () => (recipe ? layoutOverview(buildOverviewParts(recipe, servings, locale)) : null),
-    [recipe, servings, locale]
+    () => (recipe ? layoutOverview(buildOverviewParts(recipe, servings, locale, tRecipe("otherIngredients"))) : null),
+    [recipe, servings, locale, tRecipe]
   );
   // Schritte des ersten Reiters: dorthin führen "Schritt n" und "n weiter" von der Übersicht aus.
   const cookView = useMemo(() => (recipe ? buildCookView(recipe, locale) : null), [recipe, locale]);

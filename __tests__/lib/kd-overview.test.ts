@@ -25,7 +25,7 @@ const multi: OverviewRecipeInput = {
 
 describe("buildOverviewParts", () => {
   it("rechnet ein Rezept ohne Komponenten um, eine Liste ohne Namen", () => {
-    const parts = buildOverviewParts(flat, 8, "de");
+    const parts = buildOverviewParts(flat, 8, "de", "Weitere Zutaten");
     expect(parts).toHaveLength(1);
     expect(parts[0].name).toBe("");
     expect(parts[0].ingredients).toEqual([
@@ -36,7 +36,7 @@ describe("buildOverviewParts", () => {
   });
 
   it("trennt nach Teilen, ignoriert Teile ohne Zutaten, lässt Mengen ohne Zahl stehen", () => {
-    const parts = buildOverviewParts(multi, 2, "de");
+    const parts = buildOverviewParts(multi, 2, "de", "Weitere Zutaten");
     expect(parts.map((p) => p.name)).toEqual(["Risotto", "Kürbis"]);
     expect(parts[0].emoji).toBe("🍚");
     expect(parts[0].ingredients).toEqual([
@@ -48,13 +48,13 @@ describe("buildOverviewParts", () => {
 
   it("nimmt die flache Liste, wenn nur ein Teil Zutaten hat", () => {
     const one: OverviewRecipeInput = { ...flat, components: [{ name: "Nur", ingredients: [{ name: "X", amount: 1 }], instructions: [] }] };
-    expect(buildOverviewParts(one, 4)[0].ingredients.map((i) => i.name)).toEqual(["Mehl", "Eier", "Salz"]);
+    expect(buildOverviewParts(one, 4, "de", "Weitere Zutaten")[0].ingredients.map((i) => i.name)).toEqual(["Mehl", "Eier", "Salz"]);
   });
 
   it("formatiert mit der Locale", () => {
-    expect(buildOverviewParts({ ...flat, servings: 4 }, 6, "de")[0].ingredients[0].amount).toBe("375");
-    expect(buildOverviewParts({ ...flat, ingredients: [{ amount: "1", unit: "l", ingredient: { name: "Milch" } }] }, 6, "en")[0].ingredients[0].amount).toBe("1.5");
-    expect(buildOverviewParts({ ...flat, ingredients: [{ amount: "1", unit: "l", ingredient: { name: "Milch" } }] }, 6, "de")[0].ingredients[0].amount).toBe("1,5");
+    expect(buildOverviewParts({ ...flat, servings: 4 }, 6, "de", "Weitere Zutaten")[0].ingredients[0].amount).toBe("375");
+    expect(buildOverviewParts({ ...flat, ingredients: [{ amount: "1", unit: "l", ingredient: { name: "Milch" } }] }, 6, "en", "Weitere Zutaten")[0].ingredients[0].amount).toBe("1.5");
+    expect(buildOverviewParts({ ...flat, ingredients: [{ amount: "1", unit: "l", ingredient: { name: "Milch" } }] }, 6, "de", "Weitere Zutaten")[0].ingredients[0].amount).toBe("1,5");
   });
 });
 

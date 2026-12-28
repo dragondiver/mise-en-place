@@ -5,6 +5,7 @@
  */
 import { buildCookView, type CookIngredient, type CookRecipeInput } from "@/lib/cook-view";
 import { formatQuantity, scaleAmount } from "@/lib/kd-servings";
+import { otherIngredients } from "@/lib/recipe-tabs";
 
 export type OverviewPart = {
   /** Name des Teils; leer, wenn das Rezept keine Teile hat. */
@@ -19,13 +20,23 @@ export type OverviewRecipeInput = CookRecipeInput & { servings: number };
  * Alle Zutaten, bei Komponenten nach Teil getrennt. Mehrere Teile gibt es, wenn
  * mindestens zwei Komponenten Zutaten haben; sonst steht eine Liste ohne Namen
  * mit allen Zutaten des Rezepts da. Mengen sind schon auf `servings` umgerechnet
- * und als Text formatiert.
+ * und als Text formatiert. Was in keinem Teil steht, folgt als Teil `othersName` (#401).
  */
-export function buildOverviewParts(recipe: OverviewRecipeInput, servings: number, locale = "de"): OverviewPart[] {
+export function buildOverviewParts(
+  recipe: OverviewRecipeInput,
+  servings: number,
+  locale: string,
+  othersName: string
+): OverviewPart[] {
+  const flatIngredient = (ri: CookRecipeInput["ingredients"][number]): CookIngredient => ({
+    name: ri.ingredient.name,
+    amount: formatQuantity(scaleAmount(Number(ri.amount), ri.unit, recipe.servings, servings), locale),
+    unit: ri.unit,
+  });
   const withIngredients = (recipe.components ?? []).filter((c) => c.ingredients.length > 0);
 
   if (withIngredients.length > 1) {
-    return withIngredients.map((c) => ({
+    const parts: OverviewPart[] = withIngredients.map((c) => ({
       name: c.name,
       emoji: c.emoji,
       ingredients: c.ingredients.map((i) => ({
@@ -34,16 +45,15 @@ export function buildOverviewParts(recipe: OverviewRecipeInput, servings: number
         unit: i.unit ?? "",
       })),
     }));
+    const others = otherIngredients(recipe.ingredients, withIngredients);
+    if (others.length > 0) parts.push({ name: othersName, ingredients: others.map(flatIngredient) });
+    return parts;
   }
 
   return [
     {
       name: "",
-      ingredients: recipe.ingredients.map((ri) => ({
-        name: ri.ingredient.name,
-        amount: formatQuantity(scaleAmount(Number(ri.amount), ri.unit, recipe.servings, servings), locale),
-        unit: ri.unit,
-      })),
+      ingredients: recipe.ingredients.map(flatIngredient),
     },
   ];
 }
