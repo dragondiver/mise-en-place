@@ -45,14 +45,20 @@ export type ScrapeResult = {
   via: "direct" | "jina";
 };
 
+const NAMED_FRACTIONS: Record<string, string> = { frac12: "½", frac14: "¼", frac34: "¾" };
+
 function decodeHtmlEntities(text: string): string {
   return text
     .replace(/&amp;/g, "&")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&nbsp;/g, " ");
+    .replace(/&nbsp;/g, " ")
+    .replace(/&(frac12|frac14|frac34);/g, (_, name: string) => NAMED_FRACTIONS[name])
+    .replace(/&#(x[0-9a-f]+|\d+);/gi, (entity, code: string) => {
+      const point = Number(/^x/i.test(code) ? `0${code}` : code);
+      return point <= 0x10ffff ? String.fromCodePoint(point) : entity;
+    });
 }
 
 export function extractOgImage(html: string): string | undefined {
@@ -73,27 +79,49 @@ export function parseDuration(iso?: string): number | undefined {
 // One amount as recipe sites write it. What it means is decided by readAmount.
 const FRACTION_SIGN = "[½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞]";
 const ONE_AMOUNT = [
+  String.raw`\d+-(?:\d+/\d+|${FRACTION_SIGN})`, // 1-1/2, the US spelling of 1½
   String.raw`\d+\s+\d+\s*/\s*\d+`, // 1 1/2
   String.raw`\d+\s*/\s*\d+`, // 1/2
   String.raw`(?:\d+\s*)?${FRACTION_SIGN}`, // ½, 1½
+  String.raw`[1-9]\d{0,2}(?: \d{3})+(?!\d)(?:[.,]\d+)?`, // 1 000
   String.raw`\d+(?:[.,]\d+)*`, // 200, 0,5, 1.000
 ].join("|");
-// "ca.", amount, upper end of a range, unit word, name
+// "ca.", amount, upper end of a range, "x" as in "2 x Eier", unit word, name
 const INGREDIENT = new RegExp(
-  String.raw`^((?:(?:ca\.?|circa|etwa|ungefähr)\s*)?)(${ONE_AMOUNT})(\s*[-–—]\s*(?:${ONE_AMOUNT}))?` +
-    String.raw`\s*([a-zA-ZäöüÄÖÜ]+\.?)?\s+(.+)$`,
+  String.raw`^((?:(?:ca\.?|circa|etwa|ungefähr)\s*)?)(${ONE_AMOUNT})((?:\s*[-–—]\s*|\s+bis\s+)(${ONE_AMOUNT}))?` +
+    String.raw`(?:\s*[x×](?=\s+\D))?\s*([a-zA-ZäöüÄÖÜ]+\.?)?\s+(.+)$`,
   "i"
 );
 
+/** readAmount, and "1-1/2" as one and a half: a whole number with a proper fraction. */
+function readScraped(text: string): number | undefined {
+  const mixed = /^(\d+)-(.+)$/.exec(text);
+  if (!mixed) return readAmount(text);
+  const part = readAmount(mixed[2]);
+  return part !== undefined && part < 1 ? Number(mixed[1]) + part : undefined;
+}
+
+/** "24/7 Gewürz": an improper fraction at the start is part of the name. */
+function isImproperFraction(text: string): boolean {
+  const m = /^(\d+)\s*\/\s*(\d+)$/.exec(text);
+  return m !== null && Number(m[1]) >= Number(m[2]);
+}
+
 export function parseIngredient(text: string): ScrapedIngredient {
-  const cleaned = decodeHtmlEntities(text.trim().replace(/\s+/g, " "));
+  const cleaned = decodeHtmlEntities(text)
+    .replace(/(?<=\d)\u2044(?=\d)/g, "/")
+    .replace(/\s+/g, " ")
+    .trim();
   const m = cleaned.match(INGREDIENT);
-  if (m) {
-    const [, about, low, high = "", word, tail] = m;
+  if (m && !isImproperFraction(m[2])) {
+    const [, about, low, high = "", upper, word, tail] = m;
     // For ranges like "5-6", take the lower bound. Where the number is a guess
-    // ("ca. 200") or can be read two ways ("1.000"), the text goes on as it is
-    // and the preview asks.
-    const amount = (about ? undefined : readAmount(low)) ?? `${about}${low}${high}`;
+    // ("ca. 200"), can be read two ways ("1.000") or the range runs downwards,
+    // the text goes on as it is and the preview asks.
+    const from = readScraped(low);
+    const to = upper === undefined ? undefined : readScraped(upper);
+    const unclear = about !== "" || (from !== undefined && to !== undefined && to < from);
+    const amount = (unclear ? undefined : from) ?? `${about}${low}${high}`;
     const unit = word ? toUnit(word) : undefined;
     // A word we have no unit for ("Glas", "Scheibe") stays in the name
     // instead of being dropped: "1 Glas Kapern" → 1 × "Glas Kapern".

@@ -73,6 +73,37 @@ describe("parseIngredient", () => {
     expect(parseIngredient(text)).toEqual({ name: text });
   });
 
+  it.each([
+    ["1-1/2 cups flour", 1.5, undefined, "cups flour"],
+    ["2-1/4 TL Salz", 2.25, "tl", "Salz"],
+    ["1-½ EL Öl", 1.5, "el", "Öl"],
+    ["1-1 1/2 l Milch", 1, "l", "Milch"],
+    ["3-2 Eier", "3-2", undefined, "Eier"],
+    ["1 - 1/2 TL Salz", "1 - 1/2", "tl", "Salz"],
+    ["2 bis 3 Eier", 2, undefined, "Eier"],
+    ["½ bis 1 TL Zimt", 0.5, "tl", "Zimt"],
+    ["1⁄2 TL Salz", 0.5, "tl", "Salz"],
+    ["1&#8260;2 TL Salz", 0.5, "tl", "Salz"],
+    ["&frac12; TL Salz", 0.5, "tl", "Salz"],
+    ["&frac14; TL Salz", 0.25, "tl", "Salz"],
+    ["1&frac34; l Milch", 1.75, "l", "Milch"],
+    ["&#189; TL Salz", 0.5, "tl", "Salz"],
+    ["&#xBD; TL Salz", 0.5, "tl", "Salz"],
+    ["1 000 g Mehl", "1 000", "g", "Mehl"],
+    ["1\u202f000 g Mehl", "1 000", "g", "Mehl"],
+    ["1&nbsp;000,5 g Mehl", "1 000,5", "g", "Mehl"],
+    ["2x Eier", 2, undefined, "Eier"],
+    ["2 x Eier", 2, undefined, "Eier"],
+    ["2 × Eier", 2, undefined, "Eier"],
+    ["2 x 400 g Tomaten", 2, undefined, "x 400 g Tomaten"],
+  ])("liest die Schreibweise %j (#417)", (text, amount, unit, name) => {
+    expect(parseIngredient(text)).toEqual({ name, amount, unit });
+  });
+
+  it.each(["24/7 Gewürz", "3/2 TL Salz"])("liest %j nicht als Menge", (text) => {
+    expect(parseIngredient(text)).toEqual({ name: text });
+  });
+
   it("decodes HTML entities in ingredient names", () => {
     expect(parseIngredient("Salz &amp; frischer Pfeffer")).toMatchObject({ name: "Salz & frischer Pfeffer" });
   });
