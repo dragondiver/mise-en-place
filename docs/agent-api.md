@@ -171,6 +171,11 @@ Body nach `createRecipeSchema` (`src/lib/validators.ts`). Pflicht sind
 eine Zutat mit `name`, `amount`, `unit`). Einheiten: `g`, `kg`, `ml`, `l`,
 `stueck`, `el`, `tl`, `prise`, `bund`, `dose`, `packung`, `handvoll`.
 
+Eine Zutat kann eine `category` (Warengruppe) mitbringen. Ist sie unbekannt
+oder fehlt sie, wird sie zu "Sonstiges"; abgelehnt wird das Rezept deswegen
+nicht. Die Liste steht in `src/lib/categories.ts`. Eine schon vorhandene Zutat
+behält ihre Warengruppe.
+
 Antwort `201 {"id": "…", "title": "…"}`, bei ungültigem Body `400` mit den
 Feldfehlern.
 
@@ -182,6 +187,10 @@ Body nach `updateRecipeSchema`: dieselben Felder wie beim Anlegen, alle
 freiwillig, dazu `rating` (1 bis 5 oder `null`). Geschrieben wird nur, was im
 Body steht. Gedacht für "mach das nochmal, aber mit Hähnchen", damit keine
 zweite, fast gleiche Fassung entsteht.
+
+`description`, `prepTime` und `cookTime` nehmen auch `null` an: Damit wird das
+Feld geleert. Weggelassen bleibt es, wie es ist. Für `category` in `ingredients`
+gilt dasselbe wie beim Anlegen.
 
 Antwort `200 {"id": "…", "title": "…"}`, `400` bei ungültigem Body, `404`
 wenn es das Rezept in der Familie nicht gibt.

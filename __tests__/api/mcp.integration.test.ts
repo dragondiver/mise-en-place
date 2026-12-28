@@ -865,6 +865,54 @@ describe("Scopes", () => {
   });
 });
 
+describe("Feld leeren und Warengruppe am Rezept (#403, #406)", () => {
+  it("update_recipe leert mit null, create_recipe nimmt jede Warengruppe", async () => {
+    const token = (await holeToken(ctx)).accessToken;
+    const name = `WG-MCP-${Math.random().toString(36).slice(2, 8)}`;
+    const angelegt = await rufeWerkzeug(token, "create_recipe", {
+      ...AUBERGINE,
+      title: name,
+      description: "Alt",
+      prepTime: 10,
+      cookTime: 20,
+      ingredients: [{ name, amount: 1, unit: "g", category: "Obst und so" }],
+    });
+    expect(angelegt.isError).toBe(false);
+    const id = idAus(angelegt.text);
+    expect((await prisma.ingredient.findUniqueOrThrow({ where: { name } })).category).toBe("Sonstiges");
+
+    const geaendert = await rufeWerkzeug(token, "update_recipe", { id, description: null, cookTime: null });
+    expect(geaendert.isError).toBe(false);
+    const r = await prisma.recipe.findUniqueOrThrow({ where: { id } });
+    expect([r.description, r.prepTime, r.cookTime]).toEqual([null, 10, null]);
+
+    await prisma.recipe.delete({ where: { id } });
+    await prisma.ingredient.delete({ where: { name } });
+  });
+
+  it("veröffentlicht null für die drei Felder von update_recipe", async () => {
+    const token = (await holeToken(ctx)).accessToken;
+    const response = await mcpPost(
+      new Request(`${BASIS}/api/mcp`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json, text/event-stream",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ jsonrpc: "2.0", id: ++rpcId, method: "tools/list" }),
+      }),
+    );
+    const { result } = await response.json();
+    const werkzeug = result.tools.find((t: { name: string }) => t.name === "update_recipe");
+    for (const feld of ["description", "prepTime", "cookTime"]) {
+      // zod publishes either `type: [..., "null"]` or an `anyOf` with a null branch.
+      expect(JSON.stringify(werkzeug.inputSchema.properties[feld])).toContain('"null"');
+    }
+    expect(werkzeug.description).toContain("null");
+  });
+});
+
 describe("Einkaufsliste", () => {
   let token: string;
   let listId: string;

@@ -5,13 +5,13 @@ import { requireAgentAuth } from "@/lib/agent-auth";
 import { readJsonBody } from "@/lib/json-body";
 import { addOrMergeItem } from "@/lib/shopping-merge";
 import { UNITS } from "@/lib/units";
-import { RECIPE_LIMITS, shoppingCategorySchema } from "@/lib/validators";
+import { RECIPE_LIMITS, ingredientCategorySchema } from "@/lib/validators";
 
 const addItemSchema = z.object({
   name: z.string().trim().min(1).max(RECIPE_LIMITS.ingredientNameMax),
   amount: z.number().nonnegative().default(1),
   unit: z.enum(UNITS).default("stueck"),
-  category: shoppingCategorySchema,
+  category: ingredientCategorySchema,
 });
 
 export async function POST(request: NextRequest) {

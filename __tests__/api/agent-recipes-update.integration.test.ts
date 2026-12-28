@@ -283,3 +283,79 @@ describe("GET /api/agent/recipes/[id]", () => {
     expect(res.status).toBe(404);
   });
 });
+
+describe("Feld leeren und unbekannte Warengruppe über die Agent-Routen", () => {
+  const ALT = { description: "Alte Beschreibung", prepTime: 10, cookTime: 20 };
+  const zeiten = async (id: string) => {
+    const r = await prisma.recipe.findUniqueOrThrow({ where: { id } });
+    return { description: r.description, prepTime: r.prepTime, cookTime: r.cookTime };
+  };
+
+  it("null leert Beschreibung und Zeiten, Weggelassenes bleibt (#403)", async () => {
+    const id = await legeRezeptAn();
+    await prisma.recipe.update({ where: { id }, data: ALT });
+
+    const eins = await PUT(makeRequest("PUT", `/api/agent/recipes/${id}`, { cookTime: null }), params(id));
+    expect(eins.status).toBe(200);
+    expect(await zeiten(id)).toEqual({ ...ALT, cookTime: null });
+
+    const rest = await PUT(
+      makeRequest("PUT", `/api/agent/recipes/${id}`, { description: null, prepTime: null }),
+      params(id),
+    );
+    expect(rest.status).toBe(200);
+    expect(await zeiten(id)).toEqual({ description: null, prepTime: null, cookTime: null });
+  });
+
+  it("speichert eine unbekannte oder fehlende Warengruppe als Sonstiges (#406)", async () => {
+    const stamm = `WG-${Math.random().toString(36).slice(2, 8)}`;
+    vi.mocked(requireAgentAuth).mockResolvedValue({ familyId: ctx.familyId, userId: ctx.user.id });
+    const res = await POST(
+      makeRequest("POST", "/api/agent/recipes", {
+        ...BASISREZEPT,
+        ingredients: [
+          { name: `${stamm}-a`, category: "Obst und so", amount: 1, unit: "g" },
+          { name: `${stamm}-b`, category: null, amount: 1, unit: "g" },
+          { name: `${stamm}-c`, amount: 1, unit: "g" },
+        ],
+      }),
+    );
+    expect(res.status).toBe(201);
+    const id = (await res.json()).id as string;
+    const geaendert = await PUT(
+      makeRequest("PUT", `/api/agent/recipes/${id}`, {
+        ingredients: [{ name: `${stamm}-d`, category: "Quatsch", amount: 1, unit: "g" }],
+      }),
+      params(id),
+    );
+    expect(geaendert.status).toBe(200);
+
+    const zutaten = await prisma.ingredient.findMany({ where: { name: { startsWith: stamm } } });
+    expect(zutaten.map((z) => z.category)).toEqual(Array(4).fill("Sonstiges"));
+    await prisma.recipe.delete({ where: { id } });
+    await prisma.ingredient.deleteMany({ where: { name: { startsWith: stamm } } });
+  });
+
+  it("überschreibt die gute Warengruppe einer vorhandenen Zutat nicht (#406)", async () => {
+    const name = `WG-${Math.random().toString(36).slice(2, 8)}-vorhanden`;
+    await prisma.ingredient.create({ data: { name, category: "Gewürze & Kräuter" } });
+    vi.mocked(requireAgentAuth).mockResolvedValue({ familyId: ctx.familyId, userId: ctx.user.id });
+    const zutat = { name, category: "Quatsch", amount: 1, unit: "g" };
+
+    const res = await POST(
+      makeRequest("POST", "/api/agent/recipes", { ...BASISREZEPT, ingredients: [zutat] }),
+    );
+    expect(res.status).toBe(201);
+    const id = (await res.json()).id as string;
+    const geaendert = await PUT(
+      makeRequest("PUT", `/api/agent/recipes/${id}`, { ingredients: [{ ...zutat, amount: 2 }] }),
+      params(id),
+    );
+    expect(geaendert.status).toBe(200);
+
+    const gespeichert = await prisma.ingredient.findUniqueOrThrow({ where: { name } });
+    expect(gespeichert.category).toBe("Gewürze & Kräuter");
+    await prisma.recipe.delete({ where: { id } });
+    await prisma.ingredient.delete({ where: { name } });
+  });
+});

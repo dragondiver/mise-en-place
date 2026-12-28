@@ -12,7 +12,7 @@
  */
 import { z } from "zod";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { createRecipeSchema, updateRecipeSchema } from "@/lib/validators";
+import { createRecipeSchema, ingredientCategorySchema, updateRecipeSchema } from "@/lib/validators";
 import {
   createRecipe,
   deleteRecipe,
@@ -26,7 +26,7 @@ import {
 } from "@/lib/recipes";
 import { canWrite, type McpPrincipal } from "@/lib/mcp-auth";
 import { UNITS } from "@/lib/units";
-import { DEFAULT_CATEGORY } from "@/lib/categories";
+import { INGREDIENT_CATEGORIES } from "@/lib/categories";
 
 const EINHEITEN = UNITS;
 
@@ -99,10 +99,8 @@ const zutatSchema = z.object({
     .string()
     .default("stueck")
     .describe(`Einheit — eine von: ${EINHEITEN.join(", ")}. 'Stück', 'tbsp', 'tsp' werden erkannt.`),
-  category: z
-    .string()
-    .default(DEFAULT_CATEGORY)
-    .describe("Warengruppe für die Einkaufsliste, z.B. 'Gemüse', 'Gewürze'"),
+  category: ingredientCategorySchema
+    .describe(`Warengruppe für die Einkaufsliste — eine von: ${INGREDIENT_CATEGORIES.join(", ")}`),
 });
 
 const createShape = {
@@ -246,18 +244,19 @@ export function registerRecipeTools(server: McpServer, principal: McpPrincipal):
       title: "Rezept ändern",
       description:
         "Ein gespeichertes Rezept ändern. Nur die Felder mitschicken, die sich ändern sollen — " +
-        "alles andere bleibt, wie es ist. Wer `ingredients` oder `steps` schickt, ersetzt die " +
-        "jeweilige Liste vollständig.",
+        "alles andere bleibt, wie es ist. Um Beschreibung oder Zeiten zu entfernen, das Feld " +
+        "(`description`, `prepTime`, `cookTime`) als null schicken. Wer `ingredients` oder " +
+        "`steps` schickt, ersetzt die jeweilige Liste vollständig.",
       inputSchema: {
         id: z.string().describe("Die id des Rezepts"),
         title: z.string().min(1).max(200).optional(),
-        description: z.string().optional(),
+        description: z.string().nullable().optional().describe("null leert die Beschreibung"),
         servings: z.number().min(1).max(100).optional(),
         ingredients: z.array(zutatSchema).optional().describe("Ersetzt die bisherigen Zutaten"),
         steps: z.array(z.string().min(1)).optional().describe("Ersetzt die bisherige Zubereitung"),
         tags: z.array(z.string().min(1)).optional().describe("Ersetzt die bisherigen Tags"),
-        prepTime: z.number().nonnegative().optional(),
-        cookTime: z.number().nonnegative().optional(),
+        prepTime: z.number().nonnegative().nullable().optional().describe("Minuten; null leert das Feld"),
+        cookTime: z.number().nonnegative().nullable().optional().describe("Minuten; null leert das Feld"),
       },
     },
     async ({ id, steps, ...rest }) => {
