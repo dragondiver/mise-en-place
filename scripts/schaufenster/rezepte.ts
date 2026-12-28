@@ -8,7 +8,8 @@
 
 export type Unit =
   | "g" | "kg" | "ml" | "l" | "stueck" | "el" | "tl" | "prise"
-  | "bund" | "dose" | "packung" | "handvoll";
+  | "bund" | "dose" | "packung" | "handvoll"
+  | "zweig" | "stiel";
 
 export type Kategorie =
   | "Obst & Gemüse" | "Fleisch & Fisch" | "Milchprodukte & Eier"

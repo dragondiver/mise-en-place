@@ -177,7 +177,7 @@ function kuerzeAmWort(text: string, ziel: number): string {
   return aus.join(" ");
 }
 
-const MENGE = /^[\d½][\d.,/½–-]*\s*(?:kg|mg|g|ml|cl|dl|l|el|tl|stk\.?|stück|prisen?|bund|dosen?|pck\.?|pkg\.?|packung(?:en)?)?\s+(?=\p{L})/iu;
+const MENGE = /^[\d½][\d.,/½–-]*\s*(?:kg|mg|g|ml|cl|dl|l|el|tl|stk\.?|stück|prisen?|bund|dosen?|pck\.?|pkg\.?|packung(?:en)?|zweig(?:e|en|lein)?|stiel(?:e|en)?|stängeln?|stengel|sprigs?|stems?)?\s+(?=\p{L})/iu;
 
 /** Zutatenname kurz: ohne Klammern, ohne Zusatz nach dem Komma, ohne Menge davor. "Tagliatelle (frisch)" wird "Tagliatelle". */
 export function zutatKurz(name: string): string {

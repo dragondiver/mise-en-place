@@ -1,5 +1,6 @@
 import { isPublicUrl } from "@/lib/url-safety";
 import { toUnit } from "./units";
+import { splitHerbCompound } from "./herb-compounds";
 import { readAmount } from "./read-amount";
 import { assignInstructionsToComponents, classifyComponentsForRecipes } from "@/lib/component-classification";
 
@@ -122,11 +123,14 @@ export function parseIngredient(text: string): ScrapedIngredient {
     const to = upper === undefined ? undefined : readScraped(upper);
     const unclear = about !== "" || (from !== undefined && to !== undefined && to < from);
     const amount = (unclear ? undefined : from) ?? `${about}${low}${high}`;
-    const unit = word ? toUnit(word) : undefined;
+    // "stem ginger" is a product, not a stem of ginger (#425).
+    const product = word?.toLowerCase() === "stem" && /^ginger\b/i.test(tail);
+    const unit = word && !product ? toUnit(word) : undefined;
     // A word we have no unit for ("Glas", "Scheibe") stays in the name
     // instead of being dropped: "1 Glas Kapern" → 1 × "Glas Kapern".
     const name = decodeHtmlEntities((word && !unit ? `${word} ${tail}` : tail).trim());
-    if (name) return { name, amount, unit };
+    // "8 Thymianzweige" carries its unit inside the name (#425).
+    if (name) return { name, amount, unit, ...(unit ? {} : splitHerbCompound(name)) };
   }
   return { name: cleaned };
 }

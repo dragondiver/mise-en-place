@@ -169,7 +169,8 @@ Zutaten-Objekt.
 Body nach `createRecipeSchema` (`src/lib/validators.ts`). Pflicht sind
 `title`, `instructions` (Liste von Schritten) und `ingredients` (mindestens
 eine Zutat mit `name`, `amount`, `unit`). Einheiten: `g`, `kg`, `ml`, `l`,
-`stueck`, `el`, `tl`, `prise`, `bund`, `dose`, `packung`, `handvoll`.
+`stueck`, `el`, `tl`, `prise`, `bund`, `dose`, `packung`, `handvoll`,
+`zweig`, `stiel`.
 
 Eine Zutat kann eine `category` (Warengruppe) mitbringen. Ist sie unbekannt
 oder fehlt sie, wird sie zu "Sonstiges"; abgelehnt wird das Rezept deswegen
@@ -246,6 +247,24 @@ ist, und TL, wenn nur EL und TL zusammenkommen. Alle anderen Einheiten bleiben
 getrennte Zeilen. Findet sich keine passende Zeile, entsteht eine neue
 (`addOrMergeItem` in `src/lib/shopping-merge.ts`). Felder und Statuscodes
 ändern sich nicht.
+
+Zweige und Stiele (`zweig`, `stiel`) werden ein Bund (#425). Die Menge spielt
+keine Rolle. Die Antwort nennt die Zeile, wie sie auf der Liste steht: `name`,
+`"amount": "1"` und `"unit": "bund"`. Steht die Zutat schon offen als Bund da,
+bleibt die Liste unverändert, und die Antwort nennt diese Zeile mit ihrer Menge.
+Auch dann ist der Status `201`. An der abweichenden `unit` erkennt der Aufrufer
+die Umrechnung. Bei jeder anderen Einheit liest die Route keine Zweige aus dem
+Namen: "Thymianzweige" mit `stueck` wird nicht zerlegt, das macht nur der
+Rezept-Import. Die gespeicherte Zuordnung (oben) gilt weiterhin. Sie kann Name
+und Menge ändern, etwa bei Knoblauchzehen. Bei Salz und Pfeffer ändert sie auch
+die Einheit: Ein Name ohne Menge kommt als 0 `prise` zurück, auch wenn `zweig`
+oder `stiel` geschickt wurde.
+
+Steht schon eine Wochenplan-Zeile mit Bund da, merkt sie sich den Handeintrag.
+Er bleibt auf der Liste, wenn das Gericht aus dem Plan fällt. Es kann ein Bund zu
+viel auf der Liste stehen, ein Handeintrag geht dabei nicht verloren. Die Zeile
+hält nämlich nicht fest, ob ihr Bund nur für Zweige steht. Kommt zu den Zweigen
+noch ein Bund derselben Zutat, zählt es dazu.
 
 Menge 0 ist die Ausnahme (#373): Ein Eintrag mit Menge 0 geht in einer offenen
 Zeile derselben Zutat auf, egal in welcher Einheit. Eine Zeile mit Menge 0

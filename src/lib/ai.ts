@@ -67,6 +67,11 @@ const obj = (properties: Record<string, unknown>): JsonSchema => ({
 });
 const list = (items: unknown): JsonSchema => ({ type: "array", items });
 const unitEnum = { type: "string", enum: [...UNITS] };
+
+/** Goes into every prompt that reads or writes ingredients with a unit (#425). */
+export const SPRIG_RULE =
+  'Sprigs and stems of a herb (German: Zweig, Zweige, Stiel, Stiele, Stängel) have the unit "zweig" or "stiel", never "bund". ' +
+  'The name then holds the herb only: "8 Thymianzweige" is amount 8, unit "zweig", name "Thymian".';
 const categoryEnum = { type: "string", enum: [...INGREDIENT_CATEGORIES] };
 
 const RECIPE_FIELDS = {
@@ -254,7 +259,9 @@ Respond ONLY with a JSON object matching this exact schema (no markdown, no expl
   "instructions": ["step 1", "step 2", ...],
   "ingredients": [{"name": "string", "amount": number, "unit": "${UNITS_PIPE}", "category": "${CATEGORY_LIST}"}],
   "tags": ["tag1", "tag2"]
-}`,
+}
+
+${SPRIG_RULE}`,
       },
   ], SCHEMAS.generateRecipe);
 
@@ -317,6 +324,8 @@ Anleitung — Regeln:
 - Jeder Schritt ist eine vollständige, eigenständige Aktion in nachkochbarer Reihenfolge.
 - Erfinde keine Schritte. Übernimm bei Abschnitten was lesbar ist.
 - Zeitangaben präzise übernehmen — keine Halluzinationen wie "8 bis 9,5 Std." aus Lesefehlern.
+
+${SPRIG_RULE}
 
 Antworte NUR mit einem JSON-Objekt exakt nach diesem Schema (kein Markdown, keine Erklärung):
 ${schema}`,
@@ -390,6 +399,8 @@ German abbreviations to recognize:
 - Bch. = Becher → unit "stueck"
 
 Fractions: ½ = 0.5, ¼ = 0.25, ¾ = 0.75
+
+${SPRIG_RULE}
 
 Ignore crossed-out or struck-through items.
 If amount is not recognizable, use 1. If unit is not recognizable, use "stueck".
@@ -873,6 +884,8 @@ Wenn das Rezept aus mehreren benannten Komponenten besteht (z.B. "Hähnchen-Spie
 - Der Top-Level "ingredients" enthält trotzdem alle Zutaten flach (für die Einkaufsliste)
 - Der Top-Level "instructions" enthält trotzdem alle Schritte in Reihenfolge
 - Nur wenn das Rezept aus 2+ klar abgegrenzten Komponenten besteht — sonst kein components-Feld
+
+${SPRIG_RULE}
 
 Antworte NUR mit einem JSON-Array (kein Markdown, keine Erklärung). Wenn keine Rezepte vorhanden: [].
 Jedes Rezept:

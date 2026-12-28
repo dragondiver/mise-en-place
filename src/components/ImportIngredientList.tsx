@@ -3,6 +3,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import { formatAmount } from "@/lib/format-amount";
 import { toUnit } from "@/lib/units";
+import { useUnitLabel } from "@/lib/use-unit-label";
 import { gapsOf, needsAmount, textHasUnit, type PreviewIngredient } from "@/lib/import-ingredients";
 import type { ScrapedRecipe } from "@/lib/recipe-scraper";
 
@@ -26,7 +27,7 @@ export function ImportIngredientList({
   disabled: boolean;
 }) {
   const t = useTranslations("recipe");
-  const tUnits = useTranslations("units");
+  const unitLabel = useUnitLabel();
   const locale = useLocale();
 
   const quantity = (i: PreviewIngredient) => {
@@ -34,7 +35,7 @@ export function ImportIngredientList({
     // An unclear amount is shown as it arrived.
     const amount = i.amountText ?? (i.amount === undefined ? "" : formatAmount(i.amount, locale));
     const said = i.amountText !== undefined && i.unit !== undefined && textHasUnit(i.amountText, i.unit);
-    return [amount, said ? "" : unit ? tUnits(unit) : (i.unit ?? "")].filter(Boolean).join(" ");
+    return [amount, said ? "" : unit ? unitLabel(unit, i.amountText ?? i.amount) : (i.unit ?? "")].filter(Boolean).join(" ");
   };
 
   const gaps = gapsOf(recipe);
@@ -128,7 +129,7 @@ export function ImportIngredientList({
                         placeholder={t("ingredientAmount")}
                         className={`w-24 ${field(unclear)}`}
                       />
-                      <span className="text-stone-500">{unit ? tUnits(unit) : i.unit}</span>
+                      <span className="text-stone-500">{unit ? unitLabel(unit, i.amount ?? i.amountText) : i.unit}</span>
                     </span>
                   )}
                   {unclear && (

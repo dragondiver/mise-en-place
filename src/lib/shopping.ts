@@ -7,6 +7,7 @@ export { convertAndAggregate, type RawItem } from "./ingredient-aggregate";
 import { type Unit } from "./units";
 import { DEFAULT_CATEGORY } from "./categories";
 import { INGREDIENT_ORDER } from "./ingredient-order";
+import { isSameIngredientName } from "./ingredient-match";
 
 
 // Re-runs AI category assignment over every ingredient on a list — including manual
@@ -48,7 +49,21 @@ export type GeneratedItem = {
   ingredientId: string;
   amount: number;
   unit: Unit;
+  /** Set for a bunch that only stands for sprigs or stems (#425). Not stored. */
+  sprigsOf?: string;
 };
+
+/**
+ * Drops the bunch for sprigs where the list already has one added by hand
+ * (#425). `handEntries` are open entries under their shopping names.
+ */
+export function withoutCoveredSprigs(
+  items: GeneratedItem[],
+  handEntries: { name: string; amount: number; unit: string }[]
+): GeneratedItem[] {
+  const bunches = handEntries.filter((e) => e.unit === "bund" && e.amount > 0);
+  return items.filter((i) => !i.sprigsOf || !bunches.some((b) => isSameIngredientName(b.name, i.sprigsOf!)));
+}
 
 /**
  * Builds the Wochenplan rows for a date range without writing them to a list.
@@ -136,6 +151,7 @@ async function buildListItemsWithMappings(
       ingredientId: ingredientIds.get(item.name)!,
       amount: item.amount,
       unit: item.unit,
+      ...(item.fromSprigs && { sprigsOf: item.name }),
     })),
     mappings,
   };
@@ -250,7 +266,16 @@ async function regenerate(
         amount: Number(i.manualAmount),
       }));
 
-    await appendItems(listId, items, tx);
+    const byHand = [
+      // Under the shopping name they get further down.
+      ...handRows.map((r) => ({
+        name: (keepsName(r.ingredient.name) ? undefined : mappings.get(r.ingredient.name)?.shoppingName) ?? r.ingredient.name,
+        amount: Number(r.amount),
+        unit: r.unit as string,
+      })),
+      ...manualExtras,
+    ];
+    await appendItems(listId, withoutCoveredSprigs(items, byHand), tx);
     // Generation succeeded — delete the old items (new ones have different IDs)
     if (oldItems.length > 0) {
       await tx.shoppingItem.deleteMany({ where: { id: { in: oldItems.map((i) => i.id) } } });

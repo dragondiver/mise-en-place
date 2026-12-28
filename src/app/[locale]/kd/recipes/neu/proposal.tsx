@@ -7,6 +7,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { buildOverviewParts, layoutOverview, stepSummary } from "@/lib/kd-overview";
 import { fetchProposal, Proposal, proposalToOverviewInput, saveProposal, type ProposalState } from "@/lib/kd-claude";
 import { initialServings, KD_SERVINGS_MIN, maxServings } from "@/lib/kd-servings";
+import { useUnitLabel } from "@/lib/use-unit-label";
 import { alignAmounts, UEBERSICHT_AMOUNT_MIN } from "../../align-amounts";
 import { FitTitle } from "../../fit-title";
 import { useFit } from "../../use-fit";
@@ -30,7 +31,7 @@ function Inner({ sentence, onRetry }: { sentence: string; onRetry: () => void })
   const language = locale === "en" ? "en" : "de";
   const t = useTranslations("kd");
   const tCook = useTranslations("cook");
-  const tUnits = useTranslations("units");
+  const unitLabel = useUnitLabel();
   const tRecipe = useTranslations("recipe");
   const { stageRef, transform } = useFit();
   const router = useRouter();
@@ -81,7 +82,6 @@ function Inner({ sentence, onRetry }: { sentence: string; onRetry: () => void })
     if (id) router.replace(`/${locale}/kd/recipes/${encodeURIComponent(id)}?servings=${servings}`);
   }
 
-  const unitLabel = (unit: string) => (unit && tUnits.has(unit as never) ? tUnits(unit as never) : unit);
   const minutes = recipe ? recipe.prepTime + recipe.cookTime : 0;
   const waiting = state.phase === "waiting";
   const saved = state.phase === "saved";
@@ -122,7 +122,7 @@ function Inner({ sentence, onRetry }: { sentence: string; onRetry: () => void })
                   </div>
                 ) : (
                   <div key={i} className={styles.zeile} data-testid="kd-zeile">
-                    <b>{[row.ingredient.amount, unitLabel(row.ingredient.unit)].filter(Boolean).join(" ")}</b>
+                    <b>{[row.ingredient.amount, unitLabel(row.ingredient.unit, row.ingredient.amount)].filter(Boolean).join(" ")}</b>
                     <span>{row.ingredient.name}</span>
                   </div>
                 )

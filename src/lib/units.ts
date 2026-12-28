@@ -8,11 +8,15 @@
  */
 export const UNITS = [
   "g", "kg", "ml", "l", "stueck", "el", "tl", "prise", "bund", "dose", "packung", "handvoll",
+  "zweig", "stiel",
 ] as const;
 
 export type Unit = (typeof UNITS)[number];
 
 export const isUnit = (u: string): u is Unit => (UNITS as readonly string[]).includes(u);
+
+/** Sprigs and stems of herbs (#425). */
+export const isSprigUnit = (u: string) => u === "zweig" || u === "stiel";
 
 /** "g|kg|…" for the JSON schemas in AI prompts. */
 export const UNITS_PIPE = UNITS.join("|");
@@ -31,6 +35,10 @@ export const UNIT_ALIASES: Record<string, Unit> = {
   dose: "dose", can: "dose",
   packung: "packung", pack: "packung", package: "packung",
   handvoll: "handvoll", handful: "handvoll", handfuls: "handvoll",
+  // Not "stalk" (celery stalks) and not "Stange" (cinnamon, leek).
+  zweig: "zweig", zweige: "zweig", zweigen: "zweig", zweiglein: "zweig", sprig: "zweig", sprigs: "zweig",
+  stiel: "stiel", stiele: "stiel", stielen: "stiel", stängel: "stiel", stängeln: "stiel", stengel: "stiel",
+  stem: "stiel", stems: "stiel",
 };
 
 /** The unit for a spelling, or undefined when it is none of ours. */

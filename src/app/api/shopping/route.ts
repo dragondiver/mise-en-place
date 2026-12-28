@@ -4,7 +4,12 @@ import { prisma } from "@/lib/prisma";
 import { requireFamily, unauthorized } from "@/lib/auth-helpers";
 import { apiError, invalidInput } from "@/lib/api-errors";
 import { generateShoppingListSchema } from "@/lib/validators";
-import { buildListItems, recategorizeListItems, regenerateListItems } from "@/lib/shopping";
+import {
+  buildListItems,
+  recategorizeListItems,
+  regenerateListItems,
+  withoutCoveredSprigs,
+} from "@/lib/shopping";
 import { mergeListItems } from "@/lib/shopping-merge";
 
 export async function GET() {
@@ -82,12 +87,20 @@ export async function POST(request: NextRequest) {
       include: {
         items: {
           where: { checked: false, OR: [{ isManual: true }, { manualAmount: { gt: 0 } }] },
-          select: { ingredientId: true, amount: true, manualAmount: true, unit: true, isManual: true },
+          select: {
+            ingredientId: true,
+            ingredient: { select: { name: true } },
+            amount: true,
+            manualAmount: true,
+            unit: true,
+            isManual: true,
+          },
         },
       },
     });
     const manualItemsToKeep = (currentList?.items ?? []).map((item) => ({
       ingredientId: item.ingredientId,
+      name: item.ingredient.name,
       amount: item.isManual ? item.amount : item.manualAmount,
       unit: item.unit,
     }));
@@ -102,8 +115,11 @@ export async function POST(request: NextRequest) {
       },
     });
     const rows = [
-      ...generated.map((item) => ({ ...item, isManual: false })),
-      ...manualItemsToKeep.map((item) => ({ ...item, isManual: true })),
+      ...withoutCoveredSprigs(
+        generated,
+        manualItemsToKeep.map((item) => ({ name: item.name, amount: Number(item.amount), unit: item.unit }))
+      ).map(({ ingredientId, amount, unit }) => ({ ingredientId, amount, unit, isManual: false })),
+      ...manualItemsToKeep.map(({ ingredientId, amount, unit }) => ({ ingredientId, amount, unit, isManual: true })),
     ];
     if (rows.length > 0) {
       await tx.shoppingItem.createMany({

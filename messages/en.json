@@ -458,7 +458,13 @@
     "bund": "bunch",
     "dose": "can",
     "packung": "package",
-    "handvoll": "handful"
+    "handvoll": "handful",
+    "zweig": "sprig",
+    "stiel": "stem"
+  },
+  "unitsPlural": {
+    "zweig": "sprigs",
+    "stiel": "stems"
   },
   "landing": {
     "signIn": "Sign in",
