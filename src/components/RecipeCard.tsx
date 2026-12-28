@@ -93,7 +93,7 @@ export function RecipeCard({
               onToggleFavorite(recipe.id, isFavorite);
             }}
             className={`flex-shrink-0 -mr-1.5 -mt-1 w-9 h-9 flex items-center justify-center rounded-lg transition-colors ${isFavorite ? "text-amber-500" : "text-stone-300 hover:text-amber-400"}`}
-            aria-label={isFavorite ? "Remove from favorites" : "Add to favorites"}
+            aria-label={isFavorite ? t("removeFavorite") : t("addFavorite")}
           >
             <StarIcon filled={isFavorite} />
           </button>

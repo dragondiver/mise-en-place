@@ -107,7 +107,7 @@ export function MealSlot({
       ) : (
         <button
           onClick={onAdd}
-          aria-label={`${t(mealType)} hinzufügen`}
+          aria-label={t("addMealType", { meal: t(mealType) })}
           className="absolute inset-0 flex items-end justify-start px-2.5 pb-2 text-stone-300 hover:text-indigo-600 text-base leading-none transition-colors touch-manipulation"
         >
           +

@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+
 export function TagFilter({
   tags,
   selected,
@@ -9,10 +11,12 @@ export function TagFilter({
   selected: string | null;
   onSelect: (tag: string | null) => void;
 }) {
+  const t = useTranslations("dashboard");
+
   return (
     <div
       role="group"
-      aria-label="Filter by tag"
+      aria-label={t("filterByTag")}
       className="flex gap-1.5 overflow-x-auto pb-0.5 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
     >
       {tags.map((tag) => (
