@@ -170,3 +170,19 @@ describe("PUT /api/recipes/[id] — abgeleiteter Tag proteinreich (#208)", () =>
     expect(await tagNamen(rezept.id)).toEqual([]);
   });
 });
+
+describe("PUT /api/recipes/[id] — Feld leeren (#403)", () => {
+  it("null leert Beschreibung und Zeiten, Weggelassenes bleibt", async () => {
+    const { id } = await legeRezeptAn();
+    await prisma.recipe.update({ where: { id }, data: { description: "Alt", prepTime: 10, cookTime: 20 } });
+
+    const res = await PUT(
+      makeRequest("PUT", `/api/recipes/${id}`, { description: null, prepTime: null }),
+      params(id),
+    );
+    expect(res.status).toBe(200);
+
+    const r = await prisma.recipe.findUniqueOrThrow({ where: { id } });
+    expect([r.description, r.prepTime, r.cookTime, r.title]).toEqual([null, null, 20, "Gemüse-Couscous"]);
+  });
+});

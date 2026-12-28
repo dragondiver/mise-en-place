@@ -16,7 +16,7 @@ import { addOrMergeItem } from "@/lib/shopping-merge";
 import { canWrite, type McpPrincipal } from "@/lib/mcp-auth";
 import { UNITS, toUnit } from "@/lib/units";
 import { INGREDIENT_CATEGORIES } from "@/lib/categories";
-import { RECIPE_LIMITS, shoppingCategorySchema } from "@/lib/validators";
+import { RECIPE_LIMITS, ingredientCategorySchema } from "@/lib/validators";
 
 function text(inhalt: string) {
   return { content: [{ type: "text" as const, text: inhalt }] };
@@ -46,7 +46,7 @@ const artikelSchema = z.object({
     .string()
     .default("stueck")
     .describe(`Einheit — eine von: ${UNITS.join(", ")}. 'Stück', 'tbsp', 'Packung' werden erkannt.`),
-  category: shoppingCategorySchema
+  category: ingredientCategorySchema
     .describe(`Warengruppe — eine von: ${INGREDIENT_CATEGORIES.join(", ")}`),
 });
 

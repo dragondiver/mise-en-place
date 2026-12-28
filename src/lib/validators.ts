@@ -44,10 +44,10 @@ const unitEnum = z.enum(UNITS);
 const ingredientName = z.string().trim().min(1).max(RECIPE_LIMITS.ingredientNameMax);
 
 /**
- * Warengruppe an den Einkaufs-Eingängen (#397): Unbekanntes oder Fehlendes wird
- * zu `DEFAULT_CATEGORY`, nie zu einer Ablehnung.
+ * Warengruppe an den Eingängen für Einkaufsliste (#397) und Rezepte (#406):
+ * Unbekanntes oder Fehlendes wird zu `DEFAULT_CATEGORY`, nie zu einer Ablehnung.
  */
-export const shoppingCategorySchema = z
+export const ingredientCategorySchema = z
   .enum(INGREDIENT_CATEGORIES)
   // `default` allein für das veröffentlichte Schema: ohne es meldet
   // `tools/list` das Feld als Pflicht.
@@ -56,7 +56,8 @@ export const shoppingCategorySchema = z
 
 export const recipeIngredientSchema = z.object({
   name: ingredientName,
-  category: z.string().default(DEFAULT_CATEGORY),
+  // Typed as `string`: callers of `createRecipe` hand in stored categories.
+  category: ingredientCategorySchema.transform((c): string => c),
   amount: z.number().nonnegative().default(1),
   unit: z.string().transform((v) => toUnit(v) ?? v.toLowerCase().trim()).pipe(unitEnum),
 });
@@ -99,6 +100,10 @@ export const createRecipeSchema = z.object({
 });
 
 export const updateRecipeSchema = createRecipeSchema.omit({ sourceUrl: true }).partial().extend({
+  // On update, `null` clears the column; an omitted field stays as it is (#403).
+  description: createRecipeSchema.shape.description.nullable(),
+  prepTime: createRecipeSchema.shape.prepTime.nullable(),
+  cookTime: createRecipeSchema.shape.cookTime.nullable(),
   rating: z.number().int().min(1).max(5).nullable().optional(),
 });
 

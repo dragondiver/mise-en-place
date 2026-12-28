@@ -187,3 +187,29 @@ describe("webUpdateRecipeSchema (Küche von Hand, #157)", () => {
     expect(createRecipeSchema.shape).not.toHaveProperty("cuisine");
   });
 });
+
+describe("Rezept-Schema: Warengruppe (#406) und Leeren mit null (#403)", () => {
+  const rezept = {
+    title: "X",
+    instructions: ["a"],
+    ingredients: [{ name: "Mehl", category: "Quatsch", amount: 1, unit: "g" }],
+  };
+
+  it("macht aus einer unbekannten Warengruppe Sonstiges, eine bekannte bleibt", () => {
+    expect(createRecipeSchema.parse(rezept).ingredients[0].category).toBe("Sonstiges");
+    const bekannt = { ...rezept.ingredients[0], category: "Tiefkühl" };
+    expect(updateRecipeSchema.parse({ ingredients: [bekannt] }).ingredients?.[0].category).toBe("Tiefkühl");
+  });
+
+  it("lässt beim Ändern null stehen, statt 0 daraus zu runden", () => {
+    const leer = { description: null, prepTime: null, cookTime: null };
+    expect(updateRecipeSchema.parse(leer)).toMatchObject(leer);
+    expect(webUpdateRecipeSchema.parse(leer)).toMatchObject(leer);
+  });
+
+  it("nimmt null beim Anlegen weiterhin nicht an", () => {
+    for (const feld of ["description", "prepTime", "cookTime"]) {
+      expect(createRecipeSchema.safeParse({ ...rezept, [feld]: null }).success).toBe(false);
+    }
+  });
+});
