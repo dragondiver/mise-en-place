@@ -256,6 +256,8 @@ Auch dann ist der Status `201`. An der abweichenden `unit` erkennt der Aufrufer
 die Umrechnung. Bei jeder anderen Einheit bleibt die Einheit, wie sie ankommt:
 Ein Name wie "Thymianzweige" mit `stueck` wird nicht zerlegt. Das macht nur der
 Rezept-Import.
+Die Grenze: Kommt nach den Zweigen noch ein Bund derselben Zutat, zählt es dazu
+(2 Bund), weil die Zeile nicht festhält, dass ihr Bund nur für Zweige steht.
 
 Menge 0 ist die Ausnahme (#373): Ein Eintrag mit Menge 0 geht in einer offenen
 Zeile derselben Zutat auf, egal in welcher Einheit. Eine Zeile mit Menge 0

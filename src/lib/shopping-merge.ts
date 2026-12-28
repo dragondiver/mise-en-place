@@ -183,6 +183,8 @@ export async function mergeListItems(listId: string, extras: ManualExtra[] = [])
 // Abgehakte Zeilen bleiben außen vor.
 // Zweige und Stiele werden ein Bund; steht schon eins offen da, bleibt die
 // Liste unverändert und diese Zeile kommt zurück (#425).
+// Grenze: Die Zeile merkt sich nicht, dass ihr Bund nur für Zweige steht. Ein
+// später verlangtes Bund zählt darum dazu (2), wie bei Handeinträgen üblich.
 export async function addOrMergeItem(
   listId: string,
   input: { name: string; amount: number; unit: Unit; category: string }

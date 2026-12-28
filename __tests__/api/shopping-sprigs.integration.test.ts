@@ -202,7 +202,33 @@ describe("hand entries", () => {
     expect(await rows(SALBEI)).toEqual(["1 bund hand x", "1 bund hand"]);
   });
 
-  // Open decision in #425: a bunch row does not say that it stands for sprigs.
-  it.todo("a hand-added bunch after sprigs stays 1");
-  it.todo("sprigs added by hand give way to a recipe's bunch on refresh");
+  // The limit of #425: a bunch row does not say that it stands for sprigs, so a
+  // bunch asked for later adds up, as hand entries do.
+  it("counts 2 for a hand-added bunch after a week's sprig bunch, 1 after refresh", async () => {
+    await plan([[THYMIAN, 4, "zweig"]]);
+    await newList();
+    await appAdd(THYMIAN, 1, "bund");
+    expect(await rows(THYMIAN)).toEqual(["2 bund plan"]);
+    for (let i = 0; i < 2; i++) {
+      await refresh();
+      expect(await rows(THYMIAN)).toEqual(["1 bund hand"]);
+    }
+  });
+
+  it("counts 2 for a hand-added bunch after hand-added sprigs, also after refresh", async () => {
+    await newList();
+    await appAdd(SALBEI, 3, "zweig");
+    await appAdd(SALBEI, 1, "bund");
+    expect(await rows(SALBEI)).toEqual(["2 bund hand"]);
+    await refresh();
+    expect(await rows(SALBEI)).toEqual(["2 bund hand"]);
+  });
+
+  it("counts 2 when a recipe's bunch joins hand-added sprigs on refresh", async () => {
+    await newList();
+    await appAdd(DILL, 3, "zweig");
+    await plan([[DILL, 1, "bund"]]);
+    await refresh();
+    expect(await rows(DILL)).toEqual(["2 bund plan"]);
+  });
 });
