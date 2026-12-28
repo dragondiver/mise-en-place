@@ -17,8 +17,9 @@ type RecipeData = {
   title: string;
   description: string;
   servings: number;
-  prepTime: number;
-  cookTime: number;
+  /** null = the field is empty. 0 is a time of zero minutes. */
+  prepTime: number | null;
+  cookTime: number | null;
   instructions: string[];
   tags: string[];
   ingredients: IngredientRow[];
@@ -35,8 +36,8 @@ const defaultData: RecipeData = {
   title: "",
   description: "",
   servings: 4,
-  prepTime: 0,
-  cookTime: 0,
+  prepTime: null,
+  cookTime: null,
   instructions: [""],
   tags: [],
   ingredients: [{ clientId: crypto.randomUUID(), name: "", amount: 0, unit: "g", category: DEFAULT_CATEGORY }],
@@ -106,8 +107,11 @@ export function RecipeForm({
     const res = await request<{ id?: string }>(url, method, {
       ...rest,
       ...(cuisineChanged && { cuisine: cuisine ?? null }),
-      prepTime: data.prepTime || undefined,
-      cookTime: data.cookTime || undefined,
+      // Editing: an emptied field goes as null, which clears it. Left out it would keep
+      // the old value (#403). Creating leaves empty times out.
+      ...(recipeId
+        ? { description: data.description || null }
+        : { prepTime: data.prepTime || undefined, cookTime: data.cookTime || undefined }),
     });
 
     setLoading(false);
@@ -171,7 +175,7 @@ export function RecipeForm({
           <input
             type="number"
             value={data.prepTime || ""}
-            onChange={(e) => update("prepTime", Number(e.target.value))}
+            onChange={(e) => update("prepTime", e.target.value === "" ? null : Number(e.target.value))}
             min={0}
             placeholder={t("minutes")}
             className="w-full border rounded-lg px-2 py-2 text-sm"
@@ -182,7 +186,7 @@ export function RecipeForm({
           <input
             type="number"
             value={data.cookTime || ""}
-            onChange={(e) => update("cookTime", Number(e.target.value))}
+            onChange={(e) => update("cookTime", e.target.value === "" ? null : Number(e.target.value))}
             min={0}
             placeholder={t("minutes")}
             className="w-full border rounded-lg px-2 py-2 text-sm"
