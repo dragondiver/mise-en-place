@@ -5,6 +5,7 @@ import { useTranslations, useLocale } from "next-intl";
 import { Spinner } from "./Spinner";
 import { UNITS, isUnit, type Unit } from "@/lib/units";
 import { useCategoryLabel } from "@/lib/use-category-label";
+import { useUnitLabel } from "@/lib/use-unit-label";
 import { translateApiError } from "@/lib/api-errors";
 import { request } from "@/lib/client-request";
 import { formatAmount } from "@/lib/format-amount";
@@ -166,6 +167,7 @@ export function ShoppingListView() {
   const t = useTranslations("shopping");
   const categoryName = useCategoryLabel();
   const tUnits = useTranslations("units");
+  const unitLabel = useUnitLabel();
   const tCommon = useTranslations("common");
   const tErr = useTranslations("apiErrors");
   const locale = useLocale();
@@ -742,7 +744,7 @@ export function ShoppingListView() {
                             return (
                               <span className="font-medium">
                                 {formatAmount(amount, locale)}{" "}
-                                {item.unit === "stueck" ? "" : (isUnit(item.unit) ? tUnits(item.unit) : item.unit) + " "}
+                                {item.unit === "stueck" ? "" : unitLabel(item.unit, amount) + " "}
                               </span>
                             );
                           })()}

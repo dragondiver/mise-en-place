@@ -15,6 +15,7 @@ import { prisma } from "@/lib/prisma";
 import { addOrMergeItem } from "@/lib/shopping-merge";
 import { canWrite, type McpPrincipal } from "@/lib/mcp-auth";
 import { UNITS, toUnit } from "@/lib/units";
+import { connectorUnit } from "@/lib/mcp/unit-text";
 import { INGREDIENT_CATEGORIES } from "@/lib/categories";
 import { RECIPE_LIMITS, ingredientCategorySchema } from "@/lib/validators";
 
@@ -29,7 +30,7 @@ function fehler(inhalt: string) {
 function menge(amount: unknown, unit: string): string {
   const zahl = Number(amount);
   const wert = Number.isInteger(zahl) ? String(zahl) : String(Number(zahl.toFixed(2)));
-  return unit === "stueck" ? `${wert}×` : `${wert} ${unit}`;
+  return unit === "stueck" ? `${wert}×` : `${wert} ${connectorUnit(unit, zahl)}`;
 }
 
 function neuesteListe(familyId: string) {

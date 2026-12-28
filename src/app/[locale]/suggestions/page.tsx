@@ -7,6 +7,8 @@ import { RecipeCard } from "@/components/RecipeCard";
 import { PageHelp } from "@/components/PageHelp";
 import type { GeneratedRecipe } from "@/lib/ai";
 import { translateApiError } from "@/lib/api-errors";
+import { isSprigUnit } from "@/lib/units";
+import { useUnitLabel } from "@/lib/use-unit-label";
 
 type SuggestedRecipe = {
   id: string;
@@ -70,6 +72,7 @@ export default function SuggestionsPage() {
   const tRecipe = useTranslations("recipe");
   const tCommon = useTranslations("common");
   const tErr = useTranslations("apiErrors");
+  const unitLabel = useUnitLabel();
   const router = useRouter();
   const [suggestions, setSuggestions] = useState<SuggestedRecipe[]>([]);
   const [generated, setGenerated] = useState<GeneratedRecipe | null>(null);
@@ -218,7 +221,7 @@ export default function SuggestionsPage() {
                       <span className="font-medium text-stone-900 tabular-nums w-10 text-right flex-shrink-0">
                         {ing.amount}
                       </span>
-                      <span className="text-stone-400 w-10 flex-shrink-0">{ing.unit}</span>
+                      <span className="text-stone-400 w-10 flex-shrink-0">{isSprigUnit(ing.unit) ? unitLabel(ing.unit, ing.amount) : ing.unit}</span>
                       <span className="text-stone-700">{ing.name}</span>
                     </li>
                   ))}

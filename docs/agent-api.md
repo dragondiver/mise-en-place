@@ -169,7 +169,8 @@ Zutaten-Objekt.
 Body nach `createRecipeSchema` (`src/lib/validators.ts`). Pflicht sind
 `title`, `instructions` (Liste von Schritten) und `ingredients` (mindestens
 eine Zutat mit `name`, `amount`, `unit`). Einheiten: `g`, `kg`, `ml`, `l`,
-`stueck`, `el`, `tl`, `prise`, `bund`, `dose`, `packung`, `handvoll`.
+`stueck`, `el`, `tl`, `prise`, `bund`, `dose`, `packung`, `handvoll`,
+`zweig`, `stiel`.
 
 Eine Zutat kann eine `category` (Warengruppe) mitbringen. Ist sie unbekannt
 oder fehlt sie, wird sie zu "Sonstiges"; abgelehnt wird das Rezept deswegen

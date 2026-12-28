@@ -14,6 +14,7 @@ import { formatAmount } from "@/lib/format-amount";
 import { isHttpUrl } from "@/lib/is-http-url";
 import { buildRecipeTabs } from "@/lib/recipe-tabs";
 import { monthRanges } from "@/lib/cuisines";
+import { useUnitLabel } from "@/lib/use-unit-label";
 
 type RecipeComponent = {
   name: string;
@@ -90,7 +91,7 @@ export default function RecipeDetailPage() {
   const tCuisines = useTranslations("cookbook.cuisines");
   const tCommon = useTranslations("common");
   const tErr = useTranslations("apiErrors");
-  const tUnits = useTranslations("units");
+  const unitLabel = useUnitLabel();
   const [recipe, setRecipe] = useState<RecipeDetail | null>(null);
   const [multiplier, setMultiplier] = useState(1);
   const [error, setError] = useState<string | null>(null);
@@ -550,7 +551,7 @@ export default function RecipeDetailPage() {
                         return (
                           <li key={j} className="flex gap-2">
                             <span className="font-medium w-12 text-right">{ing.amount != null ? display : ""}</span>
-                            <span className="text-stone-400 w-12">{ing.unit ? tUnits(ing.unit as Parameters<typeof tUnits>[0]) : ""}</span>
+                            <span className="text-stone-400 w-12">{ing.unit ? unitLabel(ing.unit, ing.amount != null ? scaled : null) : ""}</span>
                             <span>{ing.name}</span>
                           </li>
                         );
@@ -594,7 +595,7 @@ export default function RecipeDetailPage() {
                         return (
                           <li key={j} className="flex gap-2 text-sm">
                             <span className="font-medium w-12 text-right">{ing.amount != null ? display : ""}</span>
-                            <span className="text-stone-400 w-12">{ing.unit ? tUnits(ing.unit as Parameters<typeof tUnits>[0]) : ""}</span>
+                            <span className="text-stone-400 w-12">{ing.unit ? unitLabel(ing.unit, ing.amount != null ? scaled : null) : ""}</span>
                             <span>{ing.name}</span>
                           </li>
                         );
@@ -617,7 +618,7 @@ export default function RecipeDetailPage() {
                 return (
                   <li key={ri.id} className="flex gap-2">
                     <span className="font-medium w-12 text-right">{display}</span>
-                    <span className="text-stone-400 w-12">{tUnits(ri.unit as Parameters<typeof tUnits>[0])}</span>
+                    <span className="text-stone-400 w-12">{unitLabel(ri.unit, scaled)}</span>
                     <span>{ri.ingredient.name}</span>
                   </li>
                 );

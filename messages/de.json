@@ -458,7 +458,13 @@
     "bund": "Bund",
     "dose": "Dose",
     "packung": "Packung",
-    "handvoll": "Handvoll"
+    "handvoll": "Handvoll",
+    "zweig": "Zweig",
+    "stiel": "Stiel"
+  },
+  "unitsPlural": {
+    "zweig": "Zweige",
+    "stiel": "Stiele"
   },
   "landing": {
     "signIn": "Anmelden",

@@ -11,6 +11,7 @@ import { kdNutritionItems, type KdNutritionInput } from "@/lib/kd-nutrition";
 import { parseSprung, standUebersicht, zielIndex, zielReiter } from "@/lib/kd-sprung";
 import { clearResume } from "@/lib/kd-resume";
 import { initialServings, KD_SERVINGS_MIN, maxServings } from "@/lib/kd-servings";
+import { useUnitLabel } from "@/lib/use-unit-label";
 import { alignAmounts, UEBERSICHT_AMOUNT_MIN } from "../../../align-amounts";
 import { FitTitle } from "../../../fit-title";
 import { useFit } from "../../../use-fit";
@@ -31,7 +32,7 @@ export function Overview({ id, plan, servings: servingsParam }: { id: string; pl
   const tCook = useTranslations("cook");
   const tRecipe = useTranslations("recipe");
   const tCommon = useTranslations("common");
-  const tUnits = useTranslations("units");
+  const unitLabel = useUnitLabel();
   const { stageRef, transform } = useFit();
   const router = useRouter();
   const { ref: listRef, bar } = useScrollList<HTMLDivElement>(undefined, (el) => alignAmounts(Array.from(el.children), UEBERSICHT_AMOUNT_MIN));
@@ -119,7 +120,6 @@ export function Overview({ id, plan, servings: servingsParam }: { id: string; pl
   } else {
     const minutes = (recipe.prepTime ?? 0) + (recipe.cookTime ?? 0);
     const nutrition = kdNutritionItems(recipe);
-    const unitLabel = (unit: string) => (unit && tUnits.has(unit as never) ? tUnits(unit as never) : unit);
     body = (
       <>
         <div className={`${styles.links} ${styles.ueber}${nutrition.length > 0 ? ` ${styles.mitNaehrwerten}` : ""}`}>
@@ -192,7 +192,7 @@ export function Overview({ id, plan, servings: servingsParam }: { id: string; pl
                       </div>
                     ) : (
                       <div key={i} className={styles.zeile} data-testid="kd-zeile">
-                        <b>{[row.ingredient.amount, unitLabel(row.ingredient.unit)].filter(Boolean).join(" ")}</b>
+                        <b>{[row.ingredient.amount, unitLabel(row.ingredient.unit, row.ingredient.amount)].filter(Boolean).join(" ")}</b>
                         <span>{row.ingredient.name}</span>
                       </div>
                     )

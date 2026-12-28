@@ -26,6 +26,7 @@ import {
 } from "@/lib/recipes";
 import { canWrite, type McpPrincipal } from "@/lib/mcp-auth";
 import { UNITS } from "@/lib/units";
+import { connectorUnit } from "@/lib/mcp/unit-text";
 import { INGREDIENT_CATEGORIES } from "@/lib/categories";
 
 const EINHEITEN = UNITS;
@@ -42,10 +43,10 @@ function fehler(inhalt: string) {
 
 function formatMenge(amount: unknown, unit: string): string {
   const zahl = Number(amount);
-  if (!Number.isFinite(zahl) || zahl === 0) return unit === "stueck" ? "" : unit;
+  if (!Number.isFinite(zahl) || zahl === 0) return unit === "stueck" ? "" : connectorUnit(unit, 0);
   // Ganze Zahlen ohne Nachkommastellen: "600 g", nicht "600.00 g".
   const menge = Number.isInteger(zahl) ? String(zahl) : String(Number(zahl.toFixed(2)));
-  return unit === "stueck" ? menge : `${menge} ${unit}`;
+  return unit === "stueck" ? menge : `${menge} ${connectorUnit(unit, zahl)}`;
 }
 
 /** Ein Rezept so darstellen, dass Claude es vorlesen und weiterverwenden kann. */

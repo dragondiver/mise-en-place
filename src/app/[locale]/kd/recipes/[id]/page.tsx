@@ -12,6 +12,7 @@ import {
   type CookRecipeInput,
 } from "@/lib/cook-view";
 import { storedStepsForTab } from "@/lib/step-ingredients";
+import { useUnitLabel } from "@/lib/use-unit-label";
 import { buildResume, clearResume, discardResume, loadResume, saveResume, startServings, startState } from "@/lib/kd-resume";
 import { paginate, sizeCandidates } from "@/lib/kd-step-text";
 import { parseServingsParam } from "@/lib/kd-servings";
@@ -58,7 +59,7 @@ function KochAnsicht({ id }: { id: string }) {
   const t = useTranslations("cook");
   const tKd = useTranslations("kd");
   const tCommon = useTranslations("common");
-  const tUnits = useTranslations("units");
+  const unitLabel = useUnitLabel();
   const tRecipe = useTranslations("recipe");
 
   const [recipe, setRecipe] = useState<ApiRecipe | null>(null);
@@ -424,7 +425,7 @@ function KochAnsicht({ id }: { id: string }) {
     // Zutaten ohne Komponente (#401) haben keine gespeicherte Zuordnung: Namensvergleich.
     const neededOthers = neededIngredients(step, view.others);
     const zutatZeile = (ing: (typeof view.others)[number], key: React.Key, isNeeded: boolean) => {
-      const unit = ing.unit && tUnits.has(ing.unit as never) ? tUnits(ing.unit as never) : ing.unit;
+      const unit = unitLabel(ing.unit, ing.amount);
       return (
         <div key={key} className={`${styles.zutat} ${isNeeded ? styles.jetzt : ""}`} data-needed={isNeeded ? "true" : "false"}>
           <b>{[ing.amount, unit].filter(Boolean).join(" ")}</b>
