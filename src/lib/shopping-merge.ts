@@ -3,6 +3,7 @@ import { prisma } from "./prisma";
 import { isSameIngredientName } from "./ingredient-match";
 import { combinedSpoonUnit, convertSpoon, isSpoonUnit, sameUnitClass, type SpoonUnit } from "./spoon-units";
 import { applyStoredMapping } from "./ingredient-mapping";
+import { addRecipeAmounts, type RecipeAmounts } from "./shopping-bought";
 import { DEFAULT_CATEGORY } from "./categories";
 import { isSprigUnit } from "./units";
 
@@ -29,6 +30,8 @@ export type MergeRow = {
   amount: number;
   manualAmount: number;
   isManual: boolean;
+  /** Which recipes a plan row is for, see shopping-bought.ts. */
+  recipeAmounts?: RecipeAmounts;
 };
 
 // Von Hand hinzugefügte Menge ohne eigene Zeile, etwa der manualAmount einer
@@ -41,7 +44,7 @@ export type ManualExtra = {
 };
 
 export type MergePlan = {
-  updates: { id: string; amount: number; manualAmount: number; unit: string }[];
+  updates: { id: string; amount: number; manualAmount: number; unit: string; recipeAmounts?: RecipeAmounts }[];
   deletes: string[];
   creates: ManualExtra[];
 };
@@ -54,6 +57,7 @@ type Group = {
   amount: number;
   manualAmount: number;
   isManual: boolean;
+  recipeAmounts: RecipeAmounts;
   changed: boolean;
 };
 
@@ -89,14 +93,15 @@ export function planMerge(rows: MergeRow[], extras: ManualExtra[] = []): MergePl
   };
 
   const add = (
-    entry: { ingredientId: string; name: string; unit: string; amount: number; manualAmount: number; isManual: boolean },
+    entry: { ingredientId: string; name: string; unit: string; amount: number; manualAmount: number; isManual: boolean; recipeAmounts?: RecipeAmounts },
     rowId: string | null
   ) => {
     const group = find(entry.name, entry.unit, entry.amount);
     if (!group) {
-      groups.push({ ...entry, rowId, changed: rowId === null });
+      groups.push({ ...entry, recipeAmounts: entry.recipeAmounts ?? {}, rowId, changed: rowId === null });
       return;
     }
+    group.recipeAmounts = addRecipeAmounts(group.recipeAmounts, entry.recipeAmounts ?? {});
     if (!sameUnitClass(group.unit, entry.unit)) {
       // Menge 0 auf einer Seite (#373): die Zeile mit Menge > 0 gibt Einheit
       // und Menge vor. Wochenplan-Zeilen zählen das Hinzugekommene als manuell.
@@ -127,7 +132,10 @@ export function planMerge(rows: MergeRow[], extras: ManualExtra[] = []): MergePl
   return {
     updates: groups
       .filter((g) => g.rowId && g.changed)
-      .map((g) => ({ id: g.rowId!, amount: g.amount, manualAmount: g.manualAmount, unit: g.unit })),
+      .map((g) => ({
+        id: g.rowId!, amount: g.amount, manualAmount: g.manualAmount, unit: g.unit,
+        ...(Object.keys(g.recipeAmounts).length > 0 && { recipeAmounts: g.recipeAmounts }),
+      })),
     deletes,
     creates: groups
       .filter((g) => !g.rowId)
@@ -150,6 +158,7 @@ export async function mergeListItems(listId: string, extras: ManualExtra[] = [])
       amount: Number(i.amount),
       manualAmount: Number(i.manualAmount),
       isManual: i.isManual,
+      recipeAmounts: i.recipeAmounts as RecipeAmounts,
     })),
     extras
   );
@@ -159,7 +168,7 @@ export async function mergeListItems(listId: string, extras: ManualExtra[] = [])
     ...plan.updates.map((u) =>
       prisma.shoppingItem.update({
         where: { id: u.id },
-        data: { amount: u.amount, manualAmount: u.manualAmount, unit: u.unit as Unit },
+        data: { amount: u.amount, manualAmount: u.manualAmount, unit: u.unit as Unit, recipeAmounts: u.recipeAmounts },
       })
     ),
     prisma.shoppingItem.deleteMany({ where: { id: { in: plan.deletes } } }),

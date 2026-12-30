@@ -2,7 +2,7 @@ import { prisma } from "./prisma";
 import { allowAiEnrichment } from "./ai-budget";
 import { mergeListItems } from "./shopping-merge";
 import { aggregateMapped, applyMapping, identityMapping, type ListRow, type Mapping } from "./shopping-names";
-import { boughtForRecipes, subtractBought, type NeedIn } from "./shopping-bought";
+import { boughtForRecipes, subtractBought, type NeedIn, type RecipeAmounts } from "./shopping-bought";
 import { resolveMappings } from "./ingredient-mapping";
 export { convertAndAggregate, type RawItem } from "./ingredient-aggregate";
 import { type Unit } from "./units";
@@ -51,10 +51,11 @@ export type GeneratedItem = {
   name: string;
   amount: number;
   unit: Unit;
-  recipeIds: string[];
   /** Set for a bunch that only stands for sprigs or stems (#425). Not stored. */
   fromSprigs?: true;
 };
+
+export type OpenItem = GeneratedItem & { recipeAmounts: RecipeAmounts };
 
 /**
  * Drops the bunch for sprigs where the list already has one added by hand
@@ -83,7 +84,7 @@ export async function buildListItems(
   language: string,
   listLabel: string,
   planSpan?: { from: Date; to: Date }
-): Promise<{ items: GeneratedItem[]; needIn: NeedIn }> {
+): Promise<{ items: GeneratedItem[]; recipeIds: string[]; needIn: NeedIn }> {
   return buildListItemsWithMappings(familyId, startDate, endDate, language, listLabel, [], planSpan);
 }
 
@@ -100,8 +101,8 @@ async function buildListItemsWithMappings(
   listLabel: string,
   handNames: string[] = [],
   planSpan: { from: Date; to: Date } = { from: startDate, to: endDate }
-): Promise<{ items: GeneratedItem[]; mappings: Map<string, Mapping>; needIn: NeedIn }> {
-  const none = { items: [], mappings: new Map<string, Mapping>(), needIn: () => [] };
+): Promise<{ items: GeneratedItem[]; mappings: Map<string, Mapping>; recipeIds: string[]; needIn: NeedIn }> {
+  const none = { items: [], mappings: new Map<string, Mapping>(), recipeIds: [], needIn: () => [] };
   const endOfDay = new Date(planSpan.to);
   endOfDay.setUTCHours(23, 59, 59, 999);
 
@@ -135,10 +136,10 @@ async function buildListItemsWithMappings(
   );
 
   // Phase 2: deterministic conversion, aggregation and rounding
-  const needIn = (from: Date, to: Date, recipeIds?: ReadonlySet<string>): ListRow[] =>
+  const needIn = (from: Date, to: Date, recipeId?: string): ListRow[] =>
     aggregateMapped(
       rawIngredients
-        .filter((ri) => !(ri.date < from) && !(ri.date > to) && (!recipeIds || recipeIds.has(ri.recipeId)))
+        .filter((ri) => !(ri.date < from) && !(ri.date > to) && (!recipeId || ri.recipeId === recipeId))
         .map((ri) => ({
           mapping: mappings.get(ri.name) ?? identityMapping(ri.name),
           amount: ri.amount,
@@ -146,15 +147,6 @@ async function buildListItemsWithMappings(
         }))
     );
   const aggregated = needIn(startDate, endDate);
-  const recipesFor = (shoppingName: string) => [
-    ...new Set(
-      rawIngredients
-        .filter((ri) => !(ri.date < startDate) && !(ri.date > endDate))
-        .filter((ri) => (mappings.get(ri.name)?.shoppingName ?? ri.name) === shoppingName)
-        .map((ri) => ri.recipeId)
-    ),
-  ];
-
   const ingredientIds = new Map<string, string>();
   for (const item of aggregated) {
     // Ingredient is shared by all families. Only a category the AI actually
@@ -174,17 +166,17 @@ async function buildListItemsWithMappings(
       name: item.name,
       amount: item.amount,
       unit: item.unit,
-      recipeIds: recipesFor(item.name),
       ...(item.fromSprigs && { fromSprigs: item.fromSprigs }),
     })),
     mappings,
+    recipeIds: [...new Set(rawIngredients.map((ri) => ri.recipeId))],
     needIn,
   };
 }
 
 async function appendItems(
   listId: string,
-  items: GeneratedItem[],
+  items: OpenItem[],
   db: Pick<typeof prisma, "shoppingItem"> = prisma
 ): Promise<void> {
   if (items.length === 0) return;
@@ -195,7 +187,7 @@ async function appendItems(
       amount: item.amount,
       unit: item.unit,
       isManual: false,
-      recipeIds: item.recipeIds,
+      recipeAmounts: item.recipeAmounts,
     })),
   });
 }
@@ -208,8 +200,8 @@ export async function generateItemsForList(
   endDate: Date,
   language: string
 ): Promise<void> {
-  const { items } = await buildListItems(familyId, startDate, endDate, language, `Liste ${listId}`);
-  await appendItems(listId, items);
+  const { items, recipeIds, needIn } = await buildListItems(familyId, startDate, endDate, language, `Liste ${listId}`);
+  await appendItems(listId, subtractBought(items, [], recipeIds, (id) => needIn(startDate, endDate, id)));
 }
 
 // Refreshes of the same list run one after another. Two at once would both
@@ -267,7 +259,7 @@ async function regenerate(
   // Menge im Namen: nicht umbenennen, nicht ans Modell.
   const keepsName = (name: string) => /\d/.test(name);
   const handNames = [...new Set(handRowsBefore.map((r) => r.ingredient.name).filter((n) => !keepsName(n)))];
-  const { items, mappings, needIn } = await buildListItemsWithMappings(
+  const { items, mappings, recipeIds, needIn } = await buildListItemsWithMappings(
     familyId, startDate, endDate, language, `Liste ${listId}`, handNames
   );
 
@@ -306,7 +298,8 @@ async function regenerate(
         unit: r.unit as string,
       })),
       ...manualExtras,
-      // A ticked bunch as well: the sprigs may never have had a row of their own.
+      // A bunch ticked by hand as well. While it was open, the sprigs had no row
+      // of their own; without this they would show up right after shopping.
       ...boughtRows.filter((r) => r.isManual).map((r) => ({
         name: r.ingredient.name, amount: Number(r.amount), unit: r.unit as string,
       })),
@@ -315,12 +308,13 @@ async function regenerate(
       const amount = boughtForRecipes({ amount: Number(r.amount), manualAmount: Number(r.manualAmount), isManual: r.isManual });
       return amount === null
         ? []
-        : [{ name: r.ingredient.name, amount, unit: r.unit as string, recipeIds: r.recipeIds }];
+        : [{ name: r.ingredient.name, amount, unit: r.unit as string, recipeAmounts: r.recipeAmounts as RecipeAmounts }];
     });
     const stillToBuy = subtractBought(
       withoutCoveredSprigs(items, byHand),
       bought,
-      (recipeIds) => needIn(startDate, endDate, recipeIds)
+      recipeIds,
+      (id) => needIn(startDate, endDate, id)
     );
     await appendItems(listId, stillToBuy, tx);
     // Generation succeeded — delete the old items (new ones have different IDs).

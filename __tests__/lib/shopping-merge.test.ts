@@ -11,6 +11,12 @@ function row(name: string, amount: number, unit: string, isManual: boolean, manu
 }
 
 describe("planMerge", () => {
+  it("two plan rows become one that is for the recipes of both", () => {
+    const a = { ...row("Tomate", 500, "g", false), recipeAmounts: { a: 500 } };
+    const b = { ...row("Tomaten", 400, "g", false), recipeAmounts: { a: 100, b: 300 } };
+    expect(planMerge([a, b]).updates).toMatchObject([{ amount: 900, recipeAmounts: { a: 600, b: 300 } }]);
+  });
+
   it("führt eine Agent-/App-Zeile in die Wochenplan-Zeile: 10 Ei + 1 Eier = 11", () => {
     const plan = row("Ei", 10, "stueck", false);
     const manual = row("Eier", 1, "stueck", true);

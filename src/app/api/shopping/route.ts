@@ -12,7 +12,7 @@ import {
   withoutCoveredSprigs,
 } from "@/lib/shopping";
 import { mergeListItems } from "@/lib/shopping-merge";
-import { boughtForRecipes, carryBought, subtractBought } from "@/lib/shopping-bought";
+import { boughtForRecipes, carryBought, subtractBought, type RecipeAmounts } from "@/lib/shopping-bought";
 
 export async function GET() {
   const user = await requireFamily();
@@ -107,7 +107,7 @@ export async function POST(request: NextRequest) {
           select: {
             checked: true,
             boughtUntil: true,
-            recipeIds: true,
+            recipeAmounts: true,
             ingredientId: true,
             ingredient: { select: { name: true } },
             amount: true,
@@ -130,7 +130,7 @@ export async function POST(request: NextRequest) {
           name: item.ingredient.name,
           amount,
           unit: item.unit as string,
-          recipeIds: item.recipeIds,
+          recipeAmounts: item.recipeAmounts as RecipeAmounts,
           until: item.boughtUntil ?? currentList!.endDate,
         }];
       }),
@@ -160,14 +160,15 @@ export async function POST(request: NextRequest) {
         manualItemsToKeep.map((item) => ({ name: item.name, amount: Number(item.amount), unit: item.unit }))
       ),
       bought,
-      (recipeIds) => generated.needIn(startDate, endDate, recipeIds)
+      generated.recipeIds,
+      (id) => generated.needIn(startDate, endDate, id)
     );
     const rows = [
-      ...bought.map(({ ingredientId, amount, unit, recipeIds, until }) => ({
-        ingredientId, amount, unit: unit as Unit, recipeIds, checked: true, boughtUntil: until,
+      ...bought.map(({ ingredientId, amount, unit, recipeAmounts, until }) => ({
+        ingredientId, amount, unit: unit as Unit, recipeAmounts, checked: true, boughtUntil: until,
       })),
-      ...openPlanRows.map(({ ingredientId, amount, unit, recipeIds }) => ({
-        ingredientId, amount, unit, recipeIds, isManual: false,
+      ...openPlanRows.map(({ ingredientId, amount, unit, recipeAmounts }) => ({
+        ingredientId, amount, unit, recipeAmounts, isManual: false,
       })),
       ...manualItemsToKeep.map(({ ingredientId, amount, unit }) => ({ ingredientId, amount, unit, isManual: true })),
     ];

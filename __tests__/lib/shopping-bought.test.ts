@@ -2,9 +2,12 @@ import { describe, it, expect } from "vitest";
 import { boughtForRecipes, carryBought, subtractBought as subtract, type NeedIn, type NeedRow } from "@/lib/shopping-bought";
 
 const row = (name: string, amount: number, unit: string) => ({ name, amount, unit });
-// Bought for any recipe, unless a test names them.
-const subtractBought = <T extends NeedRow>(needs: T[], bought: ReturnType<typeof row>[]) =>
-  subtract(needs, bought.map((b) => ({ ...b, recipeIds: [] })), () => []);
+const BASE: Record<string, number> = { kg: 1000, l: 1000, el: 15, tl: 5 };
+const base = (r: { amount: number; unit: string }) => r.amount * (BASE[r.unit] ?? 1);
+/** One recipe "r" that needs and bought everything. */
+const subtractBought = (needs: NeedRow[], bought: ReturnType<typeof row>[]) =>
+  subtract(needs, bought.map((b) => ({ ...b, recipeAmounts: { r: base(b) } })), ["r"], () => needs)
+    .map(({ name, amount, unit }) => row(name, amount, unit));
 const day = (d: string) => new Date(`2026-03-${d}`);
 
 describe("subtractBought", () => {
@@ -53,32 +56,67 @@ describe("subtractBought", () => {
 });
 
 describe("subtractBought, by recipe", () => {
-  /** Tomatoes in g per recipe on the plan. */
-  const open = (plan: Record<string, number>, bought: [number, string[]][]) => {
-    const need = (ids?: ReadonlySet<string>) => {
-      const own = Object.entries(plan).filter(([id]) => !ids || ids.has(id));
-      return own.length > 0 ? [row("Tomate", own.reduce((sum, [, g]) => sum + g, 0), "g")] : [];
-    };
-    return subtract(need(), bought.map(([g, recipeIds]) => ({ ...row("Tomaten", g, "g"), recipeIds })), need)
-      .reduce((sum, n) => sum + n.amount, 0);
-  };
+  type Parts = Record<string, number>;
+  const sum = (parts: Parts) => Object.values(parts).reduce((a, b) => a + b, 0);
+  /** Tomatoes in g per recipe: what is on the plan, what each purchase was for. */
+  const open = (plan: Parts, bought: Parts[], round = (n: number) => n) =>
+    subtract(
+      sum(plan) > 0 ? [row("Tomate", round(sum(plan)), "g")] : [],
+      bought.map((parts) => ({ ...row("Tomaten", round(sum(parts)), "g"), recipeAmounts: Object.fromEntries(Object.entries(parts).map(([id, n]) => [id, round(n)])) })),
+      Object.keys(plan),
+      (id) => [row("Tomate", round(plan[id]), "g")]
+    )[0] ?? { amount: 0, recipeAmounts: {} };
 
   it.each([
-    ["more is needed: only the rest", { a: 900, b: 500 }, [[900, ["a"]]], 500],
-    ["everything bought, in two goes", { a: 900, b: 500 }, [[900, ["a"]], [500, ["a", "b"]]], 0],
-    ["a is off the plan: b is listed in full", { b: 500 }, [[900, ["a"]]], 500],
-    ["a is off the plan, b was bought too", { b: 500 }, [[900, ["a"]], [500, ["a", "b"]]], 0],
-    ["fewer servings: the surplus is not for b", { a: 400, b: 500 }, [[900, ["a"]]], 500],
-    ["two purchases for a do not count for b", { a: 900, b: 500 }, [[900, ["a"]], [900, ["a"]]], 500],
-    ["more servings", { a: 1200 }, [[900, ["a"]]], 300],
-  ] as [string, Record<string, number>, [number, string[]][], number][])("%s", (_, plan, bought, left) => {
-    expect(open(plan, bought)).toBe(left);
+    ["more is needed: only the rest", { a: 900, b: 500 }, [{ a: 900 }], { b: 500 }],
+    ["everything bought, in two goes", { a: 900, b: 500 }, [{ a: 900 }, { b: 500 }], {}],
+    ["a is off the plan: b is listed in full", { b: 500 }, [{ a: 900 }], { b: 500 }],
+    ["fewer servings: the surplus is not for b", { a: 400, b: 500 }, [{ a: 900 }], { b: 500 }],
+    ["more servings", { a: 1200 }, [{ a: 900 }], { a: 300 }],
+    ["a and c are off the plan, d is new", { b: 500, d: 500 }, [{ a: 500, b: 500 }, { c: 500 }], { d: 500 }],
+    ["b is off the plan, a needs more", { a: 1400 }, [{ a: 900 }, { b: 500 }], { a: 500 }],
+  ] as [string, Parts, Parts[], Parts][])("%s", (_, plan, bought, left) => {
+    const { amount, recipeAmounts } = open(plan, bought);
+    expect(recipeAmounts).toEqual(left);
+    expect(amount).toBe(sum(left));
+  });
+
+  it("garlic: rounding up to whole bulbs neither hides a bulb nor asks for one twice", () => {
+    expect(open({ a: 0.4, b: 0.3 }, [{ a: 0.4 }], Math.ceil).amount).toBe(0);
+    expect(open({ a: 0.4, b: 0.3 }, [{ a: 0.4, b: 0.3 }], Math.ceil).amount).toBe(0);
+    expect(open({ a: 0.4, b: 0.3, c: 0.9 }, [{ a: 0.4, b: 0.3 }], Math.ceil).amount).toBe(1);
+    expect(open({ b: 0.3 }, [{ a: 0.4, b: 0.3 }], Math.ceil).amount).toBe(0);
   });
 
   it("without an amount only while its recipe is on the plan", () => {
-    const salt = { ...row("Salz", 0, "prise"), recipeIds: ["a"] };
-    expect(subtract([row("Salz", 0, "prise")], [salt], () => [row("Salz", 0, "prise")])).toEqual([]);
-    expect(subtract([row("Salz", 0, "prise")], [salt], () => [])).toHaveLength(1);
+    const need = [row("Salz", 0, "prise")];
+    const salt = { ...row("Salz", 0, "prise"), recipeAmounts: { a: 0 } };
+    expect(subtract(need, [salt], ["a", "b"], () => need)).toEqual([]);
+    expect(subtract(need, [salt], ["b"], () => need)).toHaveLength(1);
+    expect(subtract([row("Salz", 5, "g")], [salt], ["a"], () => [row("Salz", 5, "g")])).toEqual([]);
+  });
+
+  it("random weeks: every recipe is short of exactly what was not bought for it", () => {
+    let seed = 7;
+    const random = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+    for (let week = 0; week < 300; week++) {
+      const plan: Parts = {};
+      const purchases: Parts[] = [];
+      for (let step = 0; step < 12; step++) {
+        const id = "abcd"[random(4)];
+        if (random(3) === 0) delete plan[id];
+        else plan[id] = 100 * (1 + random(9));
+        const expected: Parts = {};
+        for (const [r, need] of Object.entries(plan)) {
+          const missing = need - purchases.reduce((n, p) => n + (p[r] ?? 0), 0);
+          if (missing > 0) expected[r] = missing;
+        }
+        const { amount, recipeAmounts } = open(plan, purchases);
+        expect(recipeAmounts).toEqual(expected);
+        expect(amount).toBeCloseTo(sum(expected));
+        if (random(2) === 0 && amount > 0) purchases.push(recipeAmounts);
+      }
+    }
   });
 });
 
@@ -94,10 +132,10 @@ describe("carryBought", () => {
   // A plan: needs per day, summed up over the days asked for.
   // The recipe is "r" unless the meal names another one.
   type Meal = [string, string, number, string, string?];
-  const planned = (meals: Meal[], round = (n: number) => n): NeedIn => (from, to, recipeIds) => {
+  const planned = (meals: Meal[], round = (n: number) => n): NeedIn => (from, to, recipeId) => {
     const sums = new Map<string, NeedRow>();
     for (const [d, name, amount, unit, recipe = "r"] of meals) {
-      if (recipeIds && !recipeIds.has(recipe)) continue;
+      if (recipeId && recipe !== recipeId) continue;
       if (day(d) < from || day(d) > to) continue;
       const known = sums.get(name);
       if (known) known.amount += amount;
@@ -106,7 +144,7 @@ describe("carryBought", () => {
     return [...sums.values()].map((n) => ({ ...n, amount: round(n.amount) }));
   };
   const bought = (name: string, amount: number, unit: string, until: string) => ({
-    ...row(name, amount, unit), until: day(until), recipeIds: ["r"],
+    ...row(name, amount, unit), until: day(until), recipeAmounts: { r: base({ amount, unit }) },
   });
   const carry = (rows: ReturnType<typeof bought>[], from: string, need: ReturnType<typeof planned>) =>
     carryBought(rows, day("02"), day(from), need).map((r) => ({ ...row(r.name, r.amount, r.unit), until: r.until }));
@@ -159,8 +197,17 @@ describe("carryBought", () => {
 
   it("the next list no longer knows recipes that have been cooked", () => {
     const need = planned([["02", "Ei", 2, "stueck", "a"], ["07", "Ei", 3, "stueck", "b"]]);
-    const eggs = { ...bought("Ei", 5, "stueck", "08"), recipeIds: ["a", "b"] };
-    expect(carryBought([eggs], day("02"), day("04"), need)).toEqual([{ ...eggs, amount: 3, recipeIds: ["b"] }]);
+    const eggs = { ...bought("Ei", 5, "stueck", "08"), recipeAmounts: { a: 2, b: 3 } };
+    expect(carryBought([eggs], day("02"), day("04"), need)).toEqual([{ ...eggs, amount: 3, recipeAmounts: { b: 3 } }]);
+  });
+
+  it("a dropped meal does not fill up what another recipe needs more of", () => {
+    const need = planned([["07", "Tomate", 500, "g", "b"]]);
+    const rows: Parameters<typeof carryBought>[0] = [
+      { ...bought("Tomate", 900, "g", "08"), recipeAmounts: { a: 900 } },
+      { ...bought("Tomate", 300, "g", "08"), recipeAmounts: { b: 300 } },
+    ];
+    expect(carryBought(rows, day("02"), day("04"), need)).toEqual([rows[1]]);
   });
 
   it("thirds of a tablespoon leave no row with 0 ml", () => {

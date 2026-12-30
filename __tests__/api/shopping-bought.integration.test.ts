@@ -193,6 +193,22 @@ describe("bought items", () => {
     expect(await open()).toEqual(["ei 4 stueck", "tomate 900 g"]);
   });
 
+  it("a dropped meal does not fill up what another recipe needs more of", async () => {
+    const meal = await plan(recipe1, 6);
+    await newList(2, 8);
+    await buy();
+    await REMOVE_MEAL(makeRequest("DELETE", `/api/calendar?id=${meal}`));
+    await Promise.all(afterWork.splice(0));
+    await plan(recipe2, 7);
+    await buy();
+    // Recipe 2 a second time that week.
+    await plan(recipe2, 5);
+    expect(await open()).toEqual(["tomate 500 g", "zwiebel 2 stueck"]);
+    await newList(4, 8);
+    expect(await open()).toEqual(["tomate 500 g", "zwiebel 2 stueck"]);
+    expect(await bought()).toEqual(["tomate 500 g", "zwiebel 2 stueck"]);
+  });
+
   it.each([[0, "stueck"], [2000, "g"]] as const)("%d %s ticked by hand do not hide what a recipe needs", async (amount, unit) => {
     await newList(2, 8);
     const ingredient = await prisma.ingredient.findUniqueOrThrow({ where: { name: TOMATO } });
