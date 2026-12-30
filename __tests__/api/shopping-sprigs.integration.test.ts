@@ -147,13 +147,13 @@ describe("weekly list", () => {
     expect(await rows(THYMIAN)).toEqual(["1 bund hand"]);
   });
 
-  it("leaves a checked bunch alone and lists the sprigs again", async () => {
+  it("leaves a checked bunch alone, and it covers the sprigs", async () => {
     await newList();
     await appAdd(THYMIAN, 1, "bund");
     await prisma.shoppingItem.updateMany({ where: { shoppingListId: listId }, data: { checked: true } });
     await plan([[THYMIAN, 4, "zweig"]]);
     await refresh();
-    expect(await rows(THYMIAN)).toEqual(["1 bund hand x", "1 bund plan"]);
+    expect(await rows(THYMIAN)).toEqual(["1 bund hand x"]);
   });
 });
 
