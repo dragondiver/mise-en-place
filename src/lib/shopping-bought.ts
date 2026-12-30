@@ -8,6 +8,10 @@ import type { Unit } from "./units";
 // bought for lie ahead; what has been cooked in the meantime is used up.
 // Deleted rows leave no trace here: they come back.
 //
+// Only what was bought for a recipe is subtracted, and only from that recipe:
+// not every meal is planned, so nobody knows what became of the rest. Hand
+// entries and purchases for meals taken off the plan cover nothing.
+//
 // Amounts are compared within weight, within volume (including tbsp and tsp),
 // and otherwise only in the same unit: "1 piece" says nothing about 900 g.
 // A bought row without an amount covers its ingredient in any unit.
@@ -22,7 +26,13 @@ export type NeedRow = {
   fromSprigs?: true;
 };
 
-export type BoughtRow = { name: string; amount: number; unit: string };
+export type BoughtRow = {
+  name: string;
+  amount: number;
+  unit: string;
+  /** The recipes it was bought for. Empty (rows from before this was stored): any recipe. */
+  recipeIds: string[];
+};
 
 /** Plan rows needed from `from` to `to`, both days included, by all recipes or only these. */
 export type NeedIn = (from: Date, to: Date, recipeIds?: ReadonlySet<string>) => NeedRow[];
@@ -31,12 +41,6 @@ export type NeedIn = (from: Date, to: Date, recipeIds?: ReadonlySet<string>) => 
 // below anything the list could show.
 const EPSILON = 1e-3;
 const DAY_MS = 24 * 60 * 60 * 1000;
-
-/**
- * How long after its list a moved meal still finds its ingredients bought.
- * Later than that, the same recipe is more likely a new plan than a moved one.
- */
-const MOVED_WITHIN_DAYS = 14;
 
 function unitKind(unit: string): string {
   if (unit === "g" || unit === "kg") return "weight";
@@ -62,12 +66,26 @@ function fromBase(base: number, unit: string): { amount: number; unit: string } 
   return { amount: clean(isSpoonUnit(unit) ? convertSpoon(base, "ml", unit) : base), unit };
 }
 
-/** What is still to buy. Fully covered rows drop out, the others keep the missing amount. */
-export function subtractBought<T extends NeedRow>(needs: T[], bought: BoughtRow[]): T[] {
-  const pool = bought.map((b) => ({ ...b, kind: unitKind(b.unit), left: inBase(b) }));
+/**
+ * What is still to buy. Fully covered rows drop out, the others keep the missing
+ * amount. `needOf` is the need of single recipes on the days of the list.
+ */
+export function subtractBought<T extends NeedRow>(
+  needs: T[],
+  bought: BoughtRow[],
+  needOf: (recipeIds: ReadonlySet<string>) => NeedRow[]
+): T[] {
+  const pool = bought
+    .map((b) => {
+      const ids = new Set(b.recipeIds);
+      return { ...b, ids, kind: unitKind(b.unit), left: inBase(b), used: 0, needs: ids.size > 0 ? needOf(ids) : needs };
+    })
+    // Bought for one recipe first, so that what was bought for several stays for the others.
+    .sort((a, b) => (a.ids.size || Infinity) - (b.ids.size || Infinity));
 
   return needs.flatMap((need) => {
-    const sameName = pool.filter((p) => isSameIngredientName(p.name, need.name));
+    const own = (p: { needs: NeedRow[] }) => p.needs.filter((n) => isSameIngredientName(n.name, need.name));
+    const sameName = pool.filter((p) => isSameIngredientName(p.name, need.name) && own(p).length > 0);
     if (sameName.length === 0) return [need];
     if (need.amount <= 0 || sameName.some((p) => p.amount <= 0)) return [];
 
@@ -77,31 +95,40 @@ export function subtractBought<T extends NeedRow>(needs: T[], bought: BoughtRow[
 
     let missing = inBase(need);
     for (const p of usable) {
-      const used = Math.min(p.left, missing);
+      // Not more than its recipes need, minus what other purchases already gave them.
+      const given = usable
+        .filter((o) => p.ids.size === 0 || (o.ids.size > 0 && [...o.ids].every((id) => p.ids.has(id))))
+        .reduce((sum, o) => sum + o.used, 0);
+      const used = Math.max(0, Math.min(p.left, missing, total(own(p), p.kind) - given));
       p.left -= used;
+      p.used += used;
       missing -= used;
     }
     return missing <= EPSILON ? [] : [{ ...need, ...fromBase(missing, need.unit) }];
   });
 }
 
+/**
+ * The part of a ticked row that was bought for recipes; null if there is none.
+ * A plan row can consist of a hand entry alone in numbers: salt without an
+ * amount that took over "1 bunch", or a bunch that also stands for sprigs. It
+ * was still on the list for a recipe, so its amount counts.
+ */
+export function boughtForRecipes(row: { amount: number; manualAmount: number; isManual: boolean }): number | null {
+  if (row.isManual) return null;
+  const planned = row.amount - row.manualAmount;
+  return planned > EPSILON ? planned : row.amount;
+}
+
 export type CarryRow = BoughtRow & {
   /** Last day the row was bought for. */
   until: Date;
-  /** The part of the amount that came from the plan, not added by hand. */
-  planned: number;
-  /** The recipes that part was for. Empty for rows added by hand. */
-  recipeIds: string[];
 };
 
 /**
  * The bought rows a new list starting at `newStart` takes over from the old one.
  * `until` is the last day a row was bought for. A row keeps the part that
- * recipes from `newStart` to `until` still need; without such a recipe it goes.
- *
- * If the plan by now needs less than was bought for it, a meal was moved or
- * dropped. What is left over then covers the same recipes on a later day, and
- * no others: a dropped meal is over, and milk added by hand was for no recipe.
+ * its recipes from `newStart` to `until` still need; without them it goes.
  */
 export function carryBought<T extends CarryRow>(
   rows: T[],
@@ -109,80 +136,54 @@ export function carryBought<T extends CarryRow>(
   newStart: Date,
   needIn: NeedIn
 ): T[] {
-  const answers = new Map<string, NeedRow[]>();
-  const need = (from: Date, to: Date) => {
-    const key = `${from.getTime()}-${to.getTime()}`;
-    const answer = answers.get(key) ?? needIn(from, to);
-    answers.set(key, answer);
-    return answer;
-  };
-  const cooked = need(oldStart, addDays(newStart, -1));
   const spanStart = oldStart < newStart ? oldStart : newStart;
-  const named = (needs: NeedRow[], row: BoughtRow) => needs.filter((n) => isSameIngredientName(n.name, row.name));
 
-  type Group = { name: string; kind: string; bought: number; carried: number; planned: number; recipeIds: Set<string>; last: T };
+  type Group = { name: string; kind: string; rows: T[]; ids: Set<string> | undefined };
   const groups: Group[] = [];
-  const groupOf = (row: T) => {
-    const kind = unitKind(row.unit);
-    let group = groups.find((g) => g.kind === kind && isSameIngredientName(g.name, row.name));
-    if (!group) groups.push((group = { name: row.name, kind, bought: 0, carried: 0, planned: 0, recipeIds: new Set(), last: row }));
-    return group;
-  };
-  const kept: T[] = [];
-
   // Bought for the nearest days is used up first.
   for (const row of [...rows].sort((a, b) => a.until.getTime() - b.until.getTime())) {
-    // Counted even if the row itself goes: its recipes are among the cooked
-    // ones, and those must not use up what was bought for later days.
-    const group = groupOf(row);
-    group.bought += inBase(row);
-    group.planned += inBase({ amount: row.planned, unit: row.unit });
-    for (const id of row.recipeIds) group.recipeIds.add(id);
-    group.last = row;
-    if (row.until < newStart) continue;
-
-    const ahead = named(need(newStart, row.until), row);
-    if (ahead.length === 0) continue;
-    if (row.amount <= 0 || ahead.some((n) => n.amount <= 0)) {
-      kept.push(row);
-      continue;
-    }
-
-    // Enough for the whole span means enough for the rest of it. Asking that
-    // first keeps rounding out: one garlic bulb for two recipes is not used up
-    // by the first of them.
-    const needAhead = total(ahead, group.kind);
-    const enough = group.bought >= total(named(need(spanStart, row.until), row), group.kind) - EPSILON;
-    const usedUp = total(named(cooked, row).filter((n) => !n.fromSprigs), group.kind);
-    const left = enough ? needAhead : Math.min(needAhead, Math.max(0, group.bought - usedUp));
-
-    const part = left - group.carried;
-    if (part <= EPSILON) continue;
-    group.carried = left;
-    kept.push({ ...row, ...fromBase(part, row.unit) });
+    const kind = unitKind(row.unit);
+    let group = groups.find((g) => g.kind === kind && isSameIngredientName(g.name, row.name));
+    if (!group) groups.push((group = { name: row.name, kind, rows: [], ids: new Set() }));
+    group.rows.push(row);
+    if (row.recipeIds.length === 0) group.ids = undefined;
+    for (const id of row.recipeIds) group.ids?.add(id);
   }
 
-  for (const { kind, planned, recipeIds, last } of groups) {
-    if (recipeIds.size === 0) continue;
-    // Meals between the end of the old list and today are cooked as well.
-    const from = last.until < newStart ? newStart : addDays(last.until, 1);
-    const end = addDays(last.until, MOVED_WITHIN_DAYS);
-    if (from > end) continue;
-    const span = named(need(spanStart, addDays(from, -1)), last);
-    const after = named(needIn(from, end, recipeIds), last);
-    // Rows without an amount (salt): left over once nothing in the span needs them.
-    const noAmount = last.amount <= 0 && span.length === 0 && after.length > 0;
-    const leftOver = Math.min(planned - total(span, kind), total(after, kind));
-    if (!noAmount && leftOver <= EPSILON) continue;
+  const kept: T[] = [];
+  for (const { name, kind, rows: groupRows, ids } of groups) {
+    const need = (from: Date, to: Date, of = ids) => needIn(from, to, of).filter((n) => isSameIngredientName(n.name, name));
+    const cooked = need(oldStart, addDays(newStart, -1));
+    let bought = 0;
+    let carried = 0;
 
-    // Good up to the day by which the moved meals have used it.
-    let until = from;
-    while (until < end) {
-      const covered = named(needIn(from, until, recipeIds), last);
-      if (noAmount ? covered.length > 0 : total(covered, kind) >= leftOver - EPSILON) break;
-      until = addDays(until, 1);
+    for (const row of groupRows) {
+      // Counted even if the row itself goes: its recipes are among the cooked
+      // ones, and those must not use up what was bought for later days.
+      bought += inBase(row);
+      if (row.until < newStart) continue;
+
+      const ahead = need(newStart, row.until);
+      if (ahead.length === 0) continue;
+      const recipeIds = [...(ids ?? [])].filter((id) => need(newStart, row.until, new Set([id])).length > 0);
+      if (row.amount <= 0 || ahead.some((n) => n.amount <= 0)) {
+        kept.push({ ...row, recipeIds });
+        continue;
+      }
+
+      // Enough for the whole span means enough for the rest of it. Asking that
+      // first keeps rounding out: one garlic bulb for two recipes is not used up
+      // by the first of them.
+      const needAhead = total(ahead, kind);
+      const enough = bought >= total(need(spanStart, row.until), kind) - EPSILON;
+      const usedUp = total(cooked.filter((n) => !n.fromSprigs), kind);
+      const left = enough ? needAhead : Math.min(needAhead, Math.max(0, bought - usedUp));
+
+      const part = left - carried;
+      if (part <= EPSILON) continue;
+      carried = left;
+      kept.push({ ...row, ...fromBase(part, row.unit), recipeIds });
     }
-    kept.push({ ...last, ...(noAmount ? {} : fromBase(leftOver, last.unit)), until });
   }
   return kept;
 }

@@ -176,43 +176,45 @@ describe("bought items", () => {
     expect(await open()).toEqual([]);
   });
 
-  it("a meal moved past the end of the list stays bought", async () => {
-    const meal = await plan(recipe1, 8);
+  it("a dropped meal does not hide the ingredients of another recipe, nor of itself later on", async () => {
+    const meal = await plan(recipe1, 6);
     await newList(2, 8);
     await buy();
     await REMOVE_MEAL(makeRequest("DELETE", `/api/calendar?id=${meal}`));
     await Promise.all(afterWork.splice(0));
+    // Same week, same list.
+    await plan(recipe2, 7);
+    expect(await open()).toEqual(["tomate 500 g", "zwiebel 2 stueck"]);
+    // The same on a new list, and the dropped recipe is back the week after.
+    await newList(4, 8);
+    expect(await open()).toEqual(["tomate 500 g", "zwiebel 2 stueck"]);
     await plan(recipe1, 12);
-    await newList(4, 10);
-    expect(await open()).toEqual([]);
-    await newList(6, 12);
-    expect(await open()).toEqual([]);
-    // Cooked on the 12th. The same recipe a week later has to be bought again.
-    await plan(recipe1, 19);
-    await newList(13, 19);
+    await newList(9, 15);
     expect(await open()).toEqual(["ei 4 stueck", "tomate 900 g"]);
   });
 
-  it("a dropped meal does not hide the ingredients of another recipe", async () => {
-    const meal = await plan(recipe1, 8);
-    await newList(2, 8);
-    await buy();
-    await REMOVE_MEAL(makeRequest("DELETE", `/api/calendar?id=${meal}`));
-    await Promise.all(afterWork.splice(0));
-    await plan(recipe2, 12);
-    await newList(9, 15);
-    expect(await open()).toEqual(["tomate 500 g", "zwiebel 2 stueck"]);
-  });
-
-  it("milk ticked by hand without an amount does not hide a later recipe's", async () => {
+  it.each([[0, "stueck"], [2000, "g"]] as const)("%d %s ticked by hand do not hide what a recipe needs", async (amount, unit) => {
     await newList(2, 8);
     const ingredient = await prisma.ingredient.findUniqueOrThrow({ where: { name: TOMATO } });
     await prisma.shoppingItem.create({
-      data: { shoppingListId: listId, ingredientId: ingredient.id, amount: 0, unit: "stueck", isManual: true, checked: true },
+      data: { shoppingListId: listId, ingredientId: ingredient.id, amount, unit, isManual: true, checked: true },
     });
-    await plan(recipe1, 12);
-    await newList(9, 15);
+    await plan(recipe1, 6);
     expect(await open()).toEqual(["ei 4 stueck", "tomate 900 g"]);
+    await newList(4, 10);
+    expect(await open()).toEqual(["ei 4 stueck", "tomate 900 g"]);
+  });
+
+  it("of a row with a part added by hand, only the recipe's part counts", async () => {
+    await plan(recipe1, 4);
+    await newList(2, 8);
+    await prisma.shoppingItem.updateMany({
+      where: { shoppingListId: listId, ingredient: { name: TOMATO } },
+      data: { amount: 1900, manualAmount: 1000 },
+    });
+    await buy();
+    await plan(recipe2, 5);
+    expect(await open()).toEqual(["tomate 500 g", "zwiebel 2 stueck"]);
   });
 
   it("a shorter list in between does not forget what was bought for later days", async () => {

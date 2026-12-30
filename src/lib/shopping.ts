@@ -2,7 +2,7 @@ import { prisma } from "./prisma";
 import { allowAiEnrichment } from "./ai-budget";
 import { mergeListItems } from "./shopping-merge";
 import { aggregateMapped, applyMapping, identityMapping, type ListRow, type Mapping } from "./shopping-names";
-import { subtractBought, type NeedIn } from "./shopping-bought";
+import { boughtForRecipes, subtractBought, type NeedIn } from "./shopping-bought";
 import { resolveMappings } from "./ingredient-mapping";
 export { convertAndAggregate, type RawItem } from "./ingredient-aggregate";
 import { type Unit } from "./units";
@@ -232,8 +232,8 @@ function oneAtATime<T>(listId: string, work: () => Promise<T>): Promise<T> {
  * Brings an existing list up to date with the meal plan: regenerates the
  * Wochenplan rows, then drops the old ones. Hand-added items stay, and what
  * was added by hand onto a generated row (manualAmount) is carried over.
- * Ticked rows stay as well: they are bought, and only what the plan needs
- * beyond them is listed again.
+ * Ticked rows stay as well. What was bought for recipes is subtracted, so only
+ * what the plan needs beyond it is listed again.
  * Used by the list's refresh (↻) and the calendar's auto-refresh (#152) —
  * generateItemsForList alone only appends and would double every row.
  * Throws when generation fails; the old rows are then left untouched.
@@ -267,7 +267,7 @@ async function regenerate(
   // Menge im Namen: nicht umbenennen, nicht ans Modell.
   const keepsName = (name: string) => /\d/.test(name);
   const handNames = [...new Set(handRowsBefore.map((r) => r.ingredient.name).filter((n) => !keepsName(n)))];
-  const { items, mappings } = await buildListItemsWithMappings(
+  const { items, mappings, needIn } = await buildListItemsWithMappings(
     familyId, startDate, endDate, language, `Liste ${listId}`, handNames
   );
 
@@ -306,10 +306,21 @@ async function regenerate(
         unit: r.unit as string,
       })),
       ...manualExtras,
+      // A ticked bunch as well: the sprigs may never have had a row of their own.
+      ...boughtRows.filter((r) => r.isManual).map((r) => ({
+        name: r.ingredient.name, amount: Number(r.amount), unit: r.unit as string,
+      })),
     ];
+    const bought = boughtRows.flatMap((r) => {
+      const amount = boughtForRecipes({ amount: Number(r.amount), manualAmount: Number(r.manualAmount), isManual: r.isManual });
+      return amount === null
+        ? []
+        : [{ name: r.ingredient.name, amount, unit: r.unit as string, recipeIds: r.recipeIds }];
+    });
     const stillToBuy = subtractBought(
       withoutCoveredSprigs(items, byHand),
-      boughtRows.map((r) => ({ name: r.ingredient.name, amount: Number(r.amount), unit: r.unit }))
+      bought,
+      (recipeIds) => needIn(startDate, endDate, recipeIds)
     );
     await appendItems(listId, stillToBuy, tx);
     // Generation succeeded — delete the old items (new ones have different IDs).

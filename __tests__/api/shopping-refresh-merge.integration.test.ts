@@ -191,7 +191,7 @@ describe("Zusammenführen über Wochenplan, App und Agent", () => {
     }
   });
 
-  it("abgehakte Zeilen bleiben stehen und werden vom Bedarf abgezogen: 10 Eier geplant, 4 gekauft, 6 offen", async () => {
+  it("abgehakte Handzeilen bleiben stehen und decken kein Rezept: 10 Eier geplant, 4 von Hand gekauft, 10 offen", async () => {
     const eier = await prisma.ingredient.create({ data: { name: `${EI}er` } }).catch(() =>
       prisma.ingredient.findUniqueOrThrow({ where: { name: `${EI}er` } })
     );
@@ -201,7 +201,7 @@ describe("Zusammenführen über Wochenplan, App und Agent", () => {
 
     await refresh();
     const stueck = (await rows()).filter((r) => r.unit === "stueck");
-    expect(stueck.map((r) => [r.name, r.amount]).sort()).toEqual([[EI, 6], [`${EI}er`, 4]]);
+    expect(stueck.map((r) => [r.name, r.amount]).sort()).toEqual([[EI, 10], [`${EI}er`, 4]]);
   });
 
   it("eine neue Liste übernimmt das auf Wochenplan-Zeilen Hinzugefügte", async () => {

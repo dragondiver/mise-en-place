@@ -12,7 +12,7 @@ import {
   withoutCoveredSprigs,
 } from "@/lib/shopping";
 import { mergeListItems } from "@/lib/shopping-merge";
-import { carryBought, subtractBought } from "@/lib/shopping-bought";
+import { boughtForRecipes, carryBought, subtractBought } from "@/lib/shopping-bought";
 
 export async function GET() {
   const user = await requireFamily();
@@ -119,23 +119,25 @@ export async function POST(request: NextRequest) {
       },
     });
     const oldRows = currentList?.items ?? [];
-    const bought = currentList
-      ? carryBought(
-          oldRows.filter((item) => item.checked).map((item) => ({
-            ingredientId: item.ingredientId,
-            name: item.ingredient.name,
-            amount: Number(item.amount),
-            planned: item.isManual ? 0 : Number(item.amount) - Number(item.manualAmount),
-            unit: item.unit as string,
-            isManual: item.isManual,
-            recipeIds: item.recipeIds,
-            until: item.boughtUntil ?? currentList.endDate,
-          })),
-          currentList.startDate,
-          startDate,
-          generated.needIn
-        )
-      : [];
+    const bought = carryBought(
+      oldRows.filter((item) => item.checked).flatMap((item) => {
+        const amount = boughtForRecipes({
+          amount: Number(item.amount), manualAmount: Number(item.manualAmount), isManual: item.isManual,
+        });
+        if (amount === null) return [];
+        return [{
+          ingredientId: item.ingredientId,
+          name: item.ingredient.name,
+          amount,
+          unit: item.unit as string,
+          recipeIds: item.recipeIds,
+          until: item.boughtUntil ?? currentList!.endDate,
+        }];
+      }),
+      currentList?.startDate ?? startDate,
+      startDate,
+      generated.needIn
+    );
     const manualItemsToKeep = oldRows.filter((item) => !item.checked).map((item) => ({
       ingredientId: item.ingredientId,
       name: item.ingredient.name,
@@ -157,11 +159,12 @@ export async function POST(request: NextRequest) {
         generated.items,
         manualItemsToKeep.map((item) => ({ name: item.name, amount: Number(item.amount), unit: item.unit }))
       ),
-      bought
+      bought,
+      (recipeIds) => generated.needIn(startDate, endDate, recipeIds)
     );
     const rows = [
-      ...bought.map(({ ingredientId, amount, unit, isManual, recipeIds, until }) => ({
-        ingredientId, amount, unit: unit as Unit, isManual, recipeIds, checked: true, boughtUntil: until,
+      ...bought.map(({ ingredientId, amount, unit, recipeIds, until }) => ({
+        ingredientId, amount, unit: unit as Unit, recipeIds, checked: true, boughtUntil: until,
       })),
       ...openPlanRows.map(({ ingredientId, amount, unit, recipeIds }) => ({
         ingredientId, amount, unit, recipeIds, isManual: false,
