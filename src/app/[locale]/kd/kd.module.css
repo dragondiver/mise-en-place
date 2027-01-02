@@ -260,10 +260,13 @@
   color: var(--mu);
   padding-bottom: 10px;
 }
-/* "Fertig gekocht" (#350) im Kopf des letzten Schritts, rechts; die Fortsetzungsanzeige steht links davon. */
+/* "Fertig gekocht" (#350) in the head of the last step; the continuation mark stands left of it.
+   The right 184 px of the head stay free: on the kitchen display Camille sits there (kuechen-display,
+   pi/kiosk-rueckweg/camille.js, 156 px wide). */
 .kopf .fertig {
   align-self: center;
   margin-left: auto;
+  margin-right: 184px;
   height: 64px;
   padding: 0 32px;
   display: flex;
@@ -275,14 +278,12 @@
   font-weight: 500;
   white-space: nowrap;
 }
-.kopf .fortsetzung + .fertig {
-  margin-left: 24px;
-}
+/* Next to "von 4", not at the right edge: the words beside Camille begin at x = 906. */
 .fortsetzung {
-  margin-left: auto;
   font-size: 26px;
   color: var(--mu);
   padding-bottom: 10px;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 /* Timer aus dem Schritttext (#347): eine eigene Zeile zwischen Kopf und Text, nur wenn der Schritt eine
