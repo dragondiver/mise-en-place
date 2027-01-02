@@ -104,6 +104,9 @@ test.describe("langer Schritt", () => {
     await expect(page.getByTestId("kd-seite")).toBeVisible();
     const total = Number((await page.getByTestId("kd-seite").textContent())!.match(/1\/(\d+)/)![1]);
     expect(total).toBeGreaterThan(1);
+    // The words beside Camille begin at x = 906 (kuechen-display, pi/kiosk-rueckweg/camille.js).
+    const mark = (await page.getByTestId("kd-seite").boundingBox())!;
+    expect(mark.x + mark.width).toBeLessThanOrEqual(900);
 
     const collected: string[] = [];
     for (let p = 1; p <= total; p++) {
@@ -135,6 +138,24 @@ test.describe("langer Schritt", () => {
     await expect(nummer(page)).toHaveText("1");
     await page.keyboard.press("ArrowRight");
     await expect(page.getByTestId("kd-seite")).toContainText(`${total}/${total}`);
+  });
+
+  test("split last step: the last page has no 'weiter', and mark and button do not touch", async ({ authedPage: page }) => {
+    const id = await createRecipe(page, { ...base, title: "Letzter lang E2E", instructions: [SEHR_LANG] });
+    await page.goto(`/de/kd/recipes/${id}`);
+    await expect(nummer(page)).toHaveText("1", { timeout: 15_000 });
+    const mark = page.getByTestId("kd-seite");
+    await expect(mark).toContainText("weiter");
+    const total = Number((await mark.textContent())!.match(/1\/(\d+)/)![1]);
+    for (let p = 2; p <= total; p++) {
+      await page.keyboard.press("ArrowRight");
+      await expect(mark).toContainText(`${p}/${total}`);
+    }
+    await expect(mark).toHaveText(`${total}/${total}`);
+    const left = (await mark.boundingBox())!;
+    const button = (await page.getByTestId("kd-fertig").boundingBox())!;
+    expect(left.x + left.width).toBeLessThan(button.x);
+    expect(button.x + button.width).toBeLessThanOrEqual(1060);
   });
 
   test("ein Tastendruck direkt nach dem Erscheinen der Schrittnummer kommt an (#243)", async ({ authedPage: page }) => {

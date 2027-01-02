@@ -450,6 +450,8 @@ function KochAnsicht({ id }: { id: string }) {
       .filter(Boolean)
       .join(" · ");
 
+    const atEnd = tab === view.tabs.length - 1 && stepIndex === stepCount - 1 && sub >= pageCount - 1;
+
     body = (
       <>
         <div className={`${styles.links} ${styles.kochLinks}`}>
@@ -519,12 +521,15 @@ function KochAnsicht({ id }: { id: string }) {
                   <div className={styles.von}>{t("of", { total: stepCount })}</div>
                   {pageCount > 1 && (
                     <div className={styles.fortsetzung} data-testid="kd-seite">
-                      {tKd("continued", { page: Math.min(sub, pageCount - 1) + 1, total: pageCount })}
+                      {/* On the very last page there is no "weiter", and "Fertig gekocht" needs the room. */}
+                      {atEnd
+                        ? `${pageCount}/${pageCount}`
+                        : tKd("continued", { page: Math.min(sub, pageCount - 1) + 1, total: pageCount })}
                     </div>
                   )}
                   {/* Nach dem letzten Schritt des letzten Reiters (auf der letzten Seite): Rezept beenden.
                       Zeiger-Ereignisse bleiben am Knopf, sonst zählt der Tipp als Weiterblättern. */}
-                  {tab === view.tabs.length - 1 && stepIndex === stepCount - 1 && sub >= pageCount - 1 && (
+                  {atEnd && (
                     <button
                       type="button"
                       className={`${styles.knopf} ${styles.fertig}`}

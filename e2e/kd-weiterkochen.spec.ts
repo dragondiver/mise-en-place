@@ -360,6 +360,9 @@ test.describe("Platz für die Rückweg-Leiste (oben links bis y 66 frei)", () =>
     await expect(nummer(page)).toHaveText("3");
     await expect(fertig).toHaveText("Fertig gekocht");
     expect((await fertig.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+    // On the kitchen display Camille sits at x 1076 to 1232 (kuechen-display, pi/kiosk-rueckweg/camille.js).
+    const box = (await fertig.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(1060);
     await page.screenshot({ path: testInfo.outputPath("fertig-gekocht.png") });
     // Der Stand ist gemerkt, solange nicht beendet.
     expect(await page.evaluate((k) => localStorage.getItem(k), KEY)).not.toBeNull();
